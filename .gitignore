@@ -1,0 +1,23 @@
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Local / secrets
+.env
+.env.*
+*.local
+*.local.toml
+*.key
+*.pem
+
+# Tooling
+node_modules/
+.omc/
+.claude/
+.agents/
+*.log
+tmp/
