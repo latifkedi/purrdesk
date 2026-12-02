@@ -1,0 +1,131 @@
+<div align="center">
+
+<img src="docs/assets/img/icon-192.png" alt="Purrdesk logo: a black cat peeking around a corner" width="96" height="96">
+
+# Purrdesk
+
+**One desk for all your AI agents. Three are working; Purrdesk tells you which one needs you.**
+
+[**Website**](https://latifkedi.github.io/purrdesk/) &nbsp;·&nbsp; [Türkçe](README.tr.md) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Privacy](#privacy-and-security)
+
+![Status](https://img.shields.io/badge/status-early%20preview-ffd166?labelColor=120c18)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-6cc7ff?logo=windows&logoColor=white&labelColor=120c18)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white&labelColor=120c18)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black&labelColor=120c18)
+![Python](https://img.shields.io/badge/daemon-Python-3776AB?logo=python&logoColor=white&labelColor=120c18)
+![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Antigravity%20%C2%B7%20Codex-a88bff?labelColor=120c18)
+![Local first](https://img.shields.io/badge/data-local%20only-4fe3c9?labelColor=120c18)
+![License](https://img.shields.io/badge/license-TBD-978ba6?labelColor=120c18)
+[![Stars](https://img.shields.io/github/stars/latifkedi/purrdesk?style=flat&color=a88bff&labelColor=120c18)](https://github.com/latifkedi/purrdesk/stargazers)
+
+<br>
+
+<a href="https://latifkedi.github.io/purrdesk/">
+  <img src="docs/assets/img/readme-hero.png" alt="Purrdesk home screen: an approval card for an agent that wants to run a command, usage rings, and three agent tiles with live terminal previews" width="900">
+</a>
+
+<sub>The source code is not published yet. This repository holds the website and will hold the app when it opens up. Star or watch to hear first.</sub>
+
+</div>
+
+---
+
+## Why
+
+Running several coding agents at once is powerful and messy. Terminal tabs pile up, one agent sits waiting for a "yes" while you read another, and the next session starts from zero because nobody wrote down where the last one stopped.
+
+Purrdesk is a local desktop app for Windows that puts every agent in one window, keeps them alive when the window closes, brings the one that needs you to the front, and gives all of them a shared memory in plain Markdown.
+
+## Features
+
+- **Agent desk.** Claude Code, Antigravity, Codex or any shell, each in a real terminal tab. Tabs, split panes and a <kbd>Ctrl</kbd> + <kbd>K</kbd> command palette.
+- **Terminals that survive.** A local daemon owns the terminals. Close the window, reopen it, and every session is exactly where you left it.
+- **Status you can trust.** A hook bridge reports what each agent is actually doing: running, using a tool, waiting for permission, your turn, error. Shapes as well as colours.
+- **Focus card.** Permission prompts rise to the top layer of the home screen with the exact command and one-click Allow / Deny.
+- **In-app browser.** Its own persistent profile. Flip *Share with agent* and the agent can read the page, marked as untrusted web data. Sharing switches off when the page changes.
+- **Local password vault.** Purrdesk fills logins itself; the agent only learns that a field was filled. Import from Bitwarden, 1Password or Chrome.
+- **Second brain.** An Obsidian-compatible Markdown vault: per-project handoff notes, decision logs, session history, ideas and an inbox.
+- **Handoffs.** When one agent stops, the next one, in any tool, continues from the handoff note.
+- **Skills.** Reusable instruction packs written once in the vault and linked into every project for every agent. Third-party skills wait in quarantine until reviewed.
+- **Panels.** Today, Study, Ideas, Finance, News, Markets and Weather around the agents. Each can be turned off.
+- **Usage limits.** Per-provider meters so you know how much room is left before you start a long task.
+- **Portable package.** Vault, projects and app in one folder you can carry.
+
+## How it works
+
+```mermaid
+flowchart TB
+  B["Browser<br/><sub>WebView2 profile</sub>"] -.- W
+  W["Purrdesk window<br/><sub>Tauri shell · React · xterm.js</sub>"] -- "local WebSocket + token" --> D
+  D["Local daemon<br/><sub>Python · 127.0.0.1 only</sub>"]
+  D --> T["Terminals<br/><sub>Claude Code · Antigravity · Codex · PowerShell</sub>"]
+  D --> H["Hook bridge<br/><sub>real agent states</sub>"]
+  D --> V["Vault<br/><sub>Markdown · Obsidian-compatible</sub>"]
+  D --> S["History<br/><sub>SQLite · events only</sub>"]
+```
+
+1. **Open a project.** Projects come from project cards in your vault.
+2. **Start agents.** Each tool runs in its own tab, inside a real ConPTY terminal.
+3. **Get pulled in only when needed.** The focus card and a quiet Windows notification. Nothing else.
+
+The window is a thin Tauri shell. All process, file and database work happens in the daemon, which closes nothing when the window closes.
+
+## Privacy and security
+
+| Principle | What it means |
+|---|---|
+| Local only | The daemon listens on `127.0.0.1` with a fresh token every launch. No account, no cloud sync. |
+| Sensitivity gate (E0 to E4) | Every note carries a level; agents and outside tools only receive what that level allows. |
+| Private folders stay closed | Folders marked personal cannot be read, listed or written by any agent. |
+| Passwords never go back to agents | The vault fills forms itself; secrets never appear in a tool result or a log. |
+| Web pages are data | Shared pages are wrapped as untrusted, so page text cannot instruct your agent. |
+| No prompts in logs | Activity history stores events and tool names, not prompts or terminal output. |
+
+Purrdesk runs the agent CLIs you already have, with your own subscriptions. Those agents talk to their own providers, just as they would in a normal terminal.
+
+## Quick start
+
+There is nothing to install yet. The first public build will ship as a Windows installer and a portable package on the [releases page](https://github.com/latifkedi/purrdesk/releases).
+
+**Requirements (planned):** Windows 10 or 11, 64-bit, with WebView2. At least one agent CLI (Claude Code, Antigravity or Codex) if you want agents; a plain shell works without one.
+
+## Roadmap
+
+- [x] Agent desk with persistent terminals and real agent states
+- [x] Focus card, usage meters, panels
+- [x] In-app browser with agent sharing, local password vault
+- [x] Markdown second brain, handoffs, skills
+- [ ] Public source code and licence
+- [ ] Signed installer and auto-update
+- [ ] First public release
+- [ ] Notifications and tasks from a phone
+
+## Tech stack
+
+| Layer | Built with |
+|---|---|
+| Shell | Tauri 2 (Rust), WebView2 |
+| Interface | React 19, TypeScript, Vite, xterm.js |
+| Daemon | Python, FastAPI, ConPTY (pywinpty), SQLite |
+| Vault | Plain Markdown with front matter, Obsidian-compatible |
+| Website | Static HTML, CSS and a little JavaScript in [`docs/`](docs/), no build step |
+
+## Contributing
+
+The code is not public yet, so pull requests cannot land here for now. Ideas, questions and feedback on the website are welcome in [Issues](https://github.com/latifkedi/purrdesk/issues).
+
+## Licence
+
+**TBD.** No licence has been chosen yet, so all rights are reserved for now. The licence will be published together with the source code. The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
+
+Purrdesk is an independent project and is not affiliated with Anthropic, Google or OpenAI. Claude Code, Antigravity and Codex are trademarks of their respective owners.
+
+---
+
+<div align="center">
+
+If Purrdesk sounds like the desk you want, **[star the repository](https://github.com/latifkedi/purrdesk)** and watch for the first release.
+
+<sub>Türkçe özet: [README.tr.md](README.tr.md)</sub>
+
+</div>
