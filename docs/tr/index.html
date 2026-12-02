@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purrdesk · Tüm yapay zekâ ajanların için tek masa</title>
+<meta name="description" content="Purrdesk, Windows için yerel bir ajan masası: Claude Code, Antigravity ve Codex yan yana çalışır, seni bekleyen ajan öne çıkar, hepsi aynı ikinci beyni paylaşır.">
+<meta name="theme-color" content="#120c18">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://latifkedi.github.io/purrdesk/tr/">
+<link rel="alternate" hreflang="en" href="https://latifkedi.github.io/purrdesk/">
+<link rel="alternate" hreflang="tr" href="https://latifkedi.github.io/purrdesk/tr/">
+<link rel="alternate" hreflang="x-default" href="https://latifkedi.github.io/purrdesk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Purrdesk">
+<meta property="og:title" content="Purrdesk · Tüm yapay zekâ ajanların için tek masa">
+<meta property="og:description" content="Claude Code, Antigravity ve Codex yan yana. Seni bekleyen ajanı Purrdesk öne çıkarır. Yerel, Windows için.">
+<meta property="og:url" content="https://latifkedi.github.io/purrdesk/tr/">
+<meta property="og:image" content="https://latifkedi.github.io/purrdesk/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Purrdesk: ajan terminalleri ve onay kartı olan koyu bir uygulama penceresinin yanından bakan kara kedi.">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/img/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/img/icon-192.png">
+<link rel="preload" href="../assets/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Purrdesk","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","description":"Yapay zekâ kod ajanları için yerel masa: terminaller, onaylar, ortak ikinci beyin, uygulama içi tarayıcı ve yerel şifre kasası.","url":"https://latifkedi.github.io/purrdesk/tr/","inLanguage":"tr"}</script>
+<script>document.documentElement.classList.add("js")</script>
+<script defer src="../assets/js/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+
+<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 7 5 5-5 5M12 18h8"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 3 5-6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 7 15.6 7M7.2 8.2l3.6 7.6M16.9 9.2l-3.7 6.6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.3-2.3 3.5M6.6 6.6C4.6 8 3.3 10 2.5 12c1 2.5 4.5 7 9.5 7 1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7.5v9M18 10c0 4-6 3-11.2 7"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2.5 2.5M14.5 8.5 16.5 10.5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7zM19 16c.2 1.6 1 2.4 2.5 2.5-1.5.2-2.3 1-2.5 2.5-.2-1.5-1-2.3-2.5-2.5 1.5-.1 2.3-.9 2.5-2.5z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="9" cy="10" r="3.5"/><path d="M9 2.5v1.5M2.5 10H4M4.4 5.4l1 1M13.6 5.4l-1 1"/><path d="M10 20h8.5a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.2 1.7A2.7 2.7 0 0 0 10 20z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H12v16H5.5A1.5 1.5 0 0 1 4 18.5zM12 4h6.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H12"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path class="fill" d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.1-.2-4.3-1-4.3-4.7 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.7 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.7-2.2 4.5-4.3 4.7.3.3.6.9.6 1.8v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"/></symbol>
+  </defs>
+</svg>
+
+<div class="atmos" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="grain"></i></div>
+
+<header class="nav" id="top">
+  <div class="nav-in">
+    <a class="brand" href="./" aria-label="Purrdesk ana sayfa">
+      <img src="../assets/img/logo-white-64.png" width="32" height="32" alt="">
+      <span>Purrdesk</span>
+    </a>
+    <nav class="nav-links" aria-label="Bölümler">
+      <a href="#desk">Masa</a>
+      <a href="#brain">İkinci beyin</a>
+      <a href="#skills">Skill’ler</a>
+      <a href="#privacy">Gizlilik</a>
+      <a href="#how">Nasıl çalışır</a>
+      <a href="#faq">SSS</a>
+    </nav>
+    <div class="nav-end">
+      <a class="lang" href="../" hreflang="en" lang="en" aria-label="English version">EN</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-gh"/></svg><span>Yıldızla</span></a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- HERO -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-copy">
+    <p class="eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span> Erken önizleme · Windows 10 ve 11</p>
+    <h1 id="hero-title" class="display" data-reveal style="--i:1">Üç ajan çalışıyor.<br><span class="hl-wait">Biri seni bekliyor.</span></h1>
+    <p class="lede" data-reveal style="--i:2">Purrdesk, <b>Claude Code</b>, <b>Antigravity</b> ve <b>Codex</b>’i yan yana çalıştıran yerel bir masa. Seni bekleyen ajanı öne çıkarır, hepsine aynı ikinci beyni verir.</p>
+    <div class="cta-row" data-reveal style="--i:3">
+      <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>GitHub’da yıldızla</a>
+      <a class="btn btn-ghost" href="#desk">Masaya bak <svg class="ic"><use href="#i-arrow"/></svg></a>
+    </div>
+  </div>
+
+  <div class="stage" data-hero-stage>
+    <img class="peek" src="../assets/img/logo-white.png" width="528" height="528" alt="" aria-hidden="true">
+    <div class="mock" role="img" aria-label="Purrdesk ana ekranı: komut çalıştırmak için izin isteyen bir ajanın onay kartı, kullanım halkaları ve canlı terminal önizlemeli üç ajan kartı." data-hero-mock>
+      <aside class="m-side" aria-hidden="true">
+        <div class="m-brand"><img src="../assets/img/logo-white-64.png" width="22" height="22" alt=""><b>Purrdesk</b></div>
+        <div class="m-new"><svg class="ic"><use href="#i-plus"/></svg>Yeni ajan<kbd>Ctrl ⇧ T</kbd></div>
+        <ul class="m-nav">
+          <li class="on"><svg class="ic"><use href="#i-home"/></svg>Ana ekran</li>
+          <li><svg class="ic"><use href="#i-term"/></svg>Ajanlar<em class="badge-wait" data-m-badge>1</em></li>
+          <li><svg class="ic"><use href="#i-folder"/></svg>Projeler<em>6</em></li>
+          <li><svg class="ic"><use href="#i-globe"/></svg>Tarayıcı</li>
+        </ul>
+        <p class="m-sec">Paneller</p>
+        <ul class="m-nav">
+          <li><svg class="ic"><use href="#i-cal"/></svg>Bugün</li>
+          <li><svg class="ic"><use href="#i-book"/></svg>Ders<em>2</em></li>
+          <li><svg class="ic"><use href="#i-bulb"/></svg>Fikirler</li>
+          <li><svg class="ic"><use href="#i-wallet"/></svg>Finans</li>
+          <li><svg class="ic"><use href="#i-news"/></svg>Haberler</li>
+          <li><svg class="ic"><use href="#i-chart"/></svg>Piyasalar</li>
+        </ul>
+        <div class="m-brain"><b><svg class="ic"><use href="#i-brain"/></svg>İkinci beyin</b><small>412 not · inbox’ta 5 yeni</small></div>
+        <ul class="m-nav m-foot">
+          <li><svg class="ic"><use href="#i-lock"/></svg>Kasa</li>
+          <li><svg class="ic"><use href="#i-gear"/></svg>Ayarlar</li>
+        </ul>
+        <p class="m-daemon"><i></i>Daemon bağlı</p>
+      </aside>
+      <div class="m-main" aria-hidden="true">
+        <div class="m-top"><span>Ana ekran</span><span class="m-search"><svg class="ic"><use href="#i-search"/></svg>Ara ya da komut yaz<kbd>Ctrl K</kbd></span></div>
+        <div class="m-grid">
+          <div class="m-focus layer-3" data-focus>
+            <p class="m-date">Çarşamba, 2 Aralık · 14:05</p>
+            <p class="m-head" data-m-head>Bir ajan seni bekliyor,<br>ikisi işinde</p>
+            <div class="m-req" data-req>
+              <div class="m-req-top"><i class="dia"></i><b data-req-agent>Antigravity</b><span data-req-meta>Doküman sitesi · main · 4 dk</span></div>
+              <div class="m-req-row">
+                <code data-req-cmd>npm install sharp@0.34</code>
+                <span class="m-req-btns"><span class="mb">Reddet</span><span class="mb mb-yes" data-req-yes>İzin ver</span></span>
+              </div>
+              <div class="m-ok" data-req-ok><svg class="ic"><use href="#i-check"/></svg><span data-req-oktext>İzin verildi · çalışıyor</span></div>
+            </div>
+            <p class="m-stats"><span><b>3</b> çalışan ajan</span><span><b>6</b> proje</span><span><b>2</b> iş kaldı bugün</span></p>
+          </div>
+          <div class="m-usage layer-2">
+            <p class="m-h">Kullanım <small>16:20’de yenilenir</small></p>
+            <svg class="rings" viewBox="0 0 180 180">
+              <circle class="trk" cx="90" cy="90" r="78"/><circle class="arc" cx="90" cy="90" r="78" pathLength="100" style="--v:62;stroke:var(--violet)"/>
+              <circle class="trk" cx="90" cy="90" r="62"/><circle class="arc" cx="90" cy="90" r="62" pathLength="100" style="--v:38;stroke:var(--rose)"/>
+              <circle class="trk" cx="90" cy="90" r="46"/><circle class="arc" cx="90" cy="90" r="46" pathLength="100" style="--v:84;stroke:var(--citrine)"/>
+              <text x="90" y="92" text-anchor="middle" class="rt">%62</text><text x="90" y="110" text-anchor="middle" class="rs">5 saat</text>
+            </svg>
+            <ul class="m-legend"><li><i style="background:var(--violet)"></i>Claude · 5 sa<b>%62</b></li><li><i style="background:var(--rose)"></i>Claude · hafta<b>%38</b></li><li><i style="background:var(--citrine)"></i>Codex · 5 sa<b>%84</b></li></ul>
+          </div>
+          <div class="m-agent layer-1" data-agent="0">
+            <div class="m-ag-top"><span class="tool cc">CC</span><span><b>Claude Code</b><small>Acme API · settings-tabs</small></span><span class="m-st"><i class="dot"></i>12 dk</span></div>
+            <p class="m-task">Ayarları yedi sekmeye bölüyor</p>
+            <div class="m-term" data-type="✓ SettingsTabs.tsx yazıldı  +142 −18|● vitest çalışıyor  212/394"></div>
+            <div class="bar"><i style="--v:.54"></i></div>
+          </div>
+          <div class="m-agent layer-1" data-agent="1">
+            <div class="m-ag-top"><span class="tool cx">CX</span><span><b>Codex</b><small>Hafta sonu projesi · feat/billing</small></span><span class="m-st"><i class="dot"></i>27 dk</span></div>
+            <p class="m-task">Ödeme akışı için testler yazıyor</p>
+            <div class="m-term" data-type="+ checkout.test.ts  14 test|● npm test çalışıyor"></div>
+            <div class="bar"><i style="--v:.72"></i></div>
+          </div>
+          <div class="m-agent layer-1" data-agent="2">
+            <div class="m-ag-top"><span class="tool ag">AG</span><span><b>Antigravity</b><small>Doküman sitesi · main</small></span><span class="m-st m-st-wait" data-ag-state><i class="dia"></i>bekliyor</span></div>
+            <p class="m-task">Hızlı açılış için görselleri sıkıştırıyor</p>
+            <div class="m-term" data-type="? npm install sharp@0.34  [e/h]|  onay bekliyor"></div>
+            <div class="bar"><i style="--v:.31"></i></div>
+          </div>
+          <div class="m-projects layer-1">
+            <p class="m-h">Projeler <small>son harekete göre</small></p>
+            <div class="m-proj" style="--c:var(--violet)"><span><b>Acme API</b><small>12 dk önce · ayar bölünmesi</small></span><span><small>Sıradaki adım</small>Kenar çubuğu daraltılabilsin, Ctrl+B kısayolu</span><i class="dot"></i></div>
+            <div class="m-proj" style="--c:var(--teal)"><span><b>Hafta sonu projesi</b><small>27 dk önce · test eklendi</small></span><span><small>Sıradaki adım</small>Ödeme webhook’unu tanımla, birleştirmeyi planla</span><i class="dot"></i></div>
+            <div class="m-proj" style="--c:var(--citrine)"><span><b>Doküman sitesi</b><small>dün 22:40 · sayfalar yayında</small></span><span><small>Sıradaki adım</small>Görselleri sıkıştır, açılış 1 saniyenin altına</span><i class="dia"></i></div>
+          </div>
+          <div class="m-today layer-1">
+            <p class="m-h">Bugün <small>Takvim</small></p>
+            <p class="m-ev past"><time>09:30</time>Günlük toplantı</p>
+            <p class="m-ev past"><time>13:00</time>Pull request incele</p>
+            <p class="m-ev now"><time>16:00</time>Koşu · 5 km</p>
+            <p class="m-ev"><time>20:30</time>Okuma</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="wrap hero-note" data-reveal><span>Aynı anda birden çok ajan çalıştıranlar için.</span><span class="sep" aria-hidden="true">·</span><span>Claude Code</span><span>Antigravity</span><span>Codex</span><span>PowerShell</span></p>
+</section>
+
+<!-- DESK -->
+<section class="sec" id="desk" aria-labelledby="desk-title">
+  <div class="wrap split">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>Ajan masası</p>
+      <h2 id="desk-title" class="h2" data-reveal style="--i:1">Kapanmayan terminaller. Güvenilir durum.</h2>
+      <p class="body" data-reveal style="--i:2">Her ajan tek penceredeki gerçek bir terminal sekmesinde yaşar. Pencereyi kapat, yerel daemon onları canlı tutar; yeniden aç, tam bıraktığın yerdesin. Hook köprüsü her ajanın gerçekte ne yaptığını bildirir: sekmedeki nokta kayan metinden tahmin değil, kanıttır.</p>
+      <ul class="ticks" data-reveal style="--i:3">
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Sekmeler, bölünmüş paneller ve <kbd>Ctrl K</kbd> komut paleti</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Her projede dallar ve git worktree’leri görünür</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Windows bildirimi yalnız sana iş düştüğünde</span></li>
+      </ul>
+    </div>
+    <div class="vis" data-reveal style="--i:2">
+      <div class="term-win layer-2" aria-hidden="true">
+        <div class="tw-tabs">
+          <span class="tw-tab on"><i class="dot"></i>Claude Code · ayarlar<svg class="ic"><use href="#i-x"/></svg></span>
+          <span class="tw-tab"><i class="dot"></i>Codex · testler</span>
+          <span class="tw-tab"><i class="dot dot-off"></i>pwsh</span>
+          <span class="tw-plus"><svg class="ic"><use href="#i-plus"/></svg></span>
+        </div>
+        <div class="tw-body" data-term-loop>
+          <p class="t-mute">~/code/acme-api  <span class="t-violet">settings-tabs</span></p>
+          <p><span class="t-violet">›</span> Ayarlar sayfasını yedi sekmeye böl, her sekme kendi dosyasında olsun.</p>
+          <p class="t-gap"><span class="t-teal">●</span> Mevcut yapıyı okuyorum: <span class="t-violet">src/views/settings/</span></p>
+          <p class="t-mute">  Settings.tsx (30 satır) · sections/*.tsx (11 dosya)</p>
+          <p><span class="t-teal">●</span> Plan: 7 sekme, Genel → Gelişmiş</p>
+          <p><span class="t-teal">✓</span> SettingsTabs.tsx yazıldı <span class="t-mute">(+142 −18)</span></p>
+          <p><span class="t-teal">✓</span> Klavye: ←/→ sekme değiştirir, Home/End uçlara gider</p>
+          <p><span class="t-teal">●</span> vitest çalışıyor <span class="t-mute">212/394</span></p>
+          <p class="t-ask"><span class="t-cit">?</span> settings.css içindeki eski <span class="t-cit">.s-grid</span> sınıfları silinsin mi? <span class="t-mute">[e/h]</span></p>
+          <p><span class="t-violet">›</span> <span class="caret"></span></p>
+        </div>
+      </div>
+      <ul class="states" aria-label="Ajan durumları">
+        <li><i class="dot"></i>Çalışıyor</li>
+        <li><i class="dot"></i>Araç çalıştırıyor</li>
+        <li class="s-wait"><i class="dia"></i>İzin bekliyor</li>
+        <li class="s-wait"><i class="dia"></i>Sıra sende</li>
+        <li class="s-err"><i class="tri"></i>Hata</li>
+        <li class="s-off"><i class="ring"></i>Kapandı</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- FOCUS -->
+<section class="sec sec-focus" id="focus" aria-labelledby="focus-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Odak kartı</p>
+    <h2 id="focus-title" class="h2" data-reveal style="--i:1">Bir ajan sana ihtiyaç duyunca<br>öne çıkar.</h2>
+    <p class="body narrow" data-reveal style="--i:2">İzin istekleri ve “sıra sende” anları, tam komut ve tek tıkla yanıtla ana ekranın en üst katmanına çıkar. Geri kalan her şey sessiz kalır. Dene.</p>
+  </div>
+  <div class="wrap focus-demo" data-reveal style="--i:3">
+    <div class="fd-stack" data-fd>
+      <div class="fd-card layer-3" data-fd-card>
+        <div class="fd-top"><i class="dia"></i><b data-fd-agent>Antigravity</b><span data-fd-meta>Doküman sitesi · main · 4 dk</span><span class="fd-count" data-fd-count>1 / 3</span></div>
+        <p class="fd-q" data-fd-q>bir paket kurmak istiyor</p>
+        <code class="fd-cmd" data-fd-cmd>npm install sharp@0.34</code>
+        <div class="fd-btns">
+          <button type="button" class="btn btn-ghost" data-fd-deny>Reddet</button>
+          <button type="button" class="btn btn-cit" data-fd-allow>İzin ver</button>
+        </div>
+      </div>
+      <div class="fd-ghost layer-2" aria-hidden="true"></div>
+      <div class="fd-ghost fd-ghost-2 layer-1" aria-hidden="true"></div>
+      <div class="fd-done layer-2" data-fd-done hidden>
+        <svg class="ic"><use href="#i-check"/></svg>
+        <p><b>Hepsi tamam.</b> <span>Üç ajan çalışıyor, bekleyen yok.</span></p>
+        <button type="button" class="btn btn-ghost btn-sm" data-fd-reset>Yeniden dene</button>
+      </div>
+    </div>
+    <p class="sr-only" aria-live="polite" data-fd-live></p>
+    <ul class="fd-side">
+      <li><b>Özet değil, tam komut.</b> Neyin çalışacağını çalışmadan önce görürsün.</li>
+      <li><b>Derinlik önceliktir.</b> Bekleyen ajan en üst katmanda, çalışanlar altında durur.</li>
+      <li><b>Yalnız renk değil, şekil.</b> Bekleyen baklava, hata üçgen; renk körlüğünde de okunur.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- BROWSER + VAULT -->
+<section class="sec" id="browser" aria-labelledby="browser-title">
+  <div class="wrap split split-rev">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--sky)"></span>Tarayıcı ve kasa</p>
+      <h2 id="browser-title" class="h2" data-reveal style="--i:1">Sayfayı ajana göster. Şifreyi asla.</h2>
+      <p class="body" data-reveal style="--i:2">Dahili tarayıcı, kendi kalıcı profiliyle terminallerinin yanında durur. <em>Ajanla paylaş</em>’ı aç; ajan baktığın sayfayı “güvenilmeyen web verisi” olarak işaretlenmiş hâlde okusun. Sayfa değişince paylaşım kendiliğinden kapanır.</p>
+      <p class="body" data-reveal style="--i:3">Girişler yerel şifre kasasından gelir. Formu Purrdesk kendisi doldurur; ajan yalnız alanın doldurulduğunu öğrenir. Bitwarden, 1Password ya da Chrome’dan bir dakikada içe aktar.</p>
+    </div>
+    <div class="vis vis-browser" data-reveal style="--i:2" aria-hidden="true">
+      <div class="br-win layer-2">
+        <div class="br-bar">
+          <span class="br-nav">‹ › ↻</span>
+          <span class="br-url"><svg class="ic"><use href="#i-lock"/></svg>localhost:5173/login</span>
+          <span class="br-share" data-share><span>Ajanla paylaş</span><i class="sw"></i></span>
+        </div>
+        <div class="br-page">
+          <p class="br-title">Acme’ye giriş yap</p>
+          <div class="br-field"><small>E-posta</small><span>dev@example.com</span></div>
+          <div class="br-field br-pass" data-pass><small>Şifre</small><span class="dots" data-dots></span></div>
+          <span class="br-btn">Devam</span>
+        </div>
+      </div>
+      <div class="vault-chip layer-3" data-vault-chip>
+        <svg class="ic"><use href="#i-key"/></svg>
+        <span><b>Kasadan dolduruldu</b><small>Ajan değeri değil, yalnız “dolduruldu” bilgisini görür</small></span>
+      </div>
+      <div class="import layer-1">
+        <small>İçe aktar</small>
+        <span>Bitwarden</span><span>1Password</span><span>Chrome</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECOND BRAIN -->
+<section class="sec" id="brain" aria-labelledby="brain-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--rose)"></span>İkinci beyin</p>
+    <h2 id="brain-title" class="h2" data-reveal style="--i:1">Tek hafıza. Her ajan.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Purrdesk, Obsidian uyumlu düz bir Markdown vault’u okur ve yazar. Her projenin bir devir notu, karar günlüğü ve oturum geçmişi vardır; bir ajan bırakınca, hangi araç olursa olsun sıradaki kaldığı yerden devam eder.</p>
+  </div>
+  <div class="wrap brain" data-reveal style="--i:3">
+    <div class="tree layer-1" aria-label="Örnek vault yapısı">
+      <p class="tree-h">vault/</p>
+      <ul>
+        <li><span class="f">inbox.md</span><em>5 yeni</em></li>
+        <li><span class="d">projeler/</span>
+          <ul>
+            <li><span class="d">Acme API/</span>
+              <ul>
+                <li class="hot"><span class="f">Acme API - devir.md</span></li>
+                <li><span class="f">Acme API - kararlar.md</span></li>
+                <li><span class="f">Acme API - oturumlar.md</span></li>
+              </ul>
+            </li>
+            <li><span class="d">Doküman sitesi/</span></li>
+            <li><span class="d">Hafta sonu projesi/</span></li>
+          </ul>
+        </li>
+        <li><span class="d">fikirler/</span><em>demleniyor</em></li>
+        <li><span class="d lockd">kisisel/</span><em class="closed">ajanlara kapalı</em></li>
+      </ul>
+    </div>
+    <div class="relay" aria-label="Ajanlar arası devir">
+      <div class="r-agent layer-2"><span class="tool cc">CC</span><span><b>Claude Code</b><small>18:40’ta bırakıyor</small></span></div>
+      <div class="r-line" aria-hidden="true"><i></i></div>
+      <div class="r-note layer-3">
+        <p class="r-file">Acme API - devir.md</p>
+        <dl>
+          <div><dt>Hedef</dt><dd>Ayarlar yedi sekmeye bölündü</dd></div>
+          <div><dt>Son adım</dt><dd>SettingsTabs.tsx yazıldı, 212/394 test yeşil</dd></div>
+          <div><dt>Sıradaki</dt><dd>Kalan iki snapshot testini düzelt</dd></div>
+          <div><dt>Açık soru</dt><dd>Eski grid sınıfları kalsın mı?</dd></div>
+        </dl>
+      </div>
+      <div class="r-line" aria-hidden="true"><i></i></div>
+      <div class="r-agent layer-2"><span class="tool cx">CX</span><span><b>Codex</b><small>18:41’de devam ediyor</small></span></div>
+    </div>
+    <div class="ideas layer-1">
+      <p class="tree-h">Demlenen fikirler</p>
+      <p class="bubble">Doküman sitesine koyu tema, ama yeniden tasarımdan sonra</p>
+      <p class="bubble b2">Inbox’tan sürüm etiketleyen minik bir CLI</p>
+      <p class="bubble b3">Devir notlarına tek satırlık bir ruh hâli?</p>
+      <p class="idea-in"><span>Aklına geleni yaz, Enter ile bırak</span><svg class="ic"><use href="#i-arrow"/></svg></p>
+    </div>
+  </div>
+</section>
+
+<!-- SKILLS -->
+<section class="sec" id="skills" aria-labelledby="skills-title">
+  <div class="wrap split split-top">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--violet)"></span>Skill’ler</p>
+      <h2 id="skills-title" class="h2" data-reveal style="--i:1">Bir kez öğret. Her ajan bilsin.</h2>
+      <p class="body" data-reveal style="--i:2">Skill, yeniden kullanılabilir küçük bir talimat paketidir: bir kontrol listesi, bir prosedür, birkaç betik. Vault’ta bir kez yaz; Purrdesk onu her projeye Claude Code, Antigravity ve Codex için bağlar. Tek kaynak, birbirinden kopan kopyalar yok. Dış skill’ler sen inceleyene kadar karantinada bekler.</p>
+    </div>
+    <ul class="skills" data-reveal style="--i:2">
+      <li class="skill layer-1" style="--c:var(--teal)"><span class="sk-ic"><svg class="ic"><use href="#i-check"/></svg></span><code>close-session</code><p>İşi doğrula, devir notunu güncelle, kararları yaz, sonra oturumu mühürle.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--violet)"><span class="sk-ic"><svg class="ic"><use href="#i-eye-off"/></svg></span><code>screenshot-verify</code><p>“Bitti” demeden önce arayüzü masaüstü ve mobil genişlikte çiz ve bak.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--citrine)"><span class="sk-ic"><svg class="ic"><use href="#i-shield"/></svg></span><code>secret-scan</code><p>Anahtar, token ya da yerel yol içeren push’ları durdur.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--rose)"><span class="sk-ic"><svg class="ic"><use href="#i-spark"/></svg></span><code>capture-idea</code><p>Bir fikri inbox’a tek satırla kaydet. Plan yok, yapılacak yok; demlensin.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i></span></li>
+      <li class="skill layer-1" style="--c:var(--sky)"><span class="sk-ic"><svg class="ic"><use href="#i-history"/></svg></span><code>handoff</code><p>Kısa bir devir paketi yaz: durum, kararlar, açık işler, sıradaki adım.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--teal)"><span class="sk-ic"><svg class="ic"><use href="#i-branch"/></svg></span><code>release-check</code><p>Testleri koş, sürümü artır, kurulumu derle, sürüm notunu taslakla.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool cx">CX</i></span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- PANELS -->
+<section class="sec" id="panels" aria-labelledby="panels-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--sky)"></span>Paneller</p>
+    <h2 id="panels-title" class="h2" data-reveal style="--i:1">Günün geri kalanı bir bakış uzağında.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Ajanların çevresindeki küçük paneller günü başka sekme açmadan gösterir: program, fikirler, ders, bütçe, haber, piyasa ve hava. Her biri açılıp kapatılabilir.</p>
+  </div>
+  <div class="wrap bento" aria-hidden="true">
+    <div class="pn pn-today layer-1" data-reveal>
+      <p class="pn-h"><svg class="ic"><use href="#i-cal"/></svg>Bugün</p>
+      <ol class="tl">
+        <li class="past"><time>09:30</time><b>Günlük toplantı</b><small>Ekip görüşmesi</small></li>
+        <li class="past"><time>13:00</time><b>Pull request incele</b><small>Acme API</small></li>
+        <li class="now"><time>16:00</time><b>Koşu · 5 km</b><small>1 sa 55 dk sonra</small></li>
+        <li><time>20:30</time><b>Okuma</b><small>45 dakika</small></li>
+      </ol>
+    </div>
+    <div class="pn pn-usage layer-1" data-reveal style="--i:1">
+      <p class="pn-h"><svg class="ic"><use href="#i-chart"/></svg>Kullanım limitleri</p>
+      <ul class="bars">
+        <li><span>Claude · 5 sa</span><i style="--v:.62;--c:var(--violet)"></i><b>%62</b></li>
+        <li><span>Claude · hafta</span><i style="--v:.38;--c:var(--rose)"></i><b>%38</b></li>
+        <li><span>Codex · 5 sa</span><i style="--v:.84;--c:var(--citrine)"></i><b>%84</b></li>
+        <li><span>Ücretsiz havuz</span><i style="--v:.21;--c:var(--teal)"></i><b>%21</b></li>
+      </ul>
+    </div>
+    <div class="pn pn-weather layer-1" data-reveal style="--i:2">
+      <p class="pn-h"><svg class="ic"><use href="#i-sun"/></svg>Hava</p>
+      <p class="big">14°</p><p class="pn-s">Parçalı bulutlu · En yüksek 16°, en düşük 8°</p>
+    </div>
+    <div class="pn pn-markets layer-1" data-reveal style="--i:1">
+      <p class="pn-h"><svg class="ic"><use href="#i-chart"/></svg>Piyasalar</p>
+      <ul class="mk">
+        <li><span>Endeks</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline pathLength="100" points="0,18 10,15 20,16 30,10 40,12 50,7 60,9 70,4 80,6"/></svg><b class="up">+%0,8</b></li>
+        <li><span>BTC</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline class="dn" pathLength="100" points="0,6 10,8 20,7 30,12 40,10 50,15 60,13 70,17 80,16"/></svg><b class="down">−%1,2</b></li>
+        <li><span>Altın</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline pathLength="100" points="0,14 10,13 20,14 30,11 40,12 50,10 60,10 70,8 80,9"/></svg><b class="up">+%0,3</b></li>
+      </ul>
+    </div>
+    <div class="pn pn-study layer-1" data-reveal style="--i:3">
+      <p class="pn-h"><svg class="ic"><use href="#i-book"/></svg>Ders</p>
+      <p class="big">6<small>gün</small></p><p class="pn-s">Algoritmalar sınavı · 2 ödev açık</p>
+    </div>
+    <div class="pn pn-news layer-1" data-reveal style="--i:2">
+      <p class="pn-h"><svg class="ic"><use href="#i-news"/></svg>Haberler</p>
+      <ul class="nw"><li>Açık kaynak model kod testinde zirvede</li><li>Windows’a yeni terminal standardı geliyor</li><li>Şehirde üç yeni bisiklet yolu açıldı</li></ul>
+    </div>
+    <div class="pn pn-fin layer-1" data-reveal style="--i:3">
+      <p class="pn-h"><svg class="ic"><use href="#i-wallet"/></svg>Finans</p>
+      <p class="big">%58<small>bütçe</small></p><div class="bar"><i style="--v:.58"></i></div>
+    </div>
+    <div class="pn pn-ideas layer-1" data-reveal style="--i:4">
+      <p class="pn-h"><svg class="ic"><use href="#i-bulb"/></svg>Fikirler</p>
+      <p class="big">3<small>demleniyor</small></p><p class="pn-s">En yenisi: devir notuna tek satırlık ruh hâli</p>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section class="sec sec-privacy" id="privacy" aria-labelledby="privacy-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>Gizlilik ve güvenlik</p>
+    <h2 id="privacy-title" class="h2" data-reveal style="--i:1">Varsayılan olarak yerel.<br>Tasarımı gereği gizli.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Ajanların güçlü. Purrdesk, neyi görebileceklerinin etrafına net duvarlar çeker.</p>
+  </div>
+  <ul class="wrap principles">
+    <li class="pr layer-1" data-reveal><span class="pr-n">01</span><svg class="ic"><use href="#i-home"/></svg><h3>Her şey bilgisayarında kalır</h3><p>Daemon yalnız 127.0.0.1’i dinler, her açılışta yeni bir token üretir. Hesap yok, bulut eşitleme yok.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:1"><span class="pr-n">02</span><svg class="ic"><use href="#i-shield"/></svg><h3>E0’dan E4’e hassasiyet kapısı</h3><p>Her notun bir seviyesi vardır. Ajanlar ve dış araçlar yalnız o seviyenin izin verdiğini alır.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:2"><span class="pr-n">03</span><svg class="ic"><use href="#i-lock"/></svg><h3>Kişisel klasörler kapalı kalır</h3><p>Bir klasörü kişisel olarak işaretle; hiçbir ajan onu okuyamaz, listeleyemez, ona yazamaz.</p></li>
+    <li class="pr layer-1" data-reveal><span class="pr-n">04</span><svg class="ic"><use href="#i-key"/></svg><h3>Şifreler asla ajana dönmez</h3><p>Formu kasa kendisi doldurur. Sırlar hiçbir araç sonucunda geri dönmez, hiçbir günlüğe yazılmaz.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:1"><span class="pr-n">05</span><svg class="ic"><use href="#i-globe"/></svg><h3>Web sayfası veridir, emir değil</h3><p>Paylaşılan sayfalar güvenilmez olarak işaretlenir; sayfadaki metin ajanına gizlice talimat veremez.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:2"><span class="pr-n">06</span><svg class="ic"><use href="#i-eye-off"/></svg><h3>Günlüklerde prompt yok</h3><p>Etkinlik geçmişi olayları ve araç adlarını tutar; promptlarını ya da terminal çıktısını değil.</p></li>
+  </ul>
+</section>
+
+<!-- HOW -->
+<section class="sec" id="how" aria-labelledby="how-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--violet)"></span>Nasıl çalışır</p>
+    <h2 id="how-title" class="h2" data-reveal style="--i:1">Hafif bir kabuk, sağlam bir daemon.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Arayüzü hafif bir Tauri penceresi çizer. Terminaller, vault ve geçmiş yerel bir Python daemon’unda yaşar; pencereyi kapatmak ajanlarını asla öldürmez.</p>
+  </div>
+  <div class="wrap arch" data-reveal style="--i:3">
+    <div class="arch-fig" tabindex="0" aria-label="Mimari şeması, kaydırılabilir">
+    <svg class="arch-svg" viewBox="0 0 1000 530" role="img" aria-labelledby="arch-t arch-d">
+      <title id="arch-t">Purrdesk mimarisi</title>
+      <desc id="arch-d">Purrdesk penceresi (React ve xterm.js arayüzlü Tauri kabuğu), yerel WebSocket üzerinden 127.0.0.1’deki Python daemon’u ile konuşur. Daemon Claude Code, Antigravity, Codex ve PowerShell terminallerini çalıştırır, ajan olaylarını hook köprüsünden alır, Markdown vault’u okur ve yazar, geçmişi SQLite’ta tutar. Uygulama içi tarayıcı WebView2’de çalışır.</desc>
+      <defs>
+        <linearGradient id="gv" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0"><stop offset="0" stop-color="#a88bff"/><stop offset="1" stop-color="#4fe3c9"/></linearGradient>
+      </defs>
+      <g class="links">
+        <path d="M500 134 V200"/>
+        <path d="M500 296 C500 344 124 336 124 390"/>
+        <path d="M500 296 C500 350 380 340 380 390"/>
+        <path d="M500 296 C500 350 636 340 636 390"/>
+        <path d="M500 296 C500 344 884 336 884 390"/>
+        <path d="M216 82 H300"/>
+      </g>
+      <g class="node n-shell"><rect x="300" y="30" width="400" height="104" rx="20"/><text x="500" y="74" class="nt">Purrdesk penceresi</text><text x="500" y="104" class="ns">Tauri kabuğu · React · xterm.js</text></g>
+      <g class="node n-web"><rect x="8" y="34" width="208" height="96" rx="18"/><text x="112" y="74" class="nt">Tarayıcı</text><text x="112" y="102" class="ns">WebView2 profili</text></g>
+      <g class="node n-daemon"><rect x="250" y="200" width="500" height="96" rx="20"/><text x="500" y="240" class="nt">Yerel daemon</text><text x="500" y="270" class="ns">Python · yalnız 127.0.0.1 · açılış başına token</text></g>
+      <g class="node n-term"><rect x="8" y="390" width="232" height="128" rx="18"/><text x="124" y="428" class="nt">Terminaller</text><text x="124" y="458" class="ns">Claude Code · Antigravity</text><text x="124" y="482" class="ns">Codex · PowerShell</text></g>
+      <g class="node n-hook"><rect x="264" y="390" width="232" height="128" rx="18"/><text x="380" y="440" class="nt">Hook köprüsü</text><text x="380" y="470" class="ns">gerçek ajan durumu</text></g>
+      <g class="node n-vault"><rect x="520" y="390" width="232" height="128" rx="18"/><text x="636" y="440" class="nt">Vault</text><text x="636" y="470" class="ns">Markdown · Obsidian</text></g>
+      <g class="node n-db"><rect x="776" y="390" width="216" height="128" rx="18"/><text x="884" y="440" class="nt">Geçmiş</text><text x="884" y="470" class="ns">SQLite · yalnız olaylar</text></g>
+    </svg>
+    </div>
+    <ol class="steps">
+      <li class="layer-1"><span>1</span><b>Bir proje aç</b><small>Projeler vault’undaki proje kartlarından gelir.</small></li>
+      <li class="layer-1"><span>2</span><b>Ajanları başlat</b><small>Claude Code, Antigravity, Codex ya da düz kabuk; her biri kendi sekmesinde.</small></li>
+      <li class="layer-1"><span>3</span><b>Yalnız gerektiğinde çağrıl</b><small>Odak kartı ve sessiz bir bildirim. Başka hiçbir şey.</small></li>
+    </ol>
+  </div>
+  <ul class="wrap extras" data-reveal>
+    <li><svg class="ic"><use href="#i-history"/></svg>Oturum geçmişi</li>
+    <li><svg class="ic"><use href="#i-arrow"/></svg>Araçlar arası devir</li>
+    <li><svg class="ic"><use href="#i-branch"/></svg>Worktree görünümü</li>
+    <li><svg class="ic"><use href="#i-box"/></svg>Taşınabilir paket</li>
+    <li><svg class="ic"><use href="#i-search"/></svg>Komut paleti</li>
+    <li><svg class="ic"><use href="#i-bell"/></svg>Sakin bildirimler</li>
+  </ul>
+</section>
+
+<!-- FAQ -->
+<section class="sec" id="faq" aria-labelledby="faq-title">
+  <div class="wrap faq-wrap">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--rose)"></span>SSS</p>
+      <h2 id="faq-title" class="h2" data-reveal style="--i:1">Sorular ve yanıtlar.</h2>
+    </div>
+    <div class="faq" data-reveal style="--i:2">
+      <details><summary>Purrdesk hangi ajanları destekliyor?</summary><p>Bugün Claude Code, Antigravity ve Codex; ayrıca her komut satırı aracı ve kabuk. Purrdesk, zaten kurulu araçları kendi aboneliklerinle çalıştırır; onları yeniden satmaz, yerlerini almaz.</p></details>
+      <details><summary>Purrdesk kodumu bir yere gönderiyor mu?</summary><p>Purrdesk’in kendisi göndermez. Daemon yalnız kendi bilgisayarında dinler. Çalıştırdığın ajanlar, normal bir terminalde olduğu gibi kendi sağlayıcılarıyla konuşur. İsteğe bağlı paneller hava, piyasa gibi herkese açık akışları çeker.</p></details>
+      <details><summary>Obsidian gerekli mi?</summary><p>Hayır. Vault, bir klasördeki düz Markdown dosyalarıdır. Obsidian kullanıyorsan aynı klasörü güzelce açar, o kadar.</p></details>
+      <details><summary>Yalnız Windows mu?</summary><p>Şimdilik evet: Windows 10 ve 11 (64 bit, WebView2 ile). Diğer platformlar sonra gelebilir.</p></details>
+      <details><summary>Ücretsiz mi? Kaynak kodu nerede?</summary><p>Purrdesk erken önizlemede. Kaynak kodu ve lisans yakında bu depoda yayımlanacak. Haberdar olmak için GitHub’da yıldızla ya da izle.</p></details>
+      <details><summary>Ne zaman indirebilirim?</summary><p>Yakında. Sürümler GitHub’daki sürümler sayfasında kurulum dosyası ve taşınabilir paketle çıkacak.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- DOWNLOAD -->
+<section class="sec sec-dl" id="download" aria-labelledby="dl-title">
+  <div class="wrap">
+    <div class="dl layer-3" data-reveal>
+      <img class="dl-cat" src="../assets/img/logo-white.png" width="528" height="528" alt="" loading="lazy" decoding="async">
+      <div class="dl-copy">
+        <p class="kicker"><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Yakında</p>
+        <h2 id="dl-title" class="h2">Yakında Windows’ta.</h2>
+        <p class="body">İlk herkese açık sürüm yolda. Depoyu yıldızla ya da izle; çıktığı an haberin olsun.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>GitHub’da yıldızla</a>
+          <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk/subscription" rel="noopener"><svg class="ic"><use href="#i-bell"/></svg>Sürümleri izle</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand"><img src="../assets/img/logo-white-64.png" width="28" height="28" alt=""><span><b>Purrdesk</b><small>Tüm yapay zekâ ajanların için tek masa.</small></span></div>
+    <nav class="foot-links" aria-label="Alt bilgi">
+      <a href="https://github.com/latifkedi/purrdesk" rel="noopener">GitHub</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+      <a href="#top">Başa dön</a>
+    </nav>
+    <p class="foot-note">Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur. Claude Code, Antigravity ve Codex sahiplerinin ticari markalarıdır.</p>
+  </div>
+</footer>
+</body>
+</html>
