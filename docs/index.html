@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purrdesk · One desk for all your AI agents</title>
+<meta name="description" content="Purrdesk is a local-first desk for Windows that runs Claude Code, Antigravity and Codex side by side, pulls forward the agent that needs you, and gives every agent a shared second brain.">
+<meta name="theme-color" content="#120c18">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://latifkedi.github.io/purrdesk/">
+<link rel="alternate" hreflang="en" href="https://latifkedi.github.io/purrdesk/">
+<link rel="alternate" hreflang="tr" href="https://latifkedi.github.io/purrdesk/tr/">
+<link rel="alternate" hreflang="x-default" href="https://latifkedi.github.io/purrdesk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Purrdesk">
+<meta property="og:title" content="Purrdesk · One desk for all your AI agents">
+<meta property="og:description" content="Run Claude Code, Antigravity and Codex side by side. Purrdesk pulls forward the agent that needs you. Local-first, for Windows.">
+<meta property="og:url" content="https://latifkedi.github.io/purrdesk/">
+<meta property="og:image" content="https://latifkedi.github.io/purrdesk/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Purrdesk: a peeking black cat beside a dark app window with agent terminals and an approval card.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+<link rel="apple-touch-icon" href="assets/img/icon-192.png">
+<link rel="preload" href="assets/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Purrdesk","operatingSystem":"Windows 10, Windows 11","applicationCategory":"DeveloperApplication","description":"A local-first desk for AI coding agents: terminals, approvals, a shared second brain, an in-app browser and a local password vault.","url":"https://latifkedi.github.io/purrdesk/"}</script>
+<script>document.documentElement.classList.add("js")</script>
+<script defer src="assets/js/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 7 5 5-5 5M12 18h8"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></symbol>
+    <symbol id="i-news" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 3 5-6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 7 15.6 7M7.2 8.2l3.6 7.6M16.9 9.2l-3.7 6.6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.3-2.3 3.5M6.6 6.6C4.6 8 3.3 10 2.5 12c1 2.5 4.5 7 9.5 7 1.6 0 3-.4 4.3-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7.5v9M18 10c0 4-6 3-11.2 7"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2.5 2.5M14.5 8.5 16.5 10.5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7zM19 16c.2 1.6 1 2.4 2.5 2.5-1.5.2-2.3 1-2.5 2.5-.2-1.5-1-2.3-2.5-2.5 1.5-.1 2.3-.9 2.5-2.5z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="9" cy="10" r="3.5"/><path d="M9 2.5v1.5M2.5 10H4M4.4 5.4l1 1M13.6 5.4l-1 1"/><path d="M10 20h8.5a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.2 1.7A2.7 2.7 0 0 0 10 20z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H12v16H5.5A1.5 1.5 0 0 1 4 18.5zM12 4h6.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H12"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path class="fill" d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.1-.2-4.3-1-4.3-4.7 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.7 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.7-2.2 4.5-4.3 4.7.3.3.6.9.6 1.8v2.6c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"/></symbol>
+  </defs>
+</svg>
+
+<div class="atmos" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="grain"></i></div>
+
+<header class="nav" id="top">
+  <div class="nav-in">
+    <a class="brand" href="./" aria-label="Purrdesk home">
+      <img src="assets/img/logo-white-64.png" width="32" height="32" alt="">
+      <span>Purrdesk</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#desk">Desk</a>
+      <a href="#brain">Second brain</a>
+      <a href="#skills">Skills</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-end">
+      <a class="lang" href="tr/" hreflang="tr" lang="tr" aria-label="Türkçe sürüm">TR</a>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-gh"/></svg><span>Star</span></a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- HERO -->
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-copy">
+    <p class="eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span> Early preview · Windows 10 &amp; 11</p>
+    <h1 id="hero-title" class="display" data-reveal style="--i:1">Three agents working.<br><span class="hl-wait">One needs you.</span></h1>
+    <p class="lede" data-reveal style="--i:2">Purrdesk is a local-first desk that runs <b>Claude Code</b>, <b>Antigravity</b> and <b>Codex</b> side by side, pulls forward the agent that is waiting on you, and gives every one of them the same second brain.</p>
+    <div class="cta-row" data-reveal style="--i:3">
+      <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>Star on GitHub</a>
+      <a class="btn btn-ghost" href="#desk">See the desk <svg class="ic"><use href="#i-arrow"/></svg></a>
+    </div>
+  </div>
+
+  <div class="stage" data-hero-stage>
+    <img class="peek" src="assets/img/logo-white.png" width="528" height="528" alt="" aria-hidden="true">
+    <div class="mock" role="img" aria-label="Purrdesk home screen: an approval card for an agent asking to run a command, usage rings, and three agent tiles with live terminal previews." data-hero-mock>
+      <aside class="m-side" aria-hidden="true">
+        <div class="m-brand"><img src="assets/img/logo-white-64.png" width="22" height="22" alt=""><b>Purrdesk</b></div>
+        <div class="m-new"><svg class="ic"><use href="#i-plus"/></svg>New agent<kbd>Ctrl ⇧ T</kbd></div>
+        <ul class="m-nav">
+          <li class="on"><svg class="ic"><use href="#i-home"/></svg>Home</li>
+          <li><svg class="ic"><use href="#i-term"/></svg>Agents<em class="badge-wait" data-m-badge>1</em></li>
+          <li><svg class="ic"><use href="#i-folder"/></svg>Projects<em>6</em></li>
+          <li><svg class="ic"><use href="#i-globe"/></svg>Browser</li>
+        </ul>
+        <p class="m-sec">Panels</p>
+        <ul class="m-nav">
+          <li><svg class="ic"><use href="#i-cal"/></svg>Today</li>
+          <li><svg class="ic"><use href="#i-book"/></svg>Study<em>2</em></li>
+          <li><svg class="ic"><use href="#i-bulb"/></svg>Ideas</li>
+          <li><svg class="ic"><use href="#i-wallet"/></svg>Finance</li>
+          <li><svg class="ic"><use href="#i-news"/></svg>News</li>
+          <li><svg class="ic"><use href="#i-chart"/></svg>Markets</li>
+        </ul>
+        <div class="m-brain"><b><svg class="ic"><use href="#i-brain"/></svg>Second brain</b><small>412 notes · 5 new in inbox</small></div>
+        <ul class="m-nav m-foot">
+          <li><svg class="ic"><use href="#i-lock"/></svg>Vault</li>
+          <li><svg class="ic"><use href="#i-gear"/></svg>Settings</li>
+        </ul>
+        <p class="m-daemon"><i></i>Daemon connected</p>
+      </aside>
+      <div class="m-main" aria-hidden="true">
+        <div class="m-top"><span>Home</span><span class="m-search"><svg class="ic"><use href="#i-search"/></svg>Search or run a command<kbd>Ctrl K</kbd></span></div>
+        <div class="m-grid">
+          <div class="m-focus layer-3" data-focus>
+            <p class="m-date">Wed, Dec 2 · 14:05</p>
+            <p class="m-head" data-m-head>One agent is waiting,<br>two are working</p>
+            <div class="m-req" data-req>
+              <div class="m-req-top"><i class="dia"></i><b data-req-agent>Antigravity</b><span data-req-meta>Docs site · main · 4 min</span></div>
+              <div class="m-req-row">
+                <code data-req-cmd>npm install sharp@0.34</code>
+                <span class="m-req-btns"><span class="mb">Deny</span><span class="mb mb-yes" data-req-yes>Allow</span></span>
+              </div>
+              <div class="m-ok" data-req-ok><svg class="ic"><use href="#i-check"/></svg><span data-req-oktext>Allowed · running</span></div>
+            </div>
+            <p class="m-stats"><span><b>3</b> agents running</span><span><b>6</b> projects</span><span><b>2</b> tasks left today</span></p>
+          </div>
+          <div class="m-usage layer-2">
+            <p class="m-h">Usage <small>resets 16:20</small></p>
+            <svg class="rings" viewBox="0 0 180 180">
+              <circle class="trk" cx="90" cy="90" r="78"/><circle class="arc" cx="90" cy="90" r="78" pathLength="100" style="--v:62;stroke:var(--violet)"/>
+              <circle class="trk" cx="90" cy="90" r="62"/><circle class="arc" cx="90" cy="90" r="62" pathLength="100" style="--v:38;stroke:var(--rose)"/>
+              <circle class="trk" cx="90" cy="90" r="46"/><circle class="arc" cx="90" cy="90" r="46" pathLength="100" style="--v:84;stroke:var(--citrine)"/>
+              <text x="90" y="92" text-anchor="middle" class="rt">62%</text><text x="90" y="110" text-anchor="middle" class="rs">5 hours</text>
+            </svg>
+            <ul class="m-legend"><li><i style="background:var(--violet)"></i>Claude · 5 h<b>62%</b></li><li><i style="background:var(--rose)"></i>Claude · week<b>38%</b></li><li><i style="background:var(--citrine)"></i>Codex · 5 h<b>84%</b></li></ul>
+          </div>
+          <div class="m-agent layer-1" data-agent="0">
+            <div class="m-ag-top"><span class="tool cc">CC</span><span><b>Claude Code</b><small>Acme API · settings-tabs</small></span><span class="m-st"><i class="dot"></i>12 min</span></div>
+            <p class="m-task">Splitting settings into seven tabs</p>
+            <div class="m-term" data-type="✓ SettingsTabs.tsx written  +142 −18|● vitest running  212/394"></div>
+            <div class="bar"><i style="--v:.54"></i></div>
+          </div>
+          <div class="m-agent layer-1" data-agent="1">
+            <div class="m-ag-top"><span class="tool cx">CX</span><span><b>Codex</b><small>Weekend project · feat/billing</small></span><span class="m-st"><i class="dot"></i>27 min</span></div>
+            <p class="m-task">Writing tests for the checkout flow</p>
+            <div class="m-term" data-type="+ checkout.test.ts  14 tests|● npm test running"></div>
+            <div class="bar"><i style="--v:.72"></i></div>
+          </div>
+          <div class="m-agent layer-1" data-agent="2">
+            <div class="m-ag-top"><span class="tool ag">AG</span><span><b>Antigravity</b><small>Docs site · main</small></span><span class="m-st m-st-wait" data-ag-state><i class="dia"></i>waiting</span></div>
+            <p class="m-task">Compressing images for faster load</p>
+            <div class="m-term" data-type="? npm install sharp@0.34  [y/n]|  waiting for approval"></div>
+            <div class="bar"><i style="--v:.31"></i></div>
+          </div>
+          <div class="m-projects layer-1">
+            <p class="m-h">Projects <small>by last activity</small></p>
+            <div class="m-proj" style="--c:var(--violet)"><span><b>Acme API</b><small>12 min ago · settings split</small></span><span><small>Next step</small>Make the sidebar collapsible, Ctrl+B shortcut</span><i class="dot"></i></div>
+            <div class="m-proj" style="--c:var(--teal)"><span><b>Weekend project</b><small>27 min ago · tests added</small></span><span><small>Next step</small>Define the billing webhook, plan the merge</span><i class="dot"></i></div>
+            <div class="m-proj" style="--c:var(--citrine)"><span><b>Docs site</b><small>yesterday 22:40 · pages live</small></span><span><small>Next step</small>Compress images, first load under one second</span><i class="dia"></i></div>
+          </div>
+          <div class="m-today layer-1">
+            <p class="m-h">Today <small>Calendar</small></p>
+            <p class="m-ev past"><time>09:30</time>Stand-up</p>
+            <p class="m-ev past"><time>13:00</time>Review pull requests</p>
+            <p class="m-ev now"><time>16:00</time>Run · 5 km</p>
+            <p class="m-ev"><time>20:30</time>Reading</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="wrap hero-note" data-reveal><span>Built for people who run more than one agent at a time.</span><span class="sep" aria-hidden="true">·</span><span>Claude Code</span><span>Antigravity</span><span>Codex</span><span>PowerShell</span></p>
+</section>
+
+<!-- DESK -->
+<section class="sec" id="desk" aria-labelledby="desk-title">
+  <div class="wrap split">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>Agent desk</p>
+      <h2 id="desk-title" class="h2" data-reveal style="--i:1">Terminals that keep running. Status you can trust.</h2>
+      <p class="body" data-reveal style="--i:2">Every agent lives in a real terminal tab inside one window. Close the window and the local daemon keeps them alive; reopen and you are exactly where you left off. A hook bridge reports what each agent is actually doing, so the dot on the tab is evidence, not a guess from scrolling text.</p>
+      <ul class="ticks" data-reveal style="--i:3">
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Tabs, split panes and a <kbd>Ctrl K</kbd> command palette</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Branches and git worktrees visible per project</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Windows notifications only when something needs you</span></li>
+      </ul>
+    </div>
+    <div class="vis" data-reveal style="--i:2">
+      <div class="term-win layer-2" aria-hidden="true">
+        <div class="tw-tabs">
+          <span class="tw-tab on"><i class="dot"></i>Claude Code · settings<svg class="ic"><use href="#i-x"/></svg></span>
+          <span class="tw-tab"><i class="dot"></i>Codex · tests</span>
+          <span class="tw-tab"><i class="dot dot-off"></i>pwsh</span>
+          <span class="tw-plus"><svg class="ic"><use href="#i-plus"/></svg></span>
+        </div>
+        <div class="tw-body" data-term-loop>
+          <p class="t-mute">~/code/acme-api  <span class="t-violet">settings-tabs</span></p>
+          <p><span class="t-violet">›</span> Split the settings page into seven tabs, one file each.</p>
+          <p class="t-gap"><span class="t-teal">●</span> Reading the current structure: <span class="t-violet">src/views/settings/</span></p>
+          <p class="t-mute">  Settings.tsx (30 lines) · sections/*.tsx (11 files)</p>
+          <p><span class="t-teal">●</span> Plan: 7 tabs, General → Advanced</p>
+          <p><span class="t-teal">✓</span> SettingsTabs.tsx written <span class="t-mute">(+142 −18)</span></p>
+          <p><span class="t-teal">✓</span> Keyboard: ←/→ switch tabs, Home/End jump to ends</p>
+          <p><span class="t-teal">●</span> vitest running <span class="t-mute">212/394</span></p>
+          <p class="t-ask"><span class="t-cit">?</span> Delete the old <span class="t-cit">.s-grid</span> classes in settings.css? <span class="t-mute">[y/n]</span></p>
+          <p><span class="t-violet">›</span> <span class="caret"></span></p>
+        </div>
+      </div>
+      <ul class="states" aria-label="Agent states">
+        <li><i class="dot"></i>Running</li>
+        <li><i class="dot"></i>Running a tool</li>
+        <li class="s-wait"><i class="dia"></i>Needs permission</li>
+        <li class="s-wait"><i class="dia"></i>Your turn</li>
+        <li class="s-err"><i class="tri"></i>Error</li>
+        <li class="s-off"><i class="ring"></i>Ended</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- FOCUS -->
+<section class="sec sec-focus" id="focus" aria-labelledby="focus-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Focus card</p>
+    <h2 id="focus-title" class="h2" data-reveal style="--i:1">When an agent needs you,<br>it steps forward.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Permission prompts and “your turn” moments rise to the top layer of the home screen, with the exact command and one-click answers. Everything else stays quiet. Try it.</p>
+  </div>
+  <div class="wrap focus-demo" data-reveal style="--i:3">
+    <div class="fd-stack" data-fd>
+      <div class="fd-card layer-3" data-fd-card>
+        <div class="fd-top"><i class="dia"></i><b data-fd-agent>Antigravity</b><span data-fd-meta>Docs site · main · 4 min</span><span class="fd-count" data-fd-count>1 of 3</span></div>
+        <p class="fd-q" data-fd-q>wants to install a package</p>
+        <code class="fd-cmd" data-fd-cmd>npm install sharp@0.34</code>
+        <div class="fd-btns">
+          <button type="button" class="btn btn-ghost" data-fd-deny>Deny</button>
+          <button type="button" class="btn btn-cit" data-fd-allow>Allow</button>
+        </div>
+      </div>
+      <div class="fd-ghost layer-2" aria-hidden="true"></div>
+      <div class="fd-ghost fd-ghost-2 layer-1" aria-hidden="true"></div>
+      <div class="fd-done layer-2" data-fd-done hidden>
+        <svg class="ic"><use href="#i-check"/></svg>
+        <p><b>All clear.</b> <span>Three agents working, nobody waiting.</span></p>
+        <button type="button" class="btn btn-ghost btn-sm" data-fd-reset>Run it again</button>
+      </div>
+    </div>
+    <p class="sr-only" aria-live="polite" data-fd-live></p>
+    <ul class="fd-side">
+      <li><b>Exact command, not a summary.</b> You see what will run before it runs.</li>
+      <li><b>Depth means priority.</b> The waiting agent is the highest layer; working agents sit below.</li>
+      <li><b>Shapes, not only colours.</b> Waiting is a diamond, errors a triangle, readable with colour blindness.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- BROWSER + VAULT -->
+<section class="sec" id="browser" aria-labelledby="browser-title">
+  <div class="wrap split split-rev">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--sky)"></span>Browser &amp; vault</p>
+      <h2 id="browser-title" class="h2" data-reveal style="--i:1">Show the agent the page. Never the password.</h2>
+      <p class="body" data-reveal style="--i:2">A built-in browser sits next to your terminals with its own persistent profile. Flip <em>Share with agent</em> and the agent can read the page you are looking at, wrapped as untrusted web data. Change page and sharing switches itself off.</p>
+      <p class="body" data-reveal style="--i:3">Logins come from a local password vault. Purrdesk fills the form itself; the agent only learns that the field was filled. Import from Bitwarden, 1Password or Chrome in a minute.</p>
+    </div>
+    <div class="vis vis-browser" data-reveal style="--i:2" aria-hidden="true">
+      <div class="br-win layer-2">
+        <div class="br-bar">
+          <span class="br-nav">‹ › ↻</span>
+          <span class="br-url"><svg class="ic"><use href="#i-lock"/></svg>localhost:5173/login</span>
+          <span class="br-share" data-share><span>Share with agent</span><i class="sw"></i></span>
+        </div>
+        <div class="br-page">
+          <p class="br-title">Sign in to Acme</p>
+          <div class="br-field"><small>Email</small><span>dev@example.com</span></div>
+          <div class="br-field br-pass" data-pass><small>Password</small><span class="dots" data-dots></span></div>
+          <span class="br-btn">Continue</span>
+        </div>
+      </div>
+      <div class="vault-chip layer-3" data-vault-chip>
+        <svg class="ic"><use href="#i-key"/></svg>
+        <span><b>Filled from vault</b><small>The agent sees “filled”, not the value</small></span>
+      </div>
+      <div class="import layer-1">
+        <small>Import from</small>
+        <span>Bitwarden</span><span>1Password</span><span>Chrome</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECOND BRAIN -->
+<section class="sec" id="brain" aria-labelledby="brain-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--rose)"></span>Second brain</p>
+    <h2 id="brain-title" class="h2" data-reveal style="--i:1">One memory. Every agent.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Purrdesk reads and writes a plain Markdown vault, compatible with Obsidian. Each project keeps a handoff note, a decision log and a session history, so when one agent stops, the next one picks up where it left off, whichever tool it is.</p>
+  </div>
+  <div class="wrap brain" data-reveal style="--i:3">
+    <div class="tree layer-1" aria-label="Example vault structure">
+      <p class="tree-h">vault/</p>
+      <ul>
+        <li><span class="f">inbox.md</span><em>5 new</em></li>
+        <li><span class="d">projects/</span>
+          <ul>
+            <li><span class="d">Acme API/</span>
+              <ul>
+                <li class="hot"><span class="f">Acme API - handoff.md</span></li>
+                <li><span class="f">Acme API - decisions.md</span></li>
+                <li><span class="f">Acme API - sessions.md</span></li>
+              </ul>
+            </li>
+            <li><span class="d">Docs site/</span></li>
+            <li><span class="d">Weekend project/</span></li>
+          </ul>
+        </li>
+        <li><span class="d">ideas/</span><em>brewing</em></li>
+        <li><span class="d lockd">private/</span><em class="closed">closed to agents</em></li>
+      </ul>
+    </div>
+    <div class="relay" aria-label="Handoff between agents">
+      <div class="r-agent layer-2"><span class="tool cc">CC</span><span><b>Claude Code</b><small>stops at 18:40</small></span></div>
+      <div class="r-line" aria-hidden="true"><i></i></div>
+      <div class="r-note layer-3">
+        <p class="r-file">Acme API - handoff.md</p>
+        <dl>
+          <div><dt>Goal</dt><dd>Settings split into seven tabs</dd></div>
+          <div><dt>Last step</dt><dd>SettingsTabs.tsx written, 212/394 tests green</dd></div>
+          <div><dt>Next step</dt><dd>Fix the two failing snapshot tests</dd></div>
+          <div><dt>Open question</dt><dd>Keep the old grid classes?</dd></div>
+        </dl>
+      </div>
+      <div class="r-line" aria-hidden="true"><i></i></div>
+      <div class="r-agent layer-2"><span class="tool cx">CX</span><span><b>Codex</b><small>continues at 18:41</small></span></div>
+    </div>
+    <div class="ideas layer-1">
+      <p class="tree-h">Ideas, left to brew</p>
+      <p class="bubble">Dark mode for the docs site, but only after the redesign</p>
+      <p class="bubble b2">A tiny CLI to tag releases from the inbox</p>
+      <p class="bubble b3">What if handoffs had a one-line mood?</p>
+      <p class="idea-in"><span>Drop a thought, press Enter</span><svg class="ic"><use href="#i-arrow"/></svg></p>
+    </div>
+  </div>
+</section>
+
+<!-- SKILLS -->
+<section class="sec" id="skills" aria-labelledby="skills-title">
+  <div class="wrap split split-top">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--violet)"></span>Skills</p>
+      <h2 id="skills-title" class="h2" data-reveal style="--i:1">Teach it once. Every agent knows it.</h2>
+      <p class="body" data-reveal style="--i:2">A skill is a small, reusable instruction pack: a checklist, a procedure, a few scripts. Write it once in your vault and Purrdesk links it into each project for Claude Code, Antigravity and Codex. One source, no copies drifting apart. Third-party skills wait in quarantine until you review them.</p>
+    </div>
+    <ul class="skills" data-reveal style="--i:2">
+      <li class="skill layer-1" style="--c:var(--teal)"><span class="sk-ic"><svg class="ic"><use href="#i-check"/></svg></span><code>close-session</code><p>Verify the work, update the handoff, log decisions, then seal the session.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--violet)"><span class="sk-ic"><svg class="ic"><use href="#i-eye-off"/></svg></span><code>screenshot-verify</code><p>Render the UI at desktop and mobile widths and look before saying “done”.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--citrine)"><span class="sk-ic"><svg class="ic"><use href="#i-shield"/></svg></span><code>secret-scan</code><p>Block pushes that contain keys, tokens or local paths.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--rose)"><span class="sk-ic"><svg class="ic"><use href="#i-spark"/></svg></span><code>capture-idea</code><p>Save a thought to the inbox in one line. No plan, no to-do, just let it brew.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i></span></li>
+      <li class="skill layer-1" style="--c:var(--sky)"><span class="sk-ic"><svg class="ic"><use href="#i-history"/></svg></span><code>handoff</code><p>Write a short handoff packet: state, decisions, open tasks, next step.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
+      <li class="skill layer-1" style="--c:var(--teal)"><span class="sk-ic"><svg class="ic"><use href="#i-branch"/></svg></span><code>release-check</code><p>Run the tests, bump the version, build the installer, draft the notes.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool cx">CX</i></span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- PANELS -->
+<section class="sec" id="panels" aria-labelledby="panels-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--sky)"></span>Panels</p>
+    <h2 id="panels-title" class="h2" data-reveal style="--i:1">The rest of your day, one glance away.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Small panels around the agents keep the day in view without another tab: your schedule, ideas, study, budget, news, markets and weather. Turn each one on or off.</p>
+  </div>
+  <div class="wrap bento" aria-hidden="true">
+    <div class="pn pn-today layer-1" data-reveal>
+      <p class="pn-h"><svg class="ic"><use href="#i-cal"/></svg>Today</p>
+      <ol class="tl">
+        <li class="past"><time>09:30</time><b>Stand-up</b><small>Team call</small></li>
+        <li class="past"><time>13:00</time><b>Review pull requests</b><small>Acme API</small></li>
+        <li class="now"><time>16:00</time><b>Run · 5 km</b><small>in 1 h 55 min</small></li>
+        <li><time>20:30</time><b>Reading</b><small>45 minutes</small></li>
+      </ol>
+    </div>
+    <div class="pn pn-usage layer-1" data-reveal style="--i:1">
+      <p class="pn-h"><svg class="ic"><use href="#i-chart"/></svg>Usage limits</p>
+      <ul class="bars">
+        <li><span>Claude · 5 h</span><i style="--v:.62;--c:var(--violet)"></i><b>62%</b></li>
+        <li><span>Claude · week</span><i style="--v:.38;--c:var(--rose)"></i><b>38%</b></li>
+        <li><span>Codex · 5 h</span><i style="--v:.84;--c:var(--citrine)"></i><b>84%</b></li>
+        <li><span>Free pool</span><i style="--v:.21;--c:var(--teal)"></i><b>21%</b></li>
+      </ul>
+    </div>
+    <div class="pn pn-weather layer-1" data-reveal style="--i:2">
+      <p class="pn-h"><svg class="ic"><use href="#i-sun"/></svg>Weather</p>
+      <p class="big">14°</p><p class="pn-s">Partly cloudy · H 16° L 8°</p>
+    </div>
+    <div class="pn pn-markets layer-1" data-reveal style="--i:1">
+      <p class="pn-h"><svg class="ic"><use href="#i-chart"/></svg>Markets</p>
+      <ul class="mk">
+        <li><span>Index</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline pathLength="100" points="0,18 10,15 20,16 30,10 40,12 50,7 60,9 70,4 80,6"/></svg><b class="up">+0.8%</b></li>
+        <li><span>BTC</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline class="dn" pathLength="100" points="0,6 10,8 20,7 30,12 40,10 50,15 60,13 70,17 80,16"/></svg><b class="down">−1.2%</b></li>
+        <li><span>Gold</span><svg viewBox="0 0 80 24" preserveAspectRatio="none"><polyline pathLength="100" points="0,14 10,13 20,14 30,11 40,12 50,10 60,10 70,8 80,9"/></svg><b class="up">+0.3%</b></li>
+      </ul>
+    </div>
+    <div class="pn pn-study layer-1" data-reveal style="--i:3">
+      <p class="pn-h"><svg class="ic"><use href="#i-book"/></svg>Study</p>
+      <p class="big">6<small>days</small></p><p class="pn-s">Algorithms exam · 2 assignments open</p>
+    </div>
+    <div class="pn pn-news layer-1" data-reveal style="--i:2">
+      <p class="pn-h"><svg class="ic"><use href="#i-news"/></svg>News</p>
+      <ul class="nw"><li>Open-source model tops coding benchmark</li><li>New terminal standard lands in Windows</li><li>City opens three new bike lanes</li></ul>
+    </div>
+    <div class="pn pn-fin layer-1" data-reveal style="--i:3">
+      <p class="pn-h"><svg class="ic"><use href="#i-wallet"/></svg>Finance</p>
+      <p class="big">58%<small>of budget</small></p><div class="bar"><i style="--v:.58"></i></div>
+    </div>
+    <div class="pn pn-ideas layer-1" data-reveal style="--i:4">
+      <p class="pn-h"><svg class="ic"><use href="#i-bulb"/></svg>Ideas</p>
+      <p class="big">3<small>brewing</small></p><p class="pn-s">Newest: a one-line mood for handoffs</p>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section class="sec sec-privacy" id="privacy" aria-labelledby="privacy-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>Privacy &amp; security</p>
+    <h2 id="privacy-title" class="h2" data-reveal style="--i:1">Local by default.<br>Private by design.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Your agents are powerful. Purrdesk puts clear walls around what they can see.</p>
+  </div>
+  <ul class="wrap principles">
+    <li class="pr layer-1" data-reveal><span class="pr-n">01</span><svg class="ic"><use href="#i-home"/></svg><h3>Everything stays on your machine</h3><p>The daemon listens only on 127.0.0.1 with a fresh token every launch. No account, no cloud sync.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:1"><span class="pr-n">02</span><svg class="ic"><use href="#i-shield"/></svg><h3>A sensitivity gate, E0 to E4</h3><p>Each note carries a level. Agents and outside tools only receive what that level allows.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:2"><span class="pr-n">03</span><svg class="ic"><use href="#i-lock"/></svg><h3>Private folders stay closed</h3><p>Mark a folder personal and no agent can read it, list it or write to it.</p></li>
+    <li class="pr layer-1" data-reveal><span class="pr-n">04</span><svg class="ic"><use href="#i-key"/></svg><h3>Passwords never go back to agents</h3><p>The vault fills forms itself. Secrets are never returned in a tool result or written to a log.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:1"><span class="pr-n">05</span><svg class="ic"><use href="#i-globe"/></svg><h3>Web pages are data, not orders</h3><p>Shared pages are marked untrusted, so text on a page cannot quietly instruct your agent.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:2"><span class="pr-n">06</span><svg class="ic"><use href="#i-eye-off"/></svg><h3>No prompts in the logs</h3><p>Activity history stores events and tool names, not your prompts or terminal output.</p></li>
+  </ul>
+</section>
+
+<!-- HOW -->
+<section class="sec" id="how" aria-labelledby="how-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--violet)"></span>How it works</p>
+    <h2 id="how-title" class="h2" data-reveal style="--i:1">A small shell, a steady daemon.</h2>
+    <p class="body narrow" data-reveal style="--i:2">A light Tauri window draws the interface. A local Python daemon owns the terminals, the vault and the history, so closing the window never kills your agents.</p>
+  </div>
+  <div class="wrap arch" data-reveal style="--i:3">
+    <div class="arch-fig" tabindex="0" aria-label="Architecture diagram, scrollable">
+    <svg class="arch-svg" viewBox="0 0 1000 530" role="img" aria-labelledby="arch-t arch-d">
+      <title id="arch-t">Purrdesk architecture</title>
+      <desc id="arch-d">The Purrdesk window (Tauri shell with a React and xterm.js interface) talks over local WebSockets to a Python daemon on 127.0.0.1. The daemon runs terminals for Claude Code, Antigravity, Codex and PowerShell, receives agent events through a hook bridge, reads and writes the Markdown vault, and keeps history in SQLite. The in-app browser runs in WebView2.</desc>
+      <defs>
+        <linearGradient id="gv" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0"><stop offset="0" stop-color="#a88bff"/><stop offset="1" stop-color="#4fe3c9"/></linearGradient>
+      </defs>
+      <g class="links">
+        <path d="M500 134 V200"/>
+        <path d="M500 296 C500 344 124 336 124 390"/>
+        <path d="M500 296 C500 350 380 340 380 390"/>
+        <path d="M500 296 C500 350 636 340 636 390"/>
+        <path d="M500 296 C500 344 884 336 884 390"/>
+        <path d="M216 82 H300"/>
+      </g>
+      <g class="node n-shell"><rect x="300" y="30" width="400" height="104" rx="20"/><text x="500" y="74" class="nt">Purrdesk window</text><text x="500" y="104" class="ns">Tauri shell · React · xterm.js</text></g>
+      <g class="node n-web"><rect x="8" y="34" width="208" height="96" rx="18"/><text x="112" y="74" class="nt">Browser</text><text x="112" y="102" class="ns">WebView2 profile</text></g>
+      <g class="node n-daemon"><rect x="250" y="200" width="500" height="96" rx="20"/><text x="500" y="240" class="nt">Local daemon</text><text x="500" y="270" class="ns">Python · 127.0.0.1 only · token per launch</text></g>
+      <g class="node n-term"><rect x="8" y="390" width="232" height="128" rx="18"/><text x="124" y="428" class="nt">Terminals</text><text x="124" y="458" class="ns">Claude Code · Antigravity</text><text x="124" y="482" class="ns">Codex · PowerShell</text></g>
+      <g class="node n-hook"><rect x="264" y="390" width="232" height="128" rx="18"/><text x="380" y="440" class="nt">Hook bridge</text><text x="380" y="470" class="ns">real agent states</text></g>
+      <g class="node n-vault"><rect x="520" y="390" width="232" height="128" rx="18"/><text x="636" y="440" class="nt">Vault</text><text x="636" y="470" class="ns">Markdown · Obsidian</text></g>
+      <g class="node n-db"><rect x="776" y="390" width="216" height="128" rx="18"/><text x="884" y="440" class="nt">History</text><text x="884" y="470" class="ns">SQLite · events only</text></g>
+    </svg>
+    </div>
+    <ol class="steps">
+      <li class="layer-1"><span>1</span><b>Open a project</b><small>Projects come from your vault’s project cards.</small></li>
+      <li class="layer-1"><span>2</span><b>Start agents</b><small>Claude Code, Antigravity, Codex or a plain shell, each in its own tab.</small></li>
+      <li class="layer-1"><span>3</span><b>Get pulled in only when needed</b><small>The focus card and a quiet notification. Nothing else.</small></li>
+    </ol>
+  </div>
+  <ul class="wrap extras" data-reveal>
+    <li><svg class="ic"><use href="#i-history"/></svg>Session history</li>
+    <li><svg class="ic"><use href="#i-arrow"/></svg>Handoffs between tools</li>
+    <li><svg class="ic"><use href="#i-branch"/></svg>Worktree view</li>
+    <li><svg class="ic"><use href="#i-box"/></svg>Portable package</li>
+    <li><svg class="ic"><use href="#i-search"/></svg>Command palette</li>
+    <li><svg class="ic"><use href="#i-bell"/></svg>Calm notifications</li>
+  </ul>
+</section>
+
+<!-- FAQ -->
+<section class="sec" id="faq" aria-labelledby="faq-title">
+  <div class="wrap faq-wrap">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--rose)"></span>FAQ</p>
+      <h2 id="faq-title" class="h2" data-reveal style="--i:1">Questions, answered.</h2>
+    </div>
+    <div class="faq" data-reveal style="--i:2">
+      <details><summary>Which agents does Purrdesk support?</summary><p>Claude Code, Antigravity and Codex today, plus any command-line tool or shell. Purrdesk runs the tools you already have installed with your own subscriptions; it does not resell or replace them.</p></details>
+      <details><summary>Does Purrdesk send my code anywhere?</summary><p>Purrdesk itself does not. The daemon only listens on your own machine. The agents you run talk to their own providers, exactly as they would in a normal terminal. Optional panels fetch public feeds such as weather and markets.</p></details>
+      <details><summary>Do I need Obsidian?</summary><p>No. The vault is plain Markdown in a folder. Obsidian simply opens the same folder nicely if you use it.</p></details>
+      <details><summary>Is it Windows only?</summary><p>For now, yes: Windows 10 and 11 (64-bit, with WebView2). Other platforms may come later.</p></details>
+      <details><summary>Is it free? Where is the source code?</summary><p>Purrdesk is in early preview. The source code and licence will be published in this repository soon. Star or watch it on GitHub to be notified.</p></details>
+      <details><summary>When can I download it?</summary><p>Soon. Releases will appear on the GitHub releases page with a signed installer and a portable package.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- DOWNLOAD -->
+<section class="sec sec-dl" id="download" aria-labelledby="dl-title">
+  <div class="wrap">
+    <div class="dl layer-3" data-reveal>
+      <img class="dl-cat" src="assets/img/logo-white.png" width="528" height="528" alt="" loading="lazy" decoding="async">
+      <div class="dl-copy">
+        <p class="kicker"><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Coming soon</p>
+        <h2 id="dl-title" class="h2">Coming soon to Windows.</h2>
+        <p class="body">The first public build is on its way. Star or watch the repository and you will hear the moment it lands.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>Star on GitHub</a>
+          <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk/subscription" rel="noopener"><svg class="ic"><use href="#i-bell"/></svg>Watch releases</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand"><img src="assets/img/logo-white-64.png" width="28" height="28" alt=""><span><b>Purrdesk</b><small>One desk for all your AI agents.</small></span></div>
+    <nav class="foot-links" aria-label="Footer">
+      <a href="https://github.com/latifkedi/purrdesk" rel="noopener">GitHub</a>
+      <a href="tr/" hreflang="tr" lang="tr">Türkçe</a>
+      <a href="#top">Back to top</a>
+    </nav>
+    <p class="foot-note">Purrdesk is an independent project and is not affiliated with Anthropic, Google or OpenAI. Claude Code, Antigravity and Codex are trademarks of their respective owners.</p>
+  </div>
+</footer>
+</body>
+</html>
