@@ -80,6 +80,8 @@
     <nav class="nav-links" aria-label="Sections">
       <a href="#desk">Desk</a>
       <a href="#brain">Second brain</a>
+      <a href="#welcome">Welcome</a>
+      <a href="#import">Import</a>
       <a href="#skills">Skills</a>
       <a href="#privacy">Privacy</a>
       <a href="#how">How it works</a>
@@ -366,6 +368,66 @@
       <p class="idea-in"><span>Drop a thought, press Enter</span><svg class="ic"><use href="#i-arrow"/></svg></p>
     </div>
   </div>
+
+  <div class="wrap starter-h" data-reveal>
+    <h3>The second brain arrives ready.</h3><span class="soon">Coming in v0.4</span>
+  </div>
+  <ul class="wrap principles starter">
+    <li class="pr layer-1" data-reveal><svg class="ic"><use href="#i-folder"/></svg><h3>A starter vault, already laid out</h3><p>Eight neutral folders, a project template and a private folder closed to agents. Nothing personal inside, nothing to set up by hand.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:1"><svg class="ic"><use href="#i-history"/></svg><h3>The record-keeping habit, built in</h3><p>Every project gets a handoff, a context note, a decision log and a session history, so the next agent never starts cold.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:2"><svg class="ic"><use href="#i-shield"/></svg><h3>Your folder, left untouched</h3><p>Already have a vault? Purrdesk reads it as it is and writes nothing into it until you say so.</p></li>
+  </ul>
+</section>
+
+<!-- WELCOME -->
+<section class="sec" id="welcome" aria-labelledby="welcome-title">
+  <div class="wrap split">
+    <div class="copy">
+      <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--citrine)"></span>Welcome</p>
+      <h2 id="welcome-title" class="h2" data-reveal style="--i:1">Get to know each other. Only if you want to.</h2>
+      <p class="body" data-reveal style="--i:2">After the first launch, Purrdesk can offer a short get-to-know-you: about fifty optional questions that teach your agents who they are working for. It never runs during installation, and it is never in your way. <span class="soon">Coming in v0.4</span></p>
+      <ul class="ticks" data-reveal style="--i:3">
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Every question can be skipped</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Pause any time and pick it up later</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Do not want it at all? Decline once. Change your mind later in <em>Settings</em></span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span>Answers become plain notes in your own vault</span></li>
+      </ul>
+    </div>
+    <div class="vis qwrap" data-reveal style="--i:2" aria-hidden="true">
+      <div class="qcard layer-2">
+        <div class="q-top"><span>Question 7 of about 50</span><span>Optional</span></div>
+        <div class="q-bar"><i></i></div>
+        <p class="q-text">What should your agents call you?</p>
+        <p class="q-field">Type an answer, or leave it empty</p>
+        <div class="q-btns"><span>Skip</span><span>Pause for now</span><span class="q-go">Next</span></div>
+      </div>
+      <p class="q-note">Sensitive topics are marked private. Those answers stay in a folder that agents cannot open and are never sent to an outside AI.</p>
+    </div>
+  </div>
+</section>
+
+<!-- IMPORT -->
+<section class="sec" id="import" aria-labelledby="import-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--sky)"></span>Bring your data</p>
+    <h2 id="import-title" class="h2" data-reveal style="--i:1">Your history, turned into notes.<br>On your machine.</h2>
+    <p class="body narrow" data-reveal style="--i:2">A step-by-step guide shows how to export your data from Google Takeout, Apple, WhatsApp, your browser, LinkedIn, Telegram and more. Then local importers turn the files into notes. No upload, no account, no cloud. <span class="soon">Coming in v0.4</span></p>
+  </div>
+  <ul class="wrap srcs" data-reveal style="--i:3" aria-label="Data sources">
+    <li class="src layer-1"><svg class="ic"><use href="#i-star"/></svg><span>Browser bookmarks <small>importer</small></span></li>
+    <li class="src layer-1"><svg class="ic"><use href="#i-arrow"/></svg><span>YouTube <small>importer</small></span></li>
+    <li class="src layer-1"><svg class="ic"><use href="#i-news"/></svg><span>LinkedIn <small>importer</small></span></li>
+    <li class="src layer-1"><svg class="ic"><use href="#i-bell"/></svg><span>Telegram <small>importer</small></span></li>
+    <li class="src layer-1"><svg class="ic"><use href="#i-book"/></svg><span>WhatsApp <small>importer</small></span></li>
+    <li class="src layer-1 guide"><svg class="ic"><use href="#i-globe"/></svg><span>Google Takeout <small>guide</small></span></li>
+    <li class="src layer-1 guide"><svg class="ic"><use href="#i-box"/></svg><span>Apple <small>guide</small></span></li>
+  </ul>
+  <ol class="wrap steps imp-steps" data-reveal>
+    <li class="layer-1"><span>1</span><b>Export it</b><small>Follow the guide for your service and download the archive it gives you.</small></li>
+    <li class="layer-1"><span>2</span><b>Raw files stay outside</b><small>The original export is kept in its own folder, never copied into your vault.</small></li>
+    <li class="layer-1"><span>3</span><b>Import runs locally</b><small>A local importer reads the file and writes notes. Nothing leaves your computer.</small></li>
+  </ol>
+  <p class="wrap imp-note" data-reveal>The guide covers 13 sources. The first release ships five local importers; more follow in later versions.</p>
 </section>
 
 <!-- SKILLS -->
@@ -384,6 +446,19 @@
       <li class="skill layer-1" style="--c:var(--sky)"><span class="sk-ic"><svg class="ic"><use href="#i-history"/></svg></span><code>handoff</code><p>Write a short handoff packet: state, decisions, open tasks, next step.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool ag">AG</i><i class="tool cx">CX</i></span></li>
       <li class="skill layer-1" style="--c:var(--teal)"><span class="sk-ic"><svg class="ic"><use href="#i-branch"/></svg></span><code>release-check</code><p>Run the tests, bump the version, build the installer, draft the notes.</p><span class="sk-tools"><i class="tool cc">CC</i><i class="tool cx">CX</i></span></li>
     </ul>
+  </div>
+
+  <div class="wrap orch layer-1" data-reveal>
+    <div>
+      <span class="soon">Coming in v0.4</span>
+      <h3>A general skill pack, and a chief that knows your tools.</h3>
+      <p>Purrdesk will ship a ready-made MIT-licensed skill pack for sessions, handoffs and checks. A short setup looks for the agent tools installed on your machine and suggests who should scout, build and review. Nothing is pushed or published without you.</p>
+    </div>
+    <div class="roles" aria-label="Example: detected tools and roles">
+      <div class="role"><span class="tool cc">CC</span><span><b>Claude Code</b><small>Builder, reviewer</small></span><span class="found">detected</span></div>
+      <div class="role"><span class="tool ag">AG</span><span><b>Antigravity</b><small>Scout, bulk reading</small></span><span class="found">detected</span></div>
+      <div class="role"><span class="tool cx">CX</span><span><b>Codex</b><small>Builder, second opinion</small></span><span class="found">detected</span></div>
+    </div>
   </div>
 </section>
 
@@ -458,6 +533,9 @@
     <li class="pr layer-1" data-reveal><span class="pr-n">04</span><svg class="ic"><use href="#i-key"/></svg><h3>Passwords never go back to agents</h3><p>The vault fills forms itself. Secrets are never returned in a tool result or written to a log.</p></li>
     <li class="pr layer-1" data-reveal style="--i:1"><span class="pr-n">05</span><svg class="ic"><use href="#i-globe"/></svg><h3>Web pages are data, not orders</h3><p>Shared pages are marked untrusted, so text on a page cannot quietly instruct your agent.</p></li>
     <li class="pr layer-1" data-reveal style="--i:2"><span class="pr-n">06</span><svg class="ic"><use href="#i-eye-off"/></svg><h3>No prompts in the logs</h3><p>Activity history stores events and tool names, not your prompts or terminal output.</p></li>
+      <li class="pr layer-1" data-reveal><span class="pr-n">07</span><svg class="ic"><use href="#i-eye-off"/></svg><h3>No telemetry</h3><p>No analytics, no tracking, no crash reports sent anywhere. Local first, always.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:1"><span class="pr-n">08</span><span class="soon">v0.4</span><svg class="ic"><use href="#i-lock"/></svg><h3>Sensitive answers never go outside</h3><p>Private answers from the get-to-know-you are written to a closed folder and are never handed to an outside AI.</p></li>
+    <li class="pr layer-1" data-reveal style="--i:2"><span class="pr-n">09</span><span class="soon">v0.4</span><svg class="ic"><use href="#i-box"/></svg><h3>Imports stay local</h3><p>Raw exports live outside your vault and are processed on your computer only.</p></li>
   </ul>
 </section>
 
@@ -523,6 +601,10 @@
       <details><summary>Is it Windows only?</summary><p>For now, yes: Windows 10 and 11 (64-bit, with WebView2). Other platforms may come later.</p></details>
       <details><summary>Is it free? Where is the source code?</summary><p>Purrdesk is in early preview. The source code will be published soon under the MIT License. Star or watch it on GitHub to be notified.</p></details>
       <details><summary>When can I download it?</summary><p>Soon. Releases will appear on the GitHub releases page with a signed installer and a portable package.</p></details>
+          <details><summary>Where does my imported data go?</summary><p>Nowhere. Importers run on your computer. The original export stays in a folder outside your vault, and only the notes you get from it are written into the vault. (Coming in v0.4.)</p></details>
+      <details><summary>Can I skip the get-to-know-you questions?</summary><p>Yes. Every question can be skipped, you can pause and continue later, or decline the whole thing and open it again from Settings if you change your mind. It never runs during installation. (Coming in v0.4.)</p></details>
+      <details><summary>Do I need to install Python?</summary><p>No. The installer will bring its own Python. (Coming in v0.4.)</p></details>
+      <details><summary>Do my answers go to an AI service?</summary><p>Sensitive answers do not: they are stored in a private folder that agents cannot open and that outside AI services never receive. Purrdesk has no telemetry.</p></details>
     </div>
   </div>
 </section>
