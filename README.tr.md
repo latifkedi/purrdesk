@@ -57,7 +57,7 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 
 ## Lisans
 
-**MIT.** Kaynak kodu yayımlandığında [MIT Lisansı](LICENSE) altında olacak. Purrdesk adı ve logosu bu lisansın kapsamında değildir; izinsiz kullanılamaz. Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur.
+**MIT.** Kaynak kodu yayımlandığında [MIT Lisansı](LICENSE) altında olacak. Purrdesk adı ve logosu ticari markadır, bu lisansın kapsamında değildir; bkz. [TRADEMARKS.md](TRADEMARKS.md). Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur.
 
 <div align="center">
 
