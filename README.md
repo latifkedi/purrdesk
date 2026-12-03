@@ -15,7 +15,7 @@
 ![Python](https://img.shields.io/badge/daemon-Python-3776AB?logo=python&logoColor=white&labelColor=120c18)
 ![Agents](https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Antigravity%20%C2%B7%20Codex-a88bff?labelColor=120c18)
 ![Local first](https://img.shields.io/badge/data-local%20only-4fe3c9?labelColor=120c18)
-![License](https://img.shields.io/badge/license-TBD-978ba6?labelColor=120c18)
+![License](https://img.shields.io/badge/license-MIT-978ba6?labelColor=120c18)
 [![Stars](https://img.shields.io/github/stars/latifkedi/purrdesk?style=flat&color=a88bff&labelColor=120c18)](https://github.com/latifkedi/purrdesk/stargazers)
 
 <br>
@@ -95,7 +95,7 @@ There is nothing to install yet. The first public build will ship as a Windows i
 - [x] Focus card, usage meters, panels
 - [x] In-app browser with agent sharing, local password vault
 - [x] Markdown second brain, handoffs, skills
-- [ ] Public source code and licence
+- [ ] Public source code
 - [ ] Signed installer and auto-update
 - [ ] First public release
 - [ ] Notifications and tasks from a phone
@@ -116,7 +116,7 @@ The code is not public yet, so pull requests cannot land here for now. Ideas, qu
 
 ## Licence
 
-**TBD.** No licence has been chosen yet, so all rights are reserved for now. The licence will be published together with the source code. The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
+**MIT.** Once published, the source code is licensed under the [MIT License](LICENSE). The Purrdesk name and logo are not covered by this license and may not be used without permission. The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
 
 Purrdesk is an independent project and is not affiliated with Anthropic, Google or OpenAI. Claude Code, Antigravity and Codex are trademarks of their respective owners.
 
