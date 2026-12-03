@@ -48,6 +48,22 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 - Paylaşılan web sayfaları güvenilmez veri olarak işaretlenir.
 - Etkinlik geçmişi prompt ya da terminal çıktısı tutmaz.
 
+## Sürüm durumu
+
+Herkese açık indirme henüz yok. **0.4.1** sürümü birkaç denemeciyle paylaşılan erken bir önizleme. Önizleme kurulumu **imzasız**; Windows SmartScreen uyarı verebilir. **Otomatik güncelleme şimdilik kapalı.**
+
+## 0.4.1'de yenilikler
+
+İlk arkadaş önizlemesinden gelen düzeltmeler:
+
+- İlk kurulum: daha net kurulu durumu ve yerleşim.
+- Kasa kurulumu: doğru parola etiketleri ve satır içi doğrulama.
+- Oturum geri yükleme: eski terminaller anlaşılır mesajlarla geri gelir.
+- Yan paneldeki görev sayacı ve Sıradaki kartları artık bayat öğe göstermez.
+- Fikir ve gelen kutusu listeleri: iki satırlık özet, ayrıntı açma, tekrar önleme.
+- Diyaloglar üst katmanda ve opak örtüyle açılır.
+- Tanışma istemi için İngilizce dil desteği.
+
 ## Yol haritası
 
 - [x] Ajan masası, odak kartı, paneller, tarayıcı, kasa, ikinci beyin, skill'ler
