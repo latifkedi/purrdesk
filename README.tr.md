@@ -10,7 +10,7 @@
 
 ![Durum](https://img.shields.io/badge/durum-erken%20%C3%B6nizleme-ffd166?labelColor=120c18)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-6cc7ff?logo=windows&logoColor=white&labelColor=120c18)
-![Lisans](https://img.shields.io/badge/lisans-belirlenecek-978ba6?labelColor=120c18)
+![Lisans](https://img.shields.io/badge/lisans-MIT-978ba6?labelColor=120c18)
 
 <br>
 
@@ -51,13 +51,13 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 ## Yol haritası
 
 - [x] Ajan masası, odak kartı, paneller, tarayıcı, kasa, ikinci beyin, skill'ler
-- [ ] Kaynak kodu ve lisansın yayımlanması
+- [ ] Kaynak kodunun yayımlanması
 - [ ] İmzalı kurulum ve otomatik güncelleme
 - [ ] İlk herkese açık sürüm
 
 ## Lisans
 
-**Belirlenecek.** Şimdilik tüm hakları saklıdır; lisans kaynak koduyla birlikte yayımlanacak. Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur.
+**MIT.** Kaynak kodu yayımlandığında [MIT Lisansı](LICENSE) altında olacak. Purrdesk adı ve logosu bu lisansın kapsamında değildir; izinsiz kullanılamaz. Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur.
 
 <div align="center">
 
