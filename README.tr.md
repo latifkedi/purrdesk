@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/img/icon-192.png" alt="Purrdesk logosu: köşeden bakan kara kedi" width="96" height="96">
+<img src="docs/assets/img/icon-192.png" alt="Purrdesk logosu: bir kenarın ardından bakan kara kedi" width="96" height="96">
 
 # Purrdesk
 

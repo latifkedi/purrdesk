@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/img/icon-192.png" alt="Purrdesk logo: a black cat peeking around a corner" width="96" height="96">
+<img src="docs/assets/img/icon-192.png" alt="Purrdesk logo: a black cat peeking from behind an edge" width="96" height="96">
 
 # Purrdesk
 
