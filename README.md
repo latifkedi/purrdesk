@@ -85,9 +85,23 @@ Purrdesk runs the agent CLIs you already have, with your own subscriptions. Thos
 
 ## Quick start
 
-There is nothing to install yet. The first public build will ship as a Windows installer and a portable package on the [releases page](https://github.com/latifkedi/purrdesk/releases).
+There is no public download yet. Version **0.4.1** is an early preview shared with a few testers. The first public build will ship as a Windows installer and a portable package on the [releases page](https://github.com/latifkedi/purrdesk/releases).
+
+The preview installer is **unsigned**, so Windows SmartScreen may show a warning. **Automatic updates are switched off** for now.
 
 **Requirements (planned):** Windows 10 or 11, 64-bit, with WebView2. At least one agent CLI (Claude Code, Antigravity or Codex) if you want agents; a plain shell works without one.
+
+## What is new in 0.4.1
+
+Fixes from the first friends-and-testers preview:
+
+- First-run setup: clearer installed status and layout.
+- Vault setup: proper password labels and inline validation.
+- Session restore: old terminals are brought back with clear, readable messages.
+- Side-panel task counter and the Up next cards no longer show stale items.
+- Ideas and inbox lists: two-line summaries, open for details, no duplicates.
+- Dialogs now sit on the top layer with an opaque backdrop.
+- English language support for the get-to-know-you prompt.
 
 ## Roadmap
 
