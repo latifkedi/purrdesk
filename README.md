@@ -116,7 +116,7 @@ The code is not public yet, so pull requests cannot land here for now. Ideas, qu
 
 ## Licence
 
-**MIT.** Once published, the source code is licensed under the [MIT License](LICENSE). The Purrdesk name and logo are not covered by this license and may not be used without permission. The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
+**MIT.** Once published, the source code is licensed under the [MIT License](LICENSE). The Purrdesk name and logo are trademarks and are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md). The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
 
 Purrdesk is an independent project and is not affiliated with Anthropic, Google or OpenAI. Claude Code, Antigravity and Codex are trademarks of their respective owners.
 
