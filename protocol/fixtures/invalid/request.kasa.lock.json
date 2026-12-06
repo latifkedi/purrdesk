@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "705",
+    "cmd": "kasa.lock",
+    "data": {
+      "x": 1
+    }
+  }
+}

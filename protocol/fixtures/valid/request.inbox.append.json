@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "10",
+  "cmd": "inbox.append",
+  "data": {
+    "text": "Masa: palete renk eklenmesin"
+  }
+}

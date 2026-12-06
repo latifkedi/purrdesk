@@ -1,0 +1,47 @@
+{
+  "v": 1,
+  "id": "301",
+  "ok": true,
+  "data": {
+    "state": {
+      "status": "baslamadi",
+      "lang": "tr",
+      "mode": "hizli",
+      "current_index": 0,
+      "answers": {},
+      "skipped": [],
+      "answered_count": 0,
+      "total_count": 50,
+      "quick_count": 6,
+      "vault_ready": true,
+      "vault_synced": false,
+      "profile_rel_path": "00-ozet/Beni tanı.md",
+      "private_rel_path": "ozel/tanisma-cevaplari.md",
+      "profile_protected": false,
+      "updated_at": null,
+      "completed_at": null,
+      "dismissed_at": null
+    },
+    "categories": [
+      {
+        "id": "kimlik",
+        "title": "Temel Kimlik ve İletişim",
+        "description": "Hitap şekli ve dil tercihleri.",
+        "hassas_e4": false
+      }
+    ],
+    "questions": [
+      {
+        "id": "q01_hitap",
+        "kategori": "kimlik",
+        "tip": "text",
+        "hizli": true,
+        "hassas_e4": false,
+        "soru": "Sana nasıl hitap edilmesini istersin?",
+        "ipucu": "Ad veya takma ad.",
+        "secenekler": []
+      }
+    ],
+    "profile_preview": "# Beni tanı (Kullanıcı)\n"
+  }
+}

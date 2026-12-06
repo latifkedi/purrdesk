@@ -64,6 +64,19 @@ Herkese açık indirme henüz yok. **0.4.1** sürümü birkaç denemeciyle payla
 - Diyaloglar üst katmanda ve opak örtüyle açılır.
 - Tanışma istemi için İngilizce dil desteği.
 
+## Kaynak koddan derleme
+
+**0.4.1** sürümünün kaynak kodu bu depoda. Purrdesk, Windows 10/11 üzerinde Python 3.14, Node.js 20 ve kararlı Rust (MSVC) ile derlenir. Kısaca:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
+cd ui; npm ci; cd ..
+.\kontrol.cmd
+```
+
+Ayrıntılı geliştirici rehberi: [GELISTIRME.md](GELISTIRME.md). Tasarım notları ve karar kayıtları [`docs/gelistirici/`](docs/gelistirici/) altında.
+
 ## Yol haritası
 
 - [x] Ajan masası, odak kartı, paneller, tarayıcı, kasa, ikinci beyin, skill'ler
@@ -73,7 +86,7 @@ Herkese açık indirme henüz yok. **0.4.1** sürümü birkaç denemeciyle payla
 
 ## Lisans
 
-**MIT.** Kaynak kodu yayımlandığında [MIT Lisansı](LICENSE) altında olacak. Purrdesk adı ve logosu ticari markadır, bu lisansın kapsamında değildir; bkz. [TRADEMARKS.md](TRADEMARKS.md). Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur.
+**MIT.** Kaynak kodu [MIT Lisansı](LICENSE) altındadır. Purrdesk adı ve logosu ticari markadır, bu lisansın kapsamında değildir; bkz. [TRADEMARKS.md](TRADEMARKS.md). Purrdesk bağımsız bir projedir; Anthropic, Google ya da OpenAI ile bağlantısı yoktur.
 
 <div align="center">
 

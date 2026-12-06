@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "id": "708",
+  "ok": true,
+  "data": {
+    "entries": [
+      {
+        "id": "a1b2c3d4e5f60718",
+        "name": "Örnek",
+        "host": "ornek.com",
+        "username": "kullanici",
+        "folder": "",
+        "site": "ornek.com",
+        "approved": true,
+        "has_totp": false,
+        "has_notes": false,
+        "source": "bitwarden",
+        "updated_at": 1764160000000
+      }
+    ],
+    "total": 1,
+    "approvals": [
+      {
+        "site": "ornek.com",
+        "approved_at": 1764160000000
+      }
+    ]
+  }
+}

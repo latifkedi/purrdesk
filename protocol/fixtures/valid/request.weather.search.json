@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "401",
+  "cmd": "weather.search",
+  "data": {
+    "query": "cankaya"
+  }
+}

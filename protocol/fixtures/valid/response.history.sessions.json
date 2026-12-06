@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "id": "91",
+  "ok": true,
+  "data": {
+    "sessions": [
+      {
+        "id": "11111111-2222-3333-4444-555555555555",
+        "provider": "claude",
+        "account": "hesap2",
+        "project": "projeler-masa",
+        "title": "Islak zemin testini yaz",
+        "turns": 2,
+        "last_ctx_tokens": 41000,
+        "started": 1794380400000,
+        "ended": 1794384000000
+      }
+    ],
+    "more": false,
+    "indexing": false
+  }
+}

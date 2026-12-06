@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "213",
+    "cmd": "setup.wizard_submit",
+    "data": {}
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "type": "object",
+  "required": [
+    "generated_at",
+    "categories",
+    "items",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "generated_at": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 240,
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "source",
+          "url",
+          "published_at",
+          "stale"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "published_at": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "cat": {
+            "type": "string",
+            "maxLength": 20
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "cat": {
+            "type": "string",
+            "maxLength": 20
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 24
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "85",
+  "cmd": "template.launch",
+  "data": {
+    "template_id": "sef-ac",
+    "project_id": "projeler-masa"
+  }
+}

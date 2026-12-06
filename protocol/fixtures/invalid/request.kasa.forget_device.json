@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "704",
+    "cmd": "kasa.forget_device",
+    "data": {
+      "x": 1
+    }
+  }
+}

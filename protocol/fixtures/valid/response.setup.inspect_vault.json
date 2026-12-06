@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "210",
+  "ok": true,
+  "data": {
+    "path": "D:/Notlarim/Vault",
+    "mode": "yeni_iskelet",
+    "is_onedrive": false,
+    "onedrive_warning": null,
+    "file_count": 0,
+    "can_write": true,
+    "subfolder_suggested": null,
+    "has_skills": false
+  }
+}

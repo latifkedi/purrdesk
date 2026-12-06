@@ -1,0 +1,443 @@
+// Proje çalışma alanı: sol 320 px sütun (devir özeti, git durumu, son 5 karar) + sağda projenin terminalleri.
+// Vault/git metinleri yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
+import { X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { client } from "../../app/connection";
+import { AccountBadge } from "../../components/AccountBadge";
+import { HistoryList } from "../../components/History";
+import { ObsidianButton } from "../../components/ObsidianButton";
+import { VaultWriteDialog } from "../../components/VaultWriteDialog";
+import { WorktreeSection } from "../../components/Worktrees";
+import { TR } from "../../metin/tr";
+import { AGENTS, LaunchButton, LaunchPanel, useLauncher } from "../../components/Launch";
+import { Dot, WorkerText, EmptyState, Icon } from "../../components/ui";
+import { accountLabelForTerminal } from "../../lib/accounts";
+import { terminalAgentDot } from "../../lib/agents";
+import type { GitStatus, Handoff, Project, Terminal, VaultEditParams } from "../../lib/protocol.gen";
+import { pickMounted } from "../../lib/keepAlive";
+import { projectNote } from "../../lib/obsidian";
+import { workerStale } from "../../lib/projects";
+import { useStore } from "../../lib/store";
+import { useNow } from "../../lib/useNow";
+import { eventCombo, resolveShortcut } from "../../lib/shortcuts";
+import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
+import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
+import { TerminalView } from "../../terminal/TerminalView";
+import { KEEP_ALIVE } from "../terminals/Terminals";
+import { PinControl } from "./Projects";
+
+const LONG_HANDOFF_CHARS = 280;
+
+/**
+ * Kutu gövdesi: kendi içinde dikey kayar (sınırlı yükseklik), taşıyorsa "Tamamını gör" sınırı genişletir.
+ * Her kutu aynı mantığı kullanır (Devir özeti, Son kararlar). Kaydırma zinciri açık (overscroll auto): gövdenin ucuna
+ * gelince tekerlek yan sütunu/sayfayı kaydırır, iç içe kaydırma tuzağı olmaz.
+ */
+function BoxBody({ children, long = false, label }: { children: ReactNode; long?: boolean; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (el && !expanded) setOverflowing(el.scrollHeight - el.clientHeight > 1);
+  }, [expanded]);
+  useLayoutEffect(() => {
+    measure();
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, children]);
+  const toggle = long || overflowing || expanded;
+  return (
+    <>
+      <div ref={ref} className="box-body" data-expanded={expanded} tabIndex={toggle ? 0 : undefined}
+        role={toggle ? "group" : undefined} aria-label={toggle ? label : undefined}>
+        {children}
+      </div>
+      {toggle && (
+        <div>
+          <button type="button" className="btn" data-variant="ghost" aria-expanded={expanded}
+            onClick={() => setExpanded((e) => !e)}>
+            {expanded ? "Daralt" : "Tamamını gör"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function HandoffBox({
+  project, handoff, loading, error, onRetry,
+}: {
+  project: Project; handoff: Handoff | null | undefined; loading: boolean; error: string; onRetry(): void;
+}) {
+  const [edit, setEdit] = useState<VaultEditParams | null>(null);
+  const [nextDraft, setNextDraft] = useState<string | null>(null);
+  const now = useNow();
+  const fields: [string, string][] = handoff ? [
+    ["Aktif hedef", handoff.active_goal ?? ""],
+    ["Son adım", handoff.last_step ?? ""],
+    ["Sıradaki adım", handoff.next_step ?? ""],
+    ["Açık soru", handoff.open_question ?? ""],
+  ].filter(([, v]) => v.trim().length > 0) as [string, string][] : [];
+  const raw = handoff?.raw?.trim() ?? "";
+  const totalLen = fields.reduce((acc, [, v]) => acc + v.length, 0) + (fields.length === 0 ? raw.length : 0);
+  const isLong = totalLen > LONG_HANDOFF_CHARS;
+
+  return (
+    <section className="box" aria-label="Devir özeti">
+      <div className="row">
+        <h2 className="section-label">Devir özeti</h2>
+        {project.updated && <span className="meta faint">{project.updated}</span>}
+      </div>
+
+      {loading && !handoff && (
+        <div className="skeleton" aria-busy="true" aria-label="Devir yükleniyor"><i /><i /><i /></div>
+      )}
+
+      {!loading && error && !handoff && (
+        <div className="stack" role="alert">
+          <span className="meta error-text">{error}</span>
+          <div><button type="button" className="btn" onClick={onRetry}>Yeniden dene</button></div>
+        </div>
+      )}
+
+      {(!loading || handoff) && (fields.length > 0 || raw) && (
+        <BoxBody long={isLong} label="Devir özeti (kaydırılabilir)">
+        {fields.length > 0 ? (
+        <dl className="kv">
+          {fields.map(([k, v]) => (
+            <div key={k} className="kv-pair">
+              <dt>{k}</dt>
+              <dd>
+                <p className="long-text">{v}</p>
+                {k === "Sıradaki adım" && nextDraft === null && (
+                  <button type="button" className="btn vw-inline" data-variant="ghost" onClick={() => setNextDraft(v)}>
+                    {TR.yazma.duzenle}
+                  </button>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        ) : (
+        <p className="long-text">{raw}</p>
+        )}
+        </BoxBody>
+      )}
+      {(!loading || handoff) && fields.length === 0 && !raw && !error && <span className="faint">Devir notu yok</span>}
+
+      {nextDraft !== null && (
+        <div className="stack vw-edit">
+          <label className="section-label" htmlFor="vw-next">{TR.yazma.siradakiEtiket}</label>
+          <textarea id="vw-next" className="input" rows={3} maxLength={2000} value={nextDraft}
+            onChange={(e) => setNextDraft(e.target.value)} />
+          <div className="row">
+            <button type="button" className="btn" data-variant="primary" disabled={!nextDraft.trim()}
+              onClick={() => setEdit({ kind: "handoff.next_step", project_id: project.id, value: nextDraft })}>{TR.yazma.onizle}</button>
+            <button type="button" className="btn" data-variant="ghost" onClick={() => setNextDraft(null)}>{TR.yazma.vazgec}</button>
+          </div>
+        </div>
+      )}
+
+      {project.workers.length > 0 && (
+        <div className="proj-workers">
+          <span className="section-label">Şu an çalışan</span>
+          {project.workers.map((w) => (
+            <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
+              <Dot tone={workerStale(w, now) ? "gray" : "green"} />
+              <WorkerText text={w.text} now={now} />
+              {workerStale(w, now) && <span className="stale-tag">eski (&gt;2sa)</span>}
+              {workerStale(w, now) && (
+                <button type="button" className="btn vw-inline" data-variant="ghost" title={TR.yazma.silBaslik}
+                  aria-label={`${TR.yazma.sil}: ${w.text}`}
+                  onClick={() => setEdit({ kind: "worker.remove", project_id: project.id, target: w.text })}>{TR.yazma.sil}</button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+      <VaultWriteDialog edit={edit} onClose={() => setEdit(null)}
+        onDone={() => { if (edit?.kind === "handoff.next_step") setNextDraft(null); }} />
+    </section>
+  );
+}
+
+function GitBox({ projectId, git }: { projectId: string; git: GitStatus | null | undefined }) {
+  return (
+    <section className="box" aria-label="Git durumu">
+      <h2 className="section-label">Git durumu</h2>
+      {!git ? (
+        <span className="faint">Git bilgisi yok</span>
+      ) : (
+        <>
+          <dl className="kv">
+            <dt>Dal</dt><dd className="mono">{git.detached ? "ayrık HEAD" : (git.branch ?? "?")}</dd>
+            <dt>İleri / geri</dt><dd>{git.ahead} / {git.behind}</dd>
+            <dt>Değişen dosya</dt><dd>{git.changed}</dd>
+          </dl>
+          <WorktreeSection key={projectId} projectId={projectId} git={git} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function DecisionsBox({ decisions }: { decisions: string[] }) {
+  const recent = decisions.slice(-5);
+  return (
+    <section className="box" aria-label="Son kararlar">
+      <h2 className="section-label">Son kararlar</h2>
+      {recent.length === 0 ? (
+        <span className="faint">Karar kaydı yok</span>
+      ) : (
+        <BoxBody label="Son kararlar (kaydırılabilir)">
+          <ul className="dec-list">
+            {recent.map((d, idx) => (
+              <li key={`${idx}-${d.slice(0, 24)}`} className="dec-item meta">{d}</li>
+            ))}
+          </ul>
+        </BoxBody>
+      )}
+    </section>
+  );
+}
+
+function ProjectTerminals({
+  project, terminals, activeId, stageVisible, onSelect,
+}: {
+  project: Project; terminals: Terminal[]; activeId: string | null; stageVisible: boolean; onSelect(id: string): void;
+}) {
+  const go = useStore((s) => s.go);
+  const agents = useStore((s) => s.agents);
+  const accounts = useStore((s) => s.accounts);
+  const recent = useStore((s) => s.recentProjectTerms);
+  const touchProjectTerm = useStore((s) => s.touchProjectTerm);
+  const launcher = useLauncher({ stay: true });
+  const hasFolder = Boolean(project.folder?.trim());
+  const target = { kind: "project", projectId: project.id } as const;
+  const current = terminals.find((t) => t.id === activeId) ?? terminals[0] ?? null;
+  // Yalnız etkin terminal ve son kullanılanlar (en çok KEEP_ALIVE) bağlı kalır; gerisi sökülür, dönünce daemon tamponundan gelir.
+  const validIds = useMemo(() => terminals.map((t) => t.id), [terminals]);
+  const currentId = current?.id ?? null;
+  const mounted = useMemo(
+    () => pickMounted(validIds, currentId, recent, KEEP_ALIVE),
+    [validIds, currentId, recent],
+  );
+  useEffect(() => {
+    if (currentId) touchProjectTerm(currentId, validIds, KEEP_ALIVE);
+  }, [currentId, validIds, touchProjectTerm]);
+
+  const closeProjectTerm = useCallback((t: Terminal) => {
+    requestTerminalClose([t.id], { labels: new Map([[t.id, t.title || "Terminal"]]) });
+  }, []);
+
+  useEffect(() => {
+    if (!stageVisible || !current) return;
+    const onKey = (e: KeyboardEvent) => {
+      const combo = eventCombo(e);
+      const isCtrlW = combo === "Ctrl+W";
+      const hit = combo ? resolveShortcut(combo) : null;
+      const s = useStore.getState();
+      if ((!isCtrlW && hit?.id !== "terminal.close") || s.paletteOpen || s.noteOpen || s.quitConfirmOpen || isCloseConfirmOpen()) return;
+      e.preventDefault();
+      closeProjectTerm(current);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stageVisible, current, closeProjectTerm]);
+
+  if (!current) {
+    if (!hasFolder) {
+      return (
+        <section className="proj-term" aria-label="Proje terminalleri">
+          <div className="proj-term-head">
+            <span className="section-label">Terminaller</span>
+            <span className="meta faint">Açık terminal yok</span>
+          </div>
+          <div className="proj-term-empty" role="region" aria-label="Proje klasörü tanımlı değil">
+            <div className="stack" data-testid="proje-klasor-yok">
+              <EmptyState
+                title="Bu proje kartında klasör tanımlı değil"
+                hint="Bu projede terminal açmak için proje kartının üst bilgisine (frontmatter) klasör ekle veya şef terminalini kullan."
+              />
+              <div>
+                <button
+                  type="button"
+                  className="btn"
+                  data-variant="primary"
+                  onClick={() => { useStore.getState().set({ launchTarget: { kind: "chief" } }); go("terminals"); }}
+                >
+                  Şef terminaline git
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+    return (
+      <section className="proj-term" aria-label="Proje terminalleri">
+        <div className="proj-term-head">
+          <span className="section-label">Terminaller</span>
+          <span className="meta faint">Açık terminal yok</span>
+        </div>
+        <div className="proj-term-empty" role="region" aria-label="Bu projede ajan aç">
+          <LaunchPanel fixed={target} stay onOpened={(t) => onSelect(t.id)} />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="proj-term" aria-label="Proje terminalleri">
+      <div className="proj-term-head">
+        <div className="tabs" role="tablist" aria-label="Proje terminal sekmeleri">
+          {terminals.map((t) => {
+            const dot = terminalAgentDot(t, agents);
+            const fullTitle = (!t.hidden && t.title_full) ? t.title_full : t.title;
+            return (
+              <div key={t.id} className="tab-wrap" data-active={t.id === current.id}>
+                <button type="button" role="tab" className="tab" aria-selected={t.id === current.id}
+                  title={fullTitle}
+                  onClick={() => onSelect(t.id)}
+                  onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); closeProjectTerm(t); } }}>
+                  <Dot tone={dot.tone} pulse={dot.pulse} shape={dot.shape} />
+                  <span className="tab-label">{t.title}</span>
+                  <AccountBadge label={accountLabelForTerminal(t, accounts)} />
+                </button>
+                <button type="button" className="tab-close" aria-label={`${t.title} terminalini kapat`}
+                  onClick={() => closeProjectTerm(t)}>
+                  <Icon as={X} size={12} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="pane-tools" role="region" aria-label="Bu projede ajan aç">
+          {hasFolder && AGENTS.map((a) => (
+            <LaunchButton key={a.profile} agent={a} target={target} launcher={launcher} variant="chip"
+              onOpened={(t) => onSelect(t.id)} />
+          ))}
+          <button type="button" className="btn" data-variant="ghost"
+            onClick={() => go("terminals", { terminalId: current.id })}>
+            Tüm terminaller
+          </button>
+        </div>
+      </div>
+      {launcher.error && <div className="view-pad"><span className="meta error-text" role="alert">{launcher.error}</span></div>}
+      <div className="proj-term-stage">
+        {terminals.filter((t) => mounted.includes(t.id)).map((t) => (
+          <TerminalView key={t.id} id={t.id} visible={stageVisible && t.id === current.id}
+            focused={stageVisible && t.id === current.id}
+            ended={t.status === "exited" ? { code: t.exit_code ?? null } : null} />
+        ))}
+      </div>
+      <TerminalCloseDialog />
+    </section>
+  );
+}
+
+export function ProjectPage() {
+  const project = useStore((s) => s.projects.find((p) => p.id === s.projectId));
+  const detail = useStore((s) => (s.projectId ? s.details[s.projectId] : undefined));
+  const terminals = useStore((s) => s.terminals);
+  const storeTermId = useStore((s) => s.terminalId);
+  const asideOpen = useStore((s) => s.asideOpen);
+  const set = useStore((s) => s.set);
+
+  const [fetchState, setFetchState] = useState<{ id: string; error: string; done: boolean }>({
+    id: "", error: "", done: false,
+  });
+  const [retryKey, setRetryKey] = useState(0);
+  const [localTermId, setLocalTermId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"work" | "history">("work");
+
+  const id = project?.id ?? "";
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    client.request("project.get", { project_id: id })
+      .then((d) => {
+        if (cancelled) return;
+        useStore.getState().pushEvent("project.updated", d);
+        setFetchState({ id, error: "", done: true });
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setFetchState({ id, error: e.message || "Proje ayrıntısı alınamadı", done: true });
+      });
+    return () => { cancelled = true; };
+  }, [id, retryKey]);
+
+  const settled = fetchState.id === id && fetchState.done;
+  const loading = Boolean(id && !detail && !settled);
+  const loadError = settled ? fetchState.error : "";
+  const onRetry = () => {
+    setFetchState({ id, error: "", done: false });
+    setRetryKey((k) => k + 1);
+  };
+
+  if (!project) {
+    return <div className="view-pad"><EmptyState title="Proje bulunamadı" hint="Proje listesinden yeniden seç." /></div>;
+  }
+
+  const description = project.description?.trim() ?? "";
+  const projectTerms = terminals.filter((t) => t.project_id === project.id);
+  const activeTermId =
+    (storeTermId && projectTerms.some((t) => t.id === storeTermId) ? storeTermId : null) ??
+    (localTermId && projectTerms.some((t) => t.id === localTermId) ? localTermId : null) ??
+    projectTerms[0]?.id ?? null;
+
+  return (
+    <div className="view-pad proj-page">
+      <div className="page-head">
+        <div className="proj-title-wrap">
+          <h1 className="page-title" title={project.name}>{project.name}</h1>
+          <p className="meta">
+            {[project.phase, project.status].filter(Boolean).join(" · ") || "Durum yok"}
+            {project.next_action ? ` · ${project.next_action}` : ""}
+          </p>
+          {description
+            ? <p className="proj-desc" data-testid="proje-aciklama">{description}</p>
+            : <p className="proj-desc faint" data-testid="proje-aciklama-yok">Açıklama yok</p>}
+        </div>
+        <div className="proj-head-actions">
+          <div className="tabs proj-tabs" role="tablist" aria-label="Proje görünümü">
+            <button type="button" role="tab" className="tab" aria-selected={tab === "work"} onClick={() => setTab("work")}>
+              Çalışma alanı
+            </button>
+            <button type="button" role="tab" className="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
+              Geçmiş
+            </button>
+          </div>
+          <button type="button" className="btn" onClick={() => set({ asideOpen: !asideOpen })}
+            aria-pressed={asideOpen} aria-label={asideOpen ? "Yan sütunu gizle" : "Yan sütunu göster"}>
+            {asideOpen ? "Yan sütunu gizle" : "Yan sütunu göster"}
+            <span className="kbd">Ctrl+B</span>
+          </button>
+          <ObsidianButton note={projectNote(project)} label="Obsidian'da aç" />
+          <PinControl project={project} />
+        </div>
+      </div>
+
+      {tab === "history" && <div className="proj-history"><HistoryList projectId={project.id} /></div>}
+      <div className="proj-workspace" data-aside={asideOpen} hidden={tab === "history"}>
+        {asideOpen && (
+          <aside className="proj-aside" aria-label="Proje bağlamı">
+            <HandoffBox project={project} handoff={detail?.handoff} loading={loading}
+              error={loadError} onRetry={onRetry} />
+            <GitBox projectId={project.id} git={detail?.git} />
+            <DecisionsBox decisions={detail?.decisions ?? []} />
+          </aside>
+        )}
+        <ProjectTerminals project={project} terminals={projectTerms}
+          activeId={activeTermId} stageVisible={tab === "work"}
+          onSelect={(tid) => { setLocalTermId(tid); set({ terminalId: tid }); }} />
+      </div>
+    </div>
+  );
+}

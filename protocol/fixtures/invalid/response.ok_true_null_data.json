@@ -1,0 +1,9 @@
+{
+  "expect": "dict_type",
+  "message": {
+    "v": 1,
+    "id": "1",
+    "ok": true,
+    "data": null
+  }
+}

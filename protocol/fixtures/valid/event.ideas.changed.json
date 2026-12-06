@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "seq": 19,
+  "event": "ideas.changed",
+  "data": {
+    "ideas": [
+      {
+        "id": 1,
+        "key": "local:1",
+        "title": "Gece modlu okuma uygulaması",
+        "note": "küçük bir fikir",
+        "status": "demleniyor",
+        "source": "masa",
+        "file": "",
+        "category": "",
+        "readonly": false,
+        "sources": ["masa"],
+        "created_at": 1795707291841,
+        "updated_at": 1795707291841
+      },
+      {
+        "id": 0,
+        "key": "not:proje fikirleri:abc123def456",
+        "title": "Çevrimdışı sözlük aracı",
+        "note": "Kısa açıklama",
+        "status": "demleniyor",
+        "source": "vault_not",
+        "file": "02-notlar/Proje fikirleri.md",
+        "category": "Araçlar",
+        "readonly": true,
+        "sources": ["vault_not"],
+        "created_at": 1795707200000,
+        "updated_at": 1795707200000
+      }
+    ]
+  }
+}

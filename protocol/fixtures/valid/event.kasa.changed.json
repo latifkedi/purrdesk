@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "seq": 70,
+  "event": "kasa.changed",
+  "data": {
+    "exists": true,
+    "unlocked": true,
+    "entry_count": 2,
+    "remembered": false,
+    "idle_minutes": 15,
+    "clipboard_seconds": 20,
+    "locks_at": 1764160000000,
+    "retry_after_ms": 0,
+    "recovered": false,
+    "source_pending": false
+  }
+}

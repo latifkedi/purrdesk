@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "506",
+  "ok": true,
+  "data": {
+    "ideas": [
+      {
+        "id": 1,
+        "title": "Gece modlu okuma uygulaması",
+        "note": "küçük bir fikir",
+        "status": "demleniyor",
+        "source": "masa",
+        "created_at": 1795707291841,
+        "updated_at": 1795707291841
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "expect": "value_error",
+  "message": {
+    "v": 1,
+    "id": "305",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "https://user@example.com/x"
+    }
+  }
+}

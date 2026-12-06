@@ -1,9 +1,13 @@
-# Trademarks
+# Trademarks / Marka ve logo
 
-The Purrdesk name and logo are trademarks of Cebrail Çalım and are not covered by the MIT License. They may not be used without permission.
+The Purrdesk name and logo are not covered by the MIT License. You may fork,
+modify and redistribute the source code under the MIT License, but you may not
+use the Purrdesk name or logo for your own fork, product or service, or in a way
+that suggests endorsement by or affiliation with the original project, without
+prior written permission.
 
----
-
-# Ticari markalar (Türkçe)
-
-Purrdesk adı ve logosu Cebrail Çalım'ın ticari markalarıdır; MIT Lisansı kapsamında değildir. İzin alınmadan kullanılamaz.
+Purrdesk adı ve logosu MIT Lisansı kapsamında değildir. Kaynak kodu MIT Lisansı
+çerçevesinde çatallayabilir, değiştirebilir ve dağıtabilirsiniz; ancak
+Purrdesk adını veya logosunu kendi çatalınız, ürününüz ya da hizmetiniz için,
+ya da özgün projeyle bağlantılı veya onaylı olduğunuzu düşündürecek biçimde,
+önceden yazılı izin almadan kullanamazsınız.

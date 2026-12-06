@@ -1,0 +1,7 @@
+{
+  "expect": "union_tag_invalid",
+  "message": {
+    "type": "input",
+    "data": "ls"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "232",
+  "cmd": "browser.agent.stop",
+  "data": {
+    "reason": "kullanıcı durdurdu (Esc)"
+  }
+}

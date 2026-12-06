@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "12",
+  "cmd": "terminal.focus",
+  "data": {
+    "id": "t3"
+  }
+}

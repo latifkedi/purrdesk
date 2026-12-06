@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "211",
+  "cmd": "setup.scan_code_projects",
+  "data": {
+    "code_root": "D:/Kod",
+    "vault_root": "D:/Notlarim/Vault"
+  }
+}

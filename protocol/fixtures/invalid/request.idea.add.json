@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "602",
+    "cmd": "idea.add",
+    "data": {
+      "note": "başlıksız"
+    }
+  }
+}

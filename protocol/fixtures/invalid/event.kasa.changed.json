@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 70,
+    "event": "kasa.changed",
+    "data": {
+      "exists": true
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "210",
+  "cmd": "setup.inspect_vault",
+  "data": {
+    "path": "D:/Notlarim/Vault"
+  }
+}

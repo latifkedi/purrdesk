@@ -1,0 +1,47 @@
+{
+  "v": 1,
+  "id": "3",
+  "ok": true,
+  "data": {
+    "project": {
+      "id": "projeler-masa",
+      "name": "Masa",
+      "status": "aktif",
+      "phase": "Faz 1",
+      "next_action": "P1 protokol",
+      "folder": "code\\masa",
+      "updated": "2026-11-11",
+      "workers": [
+        {
+          "text": "2026-11-11 12:00 · yönetim/executor · P1 protokol",
+          "stale": false
+        }
+      ],
+      "card_path": "projeler/Masa/Masa"
+    },
+    "handoff": {
+      "active_goal": "Faz 1 M1",
+      "last_step": "P1 başladı",
+      "next_step": "P2, P3, P4",
+      "open_question": null
+    },
+    "decisions": [
+      "K14 protokol tek kaynak",
+      "K15 iki soket"
+    ],
+    "git": {
+      "branch": "master",
+      "detached": false,
+      "ahead": 0,
+      "behind": 0,
+      "changed": 3,
+      "worktrees": [
+        {
+          "id": "w1",
+          "path": "C:\\Users\\kullanici\\Documents\\code\\masa\\.claude\\worktrees\\a1",
+          "branch": "paket/p1-protokol"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "seq": 8,
+  "event": "tasks.changed",
+  "data": {
+    "tasks": [
+      {
+        "id": "g1",
+        "project": "Masa",
+        "title": "P1 protokol",
+        "path": "code\\masa",
+        "model": "opus",
+        "status": "çalışıyor",
+        "started": "12:00"
+      },
+      {
+        "id": "g2",
+        "project": "Proje Alfa",
+        "title": "Modül entegrasyonu",
+        "model": "sonnet",
+        "status": "test bekliyor",
+        "started": "10:40"
+      },
+      {
+        "id": "g3",
+        "project": "Proje Beta",
+        "title": "Derleme testi",
+        "status": "bitti"
+      }
+    ]
+  }
+}

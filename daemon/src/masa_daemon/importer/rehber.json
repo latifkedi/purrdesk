@@ -1,0 +1,574 @@
+{
+  "surum": 1,
+  "kaynaklar": [
+    {
+      "id": "bookmarks",
+      "official_url": "chrome://bookmarks",
+      "secondary_urls": [
+        "edge://favorites",
+        "about:support"
+      ],
+      "formats": [".html", ".htm", ".json", ".zip", "Bookmarks"],
+      "difficulty": "kolay",
+      "has_parser": true,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "Chrome / Edge / Firefox (Yer İmleri)",
+        "en": "Chrome / Edge / Firefox (Bookmarks)"
+      },
+      "expected_duration": {
+        "tr": "Anlık",
+        "en": "Instant"
+      },
+      "file_structure": {
+        "tr": "Evrensel Netscape bookmarks.html veya Chrome/Edge profilindeki Bookmarks JSON dosyası (.zip içinden de okunabilir).",
+        "en": "Standard Netscape bookmarks.html or Chrome/Edge profile Bookmarks JSON file (also supported inside a .zip archive)."
+      },
+      "best_data": {
+        "tr": "Klasörlenmiş yer imleri, araştırma alanları, sık kullanılan araçlar ve okuma listeleri.",
+        "en": "Organized bookmark folders, research topics, frequently used tools, and reading lists."
+      },
+      "steps": {
+        "tr": [
+          "Tarayıcıda Ctrl+Shift+O tuşlarıyla Yer İmleri Yöneticisini aç (Chrome: chrome://bookmarks, Edge: edge://favorites).",
+          "Sağ üst menüden (⋮ veya İçe Aktar ve Yedekle) 'Yer imlerini HTML dosyasına aktar' seçeneğini seç.",
+          "Kaydedilen bookmarks.html (veya Chrome/Edge Bookmarks JSON) dosyasını aşağıdan seçerek yerel önizleme al."
+        ],
+        "en": [
+          "Open the Bookmark Manager with Ctrl+Shift+O (Chrome: chrome://bookmarks, Edge: edge://favorites).",
+          "From the top-right menu (⋮ or Import and Backup), choose 'Export bookmarks to HTML file'.",
+          "Select the saved bookmarks.html (or Chrome/Edge Bookmarks JSON) file below for a local preview."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Tamamen yerel ayrıştırılır; ham dosya vault dışındaki ham-veri klasöründe kalır, vault'a yalnız klasör/alan adı özeti (E3, allow_external_ai: false) yazılır.",
+        "en": "Parsed strictly locally; the raw file stays in the raw-data folder outside your vault and only a folder/domain summary (E3, allow_external_ai: false) is written to the vault."
+      }
+    },
+    {
+      "id": "youtube",
+      "official_url": "https://takeout.google.com",
+      "secondary_urls": [],
+      "formats": [".json", ".html", ".htm", ".zip"],
+      "difficulty": "kolay",
+      "has_parser": true,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "YouTube İzleme Geçmişi",
+        "en": "YouTube Watch History"
+      },
+      "expected_duration": {
+        "tr": "Birkaç dakika – birkaç saat",
+        "en": "A few minutes to a few hours"
+      },
+      "file_structure": {
+        "tr": "Google Takeout .zip içinde watch-history.json veya watch-history.html (doğrudan .json/.html veya .zip verilebilir).",
+        "en": "watch-history.json or watch-history.html inside a Google Takeout .zip archive (direct .json/.html or .zip supported)."
+      },
+      "best_data": {
+        "tr": "En çok izlenen kanallar, öğrenme konuları ve zaman içindeki ilgi alanı öbekleri.",
+        "en": "Most-watched channels, learning topics, and interest clusters over time."
+      },
+      "steps": {
+        "tr": [
+          "https://takeout.google.com adresini aç ve 'Tümünün seçimini kaldır' düğmesine bas.",
+          "Yalnızca 'YouTube ve YouTube Music' kutusunu işaretle.",
+          "'Birden fazla biçim' bağlantısına tıkla ve geçmiş biçimini JSON olarak seç (HTML de desteklenir).",
+          "Dışa aktarımı indir; .zip arşivini veya içindeki watch-history.json dosyasını aşağıdan seç."
+        ],
+        "en": [
+          "Open https://takeout.google.com and click 'Deselect all'.",
+          "Check only 'YouTube and YouTube Music'.",
+          "Click 'Multiple formats' and set History format to JSON (HTML is also supported).",
+          "Download the export and select the .zip archive or watch-history.json below."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Ağ bağlantısı veya Google OAuth istenmez; yalnız kanal/konu istatistikleri özeti vault'a (E3, allow_external_ai: false) yazılır.",
+        "en": "No network access or Google OAuth required; only a channel and topic summary is written to the vault (E3, allow_external_ai: false)."
+      }
+    },
+    {
+      "id": "linkedin",
+      "official_url": "https://www.linkedin.com/mypreferences/d/download-my-data",
+      "secondary_urls": [],
+      "formats": [".zip", ".csv"],
+      "difficulty": "kolay",
+      "has_parser": true,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "LinkedIn Arşivi",
+        "en": "LinkedIn Data Export"
+      },
+      "expected_duration": {
+        "tr": "10 dakika – 48 saat",
+        "en": "10 minutes to 48 hours"
+      },
+      "file_structure": {
+        "tr": ".zip içinde Profile.csv, Positions.csv, Education.csv ve Skills.csv (tekil CSV dosyası da desteklenir).",
+        "en": "Profile.csv, Positions.csv, Education.csv, and Skills.csv inside a .zip archive (individual CSV files also supported)."
+      },
+      "best_data": {
+        "tr": "Mesleki özet, iş deneyimleri, eğitim geçmişi ve beceri listesi.",
+        "en": "Professional headline, work positions, education history, and skills list."
+      },
+      "steps": {
+        "tr": [
+          "Tarayıcıdan https://www.linkedin.com/mypreferences/d/download-my-data sayfasını aç (mobil uygulamada tam arşiv çıkmaz).",
+          "Seçili kategorileri (Profil, Deneyimler, Eğitim, Beceriler) veya tam veri arşivini seçip 'Arşiv iste'ye bas.",
+          "E-posta bildirimi gelince 72 saat içinde .zip dosyasını indir ve aşağıdan seç."
+        ],
+        "en": [
+          "Open https://www.linkedin.com/mypreferences/d/download-my-data in a desktop browser (full archive is unavailable in mobile apps).",
+          "Choose selected categories (Profile, Positions, Education, Skills) or the full archive, then click 'Request archive'.",
+          "Download the .zip within 72 hours of the email notification and select it below."
+        ]
+      },
+      "privacy_note": {
+        "tr": "E-posta ve telefon sütunları özet nota aktarılmaz; mesleki özet E3 (allow_external_ai: false) olarak yazılır.",
+        "en": "Email and phone columns are stripped from the summary note; your career summary is written as E3 (allow_external_ai: false)."
+      }
+    },
+    {
+      "id": "telegram",
+      "official_url": "https://desktop.telegram.org",
+      "secondary_urls": [],
+      "formats": [".json", ".zip"],
+      "difficulty": "kolay",
+      "has_parser": true,
+      "default_sensitivity": "E4",
+      "default_target_dir": "ozel",
+      "name": {
+        "tr": "Telegram Desktop",
+        "en": "Telegram Desktop"
+      },
+      "expected_duration": {
+        "tr": "Anlık – birkaç dakika",
+        "en": "Instant to a few minutes"
+      },
+      "file_structure": {
+        "tr": "Telegram Desktop dışa aktarım klasöründeki result.json dosyası (tek sohbet veya tüm hesap; .zip içi de okunur).",
+        "en": "result.json produced by Telegram Desktop export (single chat or full account; .zip also supported)."
+      },
+      "best_data": {
+        "tr": "Kayıtlı Mesajlar (Saved Messages) not/bağlantı istatistikleri ve seçilen tek sohbet özeti.",
+        "en": "Saved Messages note/link statistics and summary for a single user-selected chat."
+      },
+      "steps": {
+        "tr": [
+          "Telegram Desktop uygulamasını aç (dışa aktarma yalnız masaüstü istemcisinde bulunur).",
+          "Tek sohbet için sohbet menüsü (⋮) → 'Sohbet geçmişini dışa aktar'; tüm hesap için Ayarlar → Gelişmiş → 'Telegram verilerini dışa aktar'.",
+          "Biçim olarak 'Makine tarafından okunabilir JSON' seç (medya olmadan hızlıdır) ve dışa aktar.",
+          "Oluşan result.json dosyasını aşağıdan seç. Varsayılan yalnız Kayıtlı Mesajlar istatistiğidir."
+        ],
+        "en": [
+          "Open Telegram Desktop (export is available only in the desktop client).",
+          "For a single chat open menu (⋮) → 'Export chat history'; for the full account go to Settings → Advanced → 'Export Telegram data'.",
+          "Choose 'Machine-readable JSON' format (uncheck media for fast export) and export.",
+          "Select the generated result.json below. By default only Saved Messages statistics are summarized."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Sohbet verisi her zaman E4 (allow_external_ai: false) olarak yalnız ozel/ altına yazılır. Varsayılan olarak mesaj gövdesi değil yalnız istatistik ve alan adı özeti çıkarılır.",
+        "en": "Chat data is always written strictly under ozel/ as E4 (allow_external_ai: false). By default only statistics and shared domain summaries are extracted without raw message bodies."
+      }
+    },
+    {
+      "id": "whatsapp",
+      "official_url": "https://faq.whatsapp.com",
+      "secondary_urls": [],
+      "formats": [".txt", ".zip"],
+      "difficulty": "orta",
+      "has_parser": true,
+      "default_sensitivity": "E4",
+      "default_target_dir": "ozel",
+      "name": {
+        "tr": "WhatsApp Sohbet Dışa Aktarma",
+        "en": "WhatsApp Chat Export"
+      },
+      "expected_duration": {
+        "tr": "Anlık",
+        "en": "Instant"
+      },
+      "file_structure": {
+        "tr": "Medyasız dışa aktarmada tek .txt dosyası; medyalı aktarmada .txt içeren .zip arşivi (medya dosyaları atlanır).",
+        "en": "Single .txt file when exported without media, or a .zip archive containing the .txt file (media files are safely ignored)."
+      },
+      "best_data": {
+        "tr": "Kullanıcının kendi mesaj istatistikleri, paylaşılan alan adları ve tarih dağılımı (3. kişiler filtrelenir).",
+        "en": "Your own message statistics, shared domains, and timeline (third-party messages are filtered out)."
+      },
+      "steps": {
+        "tr": [
+          "Android: sohbeti aç → ⋮ → Diğer → Sohbeti dışa aktar → 'Medya olmadan' seç.",
+          "iOS: sohbet başlığına dokun → 'Sohbeti Dışa Aktar' → 'Medya Olmadan' seç.",
+          "Aktarılan .txt (veya .zip) dosyasını bilgisayarına taşı ve aşağıdan seç.",
+          "Önizlemede kendi gönderici adını seç: üçüncü kişi satırları hariç tutulur."
+        ],
+        "en": [
+          "Android: open the chat → ⋮ → More → Export chat → choose 'Without media'.",
+          "iOS: tap the chat header → 'Export Chat' → choose 'Without Media'.",
+          "Transfer the exported .txt (or .zip) file to your computer and select it below.",
+          "Pick your own sender name in the preview: third-party messages are excluded."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Üçüncü kişi gizliliği uyarısı: WhatsApp özeti her zaman E4 (allow_external_ai: false) olarak yalnız ozel/ altına yazılır. Varsayılan olarak yalnız istatistik çıkarılır; mesaj metni yalnız kendi gönderici adın seçilip açıkça onaylanırsa alınır.",
+        "en": "Third-party privacy notice: WhatsApp summaries are always written strictly under ozel/ as E4 (allow_external_ai: false). By default only statistics are extracted; message text requires selecting your own sender name and explicit opt-in."
+      }
+    },
+    {
+      "id": "google_takeout",
+      "official_url": "https://takeout.google.com",
+      "secondary_urls": [],
+      "formats": [".zip", ".json", ".html", ".vcf", ".ics", ".mbox"],
+      "difficulty": "orta",
+      "has_parser": false,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "Google Takeout (Genel)",
+        "en": "Google Takeout (General)"
+      },
+      "expected_duration": {
+        "tr": "Birkaç dakika – birkaç gün",
+        "en": "A few minutes to a few days"
+      },
+      "file_structure": {
+        "tr": "Parçalı veya tek .zip arşivi; servis klasörleri altında .json, .html, .vcf, .ics ve .mbox dosyaları.",
+        "en": "Single or split .zip archive with per-service folders containing .json, .html, .vcf, .ics, and .mbox files."
+      },
+      "best_data": {
+        "tr": "Keep notları, Takvim etkinlikleri, Chrome yer imleri ve Kişiler.",
+        "en": "Keep notes, Calendar events, Chrome bookmarks, and Contacts."
+      },
+      "steps": {
+        "tr": [
+          "https://takeout.google.com adresini aç ve 'Tümünün seçimini kaldır' ile yalnız istediğin servisleri seç.",
+          "'Birden fazla biçim' ayarından makine-okunur JSON biçimini tercih et.",
+          "Teslimat yöntemi olarak .zip ve indirme bağlantısını seçip dışa aktarımı başlat.",
+          "İndirdiğin arşivi burada ham-veri klasörüne SHA-256 manifestiyle güvenle arşivleyebilirsin (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "Open https://takeout.google.com, click 'Deselect all', and pick only the services you want.",
+          "Prefer machine-readable JSON under 'Multiple formats' where available.",
+          "Choose .zip delivery via download link and start the export.",
+          "You can archive the downloaded file safely into your raw-data folder with a SHA-256 manifest here (full parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Ham arşiv vault'a kopyalanmaz; yalnız vault dışındaki ham-veri klasöründe saklanır.",
+        "en": "Raw archives are never copied into your vault; they are stored strictly in the external raw-data folder."
+      }
+    },
+    {
+      "id": "apple_privacy",
+      "official_url": "https://privacy.apple.com",
+      "secondary_urls": [],
+      "formats": [".zip", ".json", ".csv", ".vcf", ".ics", ".html"],
+      "difficulty": "orta",
+      "has_parser": false,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "Apple (Veri ve Gizlilik)",
+        "en": "Apple (Data & Privacy)"
+      },
+      "expected_duration": {
+        "tr": "7 güne kadar",
+        "en": "Up to 7 days"
+      },
+      "file_structure": {
+        "tr": "Parçalı .zip paketleri (.json, .csv, .vcf, .ics, .html ve medya dosyaları). İndirme bağlantısı 14 gün geçerlidir.",
+        "en": "Split .zip packages (.json, .csv, .vcf, .ics, .html, and media). Download links stay valid for 14 days."
+      },
+      "best_data": {
+        "tr": "iCloud Notları, Anımsatıcılar, Safari yer imleri, Kişiler ve Takvim.",
+        "en": "iCloud Notes, Reminders, Safari bookmarks, Contacts, and Calendar."
+      },
+      "steps": {
+        "tr": [
+          "https://privacy.apple.com adresinde Apple Hesabınla giriş yap.",
+          "'Verilerinizin bir kopyasını isteyin' seçeneğini seç ve kategorileri işaretle.",
+          "Bölüm dosya boyutunu (ör. 1 GB / 5 GB) seçip talebi gönder; e-posta gelince 14 gün içinde indir.",
+          "İndirdiğin paketi vault dışındaki ham-veri klasörüne kaydedebilirsin (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "Sign in with your Apple Account at https://privacy.apple.com.",
+          "Choose 'Request a copy of your data' and check the categories you need.",
+          "Pick a maximum split size (e.g., 1 GB / 5 GB), submit, and download within 14 days when notified.",
+          "Save the downloaded package into your external raw-data folder here (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Bulut bağlantısı yok; ham paket yalnız vault dışındaki ham-veri klasörüne arşivlenir.",
+        "en": "No cloud connection; the raw package is archived strictly outside your vault in the raw-data folder."
+      }
+    },
+    {
+      "id": "meta",
+      "official_url": "https://accountscenter.facebook.com",
+      "secondary_urls": [
+        "https://accountscenter.instagram.com"
+      ],
+      "formats": [".zip", ".json", ".html"],
+      "difficulty": "orta",
+      "has_parser": false,
+      "default_sensitivity": "E4",
+      "default_target_dir": "ozel",
+      "name": {
+        "tr": "Instagram / Facebook (Meta)",
+        "en": "Instagram / Facebook (Meta)"
+      },
+      "expected_duration": {
+        "tr": "Birkaç dakika – birkaç gün",
+        "en": "A few minutes to a few days"
+      },
+      "file_structure": {
+        "tr": "Kategori klasörleri (saved/, posts/, messages/inbox/) içinde JSON veya HTML içeren .zip arşivi. Bağlantı 4 gün geçerlidir.",
+        "en": ".zip archive with category folders (saved/, posts/, messages/inbox/) in JSON or HTML. Download link expires in 4 days."
+      },
+      "best_data": {
+        "tr": "Kaydedilen gönderiler, kendi gönderi başlıkları ve ilgi alanları.",
+        "en": "Saved posts, your own captions, and interest topics."
+      },
+      "steps": {
+        "tr": [
+          "Meta Hesaplar Merkezini (https://accountscenter.facebook.com veya https://accountscenter.instagram.com) aç.",
+          "Bilgilerin ve izinlerin → Bilgilerini dışa aktar / indir → Dışa aktarım oluştur yolunu izle.",
+          "Profili ve 'Cihaza aktar' seçeneğini seç; biçim olarak JSON belirleyip başlat.",
+          "Hazır olunca 4 gün içinde indirip ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "Open Meta Accounts Center (https://accountscenter.facebook.com or https://accountscenter.instagram.com).",
+          "Go to Your information and permissions → Export / Download your information → Create export.",
+          "Select your profile, choose 'Export to device', pick JSON format, and start.",
+          "Download within 4 days when ready and archive into your raw-data folder (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Mesaj içerebileceği için katalog kaydı varsayılan E4 (ozel/) olarak işaretlenir; ham dosya vault'a girmez.",
+        "en": "Because exports may include messages, catalog notes default to E4 (ozel/); raw files never enter the vault."
+      }
+    },
+    {
+      "id": "x_twitter",
+      "official_url": "https://x.com/settings/download_your_data",
+      "secondary_urls": [],
+      "formats": [".zip", ".js"],
+      "difficulty": "orta",
+      "has_parser": false,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "X / Twitter Arşivi",
+        "en": "X / Twitter Archive"
+      },
+      "expected_duration": {
+        "tr": "24–48 saat veya daha uzun",
+        "en": "24–48 hours or longer"
+      },
+      "file_structure": {
+        "tr": ".zip içinde Your archive.html ve data/ altında tweets.js, like.js, profile.js dosyaları.",
+        "en": ".zip archive containing Your archive.html and data/tweets.js, like.js, profile.js."
+      },
+      "best_data": {
+        "tr": "Kendi gönderilerin, yer imi/beğeni konuları ve biyografi geçmişi.",
+        "en": "Your own posts, bookmark/like topics, and bio history."
+      },
+      "steps": {
+        "tr": [
+          "https://x.com/settings/download_your_data sayfasını aç.",
+          "Şifre ve iki aşamalı doğrulamayı geçip 'Arşiv iste' düğmesine tıkla.",
+          "Arşiv hazır olduğunda aynı sayfadan .zip dosyasını indir ve ham-veri klasörüne kaydet (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "Open https://x.com/settings/download_your_data.",
+          "Complete password and 2FA verification, then click 'Request archive'.",
+          "Download the .zip when ready and archive it into your raw-data folder (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "API anahtarı veya OAuth istenmez; ham arşiv vault dışında tutulur.",
+        "en": "No API keys or OAuth requested; the raw archive stays outside your vault."
+      }
+    },
+    {
+      "id": "microsoft",
+      "official_url": "https://account.microsoft.com/privacy",
+      "secondary_urls": [
+        "https://account.microsoft.com/privacy/download-data"
+      ],
+      "formats": [".zip", ".json", ".csv"],
+      "difficulty": "zor",
+      "has_parser": false,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "Microsoft Gizlilik Panosu",
+        "en": "Microsoft Privacy Dashboard"
+      },
+      "expected_duration": {
+        "tr": "30 güne kadar",
+        "en": "Up to 30 days"
+      },
+      "file_structure": {
+        "tr": ".zip içinde çoğunlukla .json etkinlik ve arama kayıtları (Outlook ayrıca .pst/.csv üretir).",
+        "en": ".zip archive with primarily .json activity and search logs (Outlook exports .pst/.csv separately)."
+      },
+      "best_data": {
+        "tr": "Edge/Bing etkinlik özeti ve Outlook kişi/takvim kayıtları.",
+        "en": "Edge/Bing activity summary and Outlook contacts/calendar records."
+      },
+      "steps": {
+        "tr": [
+          "https://account.microsoft.com/privacy/download-data sayfasında Microsoft hesabınla giriş yap.",
+          "'Verilerinizi indirin' sekmesinde yeni arşiv isteği oluştur.",
+          "E-posta bildirimi gelince .zip dosyasını indir ve ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "Sign in at https://account.microsoft.com/privacy/download-data.",
+          "Create a new archive request under the 'Download your data' tab.",
+          "Download the .zip when notified by email and archive it into your raw-data folder (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Telemetri gürültüsü vault'a aktarılmaz; ham paket yalnız dış ham-veri klasöründe kalır.",
+        "en": "Raw telemetry is never copied to your vault; the archive stays strictly in the external raw-data folder."
+      }
+    },
+    {
+      "id": "spotify",
+      "official_url": "https://www.spotify.com/account/privacy/",
+      "secondary_urls": [],
+      "formats": [".zip", ".json"],
+      "difficulty": "kolay",
+      "has_parser": false,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "Spotify",
+        "en": "Spotify"
+      },
+      "expected_duration": {
+        "tr": "Hesap verisi 1–5 gün; genişletilmiş geçmiş ≤30 gün",
+        "en": "Account data 1–5 days; extended history up to 30 days"
+      },
+      "file_structure": {
+        "tr": ".zip içinde StreamingHistory_music_*.json, Playlist1.json ve YourLibrary.json.",
+        "en": ".zip archive containing StreamingHistory_music_*.json, Playlist1.json, and YourLibrary.json."
+      },
+      "best_data": {
+        "tr": "Çalma listeleri, kütüphane sanatçıları ve takip edilen podcast konuları.",
+        "en": "Playlists, library artists, and podcast topics."
+      },
+      "steps": {
+        "tr": [
+          "https://www.spotify.com/account/privacy/ sayfasını aç.",
+          "'Verilerinizi indirin' altında Hesap verileri ve/veya Genişletilmiş yayın geçmişini işaretleyip 'Veri iste'ye bas.",
+          "Gelen onay e-postasındaki bağlantıya tıkla (onaylanmazsa süreç başlamaz).",
+          "İndirdiğin .zip dosyasını ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "Open https://www.spotify.com/account/privacy/.",
+          "Select Account data and/or Extended streaming history under 'Download your data' and click 'Request data'.",
+          "Click the confirmation link in the email Spotify sends (required to start the export).",
+          "Archive the downloaded .zip into your raw-data folder (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Spotify hesabı bağlanmaz; dosya yalnız yerel makinede saklanır.",
+        "en": "No Spotify account connection; your export stays strictly on your local machine."
+      }
+    },
+    {
+      "id": "discord",
+      "official_url": "https://support.discord.com",
+      "secondary_urls": [],
+      "formats": [".zip", ".json"],
+      "difficulty": "orta",
+      "has_parser": false,
+      "default_sensitivity": "E4",
+      "default_target_dir": "ozel",
+      "name": {
+        "tr": "Discord",
+        "en": "Discord"
+      },
+      "expected_duration": {
+        "tr": "30 güne kadar",
+        "en": "Up to 30 days"
+      },
+      "file_structure": {
+        "tr": "package.zip içinde messages/index.json ve c<kanal_id>/messages.json klasörleri (bağlantı 30 gün geçerlidir).",
+        "en": "package.zip containing messages/index.json and per-channel c<id>/messages.json folders (link valid for 30 days)."
+      },
+      "best_data": {
+        "tr": "Kişisel not/proje sunucularındaki kendi mesajların ve teknik topluluklar.",
+        "en": "Your own sent messages in personal project servers and technical communities."
+      },
+      "steps": {
+        "tr": [
+          "Discord uygulamasında Kullanıcı Ayarları → Veri ve Gizlilik bölümünü aç.",
+          "'Tüm verilerimi talep et' (veya kategori seçimi) ile talebi onayla (aynı anda en fazla 1 aktif talep).",
+          "E-posta ile gelen bağlantıyı 30 gün içinde indirip ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "In Discord, open User Settings → Data & Privacy.",
+          "Request all data (or select specific categories) and confirm (at most 1 active request at a time).",
+          "Download within 30 days from the email link and archive into your raw-data folder (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Mesaj geçmişi içerdiği için katalog kaydı varsayılan E4 (ozel/) olarak işaretlenir; ham arşiv vault dışındadır.",
+        "en": "Because it contains message history, catalog records default to E4 (ozel/); raw archives stay outside the vault."
+      }
+    },
+    {
+      "id": "netflix",
+      "official_url": "https://www.netflix.com/viewingactivity",
+      "secondary_urls": [
+        "https://www.netflix.com/account/getmyinfo"
+      ],
+      "formats": [".csv", ".zip"],
+      "difficulty": "kolay",
+      "has_parser": false,
+      "default_sensitivity": "E3",
+      "default_target_dir": "03-kaynaklar",
+      "name": {
+        "tr": "Netflix",
+        "en": "Netflix"
+      },
+      "expected_duration": {
+        "tr": "İzleme CSV anlık; tam paket ≤30 gün",
+        "en": "Viewing CSV instant; full package up to 30 days"
+      },
+      "file_structure": {
+        "tr": "Hızlı dışa aktarımda NetflixViewingHistory.csv (Title, Date); tam pakette .zip içinde .csv/.json dosyaları.",
+        "en": "NetflixViewingHistory.csv (Title, Date) for quick export, or a .zip archive with .csv/.json files for the full package."
+      },
+      "best_data": {
+        "tr": "Belgesel, dizi ve film ilgi alanları (kültür/hobi bağlamı).",
+        "en": "Documentary, series, and film interests (culture/hobby context)."
+      },
+      "steps": {
+        "tr": [
+          "Hızlı izleme geçmişi için https://www.netflix.com/viewingactivity sayfasını açıp en alttan 'Tümünü indir'e bas.",
+          "Tam paket için https://www.netflix.com/account/getmyinfo üzerinden talep gönder ve e-postayla onayla.",
+          "İndirdiğin .csv veya .zip dosyasını ham-veri klasörüne arşivle (ayrıştırıcı v0.5)."
+        ],
+        "en": [
+          "For quick viewing history, open https://www.netflix.com/viewingactivity and click 'Download all' at the bottom.",
+          "For the full package, submit a request at https://www.netflix.com/account/getmyinfo and confirm via email.",
+          "Archive the downloaded .csv or .zip file into your raw-data folder (parser in v0.5)."
+        ]
+      },
+      "privacy_note": {
+        "tr": "Tamamen yerel arşivleme; hiçbir sunucuya gönderilmez.",
+        "en": "Strictly local archiving; nothing is sent to any server."
+      }
+    }
+  ]
+}

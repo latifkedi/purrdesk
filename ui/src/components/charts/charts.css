@@ -1,0 +1,102 @@
+/* F3-6 grafik bileşenleri. Renk yalnız tasarım token'larından (sabit renk yok); açık tema aynı token adlarının ikinci
+   değer kümesiyle (F3-8) kendiliğinden çalışır. Tek renk: çizgi/çubuk/ısı = --accent ailesi, ızgara = --line, yazı = --text-*.
+   Hareket yalnız opacity/transform; süre ve eğri token'ları hareketi azalt ayarında (data-reduce-motion, prefers-reduced-motion) kısalır. */
+.chart {
+  --chart-ink: var(--accent-text);
+  --chart-fill: color-mix(in srgb, var(--accent) 16%, transparent);
+  --chart-grid: color-mix(in srgb, var(--line) 38%, transparent);
+  --chart-axis: var(--line);
+  --chart-label: var(--text-3);
+  --chart-readout: var(--text);
+  --chart-neg: var(--text-3);
+  --chart-bar: color-mix(in srgb, var(--accent) 78%, var(--surface));
+  --chart-heat-0: color-mix(in srgb, var(--line) 24%, var(--surface));
+  --chart-grow-from: 0;
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--chart-label);
+}
+:root[data-reduce-motion="true"] .chart { --chart-grow-from: 1; }
+@media (prefers-reduced-motion: reduce) { :root .chart { --chart-grow-from: 1; } }
+
+.chart svg { display: block; overflow: visible; max-inline-size: 100%; }
+.chart text { fill: var(--chart-label); font-size: var(--fs-meta); unicode-bidi: plaintext; }
+.chart-tick { font-variant-numeric: tabular-nums; }
+.chart-readout { fill: var(--chart-readout) !important; font-variant-numeric: tabular-nums; }
+.chart-value { fill: var(--text-2) !important; }
+.chart-event-label { fill: var(--text-2) !important; }
+
+.chart-grid line { stroke: var(--chart-grid); stroke-width: var(--hairline); shape-rendering: crispEdges; }
+.chart-grid g[data-zero="true"] line { stroke: var(--chart-axis); }
+.chart-grid .chart-axis { stroke: var(--chart-axis); }
+
+.chart-line { fill: none; stroke: var(--chart-ink); stroke-width: 1.5px; stroke-linejoin: round; stroke-linecap: round; }
+.chart-spark .chart-line { stroke-width: 1.25px; }
+.chart-area { fill: var(--chart-fill); stroke: none; }
+.chart-dot { fill: var(--chart-ink); }
+.chart-dot-end { stroke: var(--surface); stroke-width: 1px; }
+.chart-cursor { stroke: var(--chart-axis); stroke-width: var(--hairline); stroke-dasharray: 2 3; }
+
+/* Veri noktaları: görünmez tutamaç, odak/üzerine gelince dolar. */
+.chart-point { fill: transparent; stroke: transparent; stroke-width: 6px; cursor: default; outline: none; }
+.chart-point[data-on="true"] { fill: var(--chart-ink); stroke: var(--surface); stroke-width: 2px; }
+.chart-marker { fill: var(--surface); stroke: var(--chart-ink); stroke-width: 1.5px; }
+.chart-marker[data-on="true"] { fill: var(--chart-ink); stroke: var(--surface); stroke-width: 2px; }
+.chart-leader { stroke: var(--chart-grid); stroke-width: var(--hairline); }
+.chart-point:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+.chart-bar { fill: var(--chart-bar); }
+.chart-bar[data-neg="true"] { fill: var(--chart-neg); }
+.chart-bar[data-on="true"] { fill: var(--chart-ink); }
+.chart-bar-none { stroke: var(--chart-axis); stroke-width: 1.5px; stroke-dasharray: 2 2; }
+.chart-hit { fill: transparent; outline: none; }
+.chart-hit:focus-visible { outline: var(--focus-ring); outline-offset: -1px; }
+
+.chart-heat-cell { fill: var(--chart-heat-0); outline: none; }
+.chart-heat-cell[data-level="1"] { fill: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+.chart-heat-cell[data-level="2"] { fill: color-mix(in srgb, var(--accent) 48%, var(--surface)); }
+.chart-heat-cell[data-level="3"] { fill: color-mix(in srgb, var(--accent) 72%, var(--surface)); }
+.chart-heat-cell[data-level="4"], .chart-heat-cell[data-level="5"], .chart-heat-cell[data-level="6"] { fill: var(--accent); }
+.chart-heat-cell[data-on="true"] { stroke: var(--text); stroke-width: 1.5px; }
+.chart-heat-cell:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.chart-heat-key { stroke: none !important; }
+
+.chart-empty { display: flex; align-items: center; justify-content: center; color: var(--text-3); border: var(--hairline) dashed var(--chart-grid); border-radius: var(--radius-control); }
+.chart-spark.chart-empty { border: 0; }
+.chart-empty-dash { inline-size: 100%; block-size: 0; border-block-start: var(--hairline) dashed var(--chart-axis); }
+
+/* Ekran okuyucuya açık, gözden gizli veri tablosu. */
+.chart-sr {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes chart-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chart-grow { from { opacity: 0; transform: scaleY(var(--chart-grow-from)); } to { opacity: 1; transform: none; } }
+.chart[data-animate="true"] .chart-line,
+.chart[data-animate="true"] .chart-area { animation: chart-in var(--dur-emphasis) var(--ease-out) both; }
+.chart[data-animate="true"] .chart-bar,
+.chart[data-animate="true"] .chart-heat-cell:not(.chart-heat-key),
+.chart[data-animate="true"] .chart-event {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: chart-grow var(--dur-emphasis) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), var(--stagger-max)) * var(--stagger));
+}
+.chart[data-animate="true"] .chart-bar[data-neg="true"] { transform-origin: 50% 0%; }
+.chart[data-animate="true"] .chart-heat-cell:not(.chart-heat-key),
+.chart[data-animate="true"] .chart-event { transform-origin: 50% 50%; animation-name: chart-in; }

@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "213",
+  "cmd": "setup.wizard_submit",
+  "data": {
+    "lang": "tr",
+    "user_name": "Deniz",
+    "vault_root": "D:/Notlarim/Vault",
+    "use_subfolder": false,
+    "code_root": "D:/Kod",
+    "projects": [],
+    "selected_tools": ["claude", "agy"],
+    "skill_profile": "yazilim"
+  }
+}

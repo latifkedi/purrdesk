@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "201",
+  "ok": true,
+  "data": {
+    "recorded": false,
+    "visit": null,
+    "reason": "path_policy"
+  }
+}

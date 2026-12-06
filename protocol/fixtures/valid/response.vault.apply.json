@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "id": "72",
+  "ok": true,
+  "data": {
+    "status": "conflict",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "proposal": {
+      "kind": "handoff.next_step",
+      "path": "projeler/Masa/Masa.md",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "diff": [
+        {
+          "op": "hunk",
+          "text": "@@ -10,3 +10,2 @@"
+        },
+        {
+          "op": "ctx",
+          "text": "## Şu an çalışan"
+        },
+        {
+          "op": "del",
+          "text": "- 2026-11-17 01:00 · claude · eski iş"
+        }
+      ],
+      "truncated": false
+    },
+    "message": "dosya siz bakarken değişti"
+  }
+}

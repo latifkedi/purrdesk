@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "82",
+    "cmd": "template.list",
+    "data": {
+      "x": 1
+    }
+  }
+}

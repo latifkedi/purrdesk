@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "133",
+  "cmd": "component.restart",
+  "data": {
+    "name": "asistan"
+  }
+}

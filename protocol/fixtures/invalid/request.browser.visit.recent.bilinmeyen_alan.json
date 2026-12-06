@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "302",
+    "cmd": "browser.visit.recent",
+    "data": {
+      "x": 1
+    }
+  }
+}

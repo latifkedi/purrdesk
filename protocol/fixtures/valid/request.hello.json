@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "1",
+  "cmd": "hello",
+  "data": {
+    "token": "örnek-token",
+    "protocol_version": 1
+  }
+}

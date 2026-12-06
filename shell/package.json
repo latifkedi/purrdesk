@@ -1,0 +1,11 @@
+{
+  "name": "masa-shell",
+  "version": "0.4.1",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "v": 1,
+  "id": "72",
+  "ok": true,
+  "data": {
+    "ok": true,
+    "message": "bağlantı başarılı",
+    "latency_ms": 240,
+    "accounts": [
+      {
+        "id": "api1",
+        "label": "OpenAI",
+        "tool": "api",
+        "order": 1,
+        "uses_home_config": false,
+        "launch_default": true,
+        "logged_in": null,
+        "email": null,
+        "usage": null,
+        "api": {
+          "provider": "openai",
+          "base_url": null,
+          "key_present": true,
+          "key_hint": "a1b2",
+          "budget_usd": 20,
+          "month_cost_usd": 3.5,
+          "month_calls": 12,
+          "month_input_tokens": 4000,
+          "month_output_tokens": 900,
+          "unpriced_calls": 0,
+          "budget_state": "ok",
+          "budget_pct": 17.5,
+          "paused": false,
+          "auto_pause": false,
+          "paid_ack": true,
+          "calls_total": 12,
+          "last_ok_at": 1794380100000,
+          "last_error_at": null,
+          "last_error": null
+        }
+      }
+    ]
+  }
+}

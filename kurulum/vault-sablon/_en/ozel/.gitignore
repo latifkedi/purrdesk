@@ -1,0 +1,4 @@
+# Prevent sensitive E4 notes from being accidentally committed to git.
+*
+!.gitignore
+!README.md

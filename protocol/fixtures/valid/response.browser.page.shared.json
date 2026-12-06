@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "207",
+  "ok": true,
+  "data": {
+    "pages": [
+      {
+        "page_id": "page-1",
+        "url": "https://ornek.com/haber",
+        "host": "ornek.com",
+        "title": "Haber",
+        "shared_at": 1794380400000,
+        "expires_at": 1794381300000,
+        "text": "Görünür düz metin"
+      }
+    ]
+  }
+}

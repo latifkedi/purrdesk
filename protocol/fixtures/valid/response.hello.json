@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "1",
+  "ok": true,
+  "data": {
+    "protocol_version": 1,
+    "daemon_version": "0.1.0"
+  }
+}

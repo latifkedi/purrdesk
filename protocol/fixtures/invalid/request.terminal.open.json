@@ -1,0 +1,13 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "4",
+    "cmd": "terminal.open",
+    "data": {
+      "project_id": "projeler-masa",
+      "profile": "pwsh",
+      "cwd": "C:\\Windows"
+    }
+  }
+}

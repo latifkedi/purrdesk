@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "id": "44",
+  "ok": true,
+  "data": {
+    "accounts": [
+      {
+        "id": "claude-ana",
+        "label": "Ana",
+        "tool": "claude",
+        "order": 1,
+        "uses_home_config": true,
+        "launch_default": true,
+        "logged_in": true,
+        "email": "ana@example.com",
+        "usage": {
+          "five_hour_pct": 42,
+          "weekly_pct": 61,
+          "five_hour_resets_at": 1794390000000,
+          "weekly_resets_at": 1794700000000,
+          "measured_at": 1794380100000,
+          "stale": false
+        }
+      }
+    ],
+    "switch": {
+      "auto": true,
+      "threshold_pct": 95,
+      "caps": {}
+    }
+  }
+}

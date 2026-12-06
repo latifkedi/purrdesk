@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "209",
+  "cmd": "browser.visit.record",
+  "data": {
+    "url": "https://türkiye.example:8443/yol"
+  }
+}

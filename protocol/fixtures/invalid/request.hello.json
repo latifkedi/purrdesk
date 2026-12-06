@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "1",
+    "cmd": "hello",
+    "data": {
+      "protocol_version": 1
+    }
+  }
+}

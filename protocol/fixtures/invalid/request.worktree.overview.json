@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "84",
+    "cmd": "worktree.overview",
+    "data": {
+      "project_id": "projeler-masa",
+      "cwd": "C:\\Windows"
+    }
+  }
+}

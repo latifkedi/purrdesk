@@ -1,0 +1,374 @@
+/* Tasarım token'ları: tek renk/ölçü kaynağı. Bileşenlerde sabit renk yok (p10.test.ts, tokens.test.ts denetler).
+   v0.3 "Katman" (B Katman + A karması, 02.12.2026): mürdüm zemin üstünde derinlikle sıralanan katmanlar.
+   Mor = Masa (marka, seçili, birincil eylem). Turkuaz = çalışıyor. Sitrin = sıra sende / izin.
+   Gül = kişisel katman (vault, fikir). Kırmızı yalnız hata (şekilli işaretle). Bir renk iki anlam taşımaz.
+   Derinlik kuralı: ana içerik DÜZ katmandır (--surface); cam/bulanıklık yalnız üst katmanlarda (yan panel, üst çubuk,
+   açılır pencere) ve hafif (WebView2 GPU yükü). Cam kapalıysa ya da desteklenmiyorsa opak karşılığa düşer. */
+:root {
+  --bg: #0e0b14;
+  /* Sol panel + üst çubuk opak karşılığı (cam desteklenmezse). */
+  --bg-side: #120d1a;
+  /* Ana içerik katmanı: kartlar, listeler, kutular. */
+  --surface: #181221;
+  --raised: #221a2e;
+  --overlay: #2a2139;
+  /* Açılır menü içinde üzerine gelme / seçili satır: overlay'den bir ton açık, mor eğilimli. */
+  --overlay-hover: color-mix(in srgb, var(--accent) 18%, var(--overlay));
+  /* Zemin parıltıları: yalnız pencere zemininde, içerik altında (üç radyal). */
+  --bg-glow-1: rgb(150 92 255 / 0.16);
+  --bg-glow-2: rgb(255 110 170 / 0.07);
+  --bg-glow-3: rgb(60 220 200 / 0.05);
+  --bg-paint:
+    radial-gradient(1100px 640px at 6% -12%, var(--bg-glow-1), transparent 62%),
+    radial-gradient(760px 520px at 104% 8%, var(--bg-glow-2), transparent 60%),
+    radial-gradient(900px 620px at 58% 118%, var(--bg-glow-3), transparent 62%),
+    var(--bg);
+  /* Cam katman (yalnız üst katmanlar). */
+  --glass: rgb(26 19 36 / 0.74);
+  --glass-strong: rgb(36 27 50 / 0.9);
+  --glass-blur: blur(18px) saturate(140%);
+  /* Katman kenarı: dekoratif ince ışık (etkileşimli kenar değil; etkileşimli kenar --line). */
+  --edge: rgb(255 255 255 / 0.065);
+  --edge-top: rgb(255 255 255 / 0.09);
+  --hover-wash: rgb(255 255 255 / 0.045);
+  /* İki seviyeli sınır: --line salt ayraç, --line-strong etkileşimli kenar. P24 kuralı korunur: --line zemin/yüzeyde
+     en az 3:1; --line-strong zemin/yüzey/yükseltide en az 3:1 (kontrast.test.ts, tokens.test.ts). */
+  --line: #6c6081;
+  --line-strong: #7d7096;
+  --meter-track: #2c2439;
+  /* Etkin gezinme öğesi: yükseltilmiş dolgu + solda vurgu çizgisi. Çizgi zeminde en az 3:1 (tokens.test.ts). */
+  --nav-active-bg: #2a2139;
+  --nav-active-bar: #b6a2ff;
+  --nav-bar-w: 3px;
+  --terminal-bg: #09070d;
+  /* Terminal teması (xterm): paletle uyumlu, doygunluğu kısık ANSI renkleri */
+  --term-fg: #ddd8d1;
+  --term-cursor: #4fe3c9;
+  --term-selection: rgb(154 123 176 / 0.35);
+  --ansi-black: #1d1822;
+  --ansi-red: #c2606d;
+  --ansi-green: #6fa585;
+  --ansi-yellow: #c4a76a;
+  --ansi-blue: #7b8fc0;
+  --ansi-magenta: #a787bd;
+  --ansi-cyan: #6fa7a8;
+  --ansi-white: #c9c3bc;
+  --ansi-bright-black: #5f5766;
+  --ansi-bright-red: #d98a93;
+  --ansi-bright-green: #8fc4a3;
+  --ansi-bright-yellow: #dcc58e;
+  --ansi-bright-blue: #9fb0dc;
+  --ansi-bright-magenta: #c4a7d6;
+  --ansi-bright-cyan: #94c6c6;
+  --ansi-bright-white: #f6f3ee;
+
+  --text: #f1ecf6;
+  --text-2: #c3b8d0;
+  --text-3: #a196b0;
+  --text-strong: #fdfbff;
+  /* Bayat/bitmiş öğe: opacity düşürmeden ≥4.5:1 kontrastlı token renkleri. */
+  --stale-text: #a196b0;
+  --stale-bg: #15101c;
+
+  /* Mor vurgu: birincil düğme dolgusu (degrade: --accent → --accent-deep), seçili sekme, odak halkası. */
+  --accent: #7456e6;
+  --accent-hover: #6a4bdc;
+  --accent-deep: #5637c4;
+  --accent-text: #b8a4ff;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  --accent-glow: rgb(124 92 240 / 0.55);
+  --on-accent: #ffffff;
+  --danger: #a01d3a;
+  --danger-text: #ff7b8f;
+  /* Sitrin dikkat: sıra sende / izin. */
+  --attn: #ffd166;
+  --attn-text: var(--attn);
+  --attn-soft: color-mix(in srgb, var(--attn) 13%, var(--surface));
+  --on-attn: #2a1c00;
+  /* Turkuaz yalnız durumda yaşar: çalışıyor, oturum açık, yükseliş. */
+  --ok-text: #4fe3c9;
+  --ok-soft: color-mix(in srgb, var(--ok-text) 12%, var(--surface));
+  /* Gül: kişisel katman (vault, fikir, ikinci beyin). */
+  --rose: #ff8dba;
+  --rose-soft: color-mix(in srgb, var(--rose) 13%, var(--surface));
+
+  --dot-green: #4fe3c9;
+  --dot-attn: var(--attn);
+  /* Eski ad: tone="violet" artık "dikkat" demek (sitrin); bileşenler kırılmasın diye alias. */
+  --dot-violet: var(--dot-attn);
+  --dot-red: #ff5c78;
+  --dot-gray: #8a8098;
+  --dot-size: 8px;
+  --dot-size-attn: 10px;
+  --dot-square-r: 1px;
+
+  /* Derinlik = önem: 3 kademe + açılır pencere. İç üst ışık katmanı kenarda tutar. */
+  --shadow-1: 0 1px 0 var(--edge-top) inset, 0 10px 30px -14px rgb(0 0 0 / 0.55);
+  --shadow-2: 0 1px 0 var(--edge-top) inset, 0 22px 56px -20px rgb(0 0 0 / 0.7);
+  --shadow-3: 0 1px 0 var(--edge-top) inset, 0 40px 90px -22px rgb(0 0 0 / 0.8);
+  --shadow-overlay: 0 1px 0 var(--edge-top) inset, 0 32px 72px -16px rgb(3 2 8 / 0.78);
+  --shadow-pop: var(--shadow-overlay);
+  --shadow-accent: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 10px 24px -10px var(--accent-glow);
+  --shadow-attn: 0 0 0 1px color-mix(in srgb, var(--attn) 38%, transparent), 0 26px 64px -22px rgb(255 190 70 / 0.32);
+
+  --font-ui: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --font-display: "Geist Variable", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  /* Yazı ölçeği rem tabanlı: Ayarlar > Görünüm > Yazı boyutu (14 / 15 / 16) <html data-font-size> ile --ui-scale'i
+     değiştirir. Gövde 15 px, en küçük 13 px yalnız üst veri (v0.3: "yazılar küçük" şikâyeti). */
+  --ui-scale: 1;
+  --fs-meta: 0.8125rem;
+  /* Yan panel satırı, ikincil liste: gövdeden bir kademe küçük (14 px), üst veriden büyük. */
+  --fs-small: 0.875rem;
+  --lh-meta: 1.25rem;
+  --fs-body: 0.9375rem;
+  --lh-body: 1.5rem;
+  --fs-card: 1.0625rem;
+  --lh-card: 1.5rem;
+  --fs-title: 1.25rem;
+  --lh-title: 1.75rem;
+  --fs-page: 1.75rem;
+  --lh-page: 2.25rem;
+  /* Ana ekran başlığı: canlı cümle, ekranın tek gösterişli yazısı. */
+  --fs-page-home: 2.25rem;
+  --lh-page-home: 2.625rem;
+  --fs-stat: 1.875rem;
+  --lh-stat: 2.25rem;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-display: 680;
+  --tracking-display: -0.025em;
+
+  --radius-control: 9px;
+  --radius-card: 16px;
+  --radius-overlay: 20px;
+  --radius-focus: 24px;
+  --radius-pill: 999px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --card-pad: 20px;
+  --grid-gap: 16px;
+  /* Kabuk dış boşluğu: yüzen yan panel ve üst çubuk pencere kenarından bu kadar içeride. */
+  --shell-gap: 10px;
+
+  --topbar-h: 52px;
+  --control-h: 34px;
+  --control-lg: 42px;
+  --row-h: 36px;
+  --hairline: 1px;
+  --dialog-w: 580px;
+  --trigger-w: 268px;
+  --list-max: 360px;
+  --input-lg: 50px;
+  --nav-h: 38px;
+  --card-min: 240px;
+  --label-w: 64px;
+  --side-w: 248px;
+  --side-w-narrow: 66px;
+  --content-max: 1360px;
+  --launch-btn-h: 56px;
+  --launch-btn-min: 160px;
+  --panel-h: 184px;
+  --meter-h: 4px;
+  --aside-w: 340px;
+  --term-stage-min: 380px;
+  --long-max-h: 160px;
+  --box-body-max-h: 200px;
+  --box-body-max-h-open: 60vh;
+  --proj-work-min: 460px;
+  --item-h: 52px;
+  --kv-w: 132px;
+  --select-min-w: 190px;
+  --hold-max-w: 440px;
+  --note-max-w: 500px;
+  --launch-max-w: 580px;
+  --stroke-accent: 1.5px;
+  --item-title-max: 36ch;
+  --tab-label-max: 24ch;
+  --tab-edit-w: 22ch;
+  --ring-size: 168px;
+  --ring-stroke: 11px;
+  --focus-ring: 2px solid var(--accent-text);
+  --focus-offset: 2px;
+
+  /* Hareket dili (P25 §4): yalnız opacity/transform. Girişler ease-out; çıkışlar girişin ~%70'i, ease-in.
+     Günde yüzlerce kez yapılan iş (sekme değiştirme, Ctrl+K) animasyonsuz ya da 120 ms. v0.3: sayfa ve kart girişi
+     biraz daha uzun ve yumuşak (--dur-page, --dur-card), yan panel kayması --dur-side; yay yalnız onay işaretinde. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease: var(--ease-out);
+  --ease-emph: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-std: cubic-bezier(0.2, 0, 0, 1);
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --dur-press: 80ms;
+  --dur-hover: 120ms;
+  --dur-view: 200ms;
+  --dur-window: 240ms;
+  --dur-exit: 160ms;
+  --dur-emphasis: 320ms;
+  --dur-page: 320ms;
+  --dur-card: 420ms;
+  --dur-side: 300ms;
+  --stagger: 24ms;
+  --stagger-card: 45ms;
+  --stagger-max: 6;
+  --view-shift: 4px;
+  --page-shift: 10px;
+  --press-scale: 0.98;
+  /* Vurgulu giriş (dikkat satırı): 8 px aşağıdan + 0.98 ölçekten. Yeni sekme 160 ms (P25 §4). */
+  --enter-shift: 8px;
+  --enter-scale: 0.98;
+  --dur-tab: 160ms;
+  /* Dikkat nabzı: 3 vuruş ve durur. Sonsuz döngü yalnız açılış bekleme çizgisinde (tokens.test.ts denetler). */
+  --ping-dur: 1200ms;
+  --ping-count: 3;
+  --ping-scale: 1.8;
+  --boot-line-dur: 2400ms;
+  /* Eski ad (sonsuz pulse kalktı); kırılmasın diye alias. */
+  --pulse-dur: var(--ping-dur);
+}
+
+/* Yazı boyutu (Ayarlar > Görünüm): 14 / 15 (varsayılan) / 16 px gövde. */
+:root[data-font-size="14"] { --ui-scale: 0.9333; }
+:root[data-font-size="16"] { --ui-scale: 1.0667; }
+
+/* Açık tema: aynı token adlarının ikinci değer kümesi. <html data-theme="light"> açılışta public/tema.js,
+   sonra lib/theme.ts koyar (Ayarlar: Sistem / Açık / Koyu). Kurallar koyu temayla aynı: metin zemin/yüzey/yükseltide
+   en az 4.5:1, --line ve --line-strong en az 3:1 (tokens.test.ts "açık tema"). Mor yalnız Masa'nın kendi işi. */
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  /* Saf beyaz yok: lavanta eğilimli yumuşak katmanlar (zemin < yüzey), göz yormayan düşük parlaklık. */
+  --bg: #ebe7f1;
+  --bg-side: #f1edf6;
+  --surface: #f8f6fb;
+  --raised: #efebf5;
+  --overlay: #f5f2f9;
+  --overlay-hover: color-mix(in srgb, var(--accent) 10%, var(--overlay));
+  --bg-glow-1: rgb(150 110 255 / 0.18);
+  --bg-glow-2: rgb(255 120 170 / 0.12);
+  --bg-glow-3: rgb(40 200 180 / 0.1);
+  --glass: rgb(250 248 253 / 0.76);
+  --glass-strong: rgb(252 251 254 / 0.92);
+  --edge: rgb(60 30 90 / 0.09);
+  --edge-top: rgb(255 255 255 / 0.85);
+  --hover-wash: rgb(60 30 90 / 0.05);
+  --line: #8a8299;
+  --line-strong: #6f6680;
+  --meter-track: #e0dae9;
+  --nav-active-bg: #e4dcf4;
+  --nav-active-bar: #5a3fc0;
+  --terminal-bg: #f8f7f4;
+  --term-fg: #24202c;
+  --term-cursor: #0b7f6f;
+  --term-selection: rgb(90 63 192 / 0.22);
+  --ansi-black: #24202c;
+  --ansi-red: #b02a3e;
+  --ansi-green: #2c7349;
+  --ansi-yellow: #845d00;
+  --ansi-blue: #3553a6;
+  --ansi-magenta: #7a3ea6;
+  --ansi-cyan: #1d6f70;
+  --ansi-white: #6a6475;
+  --ansi-bright-black: #5b5566;
+  --ansi-bright-red: #c0394c;
+  --ansi-bright-green: #286a43;
+  --ansi-bright-yellow: #74520a;
+  --ansi-bright-blue: #2b4896;
+  --ansi-bright-magenta: #693595;
+  --ansi-bright-cyan: #196465;
+  --ansi-bright-white: #3a3545;
+
+  --text: #1f1729;
+  --text-2: #463c53;
+  --text-3: #5c5169;
+  --text-strong: #110b18;
+  --stale-text: #5c5169;
+  --stale-bg: #ece8f1;
+
+  --accent: #5b3fd0;
+  --accent-hover: #4e33b8;
+  --accent-deep: #452ca6;
+  --accent-text: #5236c4;
+  --accent-glow: rgb(91 63 208 / 0.4);
+  --on-accent: #ffffff;
+  --danger: #b0213d;
+  --danger-text: #b0213d;
+  --attn: #855300;
+  --on-attn: #ffffff;
+  --ok-text: #0a7363;
+  --rose: #b02f68;
+
+  --dot-green: #0b8a77;
+  --dot-red: #c4203f;
+  --dot-gray: #7a7088;
+
+  --shadow-1: 0 1px 0 var(--edge-top) inset, 0 8px 24px -14px rgb(50 20 90 / 0.24);
+  --shadow-2: 0 1px 0 var(--edge-top) inset, 0 20px 48px -20px rgb(50 20 90 / 0.3);
+  --shadow-3: 0 1px 0 var(--edge-top) inset, 0 34px 80px -22px rgb(50 20 90 / 0.36);
+  --shadow-overlay: 0 1px 0 var(--edge-top) inset, 0 28px 64px -18px rgb(30 24 44 / 0.3);
+  --shadow-attn: 0 0 0 1px color-mix(in srgb, var(--attn) 34%, transparent), 0 24px 56px -24px rgb(160 100 0 / 0.3);
+}
+
+/* Cam kapalı (Ayarlar > Görünüm) ya da tarayıcı desteklemiyor: üst katmanlar opak karşılığa düşer. */
+:root[data-glass="off"] { --glass: var(--bg-side); --glass-strong: var(--overlay); --glass-blur: none; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: var(--bg-side); --glass-strong: var(--overlay); }
+}
+
+/* Hareketi azalt (Ayarlar ya da işletim sistemi): kaymalar ve ölçek kalkar, yalnız 120 ms opacity solması kalır
+   (sıfır değil; durum değişimi hâlâ fark edilsin). Nabız yerine statik işaret (components.css). */
+:root[data-reduce-motion="true"] {
+  --dur-press: 0ms;
+  --dur-hover: 120ms;
+  --dur-view: 120ms;
+  --dur-window: 120ms;
+  --dur-exit: 120ms;
+  --dur-emphasis: 120ms;
+  --dur-page: 120ms;
+  --dur-card: 120ms;
+  --dur-side: 0ms;
+  --stagger: 0ms;
+  --stagger-card: 0ms;
+  --view-shift: 0px;
+  --page-shift: 0px;
+  --press-scale: 1;
+  --ping-scale: 1;
+  --ping-count: 0;
+  --enter-shift: 0px;
+  --enter-scale: 1;
+  --dur-tab: 120ms;
+  --ease-spring: ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-press: 0ms;
+    --dur-hover: 120ms;
+    --dur-view: 120ms;
+    --dur-window: 120ms;
+    --dur-exit: 120ms;
+    --dur-emphasis: 120ms;
+    --dur-page: 120ms;
+    --dur-card: 120ms;
+    --dur-side: 0ms;
+    --stagger: 0ms;
+    --stagger-card: 0ms;
+    --view-shift: 0px;
+    --page-shift: 0px;
+    --press-scale: 1;
+    --ping-scale: 1;
+    --ping-count: 0;
+    --enter-shift: 0px;
+    --enter-scale: 1;
+    --dur-tab: 120ms;
+    --ease-spring: ease;
+  }
+}

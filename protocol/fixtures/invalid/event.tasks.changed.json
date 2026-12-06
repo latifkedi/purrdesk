@@ -1,0 +1,19 @@
+{
+  "expect": "list_type",
+  "message": {
+    "v": 1,
+    "seq": 8,
+    "event": "tasks.changed",
+    "data": {
+      "tasks": {
+        "id": "g1",
+        "project": "Masa",
+        "title": "P1 protokol",
+        "path": "code\\masa",
+        "model": "opus",
+        "status": "çalışıyor",
+        "started": "12:00"
+      }
+    }
+  }
+}

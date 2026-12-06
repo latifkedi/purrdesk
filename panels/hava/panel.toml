@@ -1,0 +1,13 @@
+# Hava (F3-4): Open-Meteo (anahtarsız). Bugün + 3 gün. Konum makineye özgüdür: masa.local.toml [panels.hava] ile ezilir.
+name = "hava"
+title = "Hava"
+interval_s = 1800
+stale_after_s = 5400
+timeout_s = 45
+privacy = "E0"
+
+# Varsayılan nötr konumdur (başkent); kendi konumunu masa.local.toml'a yaz. Koordinat ondalık derecedir.
+[settings]
+location = "Ankara"
+latitude = 39.93
+longitude = 32.86

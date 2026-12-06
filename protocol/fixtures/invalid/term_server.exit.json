@@ -1,0 +1,7 @@
+{
+  "expect": "int_type",
+  "message": {
+    "type": "exit",
+    "exit_code": 1.5
+  }
+}

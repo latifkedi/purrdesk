@@ -1,0 +1,34 @@
+{
+  "expect": "too_long",
+  "message": {
+    "v": 1,
+    "id": "312",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "https://ornek.com/",
+      "redirect_chain": [
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/",
+        "https://a.com/"
+      ]
+    }
+  }
+}

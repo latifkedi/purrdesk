@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "231",
+    "cmd": "browser.agent.reply",
+    "data": {
+      "ok": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "seq": 12,
+  "event": "termlog.state",
+  "data": {
+    "state": "failed",
+    "message": "Disk dolu",
+    "dropped": 3
+  }
+}

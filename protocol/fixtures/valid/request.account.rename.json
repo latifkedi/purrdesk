@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "42",
+  "cmd": "account.rename",
+  "data": {
+    "id": "hesap2",
+    "label": "Okul"
+  }
+}

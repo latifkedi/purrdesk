@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "42",
+    "cmd": "note.update",
+    "data": {
+      "id": 2,
+      "status": "silindi"
+    }
+  }
+}

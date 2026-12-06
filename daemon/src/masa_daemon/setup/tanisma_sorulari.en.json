@@ -1,0 +1,660 @@
+{
+  "surum": 1,
+  "dil": "en",
+  "kategoriler": [
+    {
+      "id": "kimlik",
+      "title": "Basic Identity & Communication",
+      "description": "How agents should address you, your language, and your preferred tone.",
+      "hassas_e4": false
+    },
+    {
+      "id": "rutin",
+      "title": "Daily Life & Routine",
+      "description": "Your peak focus hours, daily rhythm, and planning habits.",
+      "hassas_e4": false
+    },
+    {
+      "id": "is_egitim",
+      "title": "Work, Study & Career",
+      "description": "Your main occupation, field of focus, and upcoming milestones.",
+      "hassas_e4": false
+    },
+    {
+      "id": "projeler_teknik",
+      "title": "Projects & Technical Environment",
+      "description": "Active projects, tools you rely on, and how autonomous agents should be.",
+      "hassas_e4": false
+    },
+    {
+      "id": "calisma_tarzi",
+      "title": "Working Style & Decision Making",
+      "description": "How you approach new topics, make decisions, and receive feedback.",
+      "hassas_e4": false
+    },
+    {
+      "id": "ilgi_kultur",
+      "title": "Interests, Learning & Culture",
+      "description": "Topics you enjoy exploring, learning formats, and archiving habits.",
+      "hassas_e4": false
+    },
+    {
+      "id": "hedefler",
+      "title": "Goals & Priorities",
+      "description": "Short- and long-term priorities, plus topics you are intentionally pausing.",
+      "hassas_e4": false
+    },
+    {
+      "id": "hassas_baglam",
+      "title": "Values, Family & Sensitive Context",
+      "description": "Optional and E4-protected. Written only to your local ozel/ folder — never copied to the summary profile.",
+      "hassas_e4": true
+    }
+  ],
+  "sorular": [
+    {
+      "id": "q01_hitap",
+      "kategori": "kimlik",
+      "tip": "text",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "How would you like to be addressed?",
+      "ipucu": "First name, nickname, or preferred form of address (e.g. Alex).",
+      "secenekler": []
+    },
+    {
+      "id": "q02_dil_ton",
+      "kategori": "kimlik",
+      "tip": "single",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "What communication tone do you prefer from agents?",
+      "ipucu": "Pick the style that feels most comfortable for everyday work.",
+      "secenekler": [
+        "Short, clear, and direct",
+        "Explanatory and educational",
+        "Warm and conversational",
+        "Formal and structured"
+      ]
+    },
+    {
+      "id": "q03_saat_dilimi",
+      "kategori": "kimlik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which time zone do you live in, and which day starts your week?",
+      "ipucu": "E.g. UTC+0, Monday.",
+      "secenekler": []
+    },
+    {
+      "id": "q04_detay_duzeyi",
+      "kategori": "kimlik",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "How much detail do you prefer in responses?",
+      "ipucu": "Sets the default response depth for agents.",
+      "secenekler": [
+        "Short summary first, details on demand",
+        "Direct shortest answer",
+        "Step-by-step thorough walkthrough",
+        "Balanced based on complexity"
+      ]
+    },
+    {
+      "id": "q05_itiraz_uyari",
+      "kategori": "kimlik",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "When reviewing a plan or idea, do you want agents to push back with realistic warnings?",
+      "ipucu": "Controls how candid agents are about scope creep or risks.",
+      "secenekler": [
+        "Yes, push back clearly and explain why",
+        "Only warn on critical risks",
+        "Just offer alternatives and leave the choice to me"
+      ]
+    },
+    {
+      "id": "q06_diller",
+      "kategori": "kimlik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which languages do you know or actively use?",
+      "ipucu": "E.g. English (native), Spanish (reading/writing).",
+      "secenekler": []
+    },
+    {
+      "id": "q07_verimli_saatler",
+      "kategori": "rutin",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "During which parts of the day is your mind sharpest and most productive?",
+      "ipucu": "You can select multiple time blocks.",
+      "secenekler": [
+        "Early morning",
+        "Late morning",
+        "Afternoon",
+        "Evening",
+        "Late night"
+      ]
+    },
+    {
+      "id": "q08_hafta_ici_sonu",
+      "kategori": "rutin",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Is there a big difference between your weekday and weekend pace?",
+      "ipucu": "E.g. Busy work/study weekdays, personal projects or rest on weekends.",
+      "secenekler": []
+    },
+    {
+      "id": "q09_aliskanliklar",
+      "kategori": "rutin",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which regular habits are part of your daily routine?",
+      "ipucu": "Reading, walking, exercise, journaling, language practice, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q10_dikkat_dagitan",
+      "kategori": "rutin",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "What distracts you or drains your energy most easily?",
+      "ipucu": "Notifications, ambiguous tasks, long meetings, overly rigid schedules, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q11_plan_yapisi",
+      "kategori": "rutin",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "During busy stretches, do you prefer light flexible plans or strict hourly schedules?",
+      "ipucu": "Shapes how agents structure daily/weekly plans.",
+      "secenekler": [
+        "Light flexible blocks (no strict clock times)",
+        "Short prioritized daily list (3–5 items)",
+        "Strict hourly time blocks",
+        "Mixed depending on the week"
+      ]
+    },
+    {
+      "id": "q12_tekrarli_isler",
+      "kategori": "rutin",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Are there personal recurring tasks or reminders you want to keep track of?",
+      "ipucu": "Weekly review, note cleanup, backups, deadline checks, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q13_ana_ugras",
+      "kategori": "is_egitim",
+      "tip": "single",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "What is your main occupation right now?",
+      "ipucu": "Pick the option that best describes your current day-to-day context.",
+      "secenekler": [
+        "Student",
+        "Employee / professional",
+        "Freelancer / independent",
+        "Founder / entrepreneur",
+        "Researcher / academic",
+        "Mixed (multiple roles)"
+      ]
+    },
+    {
+      "id": "q14_uzmanlik_alani",
+      "kategori": "is_egitim",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "What field are you studying or working in?",
+      "ipucu": "E.g. software engineering, product design, data science, law, medicine, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q15_donum_noktasi",
+      "kategori": "is_egitim",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Do you have any major exams, deadlines, applications, or milestones in the next 6–12 months?",
+      "ipucu": "Add dates and brief context if helpful; skip if none.",
+      "secenekler": []
+    },
+    {
+      "id": "q16_tekrarli_gorevler",
+      "kategori": "is_egitim",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which repetitive work or study tasks take up most of your time?",
+      "ipucu": "Reporting, code reviews, literature search, drafting emails/docs, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q17_kariyer_hedefi",
+      "kategori": "is_egitim",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Where would you like your career or expertise to be in 2–3 years?",
+      "ipucu": "A short direction statement is plenty.",
+      "secenekler": []
+    },
+    {
+      "id": "q18_ekip_durumu",
+      "kategori": "is_egitim",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Do you mostly work solo, or do you regularly collaborate with a team or partners?",
+      "ipucu": "Guides handoff and collaboration suggestions.",
+      "secenekler": [
+        "Mostly solo",
+        "With a small team or 1–2 partners",
+        "Inside a mid/large organization",
+        "Varies by project"
+      ]
+    },
+    {
+      "id": "q19_ajan_destegi",
+      "kategori": "is_egitim",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "What kinds of agent support help you most for work or study?",
+      "ipucu": "Select all areas where you want help.",
+      "secenekler": [
+        "Research and source gathering",
+        "Summarizing and note-taking",
+        "Coding and debugging",
+        "Writing and editing",
+        "Planning and task tracking"
+      ]
+    },
+    {
+      "id": "q20_aktif_projeler",
+      "kategori": "projeler_teknik",
+      "tip": "textarea",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "What are the 1–3 active projects or main topics you are currently working on?",
+      "ipucu": "A short name and one-line goal for each works well.",
+      "secenekler": []
+    },
+    {
+      "id": "q21_isletim_araclar",
+      "kategori": "projeler_teknik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which operating system, code editor, and core tools do you use?",
+      "ipucu": "E.g. Windows, VS Code, Git, terminal tools.",
+      "secenekler": []
+    },
+    {
+      "id": "q22_yazilim_yigini",
+      "kategori": "projeler_teknik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "If you build software, which programming languages and frameworks do you use most?",
+      "ipucu": "E.g. Python, TypeScript, React, Rust, SQL; skip if not applicable.",
+      "secenekler": []
+    },
+    {
+      "id": "q23_not_ortami",
+      "kategori": "projeler_teknik",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Where do you currently keep your notes and documents?",
+      "ipucu": "Helps tailor how your vault connects to existing habits.",
+      "secenekler": [
+        "Markdown / Obsidian",
+        "Notion or similar tools",
+        "Google Docs / Office files",
+        "Paper notebooks",
+        "Scattered local files"
+      ]
+    },
+    {
+      "id": "q24_ajan_otonomi",
+      "kategori": "projeler_teknik",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "How autonomous should agents be when working on code or project files?",
+      "ipucu": "Default safe posture is local commits with explicit approval for external actions.",
+      "secenekler": [
+        "Ask for approval before every step",
+        "Approve the plan first, then let agents execute",
+        "High autonomy (only ask on critical/irreversible actions)"
+      ]
+    },
+    {
+      "id": "q25_ai_araclari",
+      "kategori": "projeler_teknik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which AI tools or local models do you use regularly?",
+      "ipucu": "E.g. Claude Code, Codex, Gemini CLI, Ollama, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q26_yan_fikirler",
+      "kategori": "projeler_teknik",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Do you have older or paused side-project ideas you would like to revisit later?",
+      "ipucu": "Short titles are enough; they will not be turned into urgent plans.",
+      "secenekler": []
+    },
+    {
+      "id": "q27_baslama_tarzi",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "How do you like to approach a brand-new topic or problem?",
+      "ipucu": "Shapes how agents kick off new tasks with you.",
+      "secenekler": [
+        "Big picture and short map first",
+        "Jump into a small experiment or prototype right away",
+        "Read thorough documentation and references first",
+        "Explore through examples and Q&A"
+      ]
+    },
+    {
+      "id": "q28_tikaninca_yardim",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "When you get stuck on a task, what kind of help works best?",
+      "ipucu": "Tells agents how to unblock you effectively.",
+      "secenekler": [
+        "A short list of options",
+        "One direct, clear recommendation",
+        "Step-by-step guided questions",
+        "The single smallest concrete next step"
+      ]
+    },
+    {
+      "id": "q29_karar_sunumu",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "When making decisions, do you prefer one clear recommendation with reasoning or a pros/cons table?",
+      "ipucu": "Sets your preferred decision-support format.",
+      "secenekler": [
+        "One clear recommendation + brief rationale",
+        "Pros/cons comparison of 2–3 options",
+        "Recommendation first, brief alternatives below"
+      ]
+    },
+    {
+      "id": "q30_odak_paralel",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Do you prefer focusing deeply on one thing at a time or running several tracks in parallel?",
+      "ipucu": "Helps pace task suggestions.",
+      "secenekler": [
+        "Deep focus on one task at a time",
+        "Running 2–3 tracks in parallel",
+        "One main focus + small side tasks"
+      ]
+    },
+    {
+      "id": "q31_zorlayan_aliskanlik",
+      "kategori": "calisma_tarzi",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which working habit challenges you the most?",
+      "ipucu": "Helps agents keep plans light and sustainable.",
+      "secenekler": [
+        "Procrastination / hard to get started",
+        "Over-polishing and perfectionism",
+        "Context switching and losing track",
+        "Getting overwhelmed by heavy plans",
+        "Opening too many ideas at once"
+      ]
+    },
+    {
+      "id": "q32_once_cikar_hatirlat",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Before adding a new task or commitment, should agents ask what will be dropped or deferred?",
+      "ipucu": "Prevents your plate from quietly overflowing.",
+      "secenekler": [
+        "Yes, always ask what to drop first",
+        "Only remind me when workload looks heavy",
+        "No, just add the new item"
+      ]
+    },
+    {
+      "id": "q33_geribildirim_uslubu",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "What style of feedback and critique works best for you?",
+      "ipucu": "Sets the tone for reviews and evaluations.",
+      "secenekler": [
+        "Direct, candid, and unvarnished",
+        "Gentle, constructive, and encouraging",
+        "Strengths first, then concrete gaps"
+      ]
+    },
+    {
+      "id": "q34_merak_alanlari",
+      "kategori": "ilgi_kultur",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Outside work or study, what 3–5 topics spark your curiosity the most?",
+      "ipucu": "Science, history, literature, design, philosophy, music, technology, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q35_ogrenme_bicimi",
+      "kategori": "ilgi_kultur",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "When learning something new, which formats do you prefer?",
+      "ipucu": "Agents will prioritize these resource types.",
+      "secenekler": [
+        "Books",
+        "Short articles and documentation",
+        "Videos and lectures",
+        "Hands-on practice / experiments",
+        "Interactive conversation and Q&A"
+      ]
+    },
+    {
+      "id": "q36_yayin_podcast",
+      "kategori": "ilgi_kultur",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which book genres, publications, podcasts, or research areas do you follow regularly?",
+      "ipucu": "A few genres or broad topics are enough.",
+      "secenekler": []
+    },
+    {
+      "id": "q37_bos_zaman",
+      "kategori": "ilgi_kultur",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "How do you unwind in your free time?",
+      "ipucu": "Select any that apply.",
+      "secenekler": [
+        "Reading",
+        "Games",
+        "Sports / walking",
+        "Music",
+        "Movies / shows",
+        "Writing / making / crafts"
+      ]
+    },
+    {
+      "id": "q38_yeni_beceri",
+      "kategori": "ilgi_kultur",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Is there a new skill or foreign language you plan to learn soon?",
+      "ipucu": "E.g. a new language, instrument, or technical discipline.",
+      "secenekler": []
+    },
+    {
+      "id": "q39_arsiv_aliskanligi",
+      "kategori": "ilgi_kultur",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "When collecting knowledge, what do you enjoy archiving?",
+      "ipucu": "Shapes how 02-notlar and 03-kaynaklar are organized for you.",
+      "secenekler": [
+        "Quotes and passages",
+        "Useful links and tools",
+        "Book / article summaries",
+        "Idea drafts",
+        "Technical recipes and snippets"
+      ]
+    },
+    {
+      "id": "q40_uc_oncelik",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "What are the top 3 priorities in your life right now, in order?",
+      "ipucu": "E.g. 1) Health/sleep, 2) Core work/study, 3) Personal project.",
+      "secenekler": []
+    },
+    {
+      "id": "q41_uc_ay_hedefi",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Is there one concrete goal you want to look back on in 3 months and say \"I finished this\"?",
+      "ipucu": "A single clear outcome is best.",
+      "secenekler": []
+    },
+    {
+      "id": "q42_uzun_vade_duzen",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "In the long term (5–10 years), what kind of lifestyle, setting, and pace are you aiming for?",
+      "ipucu": "Calm, independence, mastery, creative freedom, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q43_basarili_gun",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "What does a \"good, productive day\" look like for you?",
+      "ipucu": "Keeps daily plans realistic and grounded.",
+      "secenekler": []
+    },
+    {
+      "id": "q44_ertelenen_konular",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Which topics are you deliberately deferring right now so agents should not nag you about them?",
+      "ipucu": "Goals parked for a later season or next quarter.",
+      "secenekler": []
+    },
+    {
+      "id": "q45_temel_degerler",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "What core values or principles are non-negotiable in your decisions and way of life?",
+      "ipucu": "Optional · E4: Written only to local ozel/tanisma-cevaplari.md.",
+      "secenekler": []
+    },
+    {
+      "id": "q46_inanc_felsefe",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Are there aspects of your faith, philosophy, or spiritual practices you want reflected in daily planning?",
+      "ipucu": "Optional · E4: Stays strictly in your local ozel/ folder, never sent to external AI.",
+      "secenekler": []
+    },
+    {
+      "id": "q47_yasam_duzeni",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Is there any family or living-arrangement context that shapes your time and schedule?",
+      "ipucu": "Optional · E4: Living solo, shared housing, caregiving responsibilities, etc.",
+      "secenekler": []
+    },
+    {
+      "id": "q48_butce_hassasiyeti",
+      "kategori": "hassas_baglam",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Do you have budget or spending constraints agents should keep in mind?",
+      "ipucu": "Optional · E4: E.g. prioritize free or low-cost options in recommendations.",
+      "secenekler": []
+    },
+    {
+      "id": "q49_saglik_sinir",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Are there personal health, sleep, nutrition, or fitness goals or boundaries agents should respect?",
+      "ipucu": "Optional · E4: Never share medical details you prefer to keep offline; stays 100% local.",
+      "secenekler": []
+    },
+    {
+      "id": "q50_kirmizi_cizgiler",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Which topics should agents strictly avoid touching, commenting on, or keep behind a private boundary?",
+      "ipucu": "Optional · E4: Use this to set clear personal boundaries.",
+      "secenekler": []
+    }
+  ]
+}

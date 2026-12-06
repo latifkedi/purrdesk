@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "714",
+  "ok": true,
+  "data": {
+    "added": 2,
+    "duplicates": 1,
+    "skipped_non_login": 1,
+    "skipped_invalid": 0,
+    "total": 4,
+    "can_delete_source": true
+  }
+}

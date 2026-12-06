@@ -1,0 +1,13 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "45",
+    "cmd": "note.media_attach",
+    "data": {
+      "note_id": 3,
+      "sha256": "../gizli.png",
+      "original_name": "x.png"
+    }
+  }
+}

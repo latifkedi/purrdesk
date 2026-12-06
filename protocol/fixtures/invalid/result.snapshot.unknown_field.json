@@ -1,0 +1,221 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "cmd": "snapshot",
+    "data": {
+      "projects": [
+        {
+          "id": "projeler-masa",
+          "name": "Masa",
+          "status": "aktif",
+          "phase": "Faz 1",
+          "next_action": "P1 protokol",
+          "folder": "code\\masa",
+          "updated": "2026-11-11",
+          "workers": [
+            {
+              "text": "2026-11-11 12:00 · yönetim/executor · P1 protokol",
+              "stale": false
+            }
+          ]
+        },
+        {
+          "id": "projeler-yonetim",
+          "name": "Yönetim",
+          "status": "aktif",
+          "phase": "işletim",
+          "next_action": "Panoyu güncelle",
+          "folder": "code\\yonetim",
+          "updated": "2026-11-11",
+          "workers": [
+            {
+              "text": "2026-11-11 09:10 · şef · projeler: hepsi",
+              "stale": true
+            }
+          ]
+        },
+        {
+          "id": "projeler-alfa",
+          "name": "Proje Alfa",
+          "status": "aktif",
+          "phase": "yayın öncesi",
+          "next_action": "Modül entegrasyonu",
+          "folder": "code\\proje-alfa",
+          "updated": "2026-11-09",
+          "workers": []
+        },
+        {
+          "id": "projeler-beta",
+          "name": "Proje Beta",
+          "status": "aktif",
+          "phase": "sürüm taşıma",
+          "next_action": "Derleme testleri",
+          "folder": "code\\proje-beta",
+          "updated": "2026-11-05",
+          "workers": []
+        },
+        {
+          "id": "projeler-studyo",
+          "name": "Ornek Studyo",
+          "status": "beklemede",
+          "phase": null,
+          "next_action": "Mağaza ayarları",
+          "folder": null,
+          "updated": "2026-10-30",
+          "workers": []
+        },
+        {
+          "id": "projeler-asistan",
+          "name": "Asistan",
+          "status": "aktif",
+          "phase": "çekirdek",
+          "next_action": null,
+          "folder": "code\\asistan",
+          "updated": null,
+          "workers": []
+        }
+      ],
+      "terminals": [
+        {
+          "id": "t1",
+          "launch_id": "l1",
+          "project_id": "projeler-masa",
+          "profile": "claude",
+          "title": "masa · claude",
+          "cwd": "C:\\Users\\kullanici\\Documents\\code\\masa",
+          "status": "running",
+          "exit_code": null,
+          "started_at": 1794380400000,
+          "last_activity_at": 1794380460000
+        },
+        {
+          "id": "t2",
+          "launch_id": "l2",
+          "project_id": "projeler-yonetim",
+          "profile": "claude",
+          "title": "şef",
+          "cwd": "C:\\Users\\kullanici\\Documents\\code\\yonetim",
+          "status": "running",
+          "started_at": 1794376800000,
+          "last_activity_at": 1794380430000
+        },
+        {
+          "id": "t3",
+          "launch_id": "l3",
+          "project_id": "projeler-alfa",
+          "profile": "pwsh",
+          "title": "pwsh",
+          "cwd": "C:\\Users\\kullanici\\Documents\\code\\proje-alfa",
+          "status": "running",
+          "started_at": 1794379800000,
+          "last_activity_at": 1794379900000
+        },
+        {
+          "id": "t4",
+          "launch_id": "l4",
+          "profile": "agy",
+          "title": "vault · agy",
+          "cwd": "C:\\Users\\kullanici\\Documents\\vault",
+          "status": "exited",
+          "exit_code": 0,
+          "started_at": 1794373200000,
+          "last_activity_at": 1794373400000
+        }
+      ],
+      "agents": [
+        {
+          "session_id": "s-masa",
+          "provider": "claude",
+          "state": "running",
+          "attention": false,
+          "confidence": "certain",
+          "project_id": "projeler-masa",
+          "terminal_id": "t1",
+          "subagents": 2,
+          "started_at": 1794380400000,
+          "updated_at": 1794380460000
+        },
+        {
+          "session_id": "s-sef",
+          "provider": "claude",
+          "state": "permission",
+          "attention": true,
+          "confidence": "certain",
+          "project_id": "projeler-yonetim",
+          "terminal_id": "t2",
+          "subagents": 0,
+          "started_at": 1794376800000,
+          "updated_at": 1794380430000
+        },
+        {
+          "session_id": "s-dis",
+          "provider": "claude",
+          "state": "your_turn",
+          "attention": true,
+          "confidence": "external",
+          "project_id": "projeler-alfa",
+          "subagents": 0,
+          "started_at": 1794379500000,
+          "updated_at": 1794380280000
+        }
+      ],
+      "tasks": [
+        {
+          "id": "g1",
+          "project": "Masa",
+          "title": "P1 protokol",
+          "path": "code\\masa",
+          "model": "opus",
+          "status": "çalışıyor",
+          "started": "12:00"
+        },
+        {
+          "id": "g2",
+          "project": "Proje Alfa",
+          "title": "Modül entegrasyonu",
+          "model": "sonnet",
+          "status": "test bekliyor",
+          "started": "10:40"
+        },
+        {
+          "id": "g3",
+          "project": "Proje Beta",
+          "title": "Derleme testi",
+          "status": "bitti"
+        }
+      ],
+      "limit": {
+        "five_hour_pct": 42.5,
+        "weekly_pct": 61,
+        "measured_at": 1794380100000,
+        "stale": false
+      },
+      "attention": [
+        {
+          "session_id": "s-sef",
+          "state": "permission",
+          "since": 1794380430000,
+          "project_id": "projeler-yonetim",
+          "terminal_id": "t2"
+        },
+        {
+          "session_id": "s-dis",
+          "state": "your_turn",
+          "since": 1794380280000,
+          "project_id": "projeler-proje-beta"
+        }
+      ],
+      "settings": {
+        "layout": {
+          "split": "vertical",
+          "tabs": [
+            "t1",
+            "t2"
+          ]
+        },
+        "notifications": true
+      },
+      "theme": "light"
+    }
+  }
+}

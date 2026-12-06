@@ -1,0 +1,11 @@
+{
+  "expect": "int_type",
+  "message": {
+    "v": 1,
+    "seq": 13,
+    "event": "note.deleted",
+    "data": {
+      "id": "1"
+    }
+  }
+}

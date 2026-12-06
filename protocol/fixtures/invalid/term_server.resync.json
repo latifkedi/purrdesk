@@ -1,0 +1,7 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "type": "resync",
+    "bytes": 10
+  }
+}

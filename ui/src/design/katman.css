@@ -1,0 +1,65 @@
+/* v0.3 "Katman" yüzey katmanı: views.css'ten SONRA yüklenir (main.tsx) ve tüm görünümlerin ortak yüzeylerini yeni
+   dile taşır: düz içerik katmanı + ince ışık kenarı + derinlik gölgesi, rahat yazı, sayfa/kart girişi, hover/odak.
+   Yalnız token kullanır (renk/gölge/degrade tokens.css'te). Cam burada YOK: içerik düz katmandır. */
+
+/* ---------- Tipografi ---------- */
+.page-title { font-family: var(--font-display); font-weight: var(--fw-display); letter-spacing: var(--tracking-display); }
+.section-label { font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-semibold); color: var(--text-strong); letter-spacing: -0.01em; }
+.page-head p.meta, .page-head .meta { font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-2); }
+.group-head { align-items: center; gap: var(--sp-3); }
+.group-head > .meta { font-size: var(--fs-meta); }
+.launch-name { font-size: var(--fs-body); line-height: var(--lh-body); }
+
+/* ---------- Yüzeyler: düz katman + ışık kenarı + gölge ---------- */
+.box, .list, .launch-box, .panel, .proj-term, .strip-slot, .note-card, .daily-brief-box, .warn-box {
+  border-color: var(--edge); box-shadow: var(--shadow-1);
+}
+.box, .list, .launch-box, .panel, .proj-term { border-radius: var(--radius-card); }
+.box, .launch-box { padding: var(--card-pad); }
+@media (max-width: 640px) { .box, .launch-box { padding: var(--sp-3); } }
+.strip-slot { border-radius: var(--radius-card); }
+.panel { transition: translate var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease); }
+.panel:hover { translate: 0 -2px; box-shadow: var(--shadow-2); border-color: var(--line); }
+.item-main, .proj-row-head, .chief-row { transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease); }
+.box > .section-label + *, .box > h2 + * { margin-top: var(--sp-3); }
+
+/* ---------- Segmentli seçim: kayan dolgu hissi (seçili parça yükseltilmiş) ---------- */
+.seg { padding: 3px; gap: 2px; background: var(--hover-wash); border-color: var(--line); border-radius: var(--radius-control); }
+.seg button { height: calc(var(--control-h) - 8px); padding: 0 var(--sp-3); font-size: var(--fs-small); border-radius: calc(var(--radius-control) - 3px); }
+.seg button::before { background: var(--raised); box-shadow: var(--shadow-1); }
+.seg button[aria-checked="true"] { font-weight: var(--fw-semibold); }
+
+/* ---------- Sekmeler (Paneller, Proje, Ayarlar alt sekmeleri) ---------- */
+.tab { font-size: var(--fs-body); }
+.tab-ink { height: 2px; border-radius: 2px; }
+
+/* ---------- Boş durum ---------- */
+.empty { padding: var(--sp-3) 0; }
+.empty strong { font-size: var(--fs-body); }
+
+/* ---------- Sayfa girişi: içerik 10 px aşağıdan solarak yerleşir (her görünüm değişiminde bir kez) ---------- */
+@keyframes page-in { from { opacity: 0; translate: 0 var(--page-shift); } to { opacity: 1; translate: 0 0; } }
+.view-pad { animation: page-in var(--dur-page) var(--ease-glide) both; }
+/* Kart girişi: sayfanın ilk 6 bloğu kademeli (45 ms aralık); sonrası gecikmesiz. Hareketi azalt'ta yalnız solma. */
+@keyframes card-in { from { opacity: 0; translate: 0 var(--enter-shift); scale: var(--enter-scale); } to { opacity: 1; translate: 0 0; scale: 1; } }
+.view-pad > :is(section, .box, .group, .home-top, .home-grid, .settings-body) {
+  animation: card-in var(--dur-card) var(--ease-glide) both;
+  animation-delay: calc(min(var(--ci, 0), var(--stagger-max) - 1) * var(--stagger-card));
+}
+.view-pad > :nth-child(2) { --ci: 1; }
+.view-pad > :nth-child(3) { --ci: 2; }
+.view-pad > :nth-child(4) { --ci: 3; }
+.view-pad > :nth-child(5) { --ci: 4; }
+.view-pad > :nth-child(n + 6) { --ci: 5; }
+
+/* ---------- Durum noktası: çalışan ajan için yumuşak hale (yalnız turkuaz, tek sefer genişler) ---------- */
+.dot[data-tone="green"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-green) 18%, transparent); }
+
+/* ---------- Kaydırma çubuğu: ince, katmanla uyumlu ---------- */
+.view::-webkit-scrollbar { width: 10px; }
+.view::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: var(--radius-pill); border: 3px solid transparent; background-clip: padding-box; }
+
+/* Ayarlar sekmeleri: sekme çubuğu taşarsa yatay kayar (800 px), gövde sekmeden ayrık dikey ritimle akar. */
+.settings-pad .tabs { margin-bottom: var(--sp-4); }
+.settings-body { display: grid; gap: var(--sp-4); min-width: 0; }
+.settings-body .setting-copy { min-width: 0; }

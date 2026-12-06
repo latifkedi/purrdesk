@@ -1,0 +1,74 @@
+@import "./tokens.css";
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+/* v0.3: rem tabanlı yazı ölçeği; Ayarlar > Görünüm > Yazı boyutu --ui-scale'i değiştirir (tokens.css). */
+html { font-size: calc(16px * var(--ui-scale)); }
+body {
+  background: var(--bg-paint);
+  color: var(--text);
+  font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+::selection { background: var(--accent); color: var(--on-accent); }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+.meta { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); }
+.faint { color: var(--text-3); }
+.page-title { font-size: var(--fs-page); line-height: var(--lh-page); font-weight: var(--fw-semibold); letter-spacing: -0.015em; margin: 0; color: var(--text-strong); }
+/* Bölüm etiketi: cümle düzeninde, aralıksız (paket D: büyük harf + izli etiket şablon görünümüydü). */
+.section-label {
+  font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-medium);
+  color: var(--text-2); margin: 0;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(var(--view-shift)); }
+  to { opacity: 1; transform: none; }
+}
+/* Kademeli giriş en fazla 6 öğe (P25 §4): 6. öğeden sonrası gecikmesiz. */
+.view-enter { animation: view-in var(--dur-view) var(--ease) both; animation-delay: calc(min(var(--i, 0), var(--stagger-max) - 1) * var(--stagger)); }
+
+/* Sayfa geçişi: kısa çapraz geçiş (View Transitions API; yalnız sayfa değişiminde). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-view); animation-timing-function: var(--ease); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+}
+:root[data-reduce-motion="true"]::view-transition-group(*),
+:root[data-reduce-motion="true"]::view-transition-old(*),
+:root[data-reduce-motion="true"]::view-transition-new(*) { animation: none; }
+
+/* P25 §4 liste girişi: View Transitions DEĞİL (geçiş sürerken sayfa tıklamayı yutar; hızlı kullanıcı için kabul edilemez).
+   Yeni eklenen liste öğesi 4 px aşağıdan solarak gelir (CSS animasyonu, etkileşimi engellemez); çıkış anında. 50+ öğeli
+   listede giriş yok (150 ajanda 150 eşzamanlı animasyon + "aynı anda en fazla 6 öğe" kuralı). Hareketi azalt'ta kayma
+   token'ı 0: yalnız solma. */
+.list-motion:not(:has(> :nth-child(51))) > * { animation: list-in var(--dur-view) var(--ease-out) both; }
+@keyframes list-in { from { opacity: 0; transform: translateY(var(--view-shift)); } to { opacity: 1; transform: none; } }
+
+/* Hareketi azalt: transform/scale geçişleri anında olur, yalnız solma ve renk geçişi (120 ms) kalır.
+   Kaydırma/ölçek token'ları zaten 0/1 (tokens.css); bu kural bileşenlerdeki transform geçişlerini de kapatır. */
+:root[data-reduce-motion="true"] *, :root[data-reduce-motion="true"] *::before, :root[data-reduce-motion="true"] *::after {
+  transition-property: opacity, color, background-color, border-color, box-shadow !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-property: opacity, color, background-color, border-color, box-shadow !important; }
+}
+
+/* Açılış bekleme çizgisi ("Masa başlatılıyor"): uygulamadaki TEK sonsuz döngü. Bağlanınca öğe kalkar, döngü biter.
+   Hareketi azalt'ta durur (statik çizgi). Başka yerde `infinite` yasak (tokens.test.ts). */
+@keyframes boot-line { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.boot-line { display: block; height: 2px; overflow: hidden; border-radius: 2px; }
+.boot-line::after {
+  content: ""; display: block; height: 100%; width: 40%; background: var(--accent);
+  animation: boot-line var(--boot-line-dur) var(--ease-std) infinite;
+}
+:root[data-reduce-motion="true"] .boot-line::after { animation: none; transform: none; width: 100%; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .boot-line::after { animation: none; transform: none; width: 100%; opacity: 0.6; }
+}

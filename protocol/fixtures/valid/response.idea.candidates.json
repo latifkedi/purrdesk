@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "505",
+  "ok": true,
+  "data": {
+    "candidates": [
+      {
+        "origin": "inbox:abc123",
+        "title": "Offline okuma listesi",
+        "note": "2026-11-24 · fikir · Offline okuma listesi",
+        "file": "inbox.md"
+      }
+    ]
+  }
+}

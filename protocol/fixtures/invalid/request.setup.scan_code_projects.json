@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "211",
+    "cmd": "setup.scan_code_projects",
+    "data": {}
+  }
+}

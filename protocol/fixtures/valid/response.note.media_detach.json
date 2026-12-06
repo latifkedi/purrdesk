@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "46",
+  "ok": true,
+  "data": {
+    "id": 3,
+    "text": "Ekran görüntüsü notu",
+    "kind": "metin",
+    "status": "acik",
+    "source": "masa",
+    "project": null,
+    "agent_note": null,
+    "created_at": 1763250000000,
+    "updated_at": 1763250002000,
+    "media": []
+  }
+}

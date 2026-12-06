@@ -1,0 +1,13 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "97",
+    "cmd": "termlog.read",
+    "data": {
+      "terminal_id": "a1",
+      "seq": 0,
+      "limit": 2000000
+    }
+  }
+}

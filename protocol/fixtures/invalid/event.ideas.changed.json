@@ -1,0 +1,11 @@
+{
+  "expect": "list_type",
+  "message": {
+    "v": 1,
+    "seq": 19,
+    "event": "ideas.changed",
+    "data": {
+      "ideas": "gecersiz"
+    }
+  }
+}

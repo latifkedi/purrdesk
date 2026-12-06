@@ -1,0 +1,19 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "seq": 3,
+    "event": "terminal.opened",
+    "data": {
+      "id": "t3",
+      "launch_id": "l3",
+      "project_id": "projeler-proje-beta",
+      "profile": "pwsh",
+      "title": "pwsh",
+      "cwd": "C:\\Users\\kullanici\\Documents\\code\\proje-beta",
+      "status": "paused",
+      "started_at": 1794379800000,
+      "last_activity_at": 1794379900000
+    }
+  }
+}

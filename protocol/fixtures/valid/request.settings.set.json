@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "9",
+  "cmd": "settings.set",
+  "data": {
+    "key": "notifications",
+    "value": false
+  }
+}

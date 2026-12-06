@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 10,
+    "event": "accounts.changed",
+    "data": {
+      "switch": null
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "85",
+  "ok": true,
+  "data": {
+    "id": "t2",
+    "launch_id": "l2",
+    "project_id": "projeler-masa",
+    "profile": "claude-ilk",
+    "title": "masa · claude-ilk",
+    "cwd": "C:\\Users\\kullanici\\Documents\\code\\masa",
+    "status": "running",
+    "exit_code": null,
+    "started_at": 1794380400000,
+    "last_activity_at": 1794380460000
+  }
+}

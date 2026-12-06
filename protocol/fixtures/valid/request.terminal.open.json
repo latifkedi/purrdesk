@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "4",
+  "cmd": "terminal.open",
+  "data": {
+    "project_id": "projeler-masa",
+    "profile": "claude",
+    "worktree_id": "w1"
+  }
+}

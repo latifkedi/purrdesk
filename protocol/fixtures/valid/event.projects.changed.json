@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "seq": 1,
+  "event": "projects.changed",
+  "data": {
+    "projects": [
+      {
+        "id": "projeler-masa",
+        "name": "Masa",
+        "status": "aktif",
+        "phase": "Faz 1",
+        "next_action": "P1 protokol",
+        "folder": "code\\masa",
+        "updated": "2026-11-11",
+        "workers": [
+          {
+            "text": "2026-11-11 12:00 · yönetim/executor · P1 protokol",
+            "stale": false
+          }
+        ]
+      },
+      {
+        "id": "projeler-yonetim",
+        "name": "Yönetim",
+        "status": "aktif",
+        "phase": "işletim",
+        "next_action": "Panoyu güncelle",
+        "folder": "code\\yonetim",
+        "updated": "2026-11-11",
+        "workers": [
+          {
+            "text": "2026-11-11 09:10 · şef · projeler: hepsi",
+            "stale": true
+          }
+        ]
+      },
+      {
+        "id": "projeler-alfa",
+        "name": "Proje Alfa",
+        "status": "aktif",
+        "phase": "yayın öncesi",
+        "next_action": "Modül entegrasyonu",
+        "folder": "code\\proje-alfa",
+        "updated": "2026-11-09",
+        "workers": []
+      },
+      {
+        "id": "projeler-beta",
+        "name": "Proje Beta",
+        "status": "aktif",
+        "phase": "sürüm taşıma",
+        "next_action": "Derleme testleri",
+        "folder": "code\\proje-beta",
+        "updated": "2026-11-05",
+        "workers": []
+      },
+      {
+        "id": "projeler-studyo",
+        "name": "Ornek Studyo",
+        "status": "beklemede",
+        "phase": null,
+        "next_action": "Mağaza ayarları",
+        "folder": null,
+        "updated": "2026-10-30",
+        "workers": []
+      },
+      {
+        "id": "projeler-asistan",
+        "name": "Asistan",
+        "status": "aktif",
+        "phase": "çekirdek",
+        "next_action": null,
+        "folder": "code\\asistan",
+        "updated": null,
+        "workers": []
+      }
+    ]
+  }
+}

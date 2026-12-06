@@ -1,0 +1,20 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "seq": 10,
+    "event": "activity.appended",
+    "data": {
+      "id": "a1",
+      "ts": 1794380430000,
+      "project_id": "projeler-yonetim",
+      "terminal_id": "t2",
+      "session_id": "s-sef",
+      "kind": "prompt.text",
+      "state_after": "permission",
+      "detail": {
+        "tool_name": "Bash"
+      }
+    }
+  }
+}

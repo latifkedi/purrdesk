@@ -1,0 +1,14 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "311",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "https://ornek.com/",
+      "redirect_chain": [
+        "javascript:1"
+      ]
+    }
+  }
+}

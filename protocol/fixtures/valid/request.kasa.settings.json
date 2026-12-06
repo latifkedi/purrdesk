@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "706",
+  "cmd": "kasa.settings",
+  "data": {
+    "idle_minutes": 30,
+    "clipboard_seconds": 15
+  }
+}

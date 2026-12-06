@@ -1,0 +1,12 @@
+/* F3-6 grafik galerisi (yalnız geliştirme/önizleme: charts-galeri.html). Uygulamaya girmez.
+   ?tema=acik: tokens.css açık teması (data-theme="light"). */
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: var(--fs-body); line-height: var(--lh-body); margin: 0; }
+.galeri { max-inline-size: 1040px; margin: 0 auto; padding: var(--sp-5) var(--sp-4) var(--sp-7); display: grid; gap: var(--sp-5); }
+.galeri h1 { font-size: var(--fs-page-home); line-height: var(--lh-page-home); font-weight: var(--fw-semibold); margin: 0; color: var(--text-strong); }
+.galeri h2 { font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-medium); margin: 0 0 var(--sp-3); color: var(--text); }
+.galeri-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--grid-gap); }
+.galeri-card { background: var(--surface); border: var(--hairline) solid var(--line); border-radius: var(--radius-card); padding: var(--card-pad); min-inline-size: 0; }
+.galeri-card h3 { font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-medium); color: var(--text-2); margin: 0 0 var(--sp-2); }
+.galeri-row { display: flex; align-items: center; gap: var(--sp-3); }
+.galeri-row .chart { inline-size: 120px; }
+.galeri-stat { font-size: var(--fs-stat); line-height: var(--lh-stat); color: var(--text-strong); font-variant-numeric: tabular-nums; }

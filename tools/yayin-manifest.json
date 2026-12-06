@@ -1,0 +1,9 @@
+{
+  "$schema": "masa-yayin-manifest-v1",
+  "version": "0.2.3",
+  "tag": "v0.2.3",
+  "channel": "stable",
+  "denendi": false,
+  "deneme_tarihi": "",
+  "notlar": ""
+}

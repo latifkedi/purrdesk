@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "402",
+    "cmd": "icerial.preview",
+    "data": {
+      "source_id": "unknown_source",
+      "file_path": "D:/Sentetik/bookmarks.html"
+    }
+  }
+}

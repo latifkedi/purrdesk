@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "45",
+    "cmd": "terminal.continue",
+    "data": {
+      "id": "t1",
+      "cwd": "C:\\\\"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "id": "95",
+  "ok": true,
+  "data": {
+    "state": "ok",
+    "dropped": 0,
+    "recordings": [
+      {
+        "terminal_id": "a1b2c3d4e5f6",
+        "project_id": "projeler-masa",
+        "profile": "pwsh",
+        "cwd": "C:\\Users\\kullanici\\code\\masa",
+        "title": "pwsh 1",
+        "started_ms": 1794380400000,
+        "last_ms": 1794380520000,
+        "segments": 2,
+        "disk_bytes": 4096,
+        "live": false
+      }
+    ]
+  }
+}

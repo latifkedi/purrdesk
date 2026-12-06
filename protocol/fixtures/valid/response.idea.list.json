@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "id": "501",
+  "ok": true,
+  "data": {
+    "ideas": [
+      {
+        "id": 1,
+        "key": "local:1",
+        "title": "Gece modlu okuma uygulaması",
+        "note": "küçük bir fikir",
+        "status": "demleniyor",
+        "source": "masa",
+        "file": "",
+        "category": "",
+        "readonly": false,
+        "sources": ["masa"],
+        "created_at": 1795707291841,
+        "updated_at": 1795707291841
+      },
+      {
+        "id": 0,
+        "key": "inbox:123456abcdef",
+        "title": "araçlar · Yer imi düzenleyici",
+        "note": "",
+        "status": "demleniyor",
+        "source": "vault_inbox",
+        "file": "inbox.md",
+        "category": "Gelen kutusu",
+        "readonly": true,
+        "sources": ["vault_inbox"],
+        "created_at": 1795707200000,
+        "updated_at": 1795707200000
+      }
+    ]
+  }
+}

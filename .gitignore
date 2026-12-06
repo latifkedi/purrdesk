@@ -21,3 +21,27 @@ node_modules/
 .agents/
 *.log
 tmp/
+
+# Purrdesk source (build outputs, local runtime, secrets)
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+data/
+target/
+dist/
+/.runtime/
+ui/test-results/
+masa.local.toml.lock
+VERSION.lock
+shell/src-tauri/windows/hazirla-yolu.nsh
+# encrypted vault files and side files never enter git
+*.masakasa
+*.masakasa.yedek
+kasa.dpapi
+.kasa.*.tmp
+kasa.denemeler
+kasa.kilit
+kasa.nesil
+kasa.pano
+ui/e2e/__screenshots__/

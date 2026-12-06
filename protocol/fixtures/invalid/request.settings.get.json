@@ -1,0 +1,9 @@
+{
+  "expect": "model_type",
+  "message": {
+    "v": 1,
+    "id": "8",
+    "cmd": "settings.get",
+    "data": null
+  }
+}

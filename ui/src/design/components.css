@@ -1,0 +1,182 @@
+/* Temel bileşen biçimleri: yalnız token kullanır. Hover/aktif vurgusu ::before katmanının opacity'siyle canlanır. */
+.dot { display: inline-block; width: var(--dot-size); height: var(--dot-size); border-radius: 50%; flex: none; background: var(--dot-gray); }
+.dot[data-tone="green"] { background: var(--dot-green); }
+.dot[data-tone="violet"] { background: var(--dot-violet); }
+.dot[data-tone="red"] { background: var(--dot-red); }
+/* Masa'nın kendi işi (ör. not işleniyor): mor accent daire, nabız yok; kehribar dikkat tonuyla karışmaz. */
+.dot[data-tone="accent"] { background: var(--accent-text); }
+/* P24: şekil de durum taşır (yalnız renge güvenme). Şekil verilmezse ton seçer: kırmızı kare, mor baklava. */
+.dot[data-tone="red"]:not([data-shape]), .dot[data-shape="square"] { border-radius: var(--dot-square-r); }
+.dot[data-tone="violet"]:not([data-shape]), .dot[data-shape="diamond"] {
+  width: var(--dot-size-attn); height: var(--dot-size-attn); border-radius: var(--dot-square-r); transform: rotate(45deg);
+  box-shadow: 0 0 0 var(--hairline) var(--attn-text);
+}
+.dot[data-shape="triangle"] { width: var(--dot-size-attn); height: var(--dot-size-attn); border-radius: 0; clip-path: polygon(12% 0, 100% 50%, 12% 100%); }
+/* P25: sürekli titreşen pulse kalktı (data-pulse artık hareket üretmez). Hareket yalnız durum değişiminde:
+   dikkat tonuna (sıra sende / izin) geçen nokta 3 kez nabız atar ve durur. `scale` özelliği kullanılır ki baklavanın
+   rotate(45deg) dönüşü bozulmasın. Hareketi azalt'ta --ping-count 0: statik işaret. */
+.dot[data-tone="violet"] { animation: attn-ping var(--ping-dur) var(--ease-out) var(--ping-count); }
+@keyframes attn-ping {
+  0%, 100% { scale: 1; opacity: 1; }
+  30% { scale: calc(1 + (var(--ping-scale) - 1) / 2); opacity: 0.6; }
+}
+
+.hoverable { position: relative; isolation: isolate; }
+.hoverable::before, .btn::before, button.card::before, .seg button::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--raised);
+  opacity: 0; transition: opacity var(--dur-hover) var(--ease); pointer-events: none;
+}
+.hoverable:hover::before, .hoverable[aria-selected="true"]::before, .hoverable[aria-current="page"]::before,
+.btn:hover::before, button.card:hover::before, .seg button[aria-checked="true"]::before { opacity: 1; }
+
+.btn {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  height: var(--control-h); padding: 0 var(--sp-3); background: var(--surface); color: var(--text);
+  border: var(--hairline) solid var(--line); border-radius: var(--radius-control);
+}
+.btn { font-weight: var(--fw-medium); transition: scale var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease); }
+.btn:hover:not(:disabled) { border-color: var(--line-strong); }
+/* v0.3: birincil düğme mor degrade + iç üst ışık + mor gölge; üzerine gelince gölge derinleşir. */
+.btn[data-variant="primary"] {
+  background: linear-gradient(180deg, var(--accent), var(--accent-deep)); border-color: transparent; color: var(--on-accent);
+  font-weight: var(--fw-semibold); box-shadow: var(--shadow-accent);
+}
+.btn[data-variant="primary"]:hover:not(:disabled) { border-color: transparent; box-shadow: var(--shadow-accent), 0 14px 30px -12px var(--accent-glow); }
+/* Sitrin eylem (izin/sıra sende): yalnız dikkat anında tek düğme. */
+.btn[data-variant="attn"] { background: var(--attn); border-color: var(--attn); color: var(--on-attn); font-weight: var(--fw-semibold); }
+.btn[data-variant="attn"]::before { background: var(--attn); }
+.btn[data-variant="primary"]::before { background: var(--accent-hover); }
+.btn[data-variant="ghost"] { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn[data-variant="ghost"]:hover { color: var(--text); }
+.btn[data-variant="danger"] { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.btn:disabled { color: var(--text-3); cursor: not-allowed; }
+.btn[data-variant="primary"]:disabled { opacity: 0.45; box-shadow: none; }
+.btn:disabled::before { opacity: 0; }
+/* P25: basma geri bildirimi (başlat düğmeleri dahil). Basınca 80 ms küçülür, bırakınca 120 ms döner; `scale` özelliği
+   var olan transform'larla çakışmaz. Hareketi azalt'ta --press-scale 1. */
+.launch-btn, .launch-more { transition: scale var(--dur-hover) var(--ease-out); }
+.btn:active:not(:disabled), .launch-btn:active:not(:disabled), .launch-more:active:not(:disabled) {
+  scale: var(--press-scale); transition-duration: var(--dur-press);
+}
+
+.input, .select {
+  height: var(--control-h); width: 100%; padding: 0 var(--sp-3); background: var(--bg);
+  border: var(--hairline) solid var(--line); border-radius: var(--radius-control);
+  transition: border-color var(--dur-hover) var(--ease), box-shadow var(--dur-hover) var(--ease);
+}
+.input:focus-visible, .select:focus-visible { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.input::placeholder { color: var(--text-3); }
+.input:hover, .select:hover { border-color: var(--line-strong); }
+.select { width: auto; min-width: var(--select-min-w); max-width: 100%; }
+
+.card {
+  position: relative; isolation: isolate; background: var(--surface); border: var(--hairline) solid var(--edge); box-shadow: var(--shadow-1);
+  border-radius: var(--radius-card); padding: var(--card-pad); text-align: left;
+  display: flex; flex-direction: column; justify-content: flex-start; gap: var(--sp-1);
+}
+button.card { width: 100%; height: 100%; }
+button.card { transition: translate var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease); }
+button.card:hover { border-color: var(--line-strong); translate: 0 -2px; box-shadow: var(--shadow-2); }
+.card-title { font-size: var(--fs-card); line-height: var(--lh-card); font-weight: var(--fw-semibold); margin: 0; color: var(--text-strong); }
+
+.tabs { position: relative; display: flex; align-items: center; gap: var(--sp-2); border-bottom: var(--hairline) solid var(--line); padding: var(--sp-1) var(--sp-2); overflow-x: auto; }
+/* P25 §4: tek kayan alt çizgi (TabBar ölçer, yalnız transform). Ölçülünce sekme başına sabit çizgi gizlenir. */
+.tab-ink {
+  position: absolute; top: 0; left: 0; width: 1px; height: var(--stroke-accent); background: var(--accent-text);
+  transform-origin: 0 0; opacity: 0; pointer-events: none; z-index: 1;
+}
+.tab-ink[data-ready="true"] { transition: transform var(--dur-hover) var(--ease-out), opacity var(--dur-hover) var(--ease-std); }
+.tabs[data-ink="true"] .tab::after, .tabs[data-ink="true"] .tab-wrap::after { display: none; }
+.tab {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: var(--sp-2); height: var(--row-h);
+  padding: 0 var(--sp-3); background: transparent; border: 0; color: var(--text-2); white-space: nowrap;
+}
+.tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--stroke-accent); background: var(--accent-text); transform: scaleX(0); transition: transform var(--dur-hover) var(--ease); }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text-strong); }
+.tab[aria-selected="true"]::after { transform: scaleX(1); }
+.tab-wrap {
+  position: relative; display: inline-flex; align-items: center; flex-shrink: 0;
+  background: var(--surface); border: var(--hairline) solid var(--line); border-radius: var(--radius-control);
+  overflow: hidden; transition: border-color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease);
+}
+.tab-wrap::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--stroke-accent);
+  background: var(--accent-text); transform: scaleX(0); transition: transform var(--dur-hover) var(--ease); pointer-events: none;
+}
+.tab-wrap:hover { background: var(--raised); border-color: var(--line-strong); }
+/* Yeni açılan sekme: 4 px aşağıdan + solma, 160 ms (P25 §4). İlk çizimdeki sekmeler oynamaz (data-settled sonra gelir);
+   sekme DEĞİŞTİRME animasyonsuz. Hareketi azalt'ta kayma 0, yalnız solma. */
+.tabs[data-settled="true"] .tab-wrap { transition: border-color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease), opacity var(--dur-tab) var(--ease-out), translate var(--dur-tab) var(--ease-out); }
+@starting-style {
+  .tabs[data-settled="true"] .tab-wrap { opacity: 0; translate: 0 var(--view-shift); }
+}
+.tab-wrap[data-active="true"] { background: var(--raised); border-color: var(--line-strong); }
+.tab-wrap[data-active="true"]::after { transform: scaleX(1); }
+.tab-wrap .tab { padding-right: var(--sp-1); }
+.tab-wrap .tab::after { display: none; }
+.tab-close {
+  display: inline-grid; place-items: center; width: var(--sp-5); height: var(--sp-5); margin-right: var(--sp-1);
+  background: transparent; border: 0; border-radius: var(--radius-control); color: var(--text-3); opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease);
+}
+.tab-wrap:hover .tab-close, .tab-wrap[data-active="true"] .tab-close, .tab-close:focus-visible { opacity: 1; }
+.tab-close:hover { background: var(--raised); color: var(--text); }
+
+.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: var(--hairline) solid var(--line); border-radius: var(--radius-control); }
+.seg button {
+  position: relative; isolation: isolate; height: calc(var(--control-h) - 6px); padding: 0 var(--sp-3); border: 0; background: transparent;
+  color: var(--text-2); border-radius: calc(var(--radius-control) - 2px); font-size: var(--fs-meta);
+}
+.seg button[aria-checked="true"] { color: var(--text-strong); }
+.seg button:hover { color: var(--text); }
+
+.overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 82%, transparent); z-index: 90; animation: fade-in var(--dur-window) var(--ease); }
+/* Diyalog en üst katman (portal -> body): opak arka plan + ince cam gölge, altındaki sekmeler görünmez. */
+.dialog {
+  position: fixed; z-index: 91; top: 8vh; left: 50%;
+  max-height: calc(100dvh - 8vh - var(--sp-4)); display: flex; flex-direction: column; transform: translateX(-50%);
+  width: min(var(--dialog-w), calc(100vw - var(--sp-6))); background: var(--overlay);
+  border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-overlay); box-shadow: var(--shadow-overlay);
+  animation: dialog-in var(--dur-window) var(--ease);
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* Açılır menüler (+ Yeni, hesap seçimi, limit listesi): overlay katmanı, 200 ms ease-out, düğmeden 4 px aşağı iner. */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(calc(var(--view-shift) * -1)) scale(var(--enter-scale)); }
+  to { opacity: 1; transform: none; }
+}
+.new-pop, .launch-menu, .limit-pop {
+  transform-origin: top right;
+  animation: pop-in var(--dur-view) var(--ease-out) both;
+}
+/* Kaydırılan menü içinde odak halkası kırpılmasın: içeri çekilir. */
+.new-pop :focus-visible, .launch-menu :focus-visible, .limit-pop :focus-visible { outline-offset: calc(var(--stroke-accent) * -1); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(var(--enter-shift)) scale(var(--enter-scale)); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+.dialog-head { padding: var(--sp-5) var(--sp-5) var(--sp-2); flex: none; }
+/* F1: gövde kayar, eylem çubuğu (İleri/Bitir) her yükseklikte altta görünür kalır. */
+.dialog-body { padding: var(--sp-2) var(--sp-5) var(--sp-5); color: var(--text-2); flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5) var(--sp-5); flex: none; border-top: var(--hairline) solid var(--line); }
+/* Sihirbaz/diyalog kökü: gövde ile eylem çubuğunu taşıyan ara sarmalayıcı da esner. */
+.dialog-root { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+
+.empty { padding: var(--sp-2) 0; color: var(--text-3); }
+.empty strong { display: block; color: var(--text-2); font-weight: var(--fw-medium); }
+.error-text { color: var(--danger-text); }
+
+.kbd {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: var(--hairline) solid var(--line);
+  border-radius: var(--sp-1); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); background: var(--bg);
+}
+
+.account-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-2);
+  border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-control);
+  background: var(--raised); color: var(--text-2); font-size: var(--fs-meta); line-height: var(--lh-meta);
+  white-space: nowrap; flex: none;
+}
+
+.next-account-wrap { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }

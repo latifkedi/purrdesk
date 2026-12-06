@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "715",
+    "cmd": "kasa.import.delete_source",
+    "data": {}
+  }
+}

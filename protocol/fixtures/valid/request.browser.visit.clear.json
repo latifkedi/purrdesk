@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "203",
+  "cmd": "browser.visit.clear",
+  "data": {
+    "host": "ornek.com",
+    "all": false
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "expect": "missing",
+  "message": {
+    "ok": true,
+    "protocol_version": 1,
+    "daemon_version": "0.1.0"
+  }
+}

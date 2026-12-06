@@ -1,0 +1,13 @@
+{
+  "expect": "greater_than",
+  "message": {
+    "v": 1,
+    "id": "71",
+    "cmd": "account.add_api",
+    "data": {
+      "provider": "openai",
+      "api_key": "x",
+      "budget_usd": 0
+    }
+  }
+}

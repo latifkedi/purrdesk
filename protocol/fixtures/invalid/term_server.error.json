@@ -1,0 +1,8 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "type": "error",
+    "code": "oops",
+    "message": "x"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "seq": 10,
+  "event": "accounts.changed",
+  "data": {
+    "accounts": [
+      {
+        "id": "hesap2",
+        "label": "Okul",
+        "tool": "claude",
+        "order": 2,
+        "uses_home_config": false,
+        "launch_default": false,
+        "logged_in": null,
+        "email": null,
+        "usage": null
+      }
+    ],
+    "switch": null
+  }
+}

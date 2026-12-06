@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "211",
+  "ok": true,
+  "data": {
+    "projects": [
+      {
+        "id": "ornek-uygulama",
+        "name": "ornek-uygulama",
+        "code_path": "D:/Kod/ornek-uygulama",
+        "rel_code_path": "ornek-uygulama",
+        "has_git": true,
+        "default_branch": "main",
+        "already_in_vault": false,
+        "selected": true
+      }
+    ]
+  }
+}

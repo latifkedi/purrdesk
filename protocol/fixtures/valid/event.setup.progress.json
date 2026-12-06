@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "seq": 50,
+  "event": "setup.progress",
+  "data": {
+    "target": "claude",
+    "phase": "atlandi-ag",
+    "message": "Ağa ulaşılamadı. Bağlantıyı denetleyip tekrar dene."
+  }
+}

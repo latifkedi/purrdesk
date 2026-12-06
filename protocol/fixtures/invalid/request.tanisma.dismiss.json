@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "304",
+    "cmd": "tanisma.dismiss",
+    "data": {
+      "unknown": 1
+    }
+  }
+}

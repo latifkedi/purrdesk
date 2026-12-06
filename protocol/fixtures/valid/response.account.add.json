@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "21",
+  "ok": true,
+  "data": {
+    "account_id": "hesap2",
+    "accounts": [
+      { "id": "claude-ana", "label": "Ana", "tool": "claude", "order": 1, "uses_home_config": true },
+      { "id": "hesap2", "label": "Hesap 2", "tool": "claude", "order": 2, "uses_home_config": false }
+    ],
+    "login_profile": "claude"
+  }
+}

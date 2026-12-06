@@ -1,0 +1,16 @@
+{
+ "format": "masa-kasa",
+ "version": 1,
+ "kdf": {
+  "alg": "argon2id",
+  "salt": "7THadedBRl13+H4+3cqSpw==",
+  "t": 1,
+  "m_kib": 8192,
+  "p": 1
+ },
+ "settings": {
+  "idle_minutes": 5
+ },
+ "nonce": "BQYlOZRcJZ8ciPQC",
+ "ciphertext": "ul7y8llqhUZVLHgg5G6haDPKsxwEmakEFNVywgqNA+7DtRXepW1mtd2/kXq6LdxL2gR2a2dtOw7cUBu+rnt02bZFIYrt+nKH6q7Z2R+u9JwtkNj6gOxaGEeqsam2Dk+RxI6cXdjaemw4M0IMV1aPFjmKQMbUSZoE4DtSqScyoIvLIvOmsEvxoxEUwbAWdD1M2l2B7A=="
+}

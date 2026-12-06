@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "seq": 7,
+  "event": "attention.changed",
+  "data": {
+    "items": [
+      {
+        "session_id": "s-sef",
+        "state": "permission",
+        "since": 1794380430000,
+        "project_id": "projeler-yonetim",
+        "terminal_id": "t2"
+      },
+      {
+        "session_id": "s-dis",
+        "state": "your_turn",
+        "since": 1794380280000,
+        "project_id": "projeler-proje-beta"
+      }
+    ]
+  }
+}

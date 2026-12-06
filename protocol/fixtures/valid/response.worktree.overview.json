@@ -1,0 +1,41 @@
+{
+  "v": 1,
+  "id": "81",
+  "ok": true,
+  "data": {
+    "project_id": "projeler-masa",
+    "available": true,
+    "base_branch": "master",
+    "items": [
+      {
+        "info": {
+          "id": "a1b2c3d4e5f6",
+          "path": "C:\\code\\masa\\.claude\\worktrees\\w2",
+          "branch": "paket/w2",
+          "detached": false,
+          "is_main": false,
+          "missing": false,
+          "prunable": false,
+          "locked": false,
+          "lock_reason": null,
+          "changed": 2,
+          "commit": {
+            "hash": "abc1234",
+            "subject": "Örnek",
+            "ts": 1700000000000
+          },
+          "merged": false,
+          "terminals": [],
+          "removable": false,
+          "blocked_reason": "Değişiklik var (2)"
+        },
+        "ahead": 3,
+        "behind": 1,
+        "fork_ts": 1699990000000
+      }
+    ],
+    "truncated": false,
+    "partial": false,
+    "generated_at": 1700000100000
+  }
+}

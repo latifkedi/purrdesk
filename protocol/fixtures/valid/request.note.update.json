@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "42",
+  "cmd": "note.update",
+  "data": {
+    "id": 2,
+    "status": "bitti",
+    "agent_note": "Karantinaya alındı, inceleme bekliyor"
+  }
+}

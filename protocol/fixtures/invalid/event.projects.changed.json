@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 1,
+    "event": "projects.changed",
+    "data": {}
+  }
+}

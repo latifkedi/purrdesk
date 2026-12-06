@@ -1,0 +1,38 @@
+{
+  "v": 1,
+  "id": "120",
+  "ok": true,
+  "data": {
+    "panels": [
+      {
+        "name": "gunluk-bakis",
+        "title": "Günlük bakış",
+        "privacy": "E0",
+        "interval_s": 1800,
+        "stale_after_s": 2700,
+        "stale": false,
+        "generated_at": 1794380400000,
+        "last_error": null,
+        "last_error_at": null,
+        "problem": null,
+        "data": {
+          "mesaj": "Merhaba, Masa",
+          "sayac": 3
+        }
+      },
+      {
+        "name": "bozuk",
+        "title": "bozuk",
+        "privacy": "",
+        "interval_s": 0,
+        "stale_after_s": 0,
+        "stale": true,
+        "generated_at": null,
+        "last_error": null,
+        "last_error_at": null,
+        "problem": "privacy yalnız E0 ya da E1 olabilir",
+        "data": null
+      }
+    ]
+  }
+}

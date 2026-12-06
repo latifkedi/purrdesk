@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "id": "130",
+  "ok": true,
+  "data": {
+    "components": [
+      {
+        "name": "asistan",
+        "label": "Asistan",
+        "enabled": true,
+        "status": "running",
+        "mcp": true,
+        "port": 8771,
+        "pid": 4242,
+        "restarts": 0,
+        "started_at": 1794380000000,
+        "next_retry_at": null,
+        "last_error": ""
+      },
+      {
+        "name": "kapali",
+        "label": "kapali",
+        "enabled": false,
+        "status": "disabled",
+        "mcp": false,
+        "port": null,
+        "pid": null,
+        "restarts": 0,
+        "started_at": null,
+        "next_retry_at": null,
+        "last_error": ""
+      }
+    ]
+  }
+}

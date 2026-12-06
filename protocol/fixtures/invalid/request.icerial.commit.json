@@ -1,0 +1,12 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "403",
+    "cmd": "icerial.commit",
+    "data": {
+      "source_id": "bookmarks",
+      "file_path": ""
+    }
+  }
+}

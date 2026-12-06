@@ -1,0 +1,98 @@
+# Piyasa (F3-3 + W1-C): ana ekran özeti `watchlist`; Paneller sayfasındaki sekmeler `groups` ile gelir. Kaynaklar: Yahoo query1
+# (chart + spark), Truncgil, TCMB (anahtarsız). Fiyat eşiği bildirimi yok (kapsam dışı). Makineye özgü liste masa.local.toml
+# [panels.piyasa] ile ezilir. Veri Yahoo'dan ~15 dk gecikmelidir (grup `note` etiketi arayüzde görünür); piyasa kapalıyken
+# son kapanış gösterilir. Özet (watchlist) 15 dk'da bir; sekme grupları `groups_interval_s`'de bir (varsayılan 1 saat)
+# çekilir (Yahoo spark: 20 sembol/istek), aradaki koşular önceki grupları taşır.
+name = "piyasa"
+title = "Piyasa"
+interval_s = 900
+stale_after_s = 2700
+timeout_s = 240
+privacy = "E0"
+
+# watchlist (ana ekran özeti) bilinen kalemler: USD/TRY, EUR/TRY, GBP/TRY, EUR/USD, GRAM-ALTIN, ONS-ALTIN, BIST100, BTC/USD, ETH/USD, BRENT, GUMUS
+# Grup sembolü: bilinen kalem ya da Yahoo sembolü (BIST için .IS eki, kripto için -USD eki, endeks için ^ öneki).
+[settings]
+groups_interval_s = 3600
+watchlist = ["USD/TRY", "EUR/TRY", "GRAM-ALTIN", "BIST100", "BTC/USD"]
+groups = [
+  { id = "bist", label = "BIST", note = "15 dk gecikmeli", symbols = [
+    "XU100.IS", "THYAO.IS", "ASELS.IS", "GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS", "KCHOL.IS", "SAHOL.IS", "BIMAS.IS",
+    "TUPRS.IS", "EREGL.IS", "FROTO.IS", "TOASO.IS", "SISE.IS", "PGSUS.IS", "TCELL.IS", "TTKOM.IS", "ARCLK.IS", "PETKM.IS",
+    "KRDMD.IS", "ENKAI.IS", "HEKTS.IS", "SASA.IS", "EKGYO.IS", "MGROS.IS", "ULKER.IS", "TAVHL.IS", "VESTL.IS", "ODAS.IS" ] },
+  { id = "abd", label = "S&P 500", note = "15 dk gecikmeli olabilir", symbols = [
+    "^GSPC", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "BRK-B", "AVGO", "JPM", "LLY", "V", "XOM", "WMT",
+    "UNH", "MA", "COST", "HD", "NFLX" ] },
+  { id = "kripto", label = "Kripto", note = "yaklaşık canlı (Yahoo)", symbols = [
+    "BTC-USD", "ETH-USD", "BNB-USD", "XRP-USD", "SOL-USD", "ADA-USD", "DOGE-USD", "TRX-USD", "AVAX-USD", "LINK-USD",
+    "DOT-USD", "LTC-USD", "BCH-USD", "XLM-USD", "ATOM-USD" ] },
+  { id = "doviz", label = "Döviz/Emtia", note = "gecikmeli olabilir", symbols = [
+    "USD/TRY", "EUR/TRY", "GBP/TRY", "EUR/USD", "GRAM-ALTIN", "ONS-ALTIN", "GUMUS", "BRENT" ] },
+]
+
+# Şirket adları (isteğe bağlı; sembol ya da kısa kod ile eşleşir)
+[settings.names]
+"XU100.IS" = "BIST 100 endeksi"
+THYAO = "Türk Hava Yolları"
+ASELS = "Aselsan"
+GARAN = "Garanti BBVA"
+AKBNK = "Akbank"
+ISCTR = "İş Bankası (C)"
+YKBNK = "Yapı Kredi"
+KCHOL = "Koç Holding"
+SAHOL = "Sabancı Holding"
+BIMAS = "BİM"
+TUPRS = "Tüpraş"
+EREGL = "Ereğli Demir Çelik"
+FROTO = "Ford Otosan"
+TOASO = "Tofaş"
+SISE = "Şişecam"
+PGSUS = "Pegasus"
+TCELL = "Turkcell"
+TTKOM = "Türk Telekom"
+ARCLK = "Arçelik"
+PETKM = "Petkim"
+KRDMD = "Kardemir (D)"
+ENKAI = "Enka İnşaat"
+HEKTS = "Hektaş"
+SASA = "SASA Polyester"
+EKGYO = "Emlak Konut"
+MGROS = "Migros"
+ULKER = "Ülker"
+TAVHL = "TAV Havalimanları"
+VESTL = "Vestel"
+ODAS = "Odaş Elektrik"
+AAPL = "Apple"
+MSFT = "Microsoft"
+NVDA = "Nvidia"
+AMZN = "Amazon"
+GOOGL = "Alphabet (Google)"
+META = "Meta"
+TSLA = "Tesla"
+BRK-B = "Berkshire Hathaway"
+AVGO = "Broadcom"
+JPM = "JPMorgan Chase"
+LLY = "Eli Lilly"
+V = "Visa"
+XOM = "Exxon Mobil"
+WMT = "Walmart"
+UNH = "UnitedHealth"
+MA = "Mastercard"
+COST = "Costco"
+HD = "Home Depot"
+NFLX = "Netflix"
+BTC = "Bitcoin"
+ETH = "Ethereum"
+BNB = "BNB"
+XRP = "XRP"
+SOL = "Solana"
+ADA = "Cardano"
+DOGE = "Dogecoin"
+TRX = "TRON"
+AVAX = "Avalanche"
+LINK = "Chainlink"
+DOT = "Polkadot"
+LTC = "Litecoin"
+BCH = "Bitcoin Cash"
+XLM = "Stellar"
+ATOM = "Cosmos"

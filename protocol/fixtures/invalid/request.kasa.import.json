@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "714",
+    "cmd": "kasa.import",
+    "data": {
+      "path": "C:\\a.json",
+      "format": "lastpass"
+    }
+  }
+}

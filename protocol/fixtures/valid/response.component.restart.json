@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "133",
+  "ok": true,
+  "data": {
+    "name": "asistan",
+    "label": "Asistan",
+    "enabled": true,
+    "status": "crashed",
+    "mcp": true,
+    "port": null,
+    "pid": null,
+    "restarts": 1,
+    "started_at": 1794380000000,
+    "next_retry_at": 1794380001000,
+    "last_error": "süreç çıktı (kod 3)"
+  }
+}

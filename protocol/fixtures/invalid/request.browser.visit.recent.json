@@ -1,0 +1,11 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "300",
+    "cmd": "browser.visit.recent",
+    "data": {
+      "limit": 1000
+    }
+  }
+}

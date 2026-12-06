@@ -1,0 +1,17 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "seq": 10,
+    "event": "quota.updated",
+    "data": {
+      "antigravity_last_error_at": null,
+      "pool": {
+        "label": "havuz",
+        "pct": 140,
+        "measured_at": 1794380000000,
+        "certainty": "measured"
+      }
+    }
+  }
+}

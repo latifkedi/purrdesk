@@ -1,0 +1,11 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "713",
+    "cmd": "kasa.delete",
+    "data": {
+      "id": "ZZ"
+    }
+  }
+}

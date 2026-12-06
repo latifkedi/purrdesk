@@ -1,0 +1,12 @@
+{
+  "expect": "bool_type",
+  "message": {
+    "v": 1,
+    "id": "70",
+    "cmd": "terminal.set_hidden",
+    "data": {
+      "id": "t1",
+      "hidden": "evet"
+    }
+  }
+}

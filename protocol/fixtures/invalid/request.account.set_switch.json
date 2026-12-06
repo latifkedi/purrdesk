@@ -1,0 +1,13 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "44",
+    "cmd": "account.set_switch",
+    "data": {
+      "auto": true,
+      "threshold_pct": 150,
+      "caps": {}
+    }
+  }
+}

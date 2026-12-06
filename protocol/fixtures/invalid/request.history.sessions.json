@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "96",
+    "cmd": "history.sessions",
+    "data": {
+      "project": "masa",
+      "sql": "DROP"
+    }
+  }
+}

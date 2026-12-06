@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "seq": 75,
+  "event": "kasa.fill.requested",
+  "data": {
+    "request_id": "req-1",
+    "page_id": "p1",
+    "entry_id": "abcdef0123456789",
+    "entry_name": "Örnek",
+    "username": "kullanici-ornek",
+    "entry_host": "example.com",
+    "site": "example.com",
+    "page_host": "example.com"
+  }
+}

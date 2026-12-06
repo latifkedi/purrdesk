@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "id": "302",
+  "ok": true,
+  "data": {
+    "state": {
+      "status": "devam_ediyor",
+      "lang": "tr",
+      "mode": "hizli",
+      "current_index": 1,
+      "answers": {
+        "q01_hitap": "Deniz"
+      },
+      "skipped": [],
+      "answered_count": 1,
+      "total_count": 50,
+      "quick_count": 6,
+      "vault_ready": true,
+      "vault_synced": false,
+      "profile_rel_path": "00-ozet/Beni tanı.md",
+      "private_rel_path": "ozel/tanisma-cevaplari.md",
+      "profile_protected": false,
+      "updated_at": "2026-12-03T10:00:00+00:00",
+      "completed_at": null,
+      "dismissed_at": null
+    },
+    "profile_preview": "# Beni tanı (Deniz)\n"
+  }
+}

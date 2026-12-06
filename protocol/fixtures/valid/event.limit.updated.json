@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seq": 9,
+  "event": "limit.updated",
+  "data": {
+    "five_hour_pct": 42.5,
+    "weekly_pct": 61,
+    "measured_at": 1794380100000,
+    "stale": false
+  }
+}

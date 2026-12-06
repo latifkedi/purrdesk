@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "99",
+  "ok": false,
+  "error": {
+    "code": "version_mismatch",
+    "message": "daemon protokol 1, istemci 2"
+  }
+}

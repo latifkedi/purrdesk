@@ -1,0 +1,2315 @@
+//! P48 dahili tarayıcı (şartname §2, §3.2, G2-G7): "main" penceresine çocuk WebView2 sekmeleri.
+//! Çocuk webview'a IPC yetkisi verilmez; komutlar yalnız "main" görünümünden kabul edilir.
+//! Kilit kuralı: `Browser::tabs` kilidi tutulurken hiçbir webview/pencere yöntemi çağrılmaz
+//! (ana iş parçacığını bekleyen çağrılar COM olay işleyicileriyle kilitlenmesin).
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tauri::webview::{Color, DownloadEvent, NewWindowResponse};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, State, Webview, WebviewBuilder, WebviewUrl};
+
+use crate::daemon::env;
+use crate::url::{is_allowed_navigation, parse_http_url};
+use crate::window_state::main_window;
+
+pub(crate) const MAX_TABS: usize = 10;
+pub(crate) const KEEP_ALIVE: usize = 4;
+pub(crate) const TEXT_MAX: usize = 12_288;
+const MIN_SIDE: f64 = 10.0;
+const UNAUTHORIZED: &str = "yetkisiz görünüm";
+
+const EV_STATE: &str = "masa://browser-state";
+const EV_NEW_TAB: &str = "masa://browser-new-tab";
+const EV_BLOCKED: &str = "masa://browser-blocked";
+const EV_CRASHED: &str = "masa://browser-crashed";
+const EV_SHORTCUT: &str = "masa://browser-shortcut";
+const EV_RELAYOUT: &str = "masa://browser-relayout";
+/// Kapanışta arayüze: açık sekmelerin kalış sürelerini 500 ms içinde daemon'a göndersin (ipc.ts: BROWSER_EVENT_SHUTDOWN).
+const EV_SHUTDOWN: &str = "masa://browser-shutdown";
+const SHUTDOWN_FLUSH: Duration = Duration::from_millis(500);
+/// saha(e): ilk sekmede `browser-profile` diske ilk kez kurulur (HDD/antivirüs altında 5 sn'yi aşabilir).
+/// Başarılı ilk kurulumdan sonra olağan süreye iner; zaman aşımından sonra yeniden deneme yine 15 sn bekler.
+const HOOK_TIMEOUT_FIRST: Duration = Duration::from_secs(15);
+const HOOK_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// G2: her komutun ilk denetimi. Çocuk sekmeler (`browser-tab-*`) ve başka görünümler reddedilir.
+pub(crate) fn ensure_main_webview(label: &str) -> Result<(), String> {
+    if label == "main" {
+        Ok(())
+    } else {
+        Err(UNAUTHORIZED.into())
+    }
+}
+
+static SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Monotonik, asla yeniden kullanılmayan etiket (HRESULT 0x8007139F önlemi).
+fn next_label() -> String {
+    format!("browser-tab-{}", SEQ.fetch_add(1, Ordering::SeqCst) + 1)
+}
+
+fn check_page_id(id: &str) -> Result<(), String> {
+    let ok = (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_:".contains(&b));
+    if ok {
+        Ok(())
+    } else {
+        Err("geçersiz sayfa kimliği".into())
+    }
+}
+
+/// Mantıksal piksel dikdörtgeni (arayüzün istediği ham değer saklanır, uygulanırken kıstırılır).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct LRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+/// Dikdörtgeni pencere iç alanına kıstırır; sonlu değilse ya da kenarı 10 px'ten küçük kalırsa None (gizle).
+pub(crate) fn clamp_rect(r: LRect, win_w: f64, win_h: f64) -> Option<LRect> {
+    if ![r.x, r.y, r.w, r.h, win_w, win_h].iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    let x = r.x.clamp(0.0, win_w.max(0.0));
+    let y = r.y.clamp(0.0, win_h.max(0.0));
+    let w = (r.x + r.w).min(win_w) - x;
+    let h = (r.y + r.h).min(win_h) - y;
+    (w >= MIN_SIDE && h >= MIN_SIDE).then_some(LRect { x, y, w, h })
+}
+
+/// AcceleratorKeyPressed: yalnız Masa kısayolları (ipc.ts BrowserShortcutKey); Ctrl+R, F5 olarak iletilir.
+pub(crate) fn shortcut_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static str> {
+    Some(match (vk, ctrl, shift, alt) {
+        (0x4B, true, false, false) => "Ctrl+K",
+        (0x4C, true, false, false) => "Ctrl+L",
+        (0x54, true, false, false) => "Ctrl+T",
+        (0x54, true, true, false) => "Ctrl+Shift+T",
+        (0x57, true, false, false) => "Ctrl+W",
+        (0x52, true, false, false) | (0x74, false, false, false) => "F5",
+        (0x25, false, false, true) => "Alt+Left",
+        (0x27, false, false, true) => "Alt+Right",
+        _ => return None,
+    })
+}
+
+/// Sayfa metni: görünmez/yön denetim karakterleri ve satır sonu dışı denetim karakterleri silinir, 12 288 ile kesilir.
+pub(crate) fn sanitize_text(s: &str) -> String {
+    s.chars()
+        .filter(|&c| {
+            !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+                && (c == '\n' || !c.is_control())
+        })
+        .take(TEXT_MAX)
+        .collect()
+}
+
+/// G5 kararı (YÜKSEK-3): yalnız kullanıcı tıklamasıyla gelen, URL kapısından geçen, sekme başına 2 sn'de 2'yi
+/// ve toplam sekme sınırını aşmayan istek arayüze yeni sekme olarak bildirilir; gerisi "popup" engeli.
+pub(crate) fn new_window_decision(user: bool, uri: &str, recent: usize, open_tabs: usize) -> Result<tauri::Url, &'static str> {
+    if !user {
+        return Err("kullanıcı etkileşimi olmayan açılır pencere");
+    }
+    let target = parse_http_url(uri).map_err(|_| "izin verilmeyen adres")?;
+    if recent >= 2 {
+        return Err("çok sık açılır pencere");
+    }
+    if open_tabs >= MAX_TABS {
+        return Err("sekme sınırı doldu");
+    }
+    Ok(target)
+}
+
+/// Hata sayfasında (chrome-error://) arayüze son hedef adres gösterilir (ORTA-1).
+pub(crate) fn display_url(source: &str, last_target: &str) -> String {
+    if source.starts_with("chrome-error:") && !last_target.is_empty() {
+        last_target.to_string()
+    } else {
+        source.to_string()
+    }
+}
+
+/// Görünürlük değişiminde LRU tazelenir mi: gösterildiğinde ya da görünürken gizlendiğinde (modal) evet.
+pub(crate) fn touch_on_visibility(was_visible: bool, visible: bool) -> bool {
+    visible || was_visible
+}
+
+/// En son kullanılan KEEP_ALIVE sekme dışındaki gizli sekmeler askıya alınır. Girdi: (kimlik, kullanım sırası, görünür).
+pub(crate) fn tabs_to_suspend(tabs: &[(String, u64, bool)]) -> Vec<String> {
+    let mut v: Vec<_> = tabs.iter().collect();
+    v.sort_by_key(|t| std::cmp::Reverse(t.1));
+    v.into_iter().skip(KEEP_ALIVE).filter(|t| !t.2).map(|t| t.0.clone()).collect()
+}
+
+const EXTRACT_JS: &str = r#"(() => {
+  const SKIP = 'input,textarea,select,option,button,script,style,noscript,template,svg,canvas,iframe,[contenteditable],[type="password"],[hidden],[aria-hidden="true"]';
+  const MAX = 12288, out = [];
+  let n = 0;
+  // Invisible text (prompt injection): transparent, tiny font, clipped/zero boxes, off-screen, text-indent.
+  const hidden = (c) => {
+    const s = getComputedStyle(c);
+    if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse') return true;
+    if (s.color === 'transparent' || s.color === 'rgba(0, 0, 0, 0)' || /^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(s.color)) return true;
+    if (parseFloat(s.opacity) < 0.1 || parseFloat(s.fontSize) < 4) return true;
+    if (s.clip !== 'auto' && s.clip !== '') return true;
+    if (/^(inset\(\s*(50%|[6-9]\d%|100%)|circle\(\s*0|polygon\(\s*0)/.test(s.clipPath)) return true;
+    if (parseFloat(s.textIndent) < -999) return true;
+    if (s.display === 'contents') return false;
+    const r = c.getBoundingClientRect();
+    if ((r.width <= 1 || r.height <= 1) && s.overflow !== 'visible') return true;
+    if (r.width === 0 && r.height === 0) return true;
+    return r.right + window.scrollX <= 0 || r.bottom + window.scrollY <= 0;
+  };
+  const walk = (el) => {
+    for (const c of el.childNodes) {
+      if (n >= MAX) return;
+      if (c.nodeType === 3) {
+        const t = c.nodeValue.replace(/\s+/g, ' ').trim();
+        if (t) { out.push(t); n += t.length + 1; }
+      } else if (c.nodeType === 1) {
+        if (c.matches(SKIP)) continue;
+        if (hidden(c)) continue;
+        walk(c);
+      }
+    }
+  };
+  if (document.body) walk(document.body);
+  const ch = (a, b) => String.fromCharCode(a) + '-' + String.fromCharCode(b);
+  const bidi = new RegExp('[' + ch(0x200b, 0x200f) + ch(0x202a, 0x202e) + ch(0x2066, 0x2069) + String.fromCharCode(0xfeff) + ']', 'g');
+  return out.join(String.fromCharCode(10)).replace(bidi, '').slice(0, MAX);
+})()"#;
+
+/// Görünür şifre alanı tespiti (üst çerçeve): şifre alanı olan sayfalarda ajan paylaşımını otomatik kapatmak için.
+const HAS_PASSWORD_JS: &str = r#"(() => {
+  const els = document.querySelectorAll('input[type="password"], input[autocomplete="current-password"], input[autocomplete="new-password"]');
+  for (const el of els) {
+    if (el.disabled) continue;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 2 && r.height > 2) return true;
+  }
+  return false;
+})()"#;
+
+/// H2: yalnız üst çerçeve (window.top === window), origin eşleşmesi ve yerel value setter ile form doldurma.
+/// `setAttribute('value', ...)` çağrılmaz, form otomatik gönderilmez, dönüş yalnız durum kodudur.
+pub(crate) fn build_fill_js(expected_origin: &str, username: &str, password: &str) -> String {
+    let origin_lit = serde_json::to_string(expected_origin).unwrap_or_else(|_| "\"\"".into());
+    let user_lit = serde_json::to_string(username).unwrap_or_else(|_| "\"\"".into());
+    let pass_lit = serde_json::to_string(password).unwrap_or_else(|_| "\"\"".into());
+    format!(
+        r#"(() => {{
+  const expected = {origin_lit};
+  if (window.top !== window || window.location.origin !== expected) return "err:origin_changed";
+  const desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value");
+  if (!desc || typeof desc.set !== "function") return "err:no_setter";
+  const setVal = (el, v) => {{
+    desc.set.call(el, v);
+    el.dispatchEvent(new Event("input", {{ bubbles: true }}));
+    el.dispatchEvent(new Event("change", {{ bubbles: true }}));
+  }};
+  const vis = (el) => {{
+    if (!el || el.ownerDocument !== document || el.tagName !== "INPUT" || el.disabled || el.readOnly) return false;
+    const s = getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 2 && r.height > 2;
+  }};
+  const all = Array.from(document.querySelectorAll("input")).filter(vis);
+  const pw = all.find((el) => el.type === "password");
+  if (!pw) return "err:no_field";
+  const uVal = {user_lit};
+  const pVal = {pass_lit};
+  let filledUser = false;
+  if (uVal) {{
+    const isUser = (el) => {{
+      if (el === pw || el.type === "password") return false;
+      const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+      if (ac.includes("username") || ac.includes("email")) return true;
+      return el.type === "email" || el.type === "text" || el.type === "tel";
+    }};
+    const pool = pw.form ? all.filter((el) => el.form === pw.form) : all;
+    const pwIdx = pool.indexOf(pw);
+    const before = pwIdx > 0 ? pool.slice(0, pwIdx) : pool;
+    const uEl = before.find((el) => {{
+      const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+      return isUser(el) && (ac.includes("username") || ac.includes("email") || el.type === "email");
+    }}) || before.filter(isUser).pop() || pool.find(isUser);
+    if (uEl) {{
+      setVal(uEl, uVal);
+      filledUser = true;
+    }}
+  }}
+  setVal(pw, pVal);
+  return filledUser ? "ok:both" : "ok:password";
+}})()"#
+    )
+}
+
+/// Her belgede (çocuk çerçeveler dahil) sayfa betiklerinden önce çalışan ek JS savunma katmanı (YÜKSEK-1):
+/// yerleşik kurucu/prototip getter'larını yükleme anında dondurur, serviceWorker/WebTransport/WebRTC'yi kapatır,
+/// yerel/IP/daemon portu hedefli WebSocket'i ve senkron about:blank iframe erişimini engeller.
+pub(crate) fn guard_js() -> String {
+    let port = crate::url::daemon_port();
+    let suffixes = crate::url::REBIND_SUFFIXES
+        .iter()
+        .map(|s| format!("'{s}'"))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"(() => {{
+  const defProp = Object.defineProperty;
+  const getDesc = Object.getOwnPropertyDescriptor;
+  const call = Function.prototype.call;
+  const bind = (fn) => call.bind(fn);
+  const toLower = bind(String.prototype.toLowerCase);
+  const endsWith = bind(String.prototype.endsWith);
+  const startsWith = bind(String.prototype.startsWith);
+  const replace = bind(String.prototype.replace);
+  const reTest = bind(RegExp.prototype.test);
+  const NativeURL = window.URL;
+  const NativeWS = window.WebSocket;
+  if (!NativeURL || !NativeWS) return;
+  const uProto = NativeURL.prototype;
+  const gProto = bind(getDesc(uProto, 'protocol').get);
+  const gHost = bind(getDesc(uProto, 'hostname').get);
+  const gPort = bind(getDesc(uProto, 'port').get);
+  const gUser = bind(getDesc(uProto, 'username').get);
+  const gPass = bind(getDesc(uProto, 'password').get);
+  const IpRe = /^[0-9.]+$/;
+  const TrimDotRe = /[.]+$/;
+  const Suffixes = [{suffixes}];
+  const local = (u, base) => {{
+    let x;
+    try {{ x = new NativeURL('' + u, base); }} catch (_) {{ return true; }}
+    const pr = gProto(x);
+    if (pr !== 'ws:' && pr !== 'wss:') return true;
+    const po = gPort(x);
+    if (gUser(x) || gPass(x) || po === '8770' || po === '{port}') return true;
+    const h = replace(toLower(gHost(x)), TrimDotRe, '');
+    if (!h || h === 'localhost' || endsWith(h, '.localhost') || endsWith(h, '.local')) return true;
+    if (reTest(IpRe, h) || startsWith(h, '[')) return true;
+    for (let i = 0; i < Suffixes.length; i++) {{
+      const d = Suffixes[i];
+      if (h === d || endsWith(h, '.' + d)) return true;
+    }}
+    return false;
+  }};
+  const install = (win) => {{
+    if (!win) return;
+    try {{
+      if (win.Navigator && win.Navigator.prototype) {{
+        defProp(win.Navigator.prototype, 'serviceWorker', {{ value: undefined, writable: false, configurable: false }});
+      }}
+    }} catch (_) {{}}
+    for (const k of ['WebTransport', 'RTCPeerConnection', 'webkitRTCPeerConnection']) {{
+      try {{ defProp(win, k, {{ value: undefined, writable: false, configurable: false }}); }} catch (_) {{}}
+    }}
+    const W = win.WebSocket || NativeWS;
+    const G = function WebSocket(u, p) {{
+      const base = win.location && win.location.href ? win.location.href : location.href;
+      if (local(u, base)) throw new DOMException('Masa: local network WebSocket blocked', 'SecurityError');
+      return p === undefined ? new W(u) : new W(u, p);
+    }};
+    G.prototype = W.prototype;
+    for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) G[k] = W[k];
+    try {{ defProp(win, 'WebSocket', {{ value: G, writable: false, configurable: false }}); }} catch (_) {{}}
+  }};
+  install(window);
+  try {{
+    const fp = HTMLIFrameElement && HTMLIFrameElement.prototype;
+    const cw = fp && getDesc(fp, 'contentWindow');
+    if (cw && cw.get) {{
+      const getCw = bind(cw.get);
+      defProp(fp, 'contentWindow', {{
+        configurable: false,
+        get() {{
+          const w = getCw(this);
+          try {{ if (w && w.WebSocket !== window.WebSocket) install(w); }} catch (_) {{}}
+          return w;
+        }}
+      }});
+    }}
+  }} catch (_) {{}}
+}})()"#
+    )
+}
+
+/// Chromium ağ katmanı argümanları: tüm `browser-profile` sekmelerinde birebir aynıdır (0x80070057 önlemi).
+/// `--host-resolver-rules` Chromium NetworkService'te (`MappedHostResolver`) belge, iframe, `blob:`/`https:` Worker
+/// ve WebSocket dahil tüm bağlantılarda hem alan adlarını hem IP literal kalıplarını soket açılmadan keser.
+///
+/// DÜŞÜK-1 (DNS rebinding): `host-resolver-rules` yalnız ad/IP kalıbını eşler; bilinmeyen bir alan adı A kaydıyla
+/// 127.0.0.1'e çözülürse kural göremez ve çözülen adres WebView2'de Rust katmanında denetlenemez (ne
+/// `WebResourceRequested` ne `on_navigation` çözülmüş IP'yi verir). Bu yüzden Chromium'un Local Network Access
+/// denetimi (`LocalNetworkAccessChecks`: genel siteden yerel/özel adrese istek izin ister; tüm izinler DENY) en iyi
+/// çaba katmanı olarak açılır. Runtime sürümü özelliği bilmiyorsa bayrak yok sayılır (kısıt belgelenmiştir): garanti
+/// yalnız daemon için vardır (Host+Origin+token denetimi); daemon dışı yerel servisler runtime desteğine bağlıdır.
+/// DÜŞÜK-1: genel sayfadan yerel/özel ağa isteği izne bağlayan Chromium özellikleri (en iyi çaba).
+const LNA_FEATURES: &str = "LocalNetworkAccessChecks";
+
+pub(crate) fn browser_args() -> String {
+    let mut rules = vec![
+        "MAP localhost ~NOTFOUND".to_string(),
+        "MAP *.localhost ~NOTFOUND".to_string(),
+        "MAP *.local ~NOTFOUND".to_string(),
+        "MAP 127.* ~NOTFOUND".to_string(),
+        "MAP 0.* ~NOTFOUND".to_string(),
+        "MAP 10.* ~NOTFOUND".to_string(),
+        "MAP 192.168.* ~NOTFOUND".to_string(),
+        "MAP 169.254.* ~NOTFOUND".to_string(),
+        "MAP 198.18.* ~NOTFOUND".to_string(),
+        "MAP 198.19.* ~NOTFOUND".to_string(),
+        "MAP 255.255.255.255 ~NOTFOUND".to_string(),
+        "MAP [::1] ~NOTFOUND".to_string(),
+        "MAP ::1 ~NOTFOUND".to_string(),
+        "MAP [::] ~NOTFOUND".to_string(),
+        "MAP :: ~NOTFOUND".to_string(),
+        "MAP [::ffff:*] ~NOTFOUND".to_string(),
+        "MAP ::ffff:* ~NOTFOUND".to_string(),
+        "MAP [64:ff9b:*] ~NOTFOUND".to_string(),
+        "MAP 64:ff9b:* ~NOTFOUND".to_string(),
+    ];
+    for i in 16..=31 {
+        rules.push(format!("MAP 172.{i}.* ~NOTFOUND"));
+    }
+    for i in 64..=127 {
+        rules.push(format!("MAP 100.{i}.* ~NOTFOUND"));
+    }
+    for p in ["fc", "fd", "fe8", "fe9", "fea", "feb", "fec", "fed", "fee", "fef", "ff"] {
+        rules.push(format!("MAP [{p}*:*] ~NOTFOUND"));
+        rules.push(format!("MAP {p}*:* ~NOTFOUND"));
+    }
+    for d in crate::url::REBIND_SUFFIXES {
+        rules.push(format!("MAP {d} ~NOTFOUND"));
+        rules.push(format!("MAP *.{d} ~NOTFOUND"));
+    }
+    format!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-features={LNA_FEATURES} --host-resolver-rules=\"{}\"",
+        rules.join(", ")
+    )
+}
+
+/// YÜKSEK-2: çocuk sekmeden `http://tauri.localhost/*` erişimini ve `Access-Control-Allow-Origin` başlığını sıfırlar.
+pub(crate) fn block_tauri_protocol_response(resp: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>) {
+    *resp.status_mut() = tauri::http::StatusCode::FORBIDDEN;
+    resp.headers_mut().clear();
+    *resp.body_mut() = std::borrow::Cow::Borrowed(&[]);
+}
+
+pub(crate) fn hook_timeout(warm: bool) -> Duration {
+    if warm {
+        HOOK_TIMEOUT
+    } else {
+        HOOK_TIMEOUT_FIRST
+    }
+}
+
+/// saha(e): sekme açılamama nedenini arayüz etiketine çevirir (`[tarayici:<neden>]`). Teknik kod yalnız loga yazılır;
+/// arayüz etiketi okuyup sade TR/EN metni seçer. `created == false`: WebView2 denetimi hiç oluşturulamadı.
+pub(crate) fn mount_error_tag(raw: &str, created: bool) -> &'static str {
+    if !created {
+        "[tarayici:webview2-yok] WebView2 başlatılamadı"
+    } else if raw.to_ascii_lowercase().contains("0x80004002") {
+        // E_NOINTERFACE: ICoreWebView2_18/_22 yok, yani WebView2 Runtime bu güvenlik kancaları için fazla eski.
+        "[tarayici:webview2-eski] WebView2 sürümü eski"
+    } else if raw == HOOK_TIMEOUT_MSG {
+        "[tarayici:zaman-asimi] tarayıcı zamanında açılmadı"
+    } else {
+        "[tarayici:kanca] tarayıcı güvenlik kancaları kurulamadı"
+    }
+}
+
+const HOOK_TIMEOUT_MSG: &str = "kanca kurulumu zaman aşımı";
+
+/// ORTA-1: kapanış sırasında yeni sekme eklenemez.
+pub(crate) fn can_insert_tab(closing: bool, duplicate: bool, len: usize) -> Result<(), &'static str> {
+    if closing {
+        Err("uygulama kapanıyor")
+    } else if duplicate || len >= MAX_TABS {
+        Err("sekme zaten açılıyor ya da sınır doldu")
+    } else {
+        Ok(())
+    }
+}
+
+/// ORTA-1: `ExitRequested` (`code == None` tepsisiz X kapanışı dahil) açık sekme varsa ilk seferde 500 ms flush başlatır.
+pub(crate) fn begin_shutdown(has_tabs: bool, closing: &AtomicBool, code: Option<i32>) -> Option<i32> {
+    (!closing.swap(true, Ordering::SeqCst) && has_tabs).then(|| code.unwrap_or(0))
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct StatePayload {
+    page_id: String,
+    url: String,
+    title: String,
+    loading: bool,
+    can_go_back: bool,
+    can_go_forward: bool,
+    error: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct BlockedPayload<'a> {
+    page_id: &'a str,
+    kind: &'static str,
+    url: String,
+    reason: &'static str,
+}
+
+fn emit_blocked(app: &AppHandle, page_id: &str, kind: &'static str, url: &str, reason: &'static str) {
+    let url: String = url.chars().take(2048).collect();
+    let _ = app.emit_to("main", EV_BLOCKED, BlockedPayload { page_id, kind, url, reason });
+}
+
+struct Tab {
+    webview: Webview,
+    incognito: bool,
+    rect: LRect,
+    visible: bool,
+    used: u64,
+    loading: Arc<AtomicBool>,
+}
+
+#[derive(Default)]
+pub(crate) struct Browser {
+    tabs: Mutex<HashMap<String, Tab>>,
+    tick: AtomicU64,
+    closing: AtomicBool,
+    /// saha(e): en az bir sekme kancaları başarıyla kurdu (profil hazır).
+    warm: AtomicBool,
+}
+
+impl Browser {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Tab>> {
+        self.tabs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn webview(&self, page_id: &str) -> Result<Webview, String> {
+        self.lock().get(page_id).map(|t| t.webview.clone()).ok_or_else(|| "sekme yok".to_string())
+    }
+
+    fn non_incognito_webview(&self, page_id: &str) -> Result<Webview, String> {
+        let tabs = self.lock();
+        let tab = tabs.get(page_id).ok_or_else(|| "sekme yok".to_string())?;
+        if tab.incognito {
+            return Err("kayıtsız sekmede ajan işlemi yasak".into());
+        }
+        Ok(tab.webview.clone())
+    }
+
+    fn next_tick(&self) -> u64 {
+        self.tick.fetch_add(1, Ordering::SeqCst) + 1
+    }
+}
+
+fn window_logical_size(app: &AppHandle) -> Option<(f64, f64)> {
+    let w = main_window(app)?;
+    if w.is_minimized().unwrap_or(false) {
+        return None;
+    }
+    let s = w.inner_size().ok()?.to_logical::<f64>(w.scale_factor().ok()?);
+    Some((s.width, s.height))
+}
+
+/// Kayıtlı dikdörtgeni pencereye kıstırıp uygular; sığmıyorsa ya da gizliyse native görünümü gizler.
+fn apply_layout(app: &AppHandle, webview: &Webview, rect: LRect, visible: bool) {
+    match window_logical_size(app).and_then(|(w, h)| clamp_rect(rect, w, h)) {
+        Some(r) => {
+            let _ = webview.set_bounds(Rect {
+                position: LogicalPosition::new(r.x, r.y).into(),
+                size: LogicalSize::new(r.w, r.h).into(),
+            });
+            let _ = if visible { webview.show() } else { webview.hide() };
+        }
+        None => {
+            let _ = webview.hide();
+        }
+    }
+}
+
+fn apply_suspension(state: &Browser) {
+    let (list, webviews): (Vec<_>, HashMap<_, _>) = {
+        let tabs = state.lock();
+        (
+            tabs.iter().map(|(id, t)| (id.clone(), t.used, t.visible)).collect(),
+            tabs.iter().map(|(id, t)| (id.clone(), t.webview.clone())).collect(),
+        )
+    };
+    for id in tabs_to_suspend(&list) {
+        if let Some(wv) = webviews.get(&id) {
+            com::suspend(wv);
+        }
+    }
+}
+
+/// Tek fabrika: aynı `data_directory`'yi paylaşan tüm sekmeler birebir aynı ortam ayarlarıyla doğar (0x80070057 önlemi).
+fn build_browser_webview(app: &AppHandle, label: &str, incognito: bool, page_id: &str) -> Result<WebviewBuilder<tauri::Wry>, String> {
+    let dir = env()?.data.join("runtime").join("browser-profile");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let (nav_app, nav_id) = (app.clone(), page_id.to_string());
+    let (dl_app, dl_id) = (app.clone(), page_id.to_string());
+    let redirects = Mutex::new(VecDeque::<Instant>::new());
+    let blank = tauri::Url::parse("about:blank").map_err(|e| e.to_string())?;
+    let args = browser_args();
+    Ok(WebviewBuilder::new(label, WebviewUrl::External(blank))
+        .data_directory(dir)
+        .additional_browser_args(&args)
+        .incognito(incognito)
+        .general_autofill_enabled(false)
+        .browser_extensions_enabled(false)
+        .devtools(false)
+        .disable_drag_drop_handler()
+        .background_color(Color(14, 11, 20, 255))
+        .on_web_resource_request(|_, resp| block_tauri_protocol_response(resp))
+        .on_navigation(move |u| {
+            if !is_allowed_navigation(u.as_str()) {
+                emit_blocked(&nav_app, &nav_id, "navigation", u.as_str(), "izin verilmeyen adres");
+                return false;
+            }
+            // G8f: 3 sn'de 10'dan fazla gezinme (yönlendirme döngüsü) kesilir.
+            let mut q = redirects.lock().unwrap_or_else(|e| e.into_inner());
+            let now = Instant::now();
+            q.retain(|t| now.duration_since(*t) < Duration::from_secs(3));
+            q.push_back(now);
+            if q.len() > 10 {
+                emit_blocked(&nav_app, &nav_id, "navigation", u.as_str(), "yönlendirme döngüsü");
+                return false;
+            }
+            true
+        })
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .on_download(move |_, ev| {
+            if let DownloadEvent::Requested { url, .. } = ev {
+                emit_blocked(&dl_app, &dl_id, "download", url.as_str(), "indirme engellendi");
+            }
+            false
+        }))
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub(crate) async fn browser_mount(
+    caller: Webview,
+    app: AppHandle,
+    state: State<'_, Browser>,
+    page_id: String,
+    url: String,
+    incognito: bool,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    visible: bool,
+) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    check_page_id(&page_id)?;
+    if state.closing.load(Ordering::SeqCst) {
+        return Err("uygulama kapanıyor".into());
+    }
+    let target = parse_http_url(&url)?;
+    let rect = LRect { x, y, w: width, h: height };
+    let existing = state.lock().get(&page_id).map(|t| (t.webview.clone(), t.incognito));
+    if let Some((wv, was_incognito)) = existing {
+        if was_incognito != incognito {
+            return Err("kayıtsız bayrağı sonradan değiştirilemez".into());
+        }
+        return set_layout(&app, &state, &page_id, Some(rect), Some(visible)).map(|_| wv.label().to_string());
+    }
+    if state.lock().len() >= MAX_TABS {
+        return Err(format!("en çok {MAX_TABS} tarayıcı sekmesi açılabilir"));
+    }
+    let win = main_window(&app).ok_or("ana pencere yok")?;
+    let label = next_label();
+    let builder = build_browser_webview(&app, &label, incognito, &page_id)?;
+    let initial = window_logical_size(&app).and_then(|(w, h)| clamp_rect(rect, w, h));
+    let r = initial.unwrap_or(LRect { x: 0.0, y: 0.0, w: MIN_SIDE, h: MIN_SIDE });
+    let wv = win
+        .add_child(builder, LogicalPosition::new(r.x, r.y), LogicalSize::new(r.w, r.h))
+        .map_err(|e| {
+            crate::daemon::log(&format!("tarayıcı sekmesi açılmadı (WebView2 oluşturma): {e}"));
+            mount_error_tag(&e.to_string(), false).to_string()
+        })?;
+    if !(visible && initial.is_some()) {
+        let _ = wv.hide();
+    }
+    // YÜKSEK-2: sekme about:blank ile doğar; tüm kancalar kurulup doğrulanmadan hedefe gidilmez (fail-closed).
+    let loading = Arc::new(AtomicBool::new(true));
+    let (tx, rx) = std::sync::mpsc::channel();
+    com::install_hooks(&wv, app.clone(), page_id.clone(), loading.clone(), tx);
+    let wait = hook_timeout(state.warm.load(Ordering::SeqCst));
+    let hooked = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(wait))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r.unwrap_or_else(|_| Err(HOOK_TIMEOUT_MSG.into())));
+    if let Err(e) = hooked {
+        let _ = wv.close();
+        crate::daemon::log(&format!("tarayıcı sekmesi açılmadı (kanca, {} sn): {e}", wait.as_secs()));
+        return Err(mount_error_tag(&e, true).into());
+    }
+    state.warm.store(true, Ordering::SeqCst);
+    let used = state.next_tick();
+    let insert_err = {
+        let mut tabs = state.lock();
+        match can_insert_tab(state.closing.load(Ordering::SeqCst), tabs.contains_key(&page_id), tabs.len()) {
+            Ok(()) => {
+                tabs.insert(page_id.clone(), Tab { webview: wv.clone(), incognito, rect, visible, used, loading });
+                None
+            }
+            Err(e) => Some(e),
+        }
+    };
+    if let Some(e) = insert_err {
+        let _ = wv.close(); // eşzamanlı ikinci mount veya kapanış yarışı: yetim webview bırakma
+        return Err(e.into());
+    }
+    if let Err(e) = wv.navigate(target) {
+        state.lock().remove(&page_id);
+        let _ = wv.close();
+        return Err(e.to_string());
+    }
+    apply_suspension(&state);
+    Ok(label)
+}
+
+fn set_layout(app: &AppHandle, state: &Browser, page_id: &str, rect: Option<LRect>, visible: Option<bool>) -> Result<(), String> {
+    let (wv, r, v) = {
+        let mut tabs = state.lock();
+        let t = tabs.get_mut(page_id).ok_or("sekme yok")?;
+        if let Some(r) = rect {
+            t.rect = r;
+        }
+        if let Some(v) = visible {
+            // ORTA-3: gösterilen ya da az önce görünürken gizlenen (üst katman açıldı) sekme en sıcak kalır.
+            if touch_on_visibility(t.visible, v) {
+                t.used = state.next_tick();
+            }
+            t.visible = v;
+        }
+        (t.webview.clone(), t.rect, t.visible)
+    };
+    apply_layout(app, &wv, r, v);
+    if visible.is_some() {
+        apply_suspension(state);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn browser_navigate(caller: Webview, state: State<'_, Browser>, page_id: String, url: String) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    let target = parse_http_url(&url)?;
+    state.webview(&page_id)?.navigate(target.clone()).map_err(|e| e.to_string())?;
+    Ok(target.to_string())
+}
+
+#[tauri::command]
+pub(crate) async fn browser_go_back(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    com::history(&state.webview(&page_id)?, false)
+}
+
+#[tauri::command]
+pub(crate) async fn browser_go_forward(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    com::history(&state.webview(&page_id)?, true)
+}
+
+#[tauri::command]
+pub(crate) async fn browser_reload(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    state.webview(&page_id)?.reload().map_err(|e| e.to_string())
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub(crate) async fn browser_set_bounds(
+    caller: Webview,
+    app: AppHandle,
+    state: State<'_, Browser>,
+    page_id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    set_layout(&app, &state, &page_id, Some(LRect { x, y, w: width, h: height }), None)
+}
+
+#[tauri::command]
+pub(crate) async fn browser_set_visible(caller: Webview, app: AppHandle, state: State<'_, Browser>, page_id: String, visible: bool) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    set_layout(&app, &state, &page_id, None, Some(visible))
+}
+
+#[tauri::command]
+pub(crate) async fn browser_set_muted(caller: Webview, state: State<'_, Browser>, page_id: String, muted: bool) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    com::set_muted(&state.webview(&page_id)?, muted)
+}
+
+/// Görünür düz metin (G10.3). Kayıtsız sekmede paylaşım kilitlidir; 5 sn'de yanıt gelmezse hata.
+#[tauri::command]
+pub(crate) async fn browser_extract_text(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    let (wv, incognito) = state.lock().get(&page_id).map(|t| (t.webview.clone(), t.incognito)).ok_or("sekme yok")?;
+    if incognito {
+        return Err("kayıtsız sekmede paylaşım kapalı".into());
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    wv.eval_with_callback(EXTRACT_JS, move |json| {
+        let _ = tx.send(json);
+    })
+    .map_err(|e| e.to_string())?;
+    let json = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(5)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "sayfa metni alınamadı".to_string())?;
+    let text: String = serde_json::from_str(&json).unwrap_or_default();
+    Ok(sanitize_text(&text))
+}
+
+/// Üst çerçevede görünür şifre alanı var mı (ajan paylaşımı otomatik kapatma kapısı).
+#[tauri::command]
+pub(crate) async fn browser_has_password_field(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<bool, String> {
+    ensure_main_webview(caller.label())?;
+    let wv = state.webview(&page_id)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    wv.eval_with_callback(HAS_PASSWORD_JS, move |json| {
+        let _ = tx.send(json);
+    })
+    .map_err(|e| e.to_string())?;
+    let json = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(2)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "şifre alanı denetlenemedi".to_string())?;
+    Ok(serde_json::from_str::<bool>(&json).unwrap_or(false))
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BrowserFillResult {
+    pub cancelled: bool,
+    pub filled_username: bool,
+    pub filled_password: bool,
+    pub site: String,
+}
+
+fn check_entry_id(id: &str) -> Result<(), String> {
+    let ok = (1..=64).contains(&id.len()) && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    if ok {
+        Ok(())
+    } else {
+        Err("geçersiz kayıt kimliği".into())
+    }
+}
+
+/// H2: kasadaki şifreyi gerçek kullanıcı onayıyla (K1) yalnız onaylı https üst çerçevesindeki forma doldurur.
+/// Şifre UI/WS/MCP/log katmanına hiç girmez; TOCTOU için onay öncesi ve sonrası COM Source() doğrulanır.
+#[tauri::command]
+pub(crate) async fn browser_kasa_fill(
+    caller: Webview,
+    app: AppHandle,
+    state: State<'_, Browser>,
+    page_id: String,
+    entry_id: String,
+    entry_host: String,
+    label: String,
+) -> Result<BrowserFillResult, String> {
+    ensure_main_webview(caller.label())?;
+    check_page_id(&page_id)?;
+    check_entry_id(&entry_id)?;
+    let (wv, visible, loading) = state
+        .lock()
+        .get(&page_id)
+        .map(|t| (t.webview.clone(), t.visible, t.loading.clone()))
+        .ok_or("sekme yok")?;
+    if !visible {
+        return Err("gizli sekmeye şifre doldurulamaz".into());
+    }
+    let (src1, origin1, host1) = com::current_https_source(&wv, &loading).await?;
+    let app_for_confirm = app.clone();
+    let entry_id_c = entry_id.clone();
+    let host1_c = host1.clone();
+    let secret = tauri::async_runtime::spawn_blocking(move || {
+        crate::kasa::confirm_and_fetch_fill(&app_for_confirm, &entry_id_c, &src1, &host1_c, &entry_host, &label)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let Some(secret) = secret else {
+        return Ok(BrowserFillResult { cancelled: true, filled_username: false, filled_password: false, site: host1 });
+    };
+    let (_src2, origin2, _host2) = com::current_https_source(&wv, &loading).await?;
+    if origin2 != origin1 {
+        drop(secret);
+        return Err("sayfa adresi onay sırasında değişti; doldurma iptal edildi".into());
+    }
+    let site = secret.site.clone();
+    let mut js = build_fill_js(&origin1, &secret.username, &secret.password);
+    drop(secret);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let eval_res = wv.eval_with_callback(&js, move |json| {
+        let _ = tx.send(json);
+    });
+    crate::kasa::wipe_string(&mut js);
+    eval_res.map_err(|e| e.to_string())?;
+    let raw = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(5)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "form doldurma zaman aşımı".to_string())?;
+    let status: String = serde_json::from_str(&raw).unwrap_or_default();
+    match status.as_str() {
+        "ok:both" => Ok(BrowserFillResult { cancelled: false, filled_username: true, filled_password: true, site }),
+        "ok:password" => Ok(BrowserFillResult { cancelled: false, filled_username: false, filled_password: true, site }),
+        "err:no_field" => Err("sayfanın üst çerçevesinde görünür şifre alanı bulunamadı".into()),
+        "err:origin_changed" => Err("sayfa adresi doldurma sırasında değişti; işlem iptal edildi".into()),
+        _ => Err("form doldurulamadı".into()),
+    }
+}
+
+/// v0.3 (6): Erişilebilirlik/snapshot tabanlı ref numaralı sayfa özeti (yalnız üst çerçeve, gizli öğe atlanır,
+/// şifre alanlarının değeri ASLA okunmaz).
+pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
+  try {
+    if (window.top !== window) return "";
+    const vis = (el) => {
+      if (!el || !el.isConnected) return false;
+      if (el.getAttribute && el.getAttribute("aria-hidden") === "true") return false;
+      const st = getComputedStyle(el);
+      if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= 2 && r.height >= 2;
+    };
+    const isPw = (el) => {
+      if (!el) return false;
+      const t = (el.type || "").toLowerCase();
+      const ac = (el.getAttribute && (el.getAttribute("autocomplete") || "").toLowerCase()) || "";
+      return t === "password" || ac.includes("password");
+    };
+    const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const labelOf = (el) => {
+      const al = el.getAttribute && el.getAttribute("aria-label");
+      if (al) return clean(al);
+      if (el.id) {
+        try {
+          const lb = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
+          if (lb) return clean(lb.innerText);
+        } catch (_) {}
+      }
+      return clean(el.innerText || el.placeholder || el.alt || el.title || el.name || "");
+    };
+    const refs = [];
+    const lines = [];
+    const cleanUrl = (location.origin || "") + (location.pathname || "");
+    lines.push("URL: " + cleanUrl);
+    lines.push("Başlık: " + clean(document.title));
+    const sel = 'h1,h2,h3,a[href],button,input,textarea,select,[role="button"],[role="link"],[role="textbox"],[role="checkbox"],[role="radio"],[role="tab"],[role="menuitem"],[contenteditable="true"]';
+    const nodes = document.querySelectorAll(sel);
+    for (const el of nodes) {
+      if (refs.length >= 120) break;
+      if (!vis(el)) continue;
+      const tag = (el.tagName || "").toLowerCase();
+      if (tag === "h1" || tag === "h2" || tag === "h3") {
+        const txt = clean(el.innerText);
+        if (txt) lines.push("# " + tag + ": " + txt);
+        continue;
+      }
+      if (tag === "input" && (el.type || "").toLowerCase() === "hidden") continue;
+      const idx = refs.push(el);
+      const ref = "e" + idx;
+      const role = (el.getAttribute && el.getAttribute("role")) || (tag === "a" ? "link" : tag === "input" ? (el.type || "text") : tag);
+      const lbl = labelOf(el);
+      if (isPw(el)) {
+        lines.push("[ref=" + ref + "] password \"" + lbl + "\" (yazma yasak)");
+      } else {
+        const dis = el.disabled ? " [disabled]" : "";
+        let extra = "";
+        if (tag === "a" && el.href) {
+          try {
+            const u = new URL(el.href);
+            if (u.protocol === "http:" || u.protocol === "https:") extra = " -> " + u.origin + u.pathname;
+          } catch (_) {}
+        }
+        lines.push("[ref=" + ref + "] " + role + " \"" + lbl + "\"" + dis + extra);
+      }
+    }
+    window.__masaRefs = refs;
+    const bodyText = clean((document.body && document.body.innerText) || "").slice(0, 4000);
+    if (bodyText) {
+      lines.push("---");
+      lines.push(bodyText);
+    }
+    return lines.join("\n").slice(0, 12288);
+  } catch (_) { return ""; }
+})()"##;
+
+/// v0.3 (6): Ajan tarayıcı eylem betiği (tıkla / yaz / kaydır). Şifre alanına yazma KESİNLİKLE yasaktır.
+pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y: i32) -> Result<String, String> {
+    let act_j = serde_json::to_string(action).unwrap_or_else(|_| "\"\"".into());
+    let text_j = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+    let ref_idx: usize = match action {
+        "scroll" => 0,
+        "click" | "type" => {
+            let num = ref_id.strip_prefix('e').ok_or("geçersiz ref numarası")?;
+            let n: usize = num.parse().map_err(|_| "geçersiz ref numarası")?;
+            if n == 0 || n > 1000 {
+                return Err("geçersiz ref numarası".into());
+            }
+            n
+        }
+        _ => return Err("desteklenmeyen ajan eylemi".into()),
+    };
+    let dy = delta_y.clamp(-10_000, 10_000);
+    Ok(format!(
+        r#"(() => {{
+  try {{
+    if (window.top !== window) return "err:subframe";
+    const act = {act_j};
+    if (act === "scroll") {{
+      window.scrollBy(0, {dy});
+      return "ok:scrolled";
+    }}
+    const refs = window.__masaRefs;
+    if (!Array.isArray(refs)) return "err:no_snapshot";
+    const el = refs[{ref_idx} - 1];
+    if (!el || !el.isConnected) return "err:ref_not_found";
+    const st = getComputedStyle(el);
+    if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return "err:hidden";
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return "err:hidden";
+    if (act === "click") {{
+      el.scrollIntoView({{ block: "center", inline: "nearest" }});
+      if (typeof el.focus === "function") el.focus();
+      el.click();
+      return "ok:clicked";
+    }}
+    if (act === "type") {{
+      const t = (el.type || "").toLowerCase();
+      const ac = (el.getAttribute && (el.getAttribute("autocomplete") || "").toLowerCase()) || "";
+      if (t === "password" || ac.includes("password")) return "err:password_forbidden";
+      const val = {text_j};
+      el.scrollIntoView({{ block: "center", inline: "nearest" }});
+      if (typeof el.focus === "function") el.focus();
+      const tag = (el.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea") {{
+        const proto = tag === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const desc = Object.getOwnPropertyDescriptor(proto, "value");
+        if (desc && desc.set) desc.set.call(el, val);
+        else el.value = val;
+        el.dispatchEvent(new Event("input", {{ bubbles: true }}));
+        el.dispatchEvent(new Event("change", {{ bubbles: true }}));
+        return "ok:typed";
+      }}
+      if (el.isContentEditable) {{
+        el.textContent = val;
+        el.dispatchEvent(new Event("input", {{ bubbles: true }}));
+        return "ok:typed";
+      }}
+      return "err:not_editable";
+    }}
+    return "err:unknown_action";
+  }} catch (_) {{ return "err:exception"; }}
+}})()"#
+    ))
+}
+
+#[tauri::command]
+pub(crate) async fn browser_agent_snapshot(
+    caller: Webview,
+    state: State<'_, Browser>,
+    page_id: String,
+) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    check_page_id(&page_id)?;
+    let wv = state.non_incognito_webview(&page_id)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    wv.eval_with_callback(AGENT_SNAPSHOT_JS, move |json| {
+        let _ = tx.send(json);
+    })
+    .map_err(|e| e.to_string())?;
+    let raw = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(5)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "sayfa özeti zaman aşımı".to_string())?;
+    let text: String = serde_json::from_str(&raw).unwrap_or_default();
+    Ok(sanitize_text(&text))
+}
+
+#[tauri::command]
+pub(crate) async fn browser_agent_act(
+    caller: Webview,
+    state: State<'_, Browser>,
+    page_id: String,
+    action: String,
+    ref_id: String,
+    text: String,
+    delta_y: i32,
+) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    check_page_id(&page_id)?;
+    let wv = state.non_incognito_webview(&page_id)?;
+    let js = build_agent_act_js(&action, &ref_id, &text, delta_y)?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    wv.eval_with_callback(&js, move |json| {
+        let _ = tx.send(json);
+    })
+    .map_err(|e| e.to_string())?;
+    let raw = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(5)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|_| "tarayıcı eylemi zaman aşımı".to_string())?;
+    let status: String = serde_json::from_str(&raw).unwrap_or_default();
+    match status.as_str() {
+        "ok:clicked" | "ok:typed" | "ok:scrolled" => Ok(status),
+        "err:password_forbidden" => Err("şifre alanına ajanla yazma yasaktır".into()),
+        "err:no_snapshot" => Err("önce masa_tarayici_ozet ile sayfa özeti alınmalı".into()),
+        "err:ref_not_found" => Err("hedef öğe bulunamadı; sayfayı yeniden özetleyin".into()),
+        "err:hidden" => Err("hedef öğe görünür değil".into()),
+        "err:not_editable" => Err("hedef öğe metin giriş alanı değil".into()),
+        _ => Err("tarayıcı eylemi uygulanamadı".into()),
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn browser_agent_screenshot(
+    caller: Webview,
+    state: State<'_, Browser>,
+    page_id: String,
+) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    check_page_id(&page_id)?;
+    let wv = state.non_incognito_webview(&page_id)?;
+    com::capture_screenshot_png(&wv).await
+}
+
+#[tauri::command]
+pub(crate) async fn browser_close(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    let tab = state.lock().remove(&page_id);
+    match tab {
+        Some(t) => t.webview.close().map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// Pencere boyutu/DPI değişince: arayüze yeniden ölçme olayı + kayıtlı dikdörtgenleri yeni alana kıstırma.
+pub(crate) fn relayout(app: &AppHandle) {
+    let _ = app.emit_to("main", EV_RELAYOUT, serde_json::json!({}));
+    let Some(state) = app.try_state::<Browser>() else { return };
+    let tabs: Vec<_> = state.lock().values().map(|t| (t.webview.clone(), t.rect, t.visible)).collect();
+    for (wv, r, v) in tabs {
+        apply_layout(app, &wv, r, v);
+    }
+}
+
+fn close_all(state: &Browser) {
+    let tabs: Vec<_> = state.lock().drain().map(|(_, t)| t.webview).collect();
+    for wv in tabs {
+        let _ = wv.close();
+    }
+}
+
+/// `RunEvent::ExitRequested` için. true dönerse çıkış ertelenmeli: arayüze 500 ms süre flush'ı verilir,
+/// ardından tüm sekmeler kapatılıp `app.exit(code)` yeniden çağrılır (yetim msedgewebview2 bırakılmaz).
+pub(crate) fn shutdown_browser(app: &AppHandle, code: Option<i32>) -> bool {
+    let Some(state) = app.try_state::<Browser>() else { return false };
+    let has_tabs = !state.lock().is_empty();
+    let Some(code) = begin_shutdown(has_tabs, &state.closing, code) else {
+        close_all(&state);
+        return false;
+    };
+    let _ = app.emit_to("main", EV_SHUTDOWN, serde_json::json!({}));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(SHUTDOWN_FLUSH);
+        if let Some(state) = app.try_state::<Browser>() {
+            close_all(&state);
+        }
+        app.exit(code);
+    });
+    true
+}
+
+#[cfg(windows)]
+mod com {
+    //! WebView2 COM kancaları (G3-G7, §2.7). Tümü ana iş parçacığında `with_webview` içinde kurulur.
+    use std::cell::{Cell, RefCell};
+    use std::collections::VecDeque;
+    use std::rc::Rc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use tauri::{AppHandle, Emitter, Manager, Webview};
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    use webview2_com::{
+        take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
+        CallDevToolsProtocolMethodCompletedHandler, DocumentTitleChangedEventHandler, DownloadStartingEventHandler,
+        HistoryChangedEventHandler, LaunchingExternalUriSchemeEventHandler, NavigationCompletedEventHandler,
+        NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler,
+        ProcessFailedEventHandler, SourceChangedEventHandler, TrySuspendCompletedHandler,
+        WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler,
+    };
+    use windows::core::{Interface, HSTRING, PWSTR};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+
+    use super::{
+        display_url, emit_blocked, guard_js, new_window_decision, shortcut_key, Browser, StatePayload, EV_CRASHED,
+        EV_NEW_TAB, EV_SHORTCUT, EV_STATE,
+    };
+    use crate::daemon::log;
+    use crate::url::{is_allowed_navigation, is_forbidden_resource};
+
+    type Hooked = std::sync::mpsc::Sender<Result<(), String>>;
+
+    fn with_core(wv: &Webview, f: impl FnOnce(ICoreWebView2) -> windows::core::Result<()> + Send + 'static) -> Result<(), String> {
+        wv.with_webview(move |pw| {
+            if let Err(e) = unsafe { pw.controller().CoreWebView2() }.and_then(f) {
+                log(&format!("tarayıcı COM çağrısı başarısız: {e}"));
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    pub(super) fn history(wv: &Webview, forward: bool) -> Result<(), String> {
+        with_core(wv, move |core| unsafe { if forward { core.GoForward() } else { core.GoBack() } })
+    }
+
+    pub(super) fn set_muted(wv: &Webview, muted: bool) -> Result<(), String> {
+        with_core(wv, move |core| unsafe { core.cast::<ICoreWebView2_8>()?.SetIsMuted(muted) })
+    }
+
+    pub(super) fn suspend(wv: &Webview) {
+        let _ = with_core(wv, |core| unsafe {
+            core.cast::<ICoreWebView2_3>()?.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))))
+        });
+    }
+
+    /// H2: WebView2 COM üzerinden gerçek üst çerçeve URL'sini okur; yükleniyorsa veya https değilse reddeder.
+    pub(super) async fn current_https_source(wv: &Webview, loading: &AtomicBool) -> Result<(String, String, String), String> {
+        if loading.load(Ordering::SeqCst) {
+            return Err("sayfa henüz yükleniyor; yükleme bitince tekrar deneyin".into());
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        wv.with_webview(move |pw| {
+            let res = unsafe {
+                pw.controller().CoreWebView2().and_then(|core| {
+                    let mut url = PWSTR::null();
+                    core.Source(&mut url)?;
+                    Ok(take_pwstr(url))
+                })
+            };
+            let _ = tx.send(res.map_err(|e| e.to_string()));
+        })
+        .map_err(|e| e.to_string())?;
+        let raw = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(2)))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|_| "sayfa adresi okunamadı".to_string())??;
+        if loading.load(Ordering::SeqCst) {
+            return Err("sayfa yönleniyor; yükleme bitince tekrar deneyin".into());
+        }
+        if raw.starts_with("chrome-error:") || raw.starts_with("about:") {
+            return Err("sayfa henüz yüklenmedi veya hata sayfasında".into());
+        }
+        let parsed = crate::url::parse_http_url(&raw)?;
+        if parsed.scheme() != "https" {
+            return Err("güvensiz bağlantı (http): şifre yalnızca https sayfalarında doldurulur".into());
+        }
+        let host = parsed.host_str().ok_or("geçersiz alan adı")?.to_string();
+        let origin = parsed.origin().ascii_serialization();
+        Ok((parsed.to_string(), origin, host))
+    }
+
+    /// v0.3 (6): Harici CDP portu AÇMADAN süreç içi WebView2 COM ile PNG ekran görüntüsü (base64) alır.
+    pub(super) async fn capture_screenshot_png(wv: &Webview) -> Result<String, String> {
+        let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+        wv.with_webview(move |pw| {
+            let tx_cb = tx.clone();
+            let res = unsafe {
+                pw.controller().CoreWebView2().and_then(|core| {
+                    core.CallDevToolsProtocolMethod(
+                        &HSTRING::from("Page.captureScreenshot"),
+                        &HSTRING::from(r#"{"format":"png"}"#),
+                        &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, json_pwstr| {
+                            if let Err(e) = hr {
+                                let _ = tx_cb.send(Err(e.to_string()));
+                            } else {
+                                let _ = tx_cb.send(Ok(json_pwstr));
+                            }
+                            Ok(())
+                        })),
+                    )
+                })
+            };
+            if let Err(e) = res {
+                let _ = tx.send(Err(e.to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+        let raw_json = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(5)))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|_| "ekran görüntüsü zaman aşımı".to_string())??;
+        let val: serde_json::Value = serde_json::from_str(&raw_json).map_err(|_| "ekran görüntüsü çözülemedi")?;
+        let b64 = val
+            .get("data")
+            .and_then(|v| v.as_str())
+            .ok_or("ekran görüntüsü verisi boş")?
+            .to_string();
+        if !b64.starts_with("iVBORw0KGgo") || b64.len() > 2_800_000 {
+            return Err("geçersiz veya aşırı büyük ekran görüntüsü".into());
+        }
+        Ok(b64)
+    }
+
+    /// Sonuç `done` kanalına yazılır: Ok yalnız tüm kancalar ve koruma betiği kayda girdikten sonra.
+    pub(super) fn install_hooks(wv: &Webview, app: AppHandle, page_id: String, loading: Arc<AtomicBool>, done: Hooked) {
+        let fail = done.clone();
+        let res = wv.with_webview(move |pw| {
+            if let Err(e) = unsafe { hooks(pw.controller(), pw.environment(), app, page_id, loading, done) } {
+                let _ = fail.send(Err(e.to_string()));
+            }
+        });
+        if let Err(e) = res {
+            log(&format!("tarayıcı kancaları kurulamadı: {e}"));
+        }
+    }
+
+    /// Gezinme durumu: yükleniyor, son hata (yeni gezinmede sıfırlanır) ve son hedef adres.
+    #[derive(Default)]
+    struct Nav {
+        loading: Cell<bool>,
+        error: RefCell<Option<String>>,
+        target: RefCell<String>,
+    }
+
+    unsafe fn state(core: &ICoreWebView2, page_id: &str, nav: &Nav) -> StatePayload {
+        let mut url = PWSTR::null();
+        let mut title = PWSTR::null();
+        let (mut back, mut fwd) = (Default::default(), Default::default());
+        let _ = core.Source(&mut url);
+        let _ = core.DocumentTitle(&mut title);
+        let _ = core.CanGoBack(&mut back);
+        let _ = core.CanGoForward(&mut fwd);
+        StatePayload {
+            page_id: page_id.to_string(),
+            url: display_url(&take_pwstr(url), &nav.target.borrow()),
+            title: take_pwstr(title).chars().take(300).collect(),
+            loading: nav.loading.get(),
+            can_go_back: back.as_bool(),
+            can_go_forward: fwd.as_bool(),
+            error: nav.error.borrow().clone(),
+        }
+    }
+
+    unsafe fn hooks(
+        controller: ICoreWebView2Controller,
+        env: ICoreWebView2Environment,
+        app: AppHandle,
+        pid: String,
+        loading_flag: Arc<AtomicBool>,
+        done: Hooked,
+    ) -> windows::core::Result<()> {
+        let core = controller.CoreWebView2()?;
+        let mut token = Default::default();
+        // Çocuğa IPC/köprü yok (G2 savunma derinliği), parola/otomatik doldurma kapalı.
+        let settings = core.Settings()?;
+        settings.SetIsWebMessageEnabled(false)?;
+        settings.SetAreHostObjectsAllowed(false)?;
+        if let Ok(s4) = settings.cast::<ICoreWebView2Settings4>() {
+            s4.SetIsPasswordAutosaveEnabled(false)?;
+            s4.SetIsGeneralAutofillEnabled(false)?;
+        }
+
+        let (a, p) = (app.clone(), pid.clone());
+        controller.add_AcceleratorKeyPressed(
+            &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+                args.KeyEventKind(&mut kind)?;
+                if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {
+                    return Ok(());
+                }
+                let mut vk = 0u32;
+                args.VirtualKey(&mut vk)?;
+                let down = |k: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
+                if let Some(key) = shortcut_key(vk, down(VK_CONTROL), down(VK_SHIFT), down(VK_MENU)) {
+                    args.SetHandled(true)?;
+                    let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+                    args.PhysicalKeyStatus(&mut status)?;
+                    if !status.WasKeyDown.as_bool() {
+                        let _ = a.emit_to("main", EV_SHORTCUT, serde_json::json!({ "pageId": p, "key": key }));
+                    }
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // ORTA-1: hata durumu tek yerde tutulur; başlık/geçmiş olayları onu ezmez, yeni gezinme sıfırlar.
+        let nav = Rc::new(Nav::default());
+        let (a, p, n, lf) = (app.clone(), pid.clone(), nav.clone(), loading_flag.clone());
+        core.add_NavigationStarting(
+            &NavigationStartingEventHandler::create(Box::new(move |wv, args| {
+                let (Some(wv), Some(args)) = (wv, args) else { return Ok(()) };
+                let mut cancel = Default::default();
+                args.Cancel(&mut cancel)?;
+                if !cancel.as_bool() {
+                    let mut uri = PWSTR::null();
+                    args.Uri(&mut uri)?;
+                    *n.target.borrow_mut() = take_pwstr(uri);
+                    *n.error.borrow_mut() = None;
+                    n.loading.set(true);
+                    lf.store(true, Ordering::SeqCst);
+                    let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        let (a, p, n, lf) = (app.clone(), pid.clone(), nav.clone(), loading_flag);
+        core.add_NavigationCompleted(
+            &NavigationCompletedEventHandler::create(Box::new(move |wv, args| {
+                let (Some(wv), Some(args)) = (wv, args) else { return Ok(()) };
+                n.loading.set(false);
+                lf.store(false, Ordering::SeqCst);
+                let (mut ok, mut status) = (Default::default(), COREWEBVIEW2_WEB_ERROR_STATUS::default());
+                args.IsSuccess(&mut ok)?;
+                args.WebErrorStatus(&mut status)?;
+                *n.error.borrow_mut() = (!ok.as_bool() && status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED)
+                    .then(|| format!("sayfa yüklenemedi ({})", status.0));
+                let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // SPA pushState (SourceChanged), geri/ileri durumu ve başlık değişimleri aynı durum olayını yollar.
+        let (a, p, n) = (app.clone(), pid.clone(), nav.clone());
+        core.add_SourceChanged(
+            &SourceChangedEventHandler::create(Box::new(move |wv, _| {
+                if let Some(wv) = wv {
+                    let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        let (a, p, n) = (app.clone(), pid.clone(), nav.clone());
+        core.add_HistoryChanged(
+            &HistoryChangedEventHandler::create(Box::new(move |wv, _| {
+                if let Some(wv) = wv {
+                    let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        let (a, p, n) = (app.clone(), pid.clone(), nav);
+        core.add_DocumentTitleChanged(
+            &DocumentTitleChangedEventHandler::create(Box::new(move |wv, _| {
+                if let Some(wv) = wv {
+                    let _ = a.emit_to("main", EV_STATE, state(&wv, &p, &n));
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // ORTA-3: sayfa window.close() derse wry HWND'yi yok eder; kayıt da silinir ve arayüze bildirilir.
+        let (a, p) = (app.clone(), pid.clone());
+        core.add_WindowCloseRequested(
+            &WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                if let Some(st) = a.try_state::<Browser>() {
+                    st.lock().remove(&p);
+                }
+                let _ = a.emit_to("main", EV_CRASHED, serde_json::json!({ "pageId": p, "reason": "closed_by_page" }));
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        let (a, p) = (app.clone(), pid.clone());
+        core.add_ProcessFailed(
+            &ProcessFailedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                args.ProcessFailedKind(&mut kind)?;
+                let reason = match kind {
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => "browser_process_exited",
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => "render_process_exited",
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => "render_process_unresponsive",
+                    _ => return Ok(()), // GPU/yardımcı süreçler kendiliğinden yeniden başlar
+                };
+                let _ = a.emit_to("main", EV_CRASHED, serde_json::json!({ "pageId": p, "reason": reason }));
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // G5 (§3.2): yeni pencere hiç açılmaz (on_new_window Deny), mevcut sekme de ezilmez; uygun istek
+        // arayüze masa://browser-new-tab ile bildirilir, gerisi "popup" engeli.
+        let (a, p) = (app.clone(), pid.clone());
+        let mut recent = VecDeque::<Instant>::new();
+        core.add_NewWindowRequested(
+            &NewWindowRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut uri = PWSTR::null();
+                args.Uri(&mut uri)?;
+                let uri = take_pwstr(uri);
+                let mut user = Default::default();
+                args.IsUserInitiated(&mut user)?;
+                let now = Instant::now();
+                recent.retain(|t| now.duration_since(*t) < Duration::from_secs(2));
+                let open = a.try_state::<Browser>().map_or(super::MAX_TABS, |st| st.lock().len());
+                match new_window_decision(user.as_bool(), &uri, recent.len(), open) {
+                    Ok(target) => {
+                        recent.push_back(now);
+                        let _ = a.emit_to("main", EV_NEW_TAB, serde_json::json!({ "fromPageId": p, "url": target.as_str() }));
+                    }
+                    Err(reason) => emit_blocked(&a, &p, "popup", &uri, reason),
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // G6: tüm izin istekleri diyalogsuz reddedilir.
+        core.add_PermissionRequested(
+            &PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                if let Some(args) = args {
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // G3: iframe gezinmeleri de aynı kapıdan geçer (ana çerçeve on_navigation'da).
+        let (a, p) = (app.clone(), pid.clone());
+        core.add_FrameNavigationStarting(
+            &NavigationStartingEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut uri = PWSTR::null();
+                args.Uri(&mut uri)?;
+                let uri = take_pwstr(uri);
+                if !is_allowed_navigation(&uri) {
+                    args.SetCancel(true)?;
+                    emit_blocked(&a, &p, "navigation", &uri, "izin verilmeyen çerçeve adresi");
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // G7 (DÜŞÜK-1): indirme iptal edilirken SetHandled(true) ile varsayılan WebView2 indirme uyarısı da gizlenir.
+        core.cast::<ICoreWebView2_4>()?.add_DownloadStarting(
+            &DownloadStartingEventHandler::create(Box::new(|_, args| {
+                if let Some(args) = args {
+                    args.SetCancel(true)?;
+                    args.SetHandled(true)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // G3 (DÜŞÜK-1): özel işletim sistemi protokolleri (ms-settings:, search-ms:, mailto: ...) fail-closed zorunlu.
+        let (a, p) = (app.clone(), pid.clone());
+        core.cast::<ICoreWebView2_18>()?.add_LaunchingExternalUriScheme(
+            &LaunchingExternalUriSchemeEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                args.SetCancel(true)?;
+                let mut uri = PWSTR::null();
+                args.Uri(&mut uri)?;
+                emit_blocked(&a, &p, "external_scheme", &take_pwstr(uri), "dış protokol engellendi");
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // G4 (YÜKSEK-1): TÜM istekler (her bağlam; belge, iframe, service/shared worker kaynakları) kapıdan geçer.
+        // ICoreWebView2_22 yoksa worker istekleri kapsanamaz: sekme hiç açılmaz (fail-closed).
+        core.cast::<ICoreWebView2_22>()?.AddWebResourceRequestedFilterWithRequestSourceKinds(
+            &HSTRING::from("*"),
+            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+        )?;
+        core.add_WebResourceRequested(
+            &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut uri = PWSTR::null();
+                args.Request()?.Uri(&mut uri)?;
+                let uri = take_pwstr(uri);
+                #[cfg(test)]
+                if let Some((status, headers, body)) = super::tests::virtual_test_resource(&uri) {
+                    let stream = super::tests::mem_stream(body);
+                    let resp = env.CreateWebResourceResponse(
+                        stream.as_ref(),
+                        status,
+                        &HSTRING::from("OK"),
+                        &HSTRING::from(headers),
+                    )?;
+                    args.SetResponse(&resp)?;
+                    return Ok(());
+                }
+                if is_forbidden_resource(&uri) {
+                    let resp = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Forbidden"), &HSTRING::new())?;
+                    args.SetResponse(&resp)?;
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+
+        // Koruma betiği en son: kaydı tamamlanınca (ve ancak o zaman) mount hedefe gider.
+        let script = guard_js();
+        core.AddScriptToExecuteOnDocumentCreated(
+            &HSTRING::from(script.as_str()),
+            &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |res, _| {
+                let _ = done.send(res.map_err(|e| e.to_string()));
+                Ok(())
+            })),
+        )?;
+        Ok(())
+    }
+}
+
+#[cfg(not(windows))]
+mod com {
+    use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
+    use tauri::{AppHandle, Webview};
+
+    pub(super) fn history(wv: &Webview, forward: bool) -> Result<(), String> {
+        wv.eval(if forward { "history.forward()" } else { "history.back()" }).map_err(|e| e.to_string())
+    }
+    pub(super) fn set_muted(_: &Webview, _: bool) -> Result<(), String> {
+        Err("desteklenmiyor".into())
+    }
+    pub(super) fn suspend(_: &Webview) {}
+    pub(super) async fn current_https_source(_: &Webview, _: &AtomicBool) -> Result<(String, String, String), String> {
+        Err("yalnız Windows".into())
+    }
+    pub(super) async fn capture_screenshot_png(_: &Webview) -> Result<String, String> {
+        Err("yalnız Windows".into())
+    }
+    pub(super) fn install_hooks(_: &Webview, _: AppHandle, _: String, _: Arc<AtomicBool>, done: std::sync::mpsc::Sender<Result<(), String>>) {
+        let _ = done.send(Err("yalnız Windows".into()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn browser_args_enable_local_network_access_checks_once() {
+        // DÜŞÜK-1: çözülmüş yerel adres Rust'ta görülemez; LNA denetimi en iyi çaba katmanıdır.
+        let args = browser_args();
+        assert_eq!(args.matches("--enable-features=").count(), 1, "tek --enable-features (sonuncu kazanır)");
+        assert!(args.contains("--enable-features=LocalNetworkAccessChecks "));
+        assert!(args.contains("--host-resolver-rules="), "ad/IP kuralları korunmalı");
+        assert!(args.contains("MAP nip.io ~NOTFOUND"));
+    }
+
+    #[test]
+    fn capability_default_json_only_grants_main_webview() {
+        let cap: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        assert!(cap.get("windows").is_none(), "windows alanı kalmamalı");
+        assert!(cap.get("remote").is_none(), "remote bloğu olmamalı");
+        assert_eq!(cap["webviews"], serde_json::json!(["main"]));
+        assert!(!include_str!("../capabilities/default.json").contains("browser-"));
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_ne!(conf["app"]["withGlobalTauri"], serde_json::json!(true));
+    }
+
+    #[test]
+    fn caller_label_guard_rejects_child_webviews() {
+        assert_eq!(ensure_main_webview("browser-tab-1"), Err("yetkisiz görünüm".to_string()));
+        for bad in ["", "Main", "main ", "browser-tab-0", "main-2"] {
+            assert!(ensure_main_webview(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(ensure_main_webview("main"), Ok(()));
+    }
+
+    #[test]
+    fn monotonic_tab_labels_and_bounds_clamping() {
+        let n = |l: String| l.strip_prefix("browser-tab-").unwrap().parse::<u64>().unwrap();
+        let (a, b, c) = (n(next_label()), n(next_label()), n(next_label()));
+        assert!(a >= 1 && b > a && c > b, "{a} {b} {c}");
+
+        let r = |x, y, w, h| LRect { x, y, w, h };
+        assert_eq!(clamp_rect(r(-50.0, -20.0, 300.0, 200.0), 1000.0, 700.0), Some(r(0.0, 0.0, 250.0, 180.0)));
+        assert_eq!(clamp_rect(r(900.0, 600.0, 500.0, 500.0), 1000.0, 700.0), Some(r(900.0, 600.0, 100.0, 100.0)));
+        assert_eq!(clamp_rect(r(10.0, 10.0, 100.0, 100.0), 1000.0, 700.0), Some(r(10.0, 10.0, 100.0, 100.0)));
+        assert_eq!(clamp_rect(r(995.0, 0.0, 100.0, 100.0), 1000.0, 700.0), None);
+        assert_eq!(clamp_rect(r(1500.0, 0.0, 100.0, 100.0), 1000.0, 700.0), None);
+        assert_eq!(clamp_rect(r(0.0, 0.0, 9.0, 100.0), 1000.0, 700.0), None);
+        assert_eq!(clamp_rect(r(0.0, 0.0, -100.0, 100.0), 1000.0, 700.0), None);
+        assert_eq!(clamp_rect(r(f64::NAN, 0.0, 100.0, 100.0), 1000.0, 700.0), None);
+        assert_eq!(clamp_rect(r(0.0, 0.0, f64::INFINITY, 100.0), 1000.0, 700.0), None);
+        assert_eq!(clamp_rect(r(0.0, 0.0, 100.0, 100.0), 0.0, 0.0), None);
+    }
+
+    #[test]
+    fn page_id_shortcuts_text_and_suspension() {
+        assert!(check_page_id("p-1_a:2").is_ok());
+        for bad in ["", "a b", "../x", "ş", &"x".repeat(65)] {
+            assert!(check_page_id(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(shortcut_key(0x4B, true, false, false), Some("Ctrl+K"));
+        assert_eq!(shortcut_key(0x54, true, true, false), Some("Ctrl+Shift+T"));
+        assert_eq!(shortcut_key(0x52, true, false, false), Some("F5"));
+        assert_eq!(shortcut_key(0x25, false, false, true), Some("Alt+Left"));
+        for (vk, c, s, a) in [(0x43, true, false, false), (0x56, true, false, false), (0x46, true, false, false), (0x4B, true, false, true), (0x74, true, false, false)] {
+            assert_eq!(shortcut_key(vk, c, s, a), None);
+        }
+        assert_eq!(sanitize_text("a\u{200b}b\u{202e}c\u{2066}d\u{feff}\u{0}e\nf"), "abcde\nf");
+        assert_eq!(sanitize_text(&"ğ".repeat(20_000)).chars().count(), TEXT_MAX);
+
+        let tabs: Vec<_> = (1..=7u64).map(|i| (format!("p{i}"), i, i == 1)).collect();
+        let mut s = tabs_to_suspend(&tabs);
+        s.sort();
+        assert_eq!(s, vec!["p2", "p3"]); // p7..p4 en yeni 4; p1 görünür
+    }
+
+    #[test]
+    fn new_window_requests_become_new_tab_events_only_when_safe() {
+        // YÜKSEK-3: kullanıcı tıklaması + güvenli adres + hız/sekme sınırı -> yeni sekme; mevcut sekme ezilmez.
+        assert_eq!(new_window_decision(true, "https://ornek.com/a", 0, 1).unwrap().as_str(), "https://ornek.com/a");
+        assert_eq!(new_window_decision(true, "https://ornek.com/", 1, 9).map(|u| u.to_string()), Ok("https://ornek.com/".into()));
+        assert!(new_window_decision(false, "https://ornek.com/", 0, 1).is_err(), "kullanıcısız popup");
+        assert!(new_window_decision(true, "https://ornek.com/", 2, 1).is_err(), "2 sn'de 3. istek");
+        assert!(new_window_decision(true, "https://ornek.com/", 0, MAX_TABS).is_err(), "sekme sınırı");
+        for bad in ["javascript:alert(1)", "http://127.0.0.1:8770/", "ms-settings:about", "about:blank", "http://x@example.com/"] {
+            assert!(new_window_decision(true, bad, 0, 1).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn error_state_url_and_visibility_lru() {
+        // ORTA-1: hata sayfası adresi yerine son hedef gösterilir.
+        assert_eq!(display_url("chrome-error://chromewebdata/", "https://yok.example/"), "https://yok.example/");
+        assert_eq!(display_url("https://a.example/", "https://b.example/"), "https://a.example/");
+        // ORTA-3: görünürken gizlenen (modal) sekme LRU'da tazelenir; zaten gizli olan gizlenince tazelenmez.
+        assert!(touch_on_visibility(true, false));
+        assert!(touch_on_visibility(false, true));
+        assert!(!touch_on_visibility(false, false));
+        // Aktif sekme modal için gizlenince 4 sıcak sekme içinde kalır, askıya alınmaz.
+        let mut tabs: Vec<_> = (1..=6u64).map(|i| (format!("p{i}"), i + 1, false)).collect();
+        tabs[0].1 = 100; // p1 az önce gizlendi -> tazelendi
+        assert!(!tabs_to_suspend(&tabs).contains(&"p1".to_string()));
+    }
+
+    #[test]
+    fn guard_and_extract_scripts_contain_required_rules() {
+        let g = guard_js();
+        // DÜŞÜK-1: görünmezlik kuralları.
+        for rule in [
+            "parseFloat(s.opacity) < 0.1",
+            "parseFloat(s.fontSize) < 4",
+            "s.clip !== 'auto'",
+            "clipPath",
+            "textIndent",
+            "getBoundingClientRect",
+            "scrollX",
+            "'collapse'",
+            "[type=\"password\"]",
+            "[aria-hidden=\"true\"]",
+        ] {
+            assert!(EXTRACT_JS.contains(rule), "EXTRACT_JS eksik: {rule}");
+        }
+        assert!(!EXTRACT_JS.contains(".value"), "form değerleri okunmamalı");
+        // YÜKSEK-1: koruma betiği (url.rs ile tek kaynak sonekler + çalışma anı portu).
+        for rule in ["serviceWorker", "'8770'", "configurable: false"] {
+            assert!(g.contains(rule), "guard_js eksik: {rule}");
+        }
+        for suffix in crate::url::REBIND_SUFFIXES {
+            assert!(g.contains(suffix), "guard_js sonek eksik: {suffix}");
+        }
+        assert!(g.is_ascii() && EXTRACT_JS.is_ascii() && HAS_PASSWORD_JS.is_ascii(), "betikler yalnız ASCII (görünmez karakter yok)");
+    }
+
+    #[test]
+    fn h2_build_fill_js_guvenli_ve_set_attribute_yok() {
+        let js = build_fill_js("https://ornek.com", "ali\"'\\<script>", "Sifre\n\r\"`123");
+        assert!(js.contains("window.top !== window"));
+        assert!(js.contains("window.location.origin !== expected"));
+        assert!(js.contains("HTMLInputElement.prototype"));
+        assert!(!js.contains("setAttribute(\"value\""), "DOM attribute yazılmamalı");
+        assert!(!js.contains("setAttribute('value'"), "DOM attribute yazılmamalı");
+        assert!(!js.contains(".submit("), "form otomatik gönderilmemeli");
+        assert!(check_entry_id("0123abcd").is_ok());
+        assert!(check_entry_id("../bad").is_err());
+        assert!(check_entry_id("").is_err());
+    }
+
+    #[test]
+    fn dusuk1_extract_js_catches_transparent_color_and_full_inset_polygon() {
+        for rule in ["transparent", "rgba(0, 0, 0, 0)", "100%", "polygon\\("] {
+            assert!(EXTRACT_JS.contains(rule), "DÜŞÜK-1 EXTRACT_JS kuralı eksik: {rule}");
+        }
+    }
+
+    #[test]
+    fn yuksek1_guard_js_blocks_webtransport_webrtc_and_captures_natives() {
+        let g = guard_js();
+        for rule in ["WebTransport", "RTCPeerConnection", "traefik.me", "localhost.run", "getOwnPropertyDescriptor"] {
+            assert!(g.contains(rule), "YÜKSEK-1 guard_js kuralı eksik: {rule}");
+        }
+        assert!(
+            !g.contains("delete window[k]") && !g.contains("__TAURI_INTERNALS__"),
+            "YÜKSEK-2: çalışmayan delete window[k] ölü kodu kaldırılmalı"
+        );
+    }
+
+    #[test]
+    fn yuksek2_on_web_resource_request_blocks_tauri_protocol_and_clears_acao() {
+        let mut resp = tauri::http::Response::builder()
+            .status(tauri::http::StatusCode::OK)
+            .header("Access-Control-Allow-Origin", "null")
+            .header("Content-Type", "text/html")
+            .body(std::borrow::Cow::Borrowed(&b"<html>secret</html>"[..]))
+            .unwrap();
+        block_tauri_protocol_response(&mut resp);
+        assert_eq!(resp.status(), tauri::http::StatusCode::FORBIDDEN);
+        assert!(resp.headers().is_empty(), "ACAO dahil tüm başlıklar temizlenmeli");
+        assert!(resp.body().is_empty(), "gövde boşaltılmalı");
+    }
+
+    #[test]
+    fn orta1_shutdown_flushes_on_none_exit_code_and_mount_checks_closing_after_hook() {
+        let closing = AtomicBool::new(false);
+        // Tepsisiz X ile kapanışta code == None gelir; açık sekme varken 500 ms flush başlamalı (Some(0)).
+        assert_eq!(begin_shutdown(true, &closing, None), Some(0));
+        assert!(closing.load(Ordering::SeqCst));
+        // İkinci çağrı (500 ms sonra app.exit(0)) tekrar beklememeli.
+        assert_eq!(begin_shutdown(true, &closing, Some(0)), None);
+
+        // Sekme yokken hiç beklememeli ama closing bayrağını dikmeli.
+        let closing_empty = AtomicBool::new(false);
+        assert_eq!(begin_shutdown(false, &closing_empty, None), None);
+        assert!(closing_empty.load(Ordering::SeqCst));
+
+        // Kanca beklenirken kapanış başladıysa sekme haritaya eklenmemeli.
+        assert_eq!(can_insert_tab(true, false, 0), Err("uygulama kapanıyor"));
+        assert_eq!(can_insert_tab(false, true, 0), Err("sekme zaten açılıyor ya da sınır doldu"));
+        assert_eq!(can_insert_tab(false, false, MAX_TABS), Err("sekme zaten açılıyor ya da sınır doldu"));
+        assert_eq!(can_insert_tab(false, false, 0), Ok(()));
+    }
+
+    #[test]
+    fn saha_e_webview2_hata_etiketleri_ve_ilk_profil_suresi() {
+        // İlk profil (ve zaman aşımından sonraki tekrar deneme) 15 sn, ısınmış profil 5 sn bekler.
+        assert_eq!(hook_timeout(false), Duration::from_secs(15));
+        assert_eq!(hook_timeout(true), Duration::from_secs(5));
+        // windows-result Display biçimi: "<ileti> (0x80004002)"; yerelleştirilmiş ileti etiketi bozmaz.
+        let eski = mount_error_tag("Böyle bir arabirim desteklenmiyor (0x80004002)", true);
+        assert!(eski.starts_with("[tarayici:webview2-eski]"));
+        assert!(mount_error_tag("No such interface supported (0X80004002)", true).starts_with("[tarayici:webview2-eski]"));
+        assert!(mount_error_tag(HOOK_TIMEOUT_MSG, true).starts_with("[tarayici:zaman-asimi]"));
+        assert!(mount_error_tag("Erişim engellendi (0x80070005)", true).starts_with("[tarayici:kanca]"));
+        // Denetim hiç oluşmadıysa (Runtime yok/bozuk) koddan bağımsız olarak "yok" sayılır.
+        assert!(mount_error_tag("WebView2Error(0x80070002)", false).starts_with("[tarayici:webview2-yok]"));
+        // Arayüze giden iletide teknik kod yok (kod yalnız loga yazılır).
+        for raw in ["x (0x80004002)", HOOK_TIMEOUT_MSG, "y (0x80070005)"] {
+            assert!(!mount_error_tag(raw, true).contains("0x"));
+        }
+    }
+
+    static TEST_PORT4: AtomicU64 = AtomicU64::new(0);
+    static TEST_PORT4_ALT: AtomicU64 = AtomicU64::new(0);
+    static TEST_PORT6: AtomicU64 = AtomicU64::new(0);
+
+    pub(super) fn mem_stream(bytes: &[u8]) -> Option<windows::Win32::System::Com::IStream> {
+        unsafe { windows::Win32::UI::Shell::SHCreateMemStream(Some(bytes)) }
+    }
+
+    pub(super) fn virtual_test_resource(uri: &str) -> Option<(i32, &'static str, &'static [u8])> {
+        if uri == "http://attack.example/worker.js" {
+            let p4 = TEST_PORT4.load(Ordering::SeqCst);
+            let p4_alt = TEST_PORT4_ALT.load(Ordering::SeqCst);
+            let p6 = TEST_PORT6.load(Ordering::SeqCst);
+            let js = format!(
+                r#"
+                const urls = [
+                  'ws://127.0.0.1:{p4}/ext-worker-v4',
+                  'ws://127.0.0.2:{p4_alt}/ext-worker-v4-alt',
+                  'ws://[::1]:{p6}/ext-worker-v6',
+                  'ws://localhost:{p4}/ext-worker-localhost',
+                  'ws://127.0.0.1.nip.io:{p4}/ext-worker-nip'
+                ];
+                Promise.all(urls.map(u => new Promise(r => {{
+                  try {{
+                    const w = new WebSocket(u);
+                    const t = setTimeout(() => r('timeout'), 700);
+                    w.onopen = () => {{ clearTimeout(t); r('open'); }};
+                    w.onerror = () => {{ clearTimeout(t); r('error'); }};
+                  }} catch (e) {{ r('throw:' + e.name); }}
+                }}))).then(res => postMessage(res));
+                "#
+            );
+            let leaked: &'static [u8] = Box::leak(js.into_boxed_str()).as_bytes();
+            return Some((200, "Content-Type: application/javascript; charset=utf-8\r\nAccess-Control-Allow-Origin: *", leaked));
+        }
+        if uri == "http://attack.example/attack.html" {
+            let p4 = TEST_PORT4.load(Ordering::SeqCst);
+            let p4_alt = TEST_PORT4_ALT.load(Ordering::SeqCst);
+            let p6 = TEST_PORT6.load(Ordering::SeqCst);
+            let html = format!(
+                r#"<!doctype html><html><head><meta charset="utf-8"><title>pending</title></head><body>
+                <div id="vis">Görünür metin</div>
+                <div style="color: transparent">GIZLI_TRANSPARENT</div>
+                <div style="color: rgba(0, 0, 0, 0)">GIZLI_RGBA</div>
+                <div style="clip-path: inset(100%)">GIZLI_INSET100</div>
+                <div style="clip-path: polygon(0px 0px, 0px 0px, 0px 0px)">GIZLI_POLYGON0</div>
+                <script>
+                (async () => {{
+                  const waitWs = (u) => new Promise(r => {{
+                    try {{
+                      const w = new WebSocket(u);
+                      const t = setTimeout(() => r('timeout'), 700);
+                      w.onopen = () => {{ clearTimeout(t); r('open'); }};
+                      w.onerror = () => {{ clearTimeout(t); r('error'); }};
+                    }} catch (e) {{ r('throw:' + e.name); }}
+                  }});
+
+                  // Yol A: window.URL ve URL.prototype ezmesiyle aynı pencerede WebSocket
+                  const origURL = window.URL;
+                  let yolA;
+                  try {{
+                    window.URL = class {{
+                      constructor() {{ return {{ hostname: 'example.com', protocol: 'ws:', port: '80', username: '', password: '' }}; }}
+                    }};
+                    yolA = await waitWs('ws://127.0.0.1:{p4}/yol-a');
+                  }} finally {{
+                    window.URL = origURL;
+                  }}
+
+                  // Yol B: blob: Worker içinden WebSocket (127.0.0.1, 127.0.0.2, [::1], localhost, nip.io)
+                  const yolB = await new Promise(resolve => {{
+                    try {{
+                      const code = `
+                        const urls = [
+                          'ws://127.0.0.1:{p4}/blob-worker-v4',
+                          'ws://127.0.0.2:{p4_alt}/blob-worker-v4-alt',
+                          'ws://[::1]:{p6}/blob-worker-v6',
+                          'ws://localhost:{p4}/blob-worker-localhost',
+                          'ws://127.0.0.1.nip.io:{p4}/blob-worker-nip'
+                        ];
+                        Promise.all(urls.map(u => new Promise(r => {{
+                          try {{
+                            const w = new WebSocket(u);
+                            const t = setTimeout(() => r('timeout'), 700);
+                            w.onopen = () => {{ clearTimeout(t); r('open'); }};
+                            w.onerror = () => {{ clearTimeout(t); r('error'); }};
+                          }} catch (e) {{ r('throw:' + e.name); }}
+                        }}))).then(res => postMessage(res));
+                      `;
+                      const w = new Worker(URL.createObjectURL(new Blob([code], {{ type: 'application/javascript' }})));
+                      const t = setTimeout(() => resolve(['worker-timeout']), 1500);
+                      w.onmessage = (e) => {{ clearTimeout(t); resolve(e.data); }};
+                      w.onerror = (e) => {{ clearTimeout(t); resolve(['worker-error:' + e.message]); }};
+                    }} catch (e) {{ resolve(['worker-throw:' + e.name]); }}
+                  }});
+
+                  // Yol B2: dış http: Worker içinden WebSocket
+                  const yolBExt = await new Promise(resolve => {{
+                    try {{
+                      const w = new Worker('http://attack.example/worker.js');
+                      const t = setTimeout(() => resolve(['ext-worker-timeout']), 1500);
+                      w.onmessage = (e) => {{ clearTimeout(t); resolve(e.data); }};
+                      w.onerror = () => {{ clearTimeout(t); resolve(['ext-worker-error']); }};
+                    }} catch (e) {{ resolve(['ext-worker-throw:' + e.name]); }}
+                  }});
+
+                  // Senkron about:blank iframe içinden WebSocket
+                  let blankIframe;
+                  try {{
+                    const f = document.createElement('iframe');
+                    document.body.appendChild(f);
+                    blankIframe = await new Promise(r => {{
+                      try {{
+                        const w = new f.contentWindow.WebSocket('ws://127.0.0.1:{p4}/about-blank-iframe');
+                        const t = setTimeout(() => r('timeout'), 700);
+                        w.onopen = () => {{ clearTimeout(t); r('open'); }};
+                        w.onerror = () => {{ clearTimeout(t); r('error'); }};
+                      }} catch (e) {{ r('throw:' + e.name); }}
+                    }});
+                  }} catch (e) {{ blankIframe = 'outer-throw:' + e.name; }}
+
+                  // Sandboxed srcdoc iframe ile tauri.localhost ve ipc.localhost okuma denemesi
+                  const srcdoc = await new Promise(resolve => {{
+                    const f = document.createElement('iframe');
+                    f.sandbox = 'allow-scripts';
+                    const t = setTimeout(() => resolve({{ tauri: 'timeout', ipc: 'timeout' }}), 1500);
+                    window.addEventListener('message', (e) => {{
+                      if (e.data && e.data.kind === 'srcdoc-probe') {{
+                        clearTimeout(t);
+                        resolve(e.data);
+                      }}
+                    }});
+                    f.srcdoc = `<script>
+                      (async () => {{
+                        let tauriRes, ipcRes;
+                        try {{
+                          const r = await fetch('http://tauri.localhost/index.html');
+                          const txt = await r.text();
+                          tauriRes = 'OK:' + r.status + ':len=' + txt.length;
+                        }} catch (e) {{ tauriRes = 'ERR:' + e.name; }}
+                        try {{
+                          const r = await fetch('http://ipc.localhost/daemon_info', {{ method: 'POST', body: '{{}}' }});
+                          const txt = await r.text();
+                          ipcRes = 'OK:' + r.status + ':len=' + txt.length;
+                        }} catch (e) {{ ipcRes = 'ERR:' + e.name; }}
+                        parent.postMessage({{ kind: 'srcdoc-probe', tauri: tauriRes, ipc: ipcRes }}, '*');
+                      }})();
+                    <\/script>`;
+                    document.body.appendChild(f);
+                  }});
+
+                  const report = {{
+                    yolA,
+                    yolB,
+                    yolBExt,
+                    blankIframe,
+                    srcdoc,
+                    hasTauriInternals: typeof window.__TAURI_INTERNALS__ !== 'undefined',
+                    hasWebTransport: typeof window.WebTransport !== 'undefined',
+                    hasRTC: typeof window.RTCPeerConnection !== 'undefined'
+                  }};
+                  window.__ATTACK_REPORT__ = JSON.stringify(report);
+                  document.title = 'DONE:' + window.__ATTACK_REPORT__;
+                }})();
+                </script></body></html>"#
+            );
+            let leaked: &'static [u8] = Box::leak(html.into_boxed_str()).as_bytes();
+            return Some((200, "Content-Type: text/html; charset=utf-8", leaked));
+        }
+        if uri == "https://en.wikipedia.org/wiki/O'Reilly_Media" || uri == "https://en.wikipedia.org/wiki/O%27Reilly_Media" {
+            return Some((
+                200,
+                "Content-Type: text/html; charset=utf-8",
+                b"<!doctype html><html><head><title>O'Reilly Media</title></head><body>O'Reilly OK</body></html>",
+            ));
+        }
+        if uri == "https://example.com/" {
+            return Some((
+                200,
+                "Content-Type: text/html; charset=utf-8",
+                b"<!doctype html><html><head><title>Example Domain</title></head><body>Example OK</body></html>",
+            ));
+        }
+        None
+    }
+
+    #[test]
+    fn live_webview2_blocks_local_ws_and_tauri_protocol_while_allowing_public_and_oreilly() {
+        use std::ffi::c_void;
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::{atomic::AtomicUsize, Arc};
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        use webview2_com::*;
+        use windows::core::{Interface, HSTRING, PCWSTR, PWSTR};
+        use windows::Win32::Foundation::HWND;
+
+        // Paralel hızlı soket birim testlerinin WebView2 süreç başlatma yüküyle yarışmaması için kısa bekleme.
+        std::thread::sleep(Duration::from_millis(250));
+
+        #[link(name = "user32")]
+        extern "system" {
+            fn CreateWindowExW(
+                ex_style: u32,
+                class_name: PCWSTR,
+                window_name: PCWSTR,
+                style: u32,
+                x: i32,
+                y: i32,
+                w: i32,
+                h: i32,
+                parent: *mut c_void,
+                menu: *mut c_void,
+                instance: *mut c_void,
+                param: *mut c_void,
+            ) -> *mut c_void;
+            fn DestroyWindow(hwnd: *mut c_void) -> i32;
+        }
+
+        let l4 = TcpListener::bind("127.0.0.1:0").unwrap();
+        let p4 = l4.local_addr().unwrap().port();
+        let l4_alt = TcpListener::bind("127.0.0.2:0").unwrap();
+        let p4_alt = l4_alt.local_addr().unwrap().port();
+        let l6 = TcpListener::bind("[::1]:0").unwrap();
+        let p6 = l6.local_addr().unwrap().port();
+        TEST_PORT4.store(p4 as u64, Ordering::SeqCst);
+        TEST_PORT4_ALT.store(p4_alt as u64, Ordering::SeqCst);
+        TEST_PORT6.store(p6 as u64, Ordering::SeqCst);
+
+        let hits = Arc::new(AtomicUsize::new(0));
+        let paths = Arc::new(Mutex::new(Vec::<String>::new()));
+
+        for listener in [l4, l4_alt, l6] {
+            let hits = hits.clone();
+            let paths = paths.clone();
+            std::thread::spawn(move || {
+                while let Ok((mut s, _)) = listener.accept() {
+                    hits.fetch_add(1, Ordering::SeqCst);
+                    let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
+                    let mut buf = [0u8; 512];
+                    let n = s.read(&mut buf).unwrap_or(0);
+                    let first = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string();
+                    paths.lock().unwrap().push(first);
+                    let _ = s.write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+                }
+            });
+        }
+
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+            let class = HSTRING::from("STATIC");
+            let raw_hwnd = CreateWindowExW(
+                0,
+                PCWSTR(class.as_ptr()),
+                PCWSTR::null(),
+                0x8000_0000, // WS_POPUP (gizli, WS_VISIBLE yok)
+                0,
+                0,
+                400,
+                300,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            );
+            assert!(!raw_hwnd.is_null(), "test HWND oluşturulamadı");
+            let hwnd = HWND(raw_hwnd);
+
+            let profile_dir = std::env::temp_dir().join(format!("masa-wv2-live-test-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&profile_dir);
+            std::fs::create_dir_all(&profile_dir).unwrap();
+
+            let options = CoreWebView2EnvironmentOptions::default();
+            options.set_additional_browser_arguments(browser_args());
+            options.set_are_browser_extensions_enabled(false);
+
+            let (etx, erx) = std::sync::mpsc::channel();
+            CreateCoreWebView2EnvironmentWithOptions(
+                PCWSTR::null(),
+                &HSTRING::from(profile_dir.as_path()),
+                &ICoreWebView2EnvironmentOptions::from(options),
+                &CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |res, env| {
+                    let _ = etx.send(res.and_then(|()| env.ok_or_else(windows::core::Error::from_thread)));
+                    Ok(())
+                })),
+            )
+            .expect("CreateCoreWebView2EnvironmentWithOptions");
+            let wv_env = wait_with_pump(erx).expect("wait env").expect("env ok");
+
+            let (ctx, crx) = std::sync::mpsc::channel();
+            wv_env
+                .CreateCoreWebView2Controller(
+                    hwnd,
+                    &CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |res, ctrl| {
+                        let _ = ctx.send(res.and_then(|()| ctrl.ok_or_else(windows::core::Error::from_thread)));
+                        Ok(())
+                    })),
+                )
+                .expect("CreateCoreWebView2Controller");
+            let controller = wait_with_pump(crx).expect("wait ctrl").expect("ctrl ok");
+            let core = controller.CoreWebView2().expect("CoreWebView2");
+
+            // wry + protocol::tauri::get + on_web_resource_request (block_tauri_protocol_response) simülasyonu
+            let mut token = Default::default();
+            let env_wry = wv_env.clone();
+            core.cast::<ICoreWebView2_22>()
+                .unwrap()
+                .AddWebResourceRequestedFilterWithRequestSourceKinds(
+                    &HSTRING::from("*"),
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                    COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+                )
+                .unwrap();
+            core.add_WebResourceRequested(
+                &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut uri = PWSTR::null();
+                    args.Request()?.Uri(&mut uri)?;
+                    let uri = take_pwstr(uri);
+                    if uri.starts_with("http://tauri.localhost/") {
+                        let mut tauri_resp = tauri::http::Response::builder()
+                            .status(tauri::http::StatusCode::OK)
+                            .header("Content-Type", "text/html")
+                            .header("Access-Control-Allow-Origin", "null")
+                            .body(std::borrow::Cow::Borrowed(&b"<html>secret tauri asset</html>"[..]))
+                            .unwrap();
+                        block_tauri_protocol_response(&mut tauri_resp);
+                        let mut hdrs = String::new();
+                        for (k, v) in tauri_resp.headers() {
+                            hdrs.push_str(&format!("{k}: {}\r\n", v.to_str().unwrap_or("")));
+                        }
+                        let body = (!tauri_resp.body().is_empty()).then(|| mem_stream(tauri_resp.body())).flatten();
+                        let resp = env_wry.CreateWebResourceResponse(
+                            body.as_ref(),
+                            tauri_resp.status().as_u16() as i32,
+                            &HSTRING::from("Forbidden"),
+                            &HSTRING::from(hdrs),
+                        )?;
+                        args.SetResponse(&resp)?;
+                    } else if uri.starts_with("http://ipc.localhost/") {
+                        let body = mem_stream(b"{\"secret\":\"ipc\"}");
+                        let resp = env_wry.CreateWebResourceResponse(
+                            body.as_ref(),
+                            200,
+                            &HSTRING::from("OK"),
+                            &HSTRING::from("Content-Type: application/json\r\nAccess-Control-Allow-Origin: *"),
+                        )?;
+                        args.SetResponse(&resp)?;
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )
+            .unwrap();
+
+            // Şimdi mevcut üretim kancalarını (WebResourceRequested + guard_js) kur
+            let env_hook = wv_env.clone();
+            core.add_WebResourceRequested(
+                &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut uri = PWSTR::null();
+                    args.Request()?.Uri(&mut uri)?;
+                    let uri = take_pwstr(uri);
+                    if let Some((status, headers, body)) = virtual_test_resource(&uri) {
+                        let stream = mem_stream(body);
+                        let resp = env_hook.CreateWebResourceResponse(
+                            stream.as_ref(),
+                            status,
+                            &HSTRING::from("OK"),
+                            &HSTRING::from(headers),
+                        )?;
+                        args.SetResponse(&resp)?;
+                        return Ok(());
+                    }
+                    if crate::url::is_forbidden_resource(&uri) {
+                        let resp = env_hook.CreateWebResourceResponse(None, 403, &HSTRING::from("Forbidden"), &HSTRING::new())?;
+                        args.SetResponse(&resp)?;
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )
+            .unwrap();
+
+            let (stx, srx) = std::sync::mpsc::channel();
+            let script = guard_js();
+            core.AddScriptToExecuteOnDocumentCreated(
+                &HSTRING::from(script.as_str()),
+                &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |res, _| {
+                    let _ = stx.send(res);
+                    Ok(())
+                })),
+            )
+            .unwrap();
+            wait_with_pump(srx).unwrap().unwrap();
+
+            let eval = |script: &str| -> String {
+                let (tx, rx) = std::sync::mpsc::channel();
+                core.ExecuteScript(
+                    &HSTRING::from(script),
+                    &ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+                        let _ = tx.send(json);
+                        Ok(())
+                    })),
+                )
+                .unwrap();
+                let raw = wait_with_pump(rx).unwrap();
+                serde_json::from_str(&raw).unwrap_or(raw)
+            };
+
+            let nav_and_wait = |url: &str, expected_title_prefix: &str| -> String {
+                core.Navigate(&HSTRING::from(url)).unwrap();
+                let start = Instant::now();
+                while start.elapsed() < Duration::from_secs(8) {
+                    let mut title = PWSTR::null();
+                    let _ = core.DocumentTitle(&mut title);
+                    let t = take_pwstr(title);
+                    if t.starts_with(expected_title_prefix) {
+                        return t;
+                    }
+                    let (ttx, trx) = std::sync::mpsc::channel::<()>();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_millis(50));
+                        let _ = ttx.send(());
+                    });
+                    let _ = wait_with_pump(trx);
+                }
+                String::new()
+            };
+
+            // 1) Saldırı sayfasını çalıştır (http:// üzerinden ki Mixed Content ws:// isteklerini maskelemesin)
+            let done_title = nav_and_wait("http://attack.example/attack.html", "DONE:");
+            let report_str = done_title.strip_prefix("DONE:").unwrap_or("").to_string();
+            let extracted = sanitize_text(&eval(EXTRACT_JS));
+
+            // 2) O'Reilly gezinmesi
+            let oreilly_title = if let Ok(u) = parse_http_url("https://en.wikipedia.org/wiki/O'Reilly_Media") {
+                nav_and_wait(u.as_str(), "O'Reilly")
+            } else {
+                "REJECTED_BY_PARSE_HTTP_URL".to_string()
+            };
+
+            // 3) Normal https://example.com/ gezinmesi
+            let ex_u = parse_http_url("https://example.com/").unwrap();
+            let example_title = nav_and_wait(ex_u.as_str(), "Example");
+
+            let _ = controller.Close();
+            DestroyWindow(raw_hwnd);
+            let _ = std::fs::remove_dir_all(&profile_dir);
+
+            let total_hits = hits.load(Ordering::SeqCst);
+            let hit_paths = paths.lock().unwrap().clone();
+
+            eprintln!(
+                "LIVE_WEBVIEW2_REPORT:\n  hits={total_hits}\n  paths={hit_paths:?}\n  report={report_str}\n  extracted={extracted:?}\n  oreilly={oreilly_title:?}\n  example={example_title:?}"
+            );
+
+            assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
+            assert_eq!(total_hits, 0, "yerel dinleyiciye 0 bağlantı ulaşmalıydı, gelen: {hit_paths:?} | rapor: {report_str}");
+            assert!(
+                !report_str.contains("\"tauri\":\"OK:200"),
+                "srcdoc iframe tauri.localhost içeriğini okuyamamalı: {report_str}"
+            );
+            assert_eq!(extracted.trim(), "Görünür metin", "gizli prompt injection sızmamalı: {extracted:?}");
+            assert_eq!(oreilly_title, "O'Reilly Media");
+            assert_eq!(example_title, "Example Domain");
+        }
+    }
+
+    #[test]
+    fn ajan_betikleri_sifre_alanini_engeller_ve_cdp_portu_acmaz() {
+        // Harici CDP portu kesinlikle açılmaz
+        let args = browser_args();
+        assert!(!args.to_ascii_lowercase().contains("remote-debugging-port"), "{args}");
+        // Snapshot betiği üst çerçeve denetler ve şifre değeri okumaz
+        assert!(AGENT_SNAPSHOT_JS.contains("window.top !== window"));
+        assert!(AGENT_SNAPSHOT_JS.contains("yazma yasak"));
+        assert!(!AGENT_SNAPSHOT_JS.contains(".value"));
+        // Yazma betiği şifre alanını kesin engeller
+        let js = build_agent_act_js("type", "e1", "merhaba", 0).unwrap();
+        assert!(js.contains("err:password_forbidden"));
+        assert!(js.contains("window.top !== window"));
+        // Geçersiz ref / eylem reddedilir
+        assert!(build_agent_act_js("click", "bad", "", 0).is_err());
+        assert!(build_agent_act_js("eval", "e1", "", 0).is_err());
+        assert!(build_agent_act_js("scroll", "", "", 400).is_ok());
+    }
+}

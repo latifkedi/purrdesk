@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "206",
+  "cmd": "browser.page.share",
+  "data": {
+    "page_id": "page-1",
+    "shared": true,
+    "url": "https://ornek.com/haber",
+    "title": "Haber",
+    "text": "Görünür düz metin",
+    "incognito": false
+  }
+}

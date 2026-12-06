@@ -1,0 +1,5 @@
+{
+  "type": "object",
+  "required": ["mesaj", "sayac"],
+  "properties": {"mesaj": {"type": "string", "maxLength": 200}, "sayac": {"type": "integer", "minimum": 1}}
+}

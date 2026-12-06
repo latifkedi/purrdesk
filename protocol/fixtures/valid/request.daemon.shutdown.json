@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "11",
+  "cmd": "daemon.shutdown",
+  "data": {
+    "kill_terminals": true
+  }
+}

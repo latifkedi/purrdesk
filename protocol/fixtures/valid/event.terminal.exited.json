@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "seq": 4,
+  "event": "terminal.exited",
+  "data": {
+    "id": "t4",
+    "exit_code": 0
+  }
+}

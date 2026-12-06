@@ -1,0 +1,42 @@
+[package]
+name = "masa-shell"
+version = "0.4.1"
+description = "Masa kabuğu: pencere, tepsi, tek örnek, daemon'u bulma/başlatma"
+edition = "2021"
+
+[[bin]]
+name = "masa"
+path = "src/main.rs"
+
+[lib]
+name = "masa_shell_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# Üretim derlemesi gömülü ui/dist yükler; geliştirmede `tauri dev --no-default-features` Vite adresini kullanır.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "unstable"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-updater = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+
+# P48 dahili tarayıcı: WebView2 COM kancaları (sürümler Cargo.lock'taki wry 0.57.2 ile aynı).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

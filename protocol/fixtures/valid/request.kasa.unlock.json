@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "702",
+  "cmd": "kasa.unlock",
+  "data": {
+    "password": "sahte-test-parolasi",
+    "remember": false
+  }
+}

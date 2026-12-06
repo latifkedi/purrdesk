@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "5",
+  "cmd": "terminal.close",
+  "data": {
+    "id": "t3",
+    "force": false
+  }
+}

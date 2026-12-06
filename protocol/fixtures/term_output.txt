@@ -1,0 +1,6 @@
+[1mPowerShell 7[0m · sahte daemon kaydı
+PS C:\Users\kullanici\Documents\code\masa> git status --short
+[32m M[0m kontrol.cmd
+PS C:\Users\kullanici\Documents\code\masa> echo "Türkçe: çğıöşü ÇĞİÖŞÜ"
+Türkçe: çğıöşü ÇĞİÖŞÜ
+PS C:\Users\kullanici\Documents\code\masa>

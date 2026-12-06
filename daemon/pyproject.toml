@@ -1,0 +1,21 @@
+[project]
+name = "masa-daemon"
+version = "0.4.1"
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.14",
+    "fastapi>=0.162",
+    "uvicorn>=0.54",
+    "websockets>=17.4",
+    "pywinpty>=3.0",
+    "psutil>=7.0",
+    "PyYAML==6.0.4",
+    "cryptography>=46",  # W2/kasa: Argon2id + AES-GCM (parola_kripto)
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "21",
+  "cmd": "account.add",
+  "data": {
+    "tool": "claude",
+    "label": "Hesap 2"
+  }
+}

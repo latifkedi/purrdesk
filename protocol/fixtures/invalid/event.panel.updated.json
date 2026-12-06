@@ -1,0 +1,12 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 40,
+    "event": "panel.updated",
+    "data": {
+      "name": "x",
+      "title": "x"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "710",
+  "cmd": "kasa.copy",
+  "data": {
+    "id": "a1b2c3d4e5f60718",
+    "field": "password"
+  }
+}

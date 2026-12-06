@@ -1,0 +1,11 @@
+{
+  "expect": "union_tag_invalid",
+  "message": {
+    "v": 1,
+    "id": "1",
+    "cmd": "terminal.kill",
+    "data": {
+      "id": "t1"
+    }
+  }
+}

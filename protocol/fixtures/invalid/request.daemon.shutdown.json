@@ -1,0 +1,11 @@
+{
+  "expect": "bool_type",
+  "message": {
+    "v": 1,
+    "id": "11",
+    "cmd": "daemon.shutdown",
+    "data": {
+      "kill_terminals": 1
+    }
+  }
+}

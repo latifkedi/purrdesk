@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DailyBrief",
+  "description": "Masa Günlük Bakış veri toplayıcı çıktısı (haberler ve piyasalar)",
+  "type": "object",
+  "required": [
+    "generated_at",
+    "expires_at",
+    "news",
+    "markets"
+  ],
+  "properties": {
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Veri üretim zamanı (ISO 8601)"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Geçerlilik sonu (ISO 8601, varsayılan +30 dk)"
+    },
+    "news": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "En çok 3 haber başlığı",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "source",
+          "url",
+          "published_at"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "markets": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "Tam 4 piyasa göstergesi: BIST 100, USD/TRY, Gram Altın ve 4. kalem (varsayılan EUR/TRY)",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "value",
+          "change_pct",
+          "as_of",
+          "stale"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "change_pct": {
+            "type": "number"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

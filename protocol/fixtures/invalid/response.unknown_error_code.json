@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "1",
+    "ok": false,
+    "error": {
+      "code": "teapot",
+      "message": "x"
+    }
+  }
+}

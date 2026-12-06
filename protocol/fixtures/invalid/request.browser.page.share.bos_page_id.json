@@ -1,0 +1,12 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "304",
+    "cmd": "browser.page.share",
+    "data": {
+      "page_id": "",
+      "shared": true
+    }
+  }
+}

@@ -1,0 +1,3516 @@
+{
+  "$defs": {
+    "AccountList": {
+      "additionalProperties": false,
+      "properties": {
+        "accounts": {
+          "items": {
+            "$ref": "#/$defs/AccountSummary"
+          },
+          "title": "Accounts",
+          "type": "array"
+        },
+        "switch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccountSwitch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "accounts"
+      ],
+      "title": "AccountList",
+      "type": "object"
+    },
+    "AccountSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "tool": {
+          "enum": [
+            "claude",
+            "agy",
+            "codex",
+            "api"
+          ],
+          "title": "Tool",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "uses_home_config": {
+          "default": false,
+          "title": "Uses Home Config",
+          "type": "boolean"
+        },
+        "launch_default": {
+          "default": false,
+          "title": "Launch Default",
+          "type": "boolean"
+        },
+        "logged_in": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Logged In"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccountUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "api": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApiInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "tool"
+      ],
+      "title": "AccountSummary",
+      "type": "object"
+    },
+    "AccountSwitch": {
+      "additionalProperties": false,
+      "description": "P26: limit dolunca sıradaki hesaba otomatik geçiş (masa.local.toml [account_switch]).",
+      "properties": {
+        "auto": {
+          "default": false,
+          "title": "Auto",
+          "type": "boolean"
+        },
+        "threshold_pct": {
+          "default": 95,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Threshold Pct",
+          "type": "integer"
+        },
+        "caps": {
+          "additionalProperties": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": "Caps",
+          "type": "object"
+        }
+      },
+      "title": "AccountSwitch",
+      "type": "object"
+    },
+    "AccountUsage": {
+      "additionalProperties": false,
+      "description": "P26: hesabın kendi `.claude.json` > `cachedUsageUtilization` önbelleğinden; uydurulmaz.",
+      "properties": {
+        "five_hour_pct": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Five Hour Pct"
+        },
+        "weekly_pct": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekly Pct"
+        },
+        "five_hour_resets_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Five Hour Resets At"
+        },
+        "weekly_resets_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekly Resets At"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        },
+        "stale": {
+          "default": true,
+          "title": "Stale",
+          "type": "boolean"
+        },
+        "five_hour_certainty": {
+          "anyOf": [
+            {
+              "enum": [
+                "official",
+                "measured",
+                "estimated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Five Hour Certainty"
+        },
+        "weekly_certainty": {
+          "anyOf": [
+            {
+              "enum": [
+                "official",
+                "measured",
+                "estimated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekly Certainty"
+        }
+      },
+      "title": "AccountUsage",
+      "type": "object"
+    },
+    "AccountsChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "accounts.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountList"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "AccountsChangedEvent",
+      "type": "object"
+    },
+    "ActivityAppendedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "activity.appended",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ActivityItem"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "ActivityAppendedEvent",
+      "type": "object"
+    },
+    "ActivityItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "ts": {
+          "minimum": 0,
+          "title": "Ts",
+          "type": "integer"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "terminal_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "kind": {
+          "enum": [
+            "session.start",
+            "session.end",
+            "prompt",
+            "tool.start",
+            "tool.end",
+            "tool.error",
+            "permission.request",
+            "waiting.user",
+            "turn.end",
+            "turn.error",
+            "subagent.start",
+            "subagent.end",
+            "compact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "state_after": {
+          "anyOf": [
+            {
+              "enum": [
+                "starting",
+                "running",
+                "tool",
+                "permission",
+                "your_turn",
+                "error",
+                "ended",
+                "interrupted",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State After"
+        },
+        "detail": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Detail",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "kind",
+        "detail"
+      ],
+      "title": "ActivityItem",
+      "type": "object"
+    },
+    "Agent": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "claude",
+            "antigravity",
+            "codex"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "starting",
+            "running",
+            "tool",
+            "permission",
+            "your_turn",
+            "error",
+            "ended",
+            "interrupted",
+            "unknown"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "attention": {
+          "title": "Attention",
+          "type": "boolean"
+        },
+        "confidence": {
+          "enum": [
+            "certain",
+            "external"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "terminal_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        },
+        "desktop": {
+          "default": false,
+          "title": "Desktop",
+          "type": "boolean"
+        },
+        "subagents": {
+          "minimum": 0,
+          "title": "Subagents",
+          "type": "integer"
+        },
+        "error_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Reason"
+        },
+        "context_pct": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Pct"
+        },
+        "context_approx": {
+          "default": false,
+          "title": "Context Approx",
+          "type": "boolean"
+        },
+        "started_at": {
+          "minimum": 0,
+          "title": "Started At",
+          "type": "integer"
+        },
+        "updated_at": {
+          "minimum": 0,
+          "title": "Updated At",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session_id",
+        "provider",
+        "state",
+        "attention",
+        "confidence",
+        "subagents",
+        "started_at",
+        "updated_at"
+      ],
+      "title": "Agent",
+      "type": "object"
+    },
+    "AgentUpdatedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "agent.updated",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Agent"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "AgentUpdatedEvent",
+      "type": "object"
+    },
+    "AgyQuota": {
+      "additionalProperties": false,
+      "description": "W1-D: Antigravity CLI günlüğünden (agy_quota.py). Yüzde YOK; yalnız sunucunun kota-doldu iletisi.",
+      "properties": {
+        "status": {
+          "enum": [
+            "limit_reached",
+            "reset_passed",
+            "no_error_seen",
+            "no_source"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "last_error_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Error At"
+        },
+        "resets_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resets At"
+        },
+        "last_activity_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Activity At"
+        },
+        "checked_at": {
+          "minimum": 0,
+          "title": "Checked At",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "checked_at",
+        "reason"
+      ],
+      "title": "AgyQuota",
+      "type": "object"
+    },
+    "ApiInfo": {
+      "additionalProperties": false,
+      "description": "W1-D: API hesabı özeti. Anahtarın kendisi ASLA yok; yalnız son 4 karakter. Kullanım yalnız Masa üzerinden\nbildirilen çağrıların yerel sayımıdır (sağlayıcının fatura/kullanım API'si okunmaz).",
+      "properties": {
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "openrouter",
+            "groq",
+            "mistral",
+            "deepseek",
+            "custom"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Base Url"
+        },
+        "key_present": {
+          "title": "Key Present",
+          "type": "boolean"
+        },
+        "key_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Key Hint"
+        },
+        "budget_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Budget Usd"
+        },
+        "month_cost_usd": {
+          "minimum": 0,
+          "title": "Month Cost Usd",
+          "type": "number"
+        },
+        "month_calls": {
+          "minimum": 0,
+          "title": "Month Calls",
+          "type": "integer"
+        },
+        "month_input_tokens": {
+          "minimum": 0,
+          "title": "Month Input Tokens",
+          "type": "integer"
+        },
+        "month_output_tokens": {
+          "minimum": 0,
+          "title": "Month Output Tokens",
+          "type": "integer"
+        },
+        "unpriced_calls": {
+          "minimum": 0,
+          "title": "Unpriced Calls",
+          "type": "integer"
+        },
+        "budget_state": {
+          "enum": [
+            "none",
+            "ok",
+            "warn",
+            "over"
+          ],
+          "title": "Budget State",
+          "type": "string"
+        },
+        "budget_pct": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Budget Pct"
+        },
+        "paused": {
+          "title": "Paused",
+          "type": "boolean"
+        },
+        "auto_pause": {
+          "title": "Auto Pause",
+          "type": "boolean"
+        },
+        "paid_ack": {
+          "title": "Paid Ack",
+          "type": "boolean"
+        },
+        "calls_total": {
+          "minimum": 0,
+          "title": "Calls Total",
+          "type": "integer"
+        },
+        "last_ok_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Ok At"
+        },
+        "last_error_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Error At"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Error"
+        }
+      },
+      "required": [
+        "provider",
+        "base_url",
+        "key_present",
+        "key_hint",
+        "budget_usd",
+        "month_cost_usd",
+        "month_calls",
+        "month_input_tokens",
+        "month_output_tokens",
+        "unpriced_calls",
+        "budget_state",
+        "budget_pct",
+        "paused",
+        "auto_pause",
+        "paid_ack",
+        "calls_total",
+        "last_ok_at",
+        "last_error_at",
+        "last_error"
+      ],
+      "title": "ApiInfo",
+      "type": "object"
+    },
+    "AttentionChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AttentionItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "AttentionChanged",
+      "type": "object"
+    },
+    "AttentionChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "attention.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AttentionChanged"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "AttentionChangedEvent",
+      "type": "object"
+    },
+    "AttentionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "permission",
+            "your_turn",
+            "error"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "since": {
+          "minimum": 0,
+          "title": "Since",
+          "type": "integer"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "terminal_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        }
+      },
+      "required": [
+        "session_id",
+        "state",
+        "since"
+      ],
+      "title": "AttentionItem",
+      "type": "object"
+    },
+    "BrowserAgentPrompt": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "tabs",
+            "navigate",
+            "snapshot",
+            "click",
+            "type",
+            "scroll",
+            "wait",
+            "screenshot"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "page_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Id"
+        },
+        "url": {
+          "default": "",
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        },
+        "new_tab": {
+          "default": false,
+          "title": "New Tab",
+          "type": "boolean"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "pattern": "^e[1-9][0-9]{0,3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "delta_y": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": -10000,
+          "title": "Delta Y",
+          "type": "integer"
+        },
+        "wait_ms": {
+          "default": 500,
+          "maximum": 10000,
+          "minimum": 50,
+          "title": "Wait Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "request_id",
+        "action"
+      ],
+      "title": "BrowserAgentPrompt",
+      "type": "object"
+    },
+    "BrowserAgentRequestEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "browser.agent.request",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserAgentPrompt"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "BrowserAgentRequestEvent",
+      "type": "object"
+    },
+    "ComponentChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "component.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ComponentInfo"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "ComponentChangedEvent",
+      "type": "object"
+    },
+    "ComponentInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "disabled",
+            "stopped",
+            "starting",
+            "running",
+            "crashed",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "mcp": {
+          "default": false,
+          "title": "Mcp",
+          "type": "boolean"
+        },
+        "port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Port"
+        },
+        "pid": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pid"
+        },
+        "restarts": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Restarts",
+          "type": "integer"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started At"
+        },
+        "next_retry_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Retry At"
+        },
+        "last_error": {
+          "default": "",
+          "title": "Last Error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "enabled",
+        "status"
+      ],
+      "title": "ComponentInfo",
+      "type": "object"
+    },
+    "DataPanel": {
+      "additionalProperties": false,
+      "description": "F3-1: toplayıcı paneli (`data/panels/<ad>.json`). `data` panelin kendi şemasındadır (panels/<ad>/schema.json).\n`stale` yalnız bu paneli etkiler (Ö14). `problem`: panel.toml geçersiz (veri yok, kart sorunu gösterir).",
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "privacy": {
+          "title": "Privacy",
+          "type": "string"
+        },
+        "interval_s": {
+          "minimum": 0,
+          "title": "Interval S",
+          "type": "number"
+        },
+        "stale_after_s": {
+          "minimum": 0,
+          "title": "Stale After S",
+          "type": "number"
+        },
+        "stale": {
+          "default": true,
+          "title": "Stale",
+          "type": "boolean"
+        },
+        "generated_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Generated At"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Error"
+        },
+        "last_error_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Error At"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Problem"
+        },
+        "data": {
+          "$ref": "#/$defs/JsonValue",
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "title",
+        "privacy",
+        "interval_s",
+        "stale_after_s"
+      ],
+      "title": "DataPanel",
+      "type": "object"
+    },
+    "GitStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "detached": {
+          "title": "Detached",
+          "type": "boolean"
+        },
+        "ahead": {
+          "minimum": 0,
+          "title": "Ahead",
+          "type": "integer"
+        },
+        "behind": {
+          "minimum": 0,
+          "title": "Behind",
+          "type": "integer"
+        },
+        "changed": {
+          "minimum": 0,
+          "title": "Changed",
+          "type": "integer"
+        },
+        "worktrees": {
+          "items": {
+            "$ref": "#/$defs/Worktree"
+          },
+          "title": "Worktrees",
+          "type": "array"
+        }
+      },
+      "required": [
+        "detached",
+        "ahead",
+        "behind",
+        "changed",
+        "worktrees"
+      ],
+      "title": "GitStatus",
+      "type": "object"
+    },
+    "Handoff": {
+      "additionalProperties": false,
+      "properties": {
+        "active_goal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Goal"
+        },
+        "last_step": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Step"
+        },
+        "next_step": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Step"
+        },
+        "open_question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Question"
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw"
+        }
+      },
+      "title": "Handoff",
+      "type": "object"
+    },
+    "Idea": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "key": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Key",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "maxLength": 2000,
+          "title": "Note",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "demleniyor",
+            "plana_alindi",
+            "birakildi"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "masa",
+            "ajan",
+            "ice_aktarim",
+            "vault_inbox",
+            "vault_not"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "file": {
+          "default": "",
+          "maxLength": 160,
+          "title": "File",
+          "type": "string"
+        },
+        "category": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Category",
+          "type": "string"
+        },
+        "readonly": {
+          "default": false,
+          "title": "Readonly",
+          "type": "boolean"
+        },
+        "sources": {
+          "items": {
+            "enum": [
+              "masa",
+              "ajan",
+              "ice_aktarim",
+              "vault_inbox",
+              "vault_not"
+            ],
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "created_at": {
+          "minimum": 0,
+          "title": "Created At",
+          "type": "integer"
+        },
+        "updated_at": {
+          "minimum": 0,
+          "title": "Updated At",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "note",
+        "status",
+        "source",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Idea",
+      "type": "object"
+    },
+    "IdeaList": {
+      "additionalProperties": false,
+      "properties": {
+        "ideas": {
+          "items": {
+            "$ref": "#/$defs/Idea"
+          },
+          "title": "Ideas",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ideas"
+      ],
+      "title": "IdeaList",
+      "type": "object"
+    },
+    "IdeasChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "ideas.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IdeaList"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "IdeasChangedEvent",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "KasaChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "kasa.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaStatus"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "KasaChangedEvent",
+      "type": "object"
+    },
+    "KasaFillPrompt": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "page_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Page Id",
+          "type": "string"
+        },
+        "entry_id": {
+          "pattern": "^[0-9a-f]{1,64}$",
+          "title": "Entry Id",
+          "type": "string"
+        },
+        "entry_name": {
+          "title": "Entry Name",
+          "type": "string"
+        },
+        "username": {
+          "title": "Username",
+          "type": "string"
+        },
+        "entry_host": {
+          "title": "Entry Host",
+          "type": "string"
+        },
+        "site": {
+          "title": "Site",
+          "type": "string"
+        },
+        "page_host": {
+          "title": "Page Host",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "page_id",
+        "entry_id",
+        "entry_name",
+        "username",
+        "entry_host",
+        "site",
+        "page_host"
+      ],
+      "title": "KasaFillPrompt",
+      "type": "object"
+    },
+    "KasaFillRequestedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "kasa.fill.requested",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaFillPrompt"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "KasaFillRequestedEvent",
+      "type": "object"
+    },
+    "KasaStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "exists": {
+          "title": "Exists",
+          "type": "boolean"
+        },
+        "unlocked": {
+          "title": "Unlocked",
+          "type": "boolean"
+        },
+        "entry_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Count"
+        },
+        "remembered": {
+          "default": false,
+          "title": "Remembered",
+          "type": "boolean"
+        },
+        "idle_minutes": {
+          "default": 15,
+          "maximum": 240,
+          "minimum": 1,
+          "title": "Idle Minutes",
+          "type": "integer"
+        },
+        "clipboard_seconds": {
+          "default": 20,
+          "maximum": 120,
+          "minimum": 5,
+          "title": "Clipboard Seconds",
+          "type": "integer"
+        },
+        "locks_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Locks At"
+        },
+        "retry_after_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Retry After Ms",
+          "type": "integer"
+        },
+        "recovered": {
+          "default": false,
+          "title": "Recovered",
+          "type": "boolean"
+        },
+        "rollback": {
+          "default": false,
+          "title": "Rollback",
+          "type": "boolean"
+        },
+        "source_pending": {
+          "default": false,
+          "title": "Source Pending",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exists",
+        "unlocked"
+      ],
+      "title": "KasaStatus",
+      "type": "object"
+    },
+    "Limit": {
+      "additionalProperties": false,
+      "properties": {
+        "five_hour_pct": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Five Hour Pct"
+        },
+        "weekly_pct": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekly Pct"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        },
+        "stale": {
+          "title": "Stale",
+          "type": "boolean"
+        },
+        "certainty": {
+          "default": "measured",
+          "enum": [
+            "official",
+            "measured",
+            "estimated"
+          ],
+          "title": "Certainty",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stale"
+      ],
+      "title": "Limit",
+      "type": "object"
+    },
+    "LimitUpdatedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "limit.updated",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Limit"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "LimitUpdatedEvent",
+      "type": "object"
+    },
+    "Note": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "link",
+            "metin"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "acik",
+            "isleniyor",
+            "bitti",
+            "arsiv"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "masa",
+            "cli",
+            "telegram"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "agent_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agent Note"
+        },
+        "created_at": {
+          "minimum": 0,
+          "title": "Created At",
+          "type": "integer"
+        },
+        "updated_at": {
+          "minimum": 0,
+          "title": "Updated At",
+          "type": "integer"
+        },
+        "media": {
+          "items": {
+            "$ref": "#/$defs/NoteMedia"
+          },
+          "title": "Media",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "kind",
+        "status",
+        "source",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
+    "NoteChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "note.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Note"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "NoteChangedEvent",
+      "type": "object"
+    },
+    "NoteDeleted": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "NoteDeleted",
+      "type": "object"
+    },
+    "NoteDeletedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "note.deleted",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteDeleted"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "NoteDeletedEvent",
+      "type": "object"
+    },
+    "NoteMedia": {
+      "additionalProperties": false,
+      "description": "Paket C: nota bağlı içerik-adresli resim/video üst verisi ve kısa ömürlü imzalı URL.",
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "mime": {
+          "title": "Mime",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "image",
+            "video"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 1,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "original_name": {
+          "title": "Original Name",
+          "type": "string"
+        },
+        "created_at": {
+          "minimum": 0,
+          "title": "Created At",
+          "type": "integer"
+        },
+        "position": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Position",
+          "type": "integer"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "url_expires_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url Expires At"
+        }
+      },
+      "required": [
+        "id",
+        "sha256",
+        "mime",
+        "kind",
+        "size_bytes",
+        "original_name",
+        "created_at"
+      ],
+      "title": "NoteMedia",
+      "type": "object"
+    },
+    "PanelUpdatedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "panel.updated",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DataPanel"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "PanelUpdatedEvent",
+      "type": "object"
+    },
+    "PoolStatus": {
+      "additionalProperties": false,
+      "description": "W1-D: havuz kaynağının dürüst durumu. reachable null = yoklama yapılmadı (dosya kaynağı ya da kaynak yok).",
+      "properties": {
+        "source": {
+          "enum": [
+            "file",
+            "url",
+            "none"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "reachable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reachable"
+        },
+        "last_ok_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Ok At"
+        },
+        "last_error_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Error At"
+        },
+        "requests": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Requests",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "reason"
+      ],
+      "title": "PoolStatus",
+      "type": "object"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phase"
+        },
+        "next_action": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Action"
+        },
+        "folder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Folder"
+        },
+        "updated": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated"
+        },
+        "workers": {
+          "items": {
+            "$ref": "#/$defs/WorkerLine"
+          },
+          "title": "Workers",
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "card_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Card Path"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "workers"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "ProjectDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/Project"
+        },
+        "handoff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handoff"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decisions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "git": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GitStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "project",
+        "decisions"
+      ],
+      "title": "ProjectDetail",
+      "type": "object"
+    },
+    "ProjectUpdatedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "project.updated",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ProjectDetail"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "ProjectUpdatedEvent",
+      "type": "object"
+    },
+    "ProjectsChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/Project"
+          },
+          "title": "Projects",
+          "type": "array"
+        }
+      },
+      "required": [
+        "projects"
+      ],
+      "title": "ProjectsChanged",
+      "type": "object"
+    },
+    "ProjectsChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "projects.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ProjectsChanged"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "ProjectsChangedEvent",
+      "type": "object"
+    },
+    "QuotaPool": {
+      "additionalProperties": false,
+      "description": "P33: ücretsiz API havuzunun tek göstergesi ([quota] pool_file); yapılandırma yoksa QuotaState.pool null.",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "pct": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Pct",
+          "type": "number"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        },
+        "certainty": {
+          "default": "measured",
+          "enum": [
+            "official",
+            "measured",
+            "estimated"
+          ],
+          "title": "Certainty",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pct"
+      ],
+      "title": "QuotaPool",
+      "type": "object"
+    },
+    "QuotaState": {
+      "additionalProperties": false,
+      "description": "P33: Claude hesap kullanımı AccountUsage'da; burada yalnız Antigravity son kota hatası ve havuz göstergesi.",
+      "properties": {
+        "antigravity_last_error_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Antigravity Last Error At"
+        },
+        "pool": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuotaPool"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pool_configured": {
+          "default": false,
+          "title": "Pool Configured",
+          "type": "boolean"
+        },
+        "antigravity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgyQuota"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pool_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PoolStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "QuotaState",
+      "type": "object"
+    },
+    "QuotaUpdatedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "quota.updated",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/QuotaState"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "QuotaUpdatedEvent",
+      "type": "object"
+    },
+    "RestoreChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "offer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestoreOffer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "RestoreChanged",
+      "type": "object"
+    },
+    "RestoreChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "restore.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RestoreChanged"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "RestoreChangedEvent",
+      "type": "object"
+    },
+    "RestoreItem": {
+      "additionalProperties": false,
+      "description": "P27: son düzendeki bir terminal. `key` eski terminal kimliğidir (düzen eşlemesi için).",
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "profile": {
+          "title": "Profile",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "worktree_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worktree Id"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        },
+        "account_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Label"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "cwd": {
+          "title": "Cwd",
+          "type": "string"
+        },
+        "resume": {
+          "default": false,
+          "title": "Resume",
+          "type": "boolean"
+        },
+        "hidden": {
+          "default": false,
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Problem"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "key",
+        "profile",
+        "title",
+        "cwd"
+      ],
+      "title": "RestoreItem",
+      "type": "object"
+    },
+    "RestoreOffer": {
+      "additionalProperties": false,
+      "properties": {
+        "saved_at": {
+          "minimum": 0,
+          "title": "Saved At",
+          "type": "integer"
+        },
+        "clean": {
+          "title": "Clean",
+          "type": "boolean"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/RestoreItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "saved_at",
+        "clean",
+        "items"
+      ],
+      "title": "RestoreOffer",
+      "type": "object"
+    },
+    "SetupProgress": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "enum": [
+            "claude",
+            "agy",
+            "obsidian"
+          ],
+          "title": "Target",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "hazirlaniyor",
+            "kuruluyor",
+            "dogrulaniyor",
+            "bitti",
+            "hata",
+            "atlandi-ag",
+            "iptal"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        }
+      },
+      "required": [
+        "target",
+        "phase"
+      ],
+      "title": "SetupProgress",
+      "type": "object"
+    },
+    "SetupProgressEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "setup.progress",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SetupProgress"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "SetupProgressEvent",
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "project": {
+          "title": "Project",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "started": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Started"
+        },
+        "details": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "editable": {
+          "default": true,
+          "title": "Editable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "project",
+        "title",
+        "status"
+      ],
+      "title": "Task",
+      "type": "object"
+    },
+    "TasksChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "tasks": {
+          "items": {
+            "$ref": "#/$defs/Task"
+          },
+          "title": "Tasks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "tasks"
+      ],
+      "title": "TasksChanged",
+      "type": "object"
+    },
+    "TasksChangedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "tasks.changed",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TasksChanged"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "TasksChangedEvent",
+      "type": "object"
+    },
+    "Terminal": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "launch_id": {
+          "minLength": 1,
+          "title": "Launch Id",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "profile": {
+          "title": "Profile",
+          "type": "string"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        },
+        "account_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Label"
+        },
+        "worktree_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worktree Id"
+        },
+        "limit_reached": {
+          "default": false,
+          "title": "Limit Reached",
+          "type": "boolean"
+        },
+        "seal": {
+          "anyOf": [
+            {
+              "enum": [
+                "waiting",
+                "sent",
+                "done",
+                "timeout"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seal"
+        },
+        "hidden": {
+          "default": false,
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "title_full": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title Full"
+        },
+        "has_active_process": {
+          "default": false,
+          "title": "Has Active Process",
+          "type": "boolean"
+        },
+        "cwd": {
+          "title": "Cwd",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "exited"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        },
+        "started_at": {
+          "minimum": 0,
+          "title": "Started At",
+          "type": "integer"
+        },
+        "last_activity_at": {
+          "minimum": 0,
+          "title": "Last Activity At",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "launch_id",
+        "profile",
+        "title",
+        "cwd",
+        "status",
+        "started_at",
+        "last_activity_at"
+      ],
+      "title": "Terminal",
+      "type": "object"
+    },
+    "TerminalExited": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "TerminalExited",
+      "type": "object"
+    },
+    "TerminalExitedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "terminal.exited",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalExited"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "TerminalExitedEvent",
+      "type": "object"
+    },
+    "TerminalOpenedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "terminal.opened",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Terminal"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "TerminalOpenedEvent",
+      "type": "object"
+    },
+    "TerminalUpdatedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "terminal.updated",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Terminal"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "TerminalUpdatedEvent",
+      "type": "object"
+    },
+    "TermlogState": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "ok",
+            "disabled",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        },
+        "dropped": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Dropped",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "TermlogState",
+      "type": "object"
+    },
+    "TermlogStateEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "termlog.state",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TermlogState"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "TermlogStateEvent",
+      "type": "object"
+    },
+    "WorkerLine": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "stale": {
+          "title": "Stale",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "stale"
+      ],
+      "title": "WorkerLine",
+      "type": "object"
+    },
+    "Worktree": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        }
+      },
+      "required": [
+        "id",
+        "path"
+      ],
+      "title": "Worktree",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "accounts.changed": "#/$defs/AccountsChangedEvent",
+      "activity.appended": "#/$defs/ActivityAppendedEvent",
+      "agent.updated": "#/$defs/AgentUpdatedEvent",
+      "attention.changed": "#/$defs/AttentionChangedEvent",
+      "browser.agent.request": "#/$defs/BrowserAgentRequestEvent",
+      "component.changed": "#/$defs/ComponentChangedEvent",
+      "ideas.changed": "#/$defs/IdeasChangedEvent",
+      "kasa.changed": "#/$defs/KasaChangedEvent",
+      "kasa.fill.requested": "#/$defs/KasaFillRequestedEvent",
+      "limit.updated": "#/$defs/LimitUpdatedEvent",
+      "note.changed": "#/$defs/NoteChangedEvent",
+      "note.deleted": "#/$defs/NoteDeletedEvent",
+      "panel.updated": "#/$defs/PanelUpdatedEvent",
+      "project.updated": "#/$defs/ProjectUpdatedEvent",
+      "projects.changed": "#/$defs/ProjectsChangedEvent",
+      "quota.updated": "#/$defs/QuotaUpdatedEvent",
+      "restore.changed": "#/$defs/RestoreChangedEvent",
+      "setup.progress": "#/$defs/SetupProgressEvent",
+      "tasks.changed": "#/$defs/TasksChangedEvent",
+      "terminal.exited": "#/$defs/TerminalExitedEvent",
+      "terminal.opened": "#/$defs/TerminalOpenedEvent",
+      "terminal.updated": "#/$defs/TerminalUpdatedEvent",
+      "termlog.state": "#/$defs/TermlogStateEvent"
+    },
+    "propertyName": "event"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ProjectsChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/ProjectUpdatedEvent"
+    },
+    {
+      "$ref": "#/$defs/TerminalOpenedEvent"
+    },
+    {
+      "$ref": "#/$defs/TerminalExitedEvent"
+    },
+    {
+      "$ref": "#/$defs/TerminalUpdatedEvent"
+    },
+    {
+      "$ref": "#/$defs/AgentUpdatedEvent"
+    },
+    {
+      "$ref": "#/$defs/AttentionChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/TasksChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/LimitUpdatedEvent"
+    },
+    {
+      "$ref": "#/$defs/QuotaUpdatedEvent"
+    },
+    {
+      "$ref": "#/$defs/AccountsChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/ActivityAppendedEvent"
+    },
+    {
+      "$ref": "#/$defs/NoteChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/NoteDeletedEvent"
+    },
+    {
+      "$ref": "#/$defs/RestoreChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/TermlogStateEvent"
+    },
+    {
+      "$ref": "#/$defs/ComponentChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/PanelUpdatedEvent"
+    },
+    {
+      "$ref": "#/$defs/IdeasChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/SetupProgressEvent"
+    },
+    {
+      "$ref": "#/$defs/BrowserAgentRequestEvent"
+    },
+    {
+      "$ref": "#/$defs/KasaChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/KasaFillRequestedEvent"
+    }
+  ]
+}

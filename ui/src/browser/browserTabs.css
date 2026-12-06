@@ -1,0 +1,102 @@
+/* Tek bölmede Chrome tarzı çoklu sekme şeridi: yalnız tokens.css değişkenleri kullanılır (sabit renk yok). */
+.browser-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2) 0;
+  background: var(--bg-side);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  flex: none;
+}
+
+.browser-tab-item {
+  display: inline-flex;
+  align-items: center;
+  max-width: 210px;
+  min-width: 84px;
+  flex: 0 1 180px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  color: var(--text-2);
+}
+
+.browser-tab-item[data-active="true"] {
+  background: var(--bg);
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+
+.browser-tab-item[data-incognito="true"] {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.browser-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-meta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.browser-tab-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--attn);
+  flex: none;
+}
+
+.browser-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 3px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  flex: none;
+}
+
+.browser-tab-close:hover {
+  background: var(--raised);
+  color: var(--text-strong);
+}
+
+.browser-tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+  padding: 0;
+  flex: none;
+}

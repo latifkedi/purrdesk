@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "304",
+  "cmd": "tanisma.dismiss",
+  "data": {
+    "reason": "sonra"
+  }
+}

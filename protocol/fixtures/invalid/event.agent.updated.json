@@ -1,0 +1,20 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "seq": 6,
+    "event": "agent.updated",
+    "data": {
+      "session_id": "s-sef",
+      "provider": "claude",
+      "state": "done",
+      "attention": true,
+      "confidence": "certain",
+      "project_id": "projeler-yonetim",
+      "terminal_id": "t2",
+      "subagents": 0,
+      "started_at": 1794376800000,
+      "updated_at": 1794380430000
+    }
+  }
+}

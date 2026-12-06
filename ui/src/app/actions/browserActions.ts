@@ -1,0 +1,1008 @@
+// P48 / P49: dahili tarayıcı sayfaları, gezinme kaydı ve ajanla sayfa paylaşımı eylemleri.
+import { client } from "../connection";
+import { insideTauri, isSafeHttpUrl } from "../../lib/daemon";
+import type { BrowserAgentPrompt, BrowserExclusions, BrowserVisitClearParams } from "../../lib/protocol.gen";
+import { useStore } from "../../lib/store";
+import type { BrowserPageState } from "../../lib/store";
+import {
+  addPane, MAX_PANES, nearestTerminalId, pageIdOf, paneIdForPage, removePane,
+} from "../../terminal/layout";
+import type { SplitDir } from "../../terminal/layout";
+import { invokeBrowser, isPageMounted, markPageMounted, tryInvokeBrowser } from "../../browser/bridge";
+import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, MAX_BROWSER_TABS } from "../../browser/ipc";
+import type { BrowserEvents } from "../../browser/ipc";
+import {
+  containsForbiddenLocalPath, isAuthPath, isHostExcluded, normalizeAddressInput, originOf, sanitizeSharedText,
+  sanitizeTitle, stripQueryFragment,
+} from "../../browser/url";
+import { TR } from "../../metin/tr";
+import { closeTerminal, commitLayout, liveLayout, resetLayoutPersistCache } from "./terminalActions";
+
+// --- P48 / P49 / v0.3: Dahili Tarayıcı, Gezinme Kaydı, H2 ve Sayfa Paylaşımı ---
+
+export const DEFAULT_BROWSER_HOMEPAGE = "https://www.google.com";
+export const BROWSER_HOMEPAGE_KEY = "browser_homepage";
+export const BROWSER_SHARE_AUTO_OFF_KEY = "browser_share_auto_off_on_nav";
+export const BROWSER_AGENT_CONTROL_KEY = "browser_agent_control_enabled";
+
+let browserPageSeq = 0;
+let hadSyncedTabs = false;
+let agentAbortGen = 0;
+const lastRecordedUrlByPage = new Map<string, string>();
+
+/** Ayarlardan tarayıcı ana sayfasını okur; bozuk/yasaklıysa varsayılan Google'a döner. */
+export function getBrowserHomepage(settings: Record<string, unknown> = useStore.getState().settings): string {
+  const raw = settings[BROWSER_HOMEPAGE_KEY];
+  if (typeof raw === "string" && raw.trim()) {
+    const norm = normalizeAddressInput(raw);
+    if (norm.ok) return norm.url;
+  }
+  return DEFAULT_BROWSER_HOMEPAGE;
+}
+
+/** Ayarlardan sayfa değişince "Ajanla paylaş"ın otomatik kapanma tercihini okur (varsayılan: false). */
+export function getShareAutoOffOnNav(settings: Record<string, unknown> = useStore.getState().settings): boolean {
+  return settings[BROWSER_SHARE_AUTO_OFF_KEY] === true;
+}
+
+/** Ayarlardan ajanın tarayıcıda işlem yapma iznini okur (varsayılan: false / KAPALI). */
+export function getBrowserAgentControlEnabled(settings: Record<string, unknown> = useStore.getState().settings): boolean {
+  return settings[BROWSER_AGENT_CONTROL_KEY] === true;
+}
+
+/** Bir tarayıcı bölmesindeki tüm sekmeleri döndürür (tek sekmeli geriye uyum dahil). */
+export function paneTabs(pane: BrowserPageState): BrowserPageState[] {
+  return pane.tabs && pane.tabs.length > 0 ? pane.tabs : [pane];
+}
+
+/** Tüm tarayıcı bölmelerindeki bütün sekmeleri düz liste olarak döndürür. */
+export function allBrowserTabs(pages: readonly BrowserPageState[]): BrowserPageState[] {
+  const out: BrowserPageState[] = [];
+  for (const pane of pages) out.push(...paneTabs(pane));
+  return out;
+}
+
+/** Bir bölmedeki etkin sekmeyi döndürür. */
+export function activeTabOfPane(pane: BrowserPageState): BrowserPageState {
+  const tabs = paneTabs(pane);
+  const want = pane.activeTabId ?? pane.id;
+  return tabs.find((t) => t.id === want) ?? tabs[0];
+}
+
+/** Sekme kimliğine göre (üst bölme, sekme) çiftini bulur. */
+export function findBrowserTab(
+  pages: readonly BrowserPageState[],
+  tabId: string,
+): { pane: BrowserPageState; tab: BrowserPageState } | null {
+  for (const pane of pages) {
+    for (const tab of paneTabs(pane)) {
+      if (tab.id === tabId) return { pane, tab };
+    }
+  }
+  return null;
+}
+
+function mirrorActiveTabOnPane(
+  pane: BrowserPageState,
+  nextTabs: BrowserPageState[],
+  nextActiveId: string,
+): BrowserPageState {
+  const active = nextTabs.find((t) => t.id === nextActiveId) ?? nextTabs[0];
+  return {
+    ...active,
+    id: pane.id,
+    activeTabId: active.id,
+    tabs: nextTabs,
+  };
+}
+
+/** Açık (kayıtsız olmayan) tarayıcı sekmelerini daemon RAM'ine eşitler; kayıtsız sekme asla gönderilmez. */
+export function syncOpenBrowserTabs(): void {
+  const s = useStore.getState();
+  const focusedPanePageId = s.terminalId ? pageIdOf(s.terminalId) : null;
+  const tabs: Array<{ page_id: string; url: string; title: string; active: boolean; has_password_field: boolean }> = [];
+  for (const pane of s.browserPages) {
+    const activeTab = activeTabOfPane(pane);
+    const paneFocused = pane.id === focusedPanePageId;
+    for (const p of paneTabs(pane)) {
+      if (p.incognito || p.crashed) continue;
+      tabs.push({
+        page_id: p.id,
+        url: p.url && isSafeHttpUrl(p.url) && !containsForbiddenLocalPath(p.url) ? stripQueryFragment(p.url) : "",
+        title: sanitizeTitle(p.title),
+        active: paneFocused && p.id === activeTab.id,
+        has_password_field: Boolean(p.hasPasswordField),
+      });
+    }
+  }
+  if (tabs.length === 0 && !hadSyncedTabs) return;
+  hadSyncedTabs = tabs.length > 0;
+  void client.request("browser.tabs.sync", { tabs }).catch(() => undefined);
+}
+
+function updateBrowserPage(pageId: string, patch: Partial<BrowserPageState> | ((cur: BrowserPageState) => BrowserPageState)): void {
+  useStore.setState((s) => ({
+    browserPages: s.browserPages.map((pane) => {
+      const tabs = paneTabs(pane);
+      if (!tabs.some((t) => t.id === pageId)) return pane;
+      const nextTabs = tabs.map((t) => {
+        if (t.id !== pageId) return t;
+        const updated = typeof patch === "function" ? patch(t) : { ...t, ...patch };
+        const { tabs: _dropTabs, activeTabId: _dropActive, ...clean } = updated;
+        void _dropTabs;
+        void _dropActive;
+        return clean;
+      });
+      return mirrorActiveTabOnPane(pane, nextTabs, pane.activeTabId ?? pane.id);
+    }),
+  }));
+}
+
+/** Hariç tutma listesini daemon'dan okur ve açık sayfaların `excluded` durumunu günceller. */
+export async function refreshBrowserExclusions(): Promise<BrowserExclusions | null> {
+  try {
+    const ex = await client.request("browser.exclusions.get", {});
+    useStore.setState({ browserExclusions: ex });
+    for (const p of allBrowserTabs(useStore.getState().browserPages)) {
+      if (!p.url) continue;
+      const excluded = isHostExcluded(p.url, ex);
+      if (excluded !== p.excluded) {
+        updateBrowserPage(p.id, { excluded });
+        if (excluded && p.shared) void unshareBrowserPage(p.id, !p.incognito);
+      }
+    }
+    return ex;
+  } catch {
+    return null;
+  }
+}
+
+/** Özel hariç tutma listesini daemon'a kaydeder; daemon eşleşen eski kayıtları da siler (G9.6). */
+export async function saveBrowserExclusions(custom: string[]): Promise<BrowserExclusions> {
+  const ex = await client.request("browser.exclusions.set", { custom });
+  useStore.setState({ browserExclusions: ex });
+  for (const p of allBrowserTabs(useStore.getState().browserPages)) {
+    if (!p.url) continue;
+    const excluded = isHostExcluded(p.url, ex);
+    if (excluded !== p.excluded) {
+      updateBrowserPage(p.id, { excluded });
+      if (excluded && p.shared) void unshareBrowserPage(p.id, !p.incognito);
+    }
+  }
+  return ex;
+}
+
+/** Tarayıcı geçmişini (tek kayıt, alan adı veya tümü) temizler. */
+export async function clearBrowserVisits(params: BrowserVisitClearParams): Promise<void> {
+  await client.request("browser.visit.clear", params);
+}
+
+/**
+ * Normal (kayıtsız ve hariç tutulmamış) sayfanın gezinmesini daemon'a kaydeder.
+ * Kayıtsız sekmelerde daemon'a HİÇ istek atılmaz (§0.4).
+ */
+export async function recordBrowserVisit(
+  pageId: string,
+  rawUrl: string,
+  title = "",
+  opts?: { isDurationUpdate?: boolean },
+): Promise<void> {
+  const s = useStore.getState();
+  const page = findBrowserTab(s.browserPages, pageId)?.tab;
+  if (!page || page.incognito) return; // Çift katmanlı sıfır kayıt: kayıtsız sekmede 0 istek
+  if (!isSafeHttpUrl(rawUrl) || containsForbiddenLocalPath(rawUrl)) return;
+  if (isHostExcluded(rawUrl, s.browserExclusions) || isAuthPath(rawUrl)) {
+    if (!page.excluded && isHostExcluded(rawUrl, s.browserExclusions)) {
+      updateBrowserPage(pageId, { excluded: true });
+    }
+    return;
+  }
+  const cleanUrl = stripQueryFragment(rawUrl);
+  if (!cleanUrl) return;
+  const cleanTitle = sanitizeTitle(title);
+
+  if (opts?.isDurationUpdate) {
+    if (page.visitId == null || page.visitStartedAt == null) return;
+    const duration = Math.max(0, Date.now() - page.visitStartedAt);
+    try {
+      await client.request("browser.visit.record", {
+        visit_id: page.visitId,
+        url: cleanUrl,
+        title: cleanTitle || page.title,
+        duration_ms: duration,
+        incognito: false,
+        page_id: pageId,
+      });
+    } catch {
+      // daemon çevrimdışı/eski: sessizce yoksay
+    }
+    return;
+  }
+
+  lastRecordedUrlByPage.set(pageId, cleanUrl);
+  const now = Date.now();
+  try {
+    const res = await client.request("browser.visit.record", {
+      url: cleanUrl,
+      title: cleanTitle,
+      visited_at: now,
+      duration_ms: 0,
+      incognito: false,
+      page_id: pageId,
+      redirect_chain: page.redirectChain.map(stripQueryFragment).filter(Boolean),
+    });
+    if (res.recorded && res.visit) {
+      updateBrowserPage(pageId, { visitId: res.visit.id, visitStartedAt: now, excluded: false });
+    } else if (res.reason === "excluded") {
+      updateBrowserPage(pageId, { excluded: true, visitId: null, visitStartedAt: null });
+    }
+  } catch {
+    // eski daemon veya geçici kopma: sayfa çalışmaya devam eder
+  }
+}
+
+/** Sayfa metni paylaşımını kapatır (origin değişimi, sekme kapanışı veya 15 dk TTL). */
+export async function unshareBrowserPage(pageId: string, notifyDaemon = true): Promise<void> {
+  const page = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
+  if (!page) return;
+  const wasShared = page.shared;
+  if (wasShared || page.sharedOrigin !== null || page.sharedExpiresAt !== null) {
+    updateBrowserPage(pageId, { shared: false, sharedOrigin: null, sharedExpiresAt: null });
+  }
+  if (!notifyDaemon || page.incognito || !wasShared) return;
+  try {
+    await client.request("browser.page.share", { page_id: pageId, shared: false, incognito: false });
+  } catch {
+    // daemon çevrimdışı: yerel bayrak zaten kapalı
+  }
+}
+
+async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error?: string }> {
+  const s = useStore.getState();
+  const page = findBrowserTab(s.browserPages, pageId)?.tab;
+  if (!page) return { ok: false, error: "Sayfa bulunamadı." };
+  if (page.incognito) return { ok: false, error: TR.tarayici.paylasYasakKayitsiz };
+  if (page.excluded || isHostExcluded(page.url, s.browserExclusions)) {
+    return { ok: false, error: TR.tarayici.paylasYasakHaric };
+  }
+  if (page.hasKasaEntry) return { ok: false, error: TR.tarayici.paylasYasakKasa };
+  if (page.hasPasswordField) return { ok: false, error: TR.tarayici.paylasYasakSifre };
+  if (!page.url || !isSafeHttpUrl(page.url) || containsForbiddenLocalPath(page.url) || isAuthPath(page.url)) {
+    return { ok: false, error: "Paylaşmak için geçerli bir http(s) sayfası açık olmalıdır." };
+  }
+
+  let extracted: string;
+  if (insideTauri()) {
+    try {
+      const hasPw = await tryInvokeBrowser("browser_has_password_field", { pageId });
+      if (hasPw === true) {
+        updateBrowserPage(pageId, { hasPasswordField: true });
+        return { ok: false, error: TR.tarayici.paylasYasakSifre };
+      }
+      const raw = await invokeBrowser("browser_extract_text", { pageId });
+      extracted = sanitizeSharedText(raw ?? "");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e || "Sayfa metni okunamadı");
+      return { ok: false, error: msg };
+    }
+  } else {
+    const cleanUrl = stripQueryFragment(page.url);
+    extracted = sanitizeSharedText(page.title ? `${page.title}\n${cleanUrl}` : cleanUrl);
+  }
+
+  // Metin çıkarılırken sayfa değiştiyse/kapandıysa eski URL ile yeni sayfanın metni paylaşılmasın (G10.2 yarışı).
+  const after = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
+  if (!after || after.url !== page.url || after.incognito || after.excluded || after.hasKasaEntry || after.hasPasswordField) {
+    return { ok: false, error: "Sayfa değişti; paylaşım iptal edildi." };
+  }
+
+  if (containsForbiddenLocalPath(extracted)) {
+    return { ok: false, error: "Sayfa içeriğinde yasaklı yerel dosya yolu tespit edildi." };
+  }
+
+  try {
+    await client.request("browser.page.share", {
+      page_id: pageId,
+      shared: true,
+      url: stripQueryFragment(page.url),
+      title: sanitizeTitle(page.title),
+      text: extracted,
+      incognito: false,
+      has_password_field: false,
+    });
+    const now = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
+    if (!now || now.url !== page.url || now.hasKasaEntry || now.hasPasswordField) {
+      // İstek sürerken sayfa değişti/kapandı: daemon'daki eski metni hemen geri al.
+      void client.request("browser.page.share", { page_id: pageId, shared: false, incognito: false }).catch(() => undefined);
+      return { ok: false, error: "Sayfa değişti; paylaşım iptal edildi." };
+    }
+    updateBrowserPage(pageId, {
+      shared: true,
+      sharedOrigin: originOf(page.url),
+      sharedExpiresAt: Date.now() + BROWSER_SHARE_TTL_MS,
+      error: null,
+    });
+    return { ok: true };
+  } catch (e) {
+    const msg = (e as Error).message || "Sayfa metni paylaşılamadı";
+    return { ok: false, error: msg };
+  }
+}
+
+/**
+ * Sayfa yüklendikten sonra güvenlik kapılarını (kayıtsız, hariç, auth yolu, kasada kayıt, şifre alanı) denetler:
+ * herhangi biri eşleşirse paylaşımı otomatik kapatır; hepsi temizse ve kullanıcı kapatmadıysa varsayılan olarak paylaşır.
+ */
+export async function evaluateBrowserSharePolicy(pageId: string): Promise<void> {
+  const s = useStore.getState();
+  const page = findBrowserTab(s.browserPages, pageId)?.tab;
+  if (!page || page.incognito) return;
+  const targetUrl = page.url;
+  if (!targetUrl || !isSafeHttpUrl(targetUrl) || containsForbiddenLocalPath(targetUrl)) return;
+
+  if (page.excluded || isHostExcluded(targetUrl, s.browserExclusions) || isAuthPath(targetUrl)) {
+    if (page.shared) await unshareBrowserPage(pageId, true);
+    return;
+  }
+
+  let hasKasaEntry = false;
+  if (s.kasa?.unlocked) {
+    try {
+      const cand = await client.request("kasa.fill.candidates", { url: stripQueryFragment(targetUrl) });
+      hasKasaEntry = Boolean(cand?.has_entry || (cand?.candidates?.length ?? 0) > 0);
+    } catch {
+      hasKasaEntry = false;
+    }
+  }
+
+  let hasPasswordField = Boolean(page.hasPasswordField);
+  if (insideTauri() && isPageMounted(pageId)) {
+    const pw = await tryInvokeBrowser("browser_has_password_field", { pageId });
+    if (typeof pw === "boolean") hasPasswordField = pw;
+  }
+
+  const cur = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
+  if (!cur || cur.url !== targetUrl || cur.incognito) return;
+  if (cur.hasKasaEntry !== hasKasaEntry || cur.hasPasswordField !== hasPasswordField) {
+    updateBrowserPage(pageId, { hasKasaEntry, hasPasswordField });
+  }
+  syncOpenBrowserTabs();
+
+  if (hasKasaEntry || hasPasswordField) {
+    if (cur.shared) await unshareBrowserPage(pageId, true);
+    return;
+  }
+  if (cur.shareDesired !== false && !cur.shared) {
+    await shareBrowserPageNow(pageId);
+  }
+}
+
+/** Araç çubuğundaki "Ajanla paylaş" düğmesini açar/kapatır (G10). */
+export async function toggleBrowserShare(pageId: string): Promise<{ ok: boolean; error?: string }> {
+  const s = useStore.getState();
+  const page = findBrowserTab(s.browserPages, pageId)?.tab;
+  if (!page) return { ok: false, error: "Sayfa bulunamadı." };
+  if (page.incognito) return { ok: false, error: TR.tarayici.paylasYasakKayitsiz };
+  if (page.excluded || isHostExcluded(page.url, s.browserExclusions)) {
+    return { ok: false, error: TR.tarayici.paylasYasakHaric };
+  }
+  if (page.hasKasaEntry) return { ok: false, error: TR.tarayici.paylasYasakKasa };
+  if (page.hasPasswordField) return { ok: false, error: TR.tarayici.paylasYasakSifre };
+  if (page.shared) {
+    updateBrowserPage(pageId, { shareDesired: false });
+    await unshareBrowserPage(pageId, true);
+    return { ok: true };
+  }
+  updateBrowserPage(pageId, { shareDesired: true });
+  return shareBrowserPageNow(pageId);
+}
+
+/** Yeni bir dahili tarayıcı bölmesi veya mevcut bölme içinde Chrome tarzı yeni sekme açar. */
+export function openBrowserPage(
+  rawUrl = "",
+  opts?: {
+    incognito?: boolean;
+    splitDir?: SplitDir;
+    inTabId?: string;
+    inPaneId?: string;
+    newTab?: boolean;
+    preferSplit?: boolean;
+    useHomepage?: boolean;
+  },
+): string | null {
+  const s = useStore.getState();
+  if (allBrowserTabs(s.browserPages).length >= MAX_BROWSER_TABS) {
+    s.set({ notice: TR.tarayici.sekmeLimiti });
+    return null;
+  }
+
+  const incognito = Boolean(opts?.incognito);
+  let cleanUrl = "";
+  const effectiveRaw = rawUrl.trim() || (opts?.useHomepage && !incognito ? getBrowserHomepage(s.settings) : "");
+  if (effectiveRaw) {
+    const norm = normalizeAddressInput(effectiveRaw);
+    if (!norm.ok) {
+      s.set({ notice: norm.error });
+      return null;
+    }
+    cleanUrl = norm.url;
+  }
+
+  const excluded = cleanUrl ? isHostExcluded(cleanUrl, s.browserExclusions) : false;
+  const id = `p${++browserPageSeq}`;
+  const tab: BrowserPageState = {
+    id,
+    url: cleanUrl,
+    title: "",
+    loading: Boolean(cleanUrl && insideTauri()),
+    canGoBack: false,
+    canGoForward: false,
+    incognito,
+    excluded,
+    shared: false,
+    shareDesired: !incognito,
+    hasKasaEntry: false,
+    hasPasswordField: false,
+    sharedOrigin: null,
+    sharedExpiresAt: null,
+    muted: false,
+    crashed: null,
+    blocked: null,
+    error: null,
+    visitId: null,
+    visitStartedAt: null,
+    redirectChain: [],
+  };
+
+  // Mevcut bir tarayıcı bölmesinin içine Chrome tarzı yeni sekme ekleme
+  if (opts?.inPaneId) {
+    const targetPane = s.browserPages.find((p) => p.id === opts.inPaneId);
+    if (targetPane) {
+      const prevActive = activeTabOfPane(targetPane);
+      if (insideTauri() && isPageMounted(prevActive.id)) {
+        void tryInvokeBrowser("browser_set_visible", { pageId: prevActive.id, visible: false });
+      }
+      const nextTabs = [...paneTabs(targetPane), tab];
+      useStore.setState((cur) => ({
+        browserPages: cur.browserPages.map((p) => (p.id === targetPane.id ? mirrorActiveTabOnPane(p, nextTabs, id) : p)),
+      }));
+      useStore.getState().go("terminals", { terminalId: paneIdForPage(targetPane.id) });
+      if (!incognito) syncOpenBrowserTabs();
+      if (!insideTauri() && cleanUrl && !incognito && !excluded) {
+        void recordBrowserVisit(id, cleanUrl, "");
+        void evaluateBrowserSharePolicy(id);
+      }
+      return id;
+    }
+  }
+
+  const paneId = paneIdForPage(id);
+  const paneEntry: BrowserPageState = { ...tab, activeTabId: id, tabs: [tab] };
+  useStore.setState((cur) => ({ browserPages: [...cur.browserPages, paneEntry] }));
+
+  let next = liveLayout();
+  const targetTabId = opts?.inTabId
+    ?? (opts?.splitDir || opts?.preferSplit
+      ? next.tabs.find((t) => t.panes.includes(s.terminalId ?? ""))?.id ?? next.tabs[0]?.id
+      : undefined);
+
+  if (!opts?.newTab && targetTabId) {
+    const targetTab = next.tabs.find((t) => t.id === targetTabId);
+    if (targetTab && targetTab.panes.length < MAX_PANES) {
+      next = addPane(next, targetTabId, paneId, opts?.splitDir ?? "cols");
+    }
+  }
+
+  commitLayout(next, { skipPersist: incognito || excluded });
+  useStore.getState().go("terminals", { terminalId: paneId });
+
+  if (!incognito) syncOpenBrowserTabs();
+
+  // Tauri dışı (5173 web) kipinde sayfa yükleme olayı gelmeyeceğinden ziyareti ve varsayılan paylaşımı hemen işlet
+  if (!insideTauri() && cleanUrl && !incognito && !excluded) {
+    void recordBrowserVisit(id, cleanUrl, "");
+    void evaluateBrowserSharePolicy(id);
+  }
+  return id;
+}
+
+/** Var olan bir tarayıcı bölmesinde yeni Chrome tarzı sekme açar (bölme yoksa yeni bölme açar). */
+export function openBrowserTab(
+  paneId: string,
+  rawUrl = "",
+  opts?: { incognito?: boolean; useHomepage?: boolean },
+): string | null {
+  return openBrowserPage(rawUrl, { ...opts, inPaneId: paneId });
+}
+
+/** Çok sekmeli bölmede hedef sekmeye geçer: önceki sekmenin WebView2'sini gizler, daemon'a etkin sekmeyi bildirir. */
+export function selectBrowserTab(tabId: string): boolean {
+  const s = useStore.getState();
+  const found = findBrowserTab(s.browserPages, tabId);
+  if (!found) return false;
+  const { pane, tab } = found;
+  const prevActive = activeTabOfPane(pane);
+  if (prevActive.id !== tab.id && insideTauri() && isPageMounted(prevActive.id)) {
+    void tryInvokeBrowser("browser_set_visible", { pageId: prevActive.id, visible: false });
+  }
+  const tabs = paneTabs(pane);
+  useStore.setState((cur) => ({
+    browserPages: cur.browserPages.map((p) => (p.id === pane.id ? mirrorActiveTabOnPane(p, tabs, tab.id) : p)),
+  }));
+  const paneDomId = paneIdForPage(pane.id);
+  if (useStore.getState().terminalId !== paneDomId || useStore.getState().view !== "terminals") {
+    useStore.getState().go("terminals", { terminalId: paneDomId });
+  }
+  syncOpenBrowserTabs();
+  return true;
+}
+
+/** Günlük Bakış, Notlar ve terminal içi http(s) bağlantılarını dahili tarayıcıda açar. */
+export function openBrowserUrl(url: string, opts?: { preferSplit?: boolean }): boolean {
+  if (!isSafeHttpUrl(url) || containsForbiddenLocalPath(url)) return false;
+  return openBrowserPage(url, { preferSplit: opts?.preferSplit, newTab: !opts?.preferSplit }) !== null;
+}
+
+/** Var olan bir tarayıcı bölmesinde yeni adrese gider (G3/G4/G10.2). */
+export async function navigateBrowserPage(pageId: string, rawUrl: string): Promise<{ ok: boolean; error?: string }> {
+  const s = useStore.getState();
+  const page = findBrowserTab(s.browserPages, pageId)?.tab;
+  if (!page) return { ok: false, error: "Sayfa bulunamadı." };
+
+  const norm = normalizeAddressInput(rawUrl);
+  if (!norm.ok) {
+    updateBrowserPage(pageId, { error: norm.error });
+    return { ok: false, error: norm.error };
+  }
+
+  // Önceki normal ziyaretin süresini güncelle
+  if (!page.incognito && !page.excluded && page.visitId != null && page.url) {
+    void recordBrowserVisit(pageId, page.url, page.title, { isDurationUpdate: true });
+  }
+
+  // G10(2): URL veya origin değiştiğinde mevcut sayfanın paylaşımı anında sıfırlanır (bayat metin kalmasın).
+  // Ayar "sayfa değişince paylaşımı kapat" açıksa yeni sayfada kendiliğinden yeniden açılmaz.
+  const nextOrigin = originOf(norm.url);
+  const navChanged = norm.url !== page.url || nextOrigin !== page.sharedOrigin;
+  if (page.shared && navChanged) {
+    await unshareBrowserPage(pageId, !page.incognito);
+  }
+  const autoOff = getShareAutoOffOnNav(s.settings);
+
+  const excluded = isHostExcluded(norm.url, s.browserExclusions);
+  updateBrowserPage(pageId, {
+    url: norm.url,
+    excluded,
+    shareDesired: navChanged && autoOff ? false : page.shareDesired,
+    hasKasaEntry: false,
+    hasPasswordField: false,
+    loading: insideTauri(),
+    error: null,
+    crashed: null,
+    blocked: null,
+    visitId: null,
+    visitStartedAt: null,
+    redirectChain: [],
+  });
+  useStore.setState((cur) => ({
+    kasaFillPrompts: cur.kasaFillPrompts.filter((p) => p.page_id !== pageId),
+  }));
+  if (!page.incognito) syncOpenBrowserTabs();
+
+  if (insideTauri()) {
+    if (isPageMounted(pageId)) {
+      try {
+        await invokeBrowser("browser_navigate", { pageId, url: norm.url });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e || "Sayfa açılamadı");
+        updateBrowserPage(pageId, { loading: false, error: msg });
+        return { ok: false, error: msg };
+      }
+    }
+  } else if (!page.incognito && !excluded) {
+    void recordBrowserVisit(pageId, norm.url, "");
+    void evaluateBrowserSharePolicy(pageId);
+  }
+
+  return { ok: true };
+}
+
+/** Tarayıcı sekmesini kapatır; bölmede başka sekme kalıyorsa yalnız bu sekmeyi kapatıp komşuya geçer. */
+export async function closeBrowserPage(pageId: string): Promise<void> {
+  const s = useStore.getState();
+  const found = findBrowserTab(s.browserPages, pageId);
+  const page = found?.tab;
+  const parentPane = found?.pane;
+
+  if (page) {
+    if (page.shared) await unshareBrowserPage(pageId, !page.incognito);
+    if (!page.incognito && !page.excluded && page.visitId != null && page.url) {
+      void recordBrowserVisit(pageId, page.url, page.title, { isDurationUpdate: true });
+    }
+  }
+
+  lastRecordedUrlByPage.delete(pageId);
+  markPageMounted(pageId, false);
+  void tryInvokeBrowser("browser_close", { pageId });
+
+  if (parentPane) {
+    const siblings = paneTabs(parentPane);
+    if (siblings.length > 1) {
+      const idx = siblings.findIndex((t) => t.id === pageId);
+      const remaining = siblings.filter((t) => t.id !== pageId);
+      const wasActive = activeTabOfPane(parentPane).id === pageId;
+      const nextActiveId = wasActive
+        ? remaining[Math.min(Math.max(0, idx), remaining.length - 1)].id
+        : activeTabOfPane(parentPane).id;
+      useStore.setState((cur) => ({
+        browserPages: cur.browserPages.map((p) =>
+          (p.id === parentPane.id ? mirrorActiveTabOnPane(p, remaining, nextActiveId) : p),
+        ),
+        kasaFillPrompts: cur.kasaFillPrompts.filter((p) => p.page_id !== pageId),
+      }));
+      if (!page?.incognito) syncOpenBrowserTabs();
+      return;
+    }
+  }
+
+  const paneKey = parentPane?.id ?? pageId;
+  const paneId = paneIdForPage(paneKey);
+  const before = liveLayout();
+  const remainingPages = useStore.getState().browserPages.filter((p) => p.id !== paneKey);
+  const next = removePane(before, paneId);
+  const curId = useStore.getState().terminalId;
+  const aliveAfter = [...useStore.getState().terminals.map((t) => t.id), ...remainingPages.map((p) => paneIdForPage(p.id))];
+  const nextSelected = curId === paneId ? nearestTerminalId(before, paneId, aliveAfter) : curId;
+
+  useStore.setState((cur) => ({
+    browserPages: remainingPages,
+    terminalId: nextSelected,
+    kasaFillPrompts: cur.kasaFillPrompts.filter((p) => p.page_id !== pageId),
+  }));
+  commitLayout(next, { skipPersist: Boolean(page?.incognito || page?.excluded) });
+  if (!page?.incognito) syncOpenBrowserTabs();
+}
+
+/** Bölmenin kendisi kapatıldığında içindeki tüm sekmeleri temizleyerek bölmeyi kaldırır. */
+export async function closeBrowserPaneAll(paneKey: string): Promise<void> {
+  const pane = useStore.getState().browserPages.find((p) => p.id === paneKey);
+  if (!pane) {
+    await closeBrowserPage(paneKey);
+    return;
+  }
+  const tabs = paneTabs(pane);
+  const tabIds = new Set(tabs.map((t) => t.id));
+  let anyEphemeral = false;
+  for (const t of tabs) {
+    if (t.incognito || t.excluded) anyEphemeral = true;
+    if (t.shared) await unshareBrowserPage(t.id, !t.incognito);
+    if (!t.incognito && !t.excluded && t.visitId != null && t.url) {
+      void recordBrowserVisit(t.id, t.url, t.title, { isDurationUpdate: true });
+    }
+    lastRecordedUrlByPage.delete(t.id);
+    markPageMounted(t.id, false);
+    void tryInvokeBrowser("browser_close", { pageId: t.id });
+  }
+  const paneId = paneIdForPage(paneKey);
+  const before = liveLayout();
+  const remainingPages = useStore.getState().browserPages.filter((p) => p.id !== paneKey);
+  const next = removePane(before, paneId);
+  const curId = useStore.getState().terminalId;
+  const aliveAfter = [...useStore.getState().terminals.map((t) => t.id), ...remainingPages.map((p) => paneIdForPage(p.id))];
+  const nextSelected = curId === paneId ? nearestTerminalId(before, paneId, aliveAfter) : curId;
+  useStore.setState((cur) => ({
+    browserPages: remainingPages,
+    terminalId: nextSelected,
+    kasaFillPrompts: cur.kasaFillPrompts.filter((p) => !tabIds.has(p.page_id)),
+  }));
+  commitLayout(next, { skipPersist: anyEphemeral });
+  syncOpenBrowserTabs();
+}
+
+/** Birleşik bölme kapatıcı: terminal veya `page:<id>` bölmesini kapatır. */
+export function closePane(paneId: string): Promise<void> {
+  const pid = pageIdOf(paneId);
+  if (pid) return closeBrowserPaneAll(pid);
+  return closeTerminal(paneId);
+}
+
+/** Rust `masa://browser-state` olayını depoya uygular (origin değişiminde paylaşım sıfırlama + gezinme kaydı). */
+export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]): void {
+  const s = useStore.getState();
+  const page = findBrowserTab(s.browserPages, ev.pageId)?.tab;
+  if (!page) return;
+
+  const nextUrl = ev.url || page.url;
+  const urlChanged = Boolean(ev.url && ev.url !== page.url);
+  const nextOrigin = nextUrl ? originOf(nextUrl) : null;
+  const originChanged = Boolean(nextOrigin && page.sharedOrigin && nextOrigin !== page.sharedOrigin);
+
+  // G10(2): origin veya URL değiştiğinde önceki sayfanın paylaşımı anında kapanır.
+  const autoOff = getShareAutoOffOnNav(s.settings);
+  if (page.shared && (urlChanged || originChanged)) {
+    void unshareBrowserPage(page.id, !page.incognito);
+  }
+  if (urlChanged) {
+    useStore.setState((cur) => ({
+      kasaFillPrompts: cur.kasaFillPrompts.filter((p) => p.page_id !== page.id),
+    }));
+  }
+
+  const excluded = nextUrl ? isHostExcluded(nextUrl, s.browserExclusions) : page.excluded;
+  const cleanTitle = ev.title ? sanitizeTitle(ev.title) : page.title;
+  const nextChain = urlChanged && page.loading && page.url
+    ? [...page.redirectChain, page.url].slice(-12)
+    : (!ev.loading ? [] : page.redirectChain);
+
+  updateBrowserPage(page.id, {
+    url: nextUrl,
+    title: cleanTitle,
+    loading: ev.loading,
+    canGoBack: ev.canGoBack,
+    canGoForward: ev.canGoForward,
+    excluded,
+    shareDesired: (urlChanged || originChanged) && autoOff ? false : page.shareDesired,
+    hasKasaEntry: urlChanged ? false : page.hasKasaEntry,
+    hasPasswordField: urlChanged ? false : page.hasPasswordField,
+    error: ev.error,
+    redirectChain: nextChain,
+  });
+
+  if (!ev.loading && !ev.error && nextUrl && isSafeHttpUrl(nextUrl)) {
+    const clean = stripQueryFragment(nextUrl);
+    if (!page.incognito && !excluded && clean && lastRecordedUrlByPage.get(page.id) !== clean) {
+      void recordBrowserVisit(page.id, nextUrl, cleanTitle);
+    }
+    if (!page.incognito) {
+      syncOpenBrowserTabs();
+      void evaluateBrowserSharePolicy(page.id);
+    }
+  }
+}
+
+/** Rust `masa://browser-blocked` olayını uygular (indirme / gezinme / dış şema / popup). */
+export function applyBrowserBlockedEvent(ev: BrowserEvents["masa://browser-blocked"]): void {
+  updateBrowserPage(ev.pageId, {
+    blocked: { kind: ev.kind, url: ev.url, reason: ev.reason, at: Date.now() },
+  });
+}
+
+/** Rust `masa://browser-crashed` olayını uygular (çökme kartı; terminaller etkilenmez). */
+export function applyBrowserCrashedEvent(ev: BrowserEvents["masa://browser-crashed"]): void {
+  // Sayfa window.close() dedi: kabuk kaydı zaten sildi; çökme kartı yerine bölme normal kapanışla kaldırılır.
+  if (ev.reason === BROWSER_CLOSED_BY_PAGE) {
+    void closeBrowserPage(ev.pageId);
+    return;
+  }
+  markPageMounted(ev.pageId, false);
+  const page = findBrowserTab(useStore.getState().browserPages, ev.pageId)?.tab;
+  if (page?.shared) void unshareBrowserPage(ev.pageId, !page.incognito);
+  updateBrowserPage(ev.pageId, { crashed: ev.reason || "Tarayıcı süreci kapandı.", loading: false });
+}
+
+/** Kapanışta (`masa://browser-shutdown`) açık normal sekmelerin kalış sürelerini daemon'a yazar; kayıtsız/hariç sekmeye istek atılmaz. */
+export async function flushBrowserVisits(): Promise<void> {
+  const pages = allBrowserTabs(useStore.getState().browserPages)
+    .filter((p) => !p.incognito && !p.excluded && p.visitId != null && p.url);
+  await Promise.all(pages.map((p) => recordBrowserVisit(p.id, p.url, p.title, { isDurationUpdate: true })));
+}
+
+/** v0.3 (6): Süren ajan tarayıcı işlemini anında durdurur (Esc veya izin kapatma). */
+export function abortAgentBrowserAction(reason = "kullanıcı durdurdu (Esc)"): void {
+  agentAbortGen += 1;
+  useStore.setState({ browserAgentActivity: null, browserAgentRequest: null });
+  void client.request("browser.agent.stop", { reason }).catch(() => undefined);
+}
+
+/** v0.3 (6): Daemon'dan gelen ajan tarayıcı isteğini güvenlik kapılarıyla yürütüp yanıtlar. */
+export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promise<void> {
+  const reply = async (payload: {
+    ok: boolean;
+    page_id?: string | null;
+    url?: string;
+    title?: string;
+    snapshot?: string;
+    image_b64?: string;
+    message?: string;
+  }) => {
+    try {
+      await client.request("browser.agent.reply", {
+        request_id: req.request_id,
+        ok: payload.ok,
+        page_id: payload.page_id ?? null,
+        url: payload.url ?? "",
+        title: payload.title ?? "",
+        snapshot: payload.snapshot ?? "",
+        image_b64: payload.image_b64 ?? "",
+        message: payload.message ?? "",
+      });
+    } catch {
+      // daemon kapandı / zaman aşımı
+    }
+  };
+
+  if (!getBrowserAgentControlEnabled()) {
+    useStore.setState({ browserAgentRequest: null, browserAgentActivity: null });
+    await reply({ ok: false, message: "ajan tarayıcı işlemi ayarlardan kapalı" });
+    return;
+  }
+
+  const gen = agentAbortGen;
+  const aborted = () => gen !== agentAbortGen || !getBrowserAgentControlEnabled();
+  useStore.setState({
+    browserAgentRequest: null,
+    browserAgentActivity: { requestId: req.request_id, pageId: req.page_id ?? null, action: req.action },
+  });
+
+  try {
+    const s = useStore.getState();
+
+    if (req.action === "navigate") {
+      const rawUrl = req.url ?? "";
+      const norm = normalizeAddressInput(rawUrl);
+      if (!norm.ok || isHostExcluded(norm.url, s.browserExclusions) || isAuthPath(norm.url)) {
+        await reply({ ok: false, message: "bu adrese ajanla gidilemez" });
+        return;
+      }
+      if (aborted()) {
+        await reply({ ok: false, message: "işlem durduruldu" });
+        return;
+      }
+      let targetId: string | null = null;
+      if (req.new_tab || s.browserPages.length === 0) {
+        const firstPane = s.browserPages[0];
+        targetId = firstPane
+          ? openBrowserTab(firstPane.id, norm.url, { incognito: false })
+          : openBrowserPage(norm.url, { newTab: true, incognito: false });
+        if (!targetId) {
+          await reply({ ok: false, message: "yeni sekme açılamadı" });
+          return;
+        }
+      } else {
+        const found = req.page_id ? findBrowserTab(s.browserPages, req.page_id) : null;
+        if (req.page_id && (!found || found.tab.incognito)) {
+          await reply({ ok: false, message: "hedef sekme açık değil veya kayıtsız sekme" });
+          return;
+        }
+        const tab = found?.tab ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed);
+        if (!tab) {
+          await reply({ ok: false, message: "açık normal tarayıcı sekmesi yok" });
+          return;
+        }
+        selectBrowserTab(tab.id);
+        const navRes = await navigateBrowserPage(tab.id, norm.url);
+        if (!navRes.ok) {
+          await reply({ ok: false, page_id: tab.id, message: navRes.error ?? "gezinme başarısız" });
+          return;
+        }
+        targetId = tab.id;
+      }
+      if (aborted()) {
+        await reply({ ok: false, message: "işlem durduruldu" });
+        return;
+      }
+      const after = findBrowserTab(useStore.getState().browserPages, targetId)?.tab;
+      await reply({
+        ok: true,
+        page_id: targetId,
+        url: after?.url ?? norm.url,
+        title: after?.title ?? "",
+        message: "sayfaya gidildi",
+      });
+      return;
+    }
+
+    // Hedef sekmeyi sıkı doğrula: yanlış sekme veya kayıtsız sekmede işlem yasak
+    const resolveTarget = (): BrowserPageState | null => {
+      const cur = useStore.getState();
+      if (req.page_id) {
+        const hit = findBrowserTab(cur.browserPages, req.page_id)?.tab ?? null;
+        return hit && !hit.incognito && !hit.crashed ? hit : null;
+      }
+      const focusedPaneId = cur.terminalId ? pageIdOf(cur.terminalId) : null;
+      const focusedPane = focusedPaneId ? cur.browserPages.find((p) => p.id === focusedPaneId) : cur.browserPages[0];
+      const tab = focusedPane ? activeTabOfPane(focusedPane) : null;
+      return tab && !tab.incognito && !tab.crashed ? tab : null;
+    };
+
+    const tab = resolveTarget();
+    if (!tab) {
+      await reply({ ok: false, message: "hedef sekme açık değil veya kayıtsız sekme" });
+      return;
+    }
+    if (tab.excluded || tab.hasKasaEntry || (tab.url && (isHostExcluded(tab.url, s.browserExclusions) || isAuthPath(tab.url)))) {
+      await reply({ ok: false, page_id: tab.id, message: "hariç tutulan veya kasa korumalı sitede ajan işlemi yasak" });
+      return;
+    }
+
+    if (req.action === "wait") {
+      const total = Math.max(50, Math.min(10_000, req.wait_ms ?? 500));
+      const endAt = Date.now() + total;
+      while (Date.now() < endAt) {
+        if (aborted()) {
+          await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
+          return;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(50, Math.max(10, endAt - Date.now()))));
+      }
+      await reply({ ok: true, page_id: tab.id, url: tab.url, title: tab.title, message: `${total} ms beklendi` });
+      return;
+    }
+
+    if (!insideTauri()) {
+      if (req.action === "snapshot") {
+        const cleanUrl = tab.url ? stripQueryFragment(tab.url) : "";
+        await reply({
+          ok: true,
+          page_id: tab.id,
+          url: cleanUrl,
+          title: tab.title,
+          snapshot: sanitizeSharedText(`URL: ${cleanUrl}\nBaşlık: ${tab.title}`),
+          message: "web önizleme özeti",
+        });
+        return;
+      }
+      await reply({ ok: false, page_id: tab.id, message: "bu işlem Tauri masaüstü kabuğunda çalışır" });
+      return;
+    }
+
+    if (req.action === "snapshot") {
+      const snap = await invokeBrowser("browser_agent_snapshot", { pageId: tab.id });
+      if (aborted()) {
+        await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
+        return;
+      }
+      const cleanSnap = sanitizeSharedText(snap ?? "");
+      if (containsForbiddenLocalPath(cleanSnap)) {
+        await reply({ ok: false, page_id: tab.id, message: "sayfa özetinde yasaklı yerel yol tespit edildi" });
+        return;
+      }
+      await reply({ ok: true, page_id: tab.id, url: tab.url, title: tab.title, snapshot: cleanSnap, message: "özet alındı" });
+      return;
+    }
+
+    if (req.action === "click" || req.action === "type" || req.action === "scroll") {
+      const res = await invokeBrowser("browser_agent_act", {
+        pageId: tab.id,
+        action: req.action,
+        refId: req.ref ?? "",
+        text: req.text ?? "",
+        deltaY: req.delta_y ?? 0,
+      });
+      if (aborted()) {
+        await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
+        return;
+      }
+      await reply({ ok: true, page_id: tab.id, url: tab.url, title: tab.title, message: res || "tamam" });
+      return;
+    }
+
+    if (req.action === "screenshot") {
+      const b64 = await invokeBrowser("browser_agent_screenshot", { pageId: tab.id });
+      if (aborted()) {
+        await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
+        return;
+      }
+      await reply({ ok: true, page_id: tab.id, url: tab.url, title: tab.title, image_b64: b64 ?? "", message: "ekran görüntüsü alındı" });
+      return;
+    }
+
+    await reply({ ok: false, page_id: tab.id, message: "desteklenmeyen ajan işlemi" });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e || "tarayıcı işlemi başarısız");
+    await reply({ ok: false, page_id: req.page_id ?? null, message: msg.slice(0, 300) });
+  } finally {
+    useStore.setState((cur) => (
+      cur.browserAgentActivity?.requestId === req.request_id ? { browserAgentActivity: null } : {}
+    ));
+  }
+}
+
+/** Testler için dahili tarayıcı sayaç ve önbelleklerini sıfırlar. */
+export function resetBrowserActionState(): void {
+  browserPageSeq = 0;
+  hadSyncedTabs = false;
+  agentAbortGen = 0;
+  lastRecordedUrlByPage.clear();
+  resetLayoutPersistCache();
+}

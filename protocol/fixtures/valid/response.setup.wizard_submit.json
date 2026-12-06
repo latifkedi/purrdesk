@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "id": "213",
+  "ok": true,
+  "data": {
+    "tools": [
+      {
+        "target": "claude",
+        "state": "kurulu",
+        "version": "2.1.0",
+        "path": null,
+        "note": null,
+        "manual_url": "https://code.claude.com/docs/en/setup"
+      },
+      {
+        "target": "agy",
+        "state": "yok",
+        "version": null,
+        "path": null,
+        "note": null,
+        "manual_url": "https://antigravity.google/docs/getting-started?tab=cli"
+      }
+    ],
+    "config": {
+      "vault_root": "D:/Notlarim/Vault",
+      "vault_ok": true,
+      "code_root": "D:/Kod",
+      "code_ok": true,
+      "accounts": 0,
+      "local_file": true,
+      "restart_needed": true
+    },
+    "busy": null,
+    "last": []
+  }
+}

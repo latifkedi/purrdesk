@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "ErrorFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "error",
+          "title": "Type",
+          "type": "string"
+        },
+        "code": {
+          "enum": [
+            "bad_request",
+            "unauthorized",
+            "version_mismatch",
+            "not_found",
+            "forbidden_profile",
+            "forbidden_cwd",
+            "limit_reached",
+            "internal",
+            "forbidden_path",
+            "busy",
+            "locked",
+            "approval_required",
+            "corrupt",
+            "confirm_required"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "title": "ErrorFrame",
+      "type": "object"
+    },
+    "ExitFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "exit",
+          "title": "Type",
+          "type": "string"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ExitFrame",
+      "type": "object"
+    },
+    "ResyncFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "resync",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ResyncFrame",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "error": "#/$defs/ErrorFrame",
+      "exit": "#/$defs/ExitFrame",
+      "resync": "#/$defs/ResyncFrame"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ExitFrame"
+    },
+    {
+      "$ref": "#/$defs/ResyncFrame"
+    },
+    {
+      "$ref": "#/$defs/ErrorFrame"
+    }
+  ]
+}

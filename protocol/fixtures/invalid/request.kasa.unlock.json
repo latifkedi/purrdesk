@@ -1,0 +1,11 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "702",
+    "cmd": "kasa.unlock",
+    "data": {
+      "password": ""
+    }
+  }
+}

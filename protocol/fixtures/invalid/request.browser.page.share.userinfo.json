@@ -1,0 +1,13 @@
+{
+  "expect": "value_error",
+  "message": {
+    "v": 1,
+    "id": "302",
+    "cmd": "browser.page.share",
+    "data": {
+      "page_id": "p",
+      "shared": true,
+      "url": "https://u:p@example.com/"
+    }
+  }
+}

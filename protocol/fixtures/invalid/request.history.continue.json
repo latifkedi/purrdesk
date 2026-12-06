@@ -1,0 +1,11 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "98",
+    "cmd": "history.continue",
+    "data": {
+      "id": ""
+    }
+  }
+}

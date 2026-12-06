@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "id": "221",
+  "ok": true,
+  "data": {
+    "locked": false,
+    "https": true,
+    "has_entry": true,
+    "registrable_host": "example.com",
+    "candidates": [
+      {
+        "id": "abcdef0123456789",
+        "name": "Örnek",
+        "username": "kullanici-ornek",
+        "host": "example.com",
+        "site": "example.com",
+        "exact_host": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "84",
+    "cmd": "template.delete",
+    "data": {}
+  }
+}

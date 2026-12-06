@@ -1,0 +1,11 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "301",
+    "cmd": "browser.visit.clear",
+    "data": {
+      "visit_id": -5
+    }
+  }
+}

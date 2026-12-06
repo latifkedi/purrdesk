@@ -1,0 +1,42 @@
+{
+  "v": 1,
+  "id": "40",
+  "ok": true,
+  "data": {
+    "notes": [
+      {
+        "id": 3,
+        "text": "Skill deposu: https://github.com/ornek/skill-paketi incele",
+        "kind": "link",
+        "status": "acik",
+        "source": "masa",
+        "project": null,
+        "agent_note": null,
+        "created_at": 1763250000000,
+        "updated_at": 1763250000000
+      },
+      {
+        "id": 2,
+        "text": "Kombin planına bak; çarşamba günü İstanbul'da 🧥\nikinci satır",
+        "kind": "metin",
+        "status": "isleniyor",
+        "source": "cli",
+        "project": "Masa",
+        "agent_note": null,
+        "created_at": 1763240000000,
+        "updated_at": 1763245000000
+      },
+      {
+        "id": 1,
+        "text": "Eski not",
+        "kind": "metin",
+        "status": "bitti",
+        "source": "masa",
+        "project": null,
+        "agent_note": "Yapıldı: vault inbox'a işlendi",
+        "created_at": 1763200000000,
+        "updated_at": 1763210000000
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "id": "304",
+  "ok": true,
+  "data": {
+    "state": {
+      "status": "reddedildi",
+      "lang": "tr",
+      "mode": "hizli",
+      "current_index": 0,
+      "answers": {},
+      "skipped": [],
+      "answered_count": 0,
+      "total_count": 50,
+      "quick_count": 6,
+      "vault_ready": true,
+      "vault_synced": false,
+      "profile_rel_path": "00-ozet/Beni tanı.md",
+      "private_rel_path": "ozel/tanisma-cevaplari.md",
+      "profile_protected": false,
+      "updated_at": "2026-12-03T10:06:00+00:00",
+      "completed_at": null,
+      "dismissed_at": "2026-12-03T10:06:00+00:00"
+    }
+  }
+}

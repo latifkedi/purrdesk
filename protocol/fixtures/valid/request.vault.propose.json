@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "71",
+  "cmd": "vault.propose",
+  "data": {
+    "kind": "worker.remove",
+    "project_id": "projeler-masa",
+    "target": "2026-11-17 01:00 · claude · eski iş"
+  }
+}

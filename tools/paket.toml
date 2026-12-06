@@ -1,0 +1,46 @@
+# Paket izin listesi (U1 kişisel iz kapısı). Listede olmayan dosya pakete GİREMEZ (fail-closed).
+# Desenler paket kökünden göreli POSIX yollarına fnmatch ile uygulanır (* eğik çizgiyi de kapsar).
+# Kişisel kimlik BURAYA yazılmaz: paket-kimlik.local.toml (git dışı) ya da ortam; şablon: paket-kimlik.local.toml.ornek.
+
+[izin]
+desenler = [
+  "masa.exe",
+  "masa.toml",
+  "manifest.json",
+  "BENIOKU.txt",
+  "kur.cmd",
+  "daemon/pyproject.toml",
+  "daemon/src/*",
+  "migrations/*",
+  "protocol/schema/*",
+  "panels/*",
+  "kurulum/*",  # kurulum betikleri, ajan-sablon ve v0.4 iki dilli (TR/_en) başlangıç vault-sablon ağacı
+  "tools/masa_hook.py",
+  "tools/daily_brief.py",
+  "tools/masa_statusline.py",
+  "tools/kurulum_adim.py",
+  "tools/kaldir.py",
+  "tools/skill_bagla.py",
+  "tools/talimat.py",
+  "tools/manifest.py",
+  "tools/guncelle_sistem.py",
+  "tools/guncelle_kutuk.py",
+  "tools/guncelle.py",
+  "tools/api_fiyat.toml",  # W1-D fiyat tablosu (yalnız örnek yorum; sır yok)
+  "tools/tasi.py",  # W2 madde 18: kurulu Masa hedef makinede geri yükler
+  "tools/tasi_tara.py",
+  "tools/ajan_yalitim.py",  # W2 madde 19
+  "tools/masa_mcp.py",  # arkadas: Masa MCP köprüsü kuruluma girer
+  "paket/skills/*",  # U5: skill_disa_aktar.py çıktısı (kendi/ + ucuncu/ + katalog.json + IHRACAT.json)
+]
+
+# Üçüncü taraf bölge (dar tutulur: jokersiz klasörle başlamalı). Burada yalnız GENEL desenler (yabancı Users\ yapı
+# yolları, yazar e-postaları, yabancı kökten pyc yolları) bilgi düzeyine iner; kimlik eşleşmeleri her yerde engeller.
+[ucuncu_taraf]
+bolgeler = [
+  "runtime/python/*",
+  "wheels/*",
+  "paket/skills/ucuncu/*",  # üçüncü taraf skill'ler (LICENSE yazar e-postaları vb. genel desenler bilgi düzeyine iner)
+  "!wheels/masa_*",   # ! = hariç: bizim derlediğimiz paketler (masa_daemon, masa_collectors) bölgeye girmez
+  "!wheels/masa-*",
+]

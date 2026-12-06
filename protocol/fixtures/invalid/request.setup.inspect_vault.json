@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "210",
+    "cmd": "setup.inspect_vault",
+    "data": {}
+  }
+}

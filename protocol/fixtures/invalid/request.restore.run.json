@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "70",
+    "cmd": "restore.run",
+    "data": {
+      "force": true
+    }
+  }
+}

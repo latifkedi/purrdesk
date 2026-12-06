@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "seq": 51,
+    "event": "setup.progress",
+    "data": {
+      "target": "claude",
+      "phase": "bilinmeyen"
+    }
+  }
+}

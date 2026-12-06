@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "302",
+  "cmd": "tanisma.save_draft",
+  "data": {
+    "lang": "tr",
+    "mode": "hizli",
+    "current_index": 1,
+    "answers": {
+      "q01_hitap": "Deniz"
+    },
+    "skipped": []
+  }
+}

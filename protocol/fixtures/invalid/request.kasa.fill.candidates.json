@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "221",
+    "cmd": "kasa.fill.candidates",
+    "data": {}
+  }
+}

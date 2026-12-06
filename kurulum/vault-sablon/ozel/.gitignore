@@ -1,0 +1,4 @@
+# Hassas E4 notların yanlışlıkla git deposuna girmesini önler.
+*
+!.gitignore
+!BENIOKU.md

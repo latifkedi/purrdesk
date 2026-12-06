@@ -1,0 +1,16 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "404",
+    "cmd": "weather.set",
+    "data": {
+      "name": "Çankaya",
+      "admin1": "Ankara",
+      "country": "Türkiye",
+      "country_code": "TR",
+      "latitude": 91,
+      "longitude": 32.85
+    }
+  }
+}

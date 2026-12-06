@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "id": "90",
+  "ok": true,
+  "data": {
+    "hits": [
+      {
+        "session_id": "11111111-2222-3333-4444-555555555555",
+        "seq": 0,
+        "ts": 1794380400000,
+        "title": "Islak zemin testini yaz",
+        "project": "projeler-masa",
+        "account": "hesap2",
+        "provider": "claude",
+        "snippet": [
+          {
+            "text": "Islak",
+            "hit": true
+          },
+          {
+            "text": " zemin testini yaz",
+            "hit": false
+          }
+        ]
+      }
+    ],
+    "more": false,
+    "indexing": false
+  }
+}

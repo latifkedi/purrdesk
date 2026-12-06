@@ -1,0 +1,11 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "302",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "file:///C:/Windows/win.ini"
+    }
+  }
+}

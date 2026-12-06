@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "714",
+  "cmd": "kasa.import",
+  "data": {
+    "path": "C:\\ornek\\bitwarden.json",
+    "format": "auto"
+  }
+}

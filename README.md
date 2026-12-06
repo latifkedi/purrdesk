@@ -103,6 +103,19 @@ Fixes from the first friends-and-testers preview:
 - Dialogs now sit on the top layer with an opaque backdrop.
 - English language support for the get-to-know-you prompt.
 
+## Building from source
+
+The source code of version **0.4.1** is in this repository. Purrdesk builds on Windows 10/11 with Python 3.14, Node.js 20 and stable Rust (MSVC). In short:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
+cd ui; npm ci; cd ..
+.\kontrol.cmd
+```
+
+Full developer guide (in Turkish): [GELISTIRME.md](GELISTIRME.md). Design notes and decision records are in [`docs/gelistirici/`](docs/gelistirici/).
+
 ## Roadmap
 
 - [x] Agent desk with persistent terminals and real agent states
@@ -126,11 +139,11 @@ Fixes from the first friends-and-testers preview:
 
 ## Contributing
 
-The code is not public yet, so pull requests cannot land here for now. Ideas, questions and feedback on the website are welcome in [Issues](https://github.com/latifkedi/purrdesk/issues).
+Ideas, bug reports and questions are welcome in [Issues](https://github.com/latifkedi/purrdesk/issues). Please open an issue before a large pull request.
 
 ## Licence
 
-**MIT.** Once published, the source code is licensed under the [MIT License](LICENSE). The Purrdesk name and logo are trademarks and are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md). The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
+**MIT.** The source code is licensed under the [MIT License](LICENSE). The Purrdesk name and logo are trademarks and are not covered by this license; see [TRADEMARKS.md](TRADEMARKS.md). The website font, Bricolage Grotesque, is used under the SIL Open Font License ([`docs/assets/fonts/`](docs/assets/fonts/)).
 
 Purrdesk is an independent project and is not affiliated with Anthropic, Google or OpenAI. Claude Code, Antigravity and Codex are trademarks of their respective owners.
 

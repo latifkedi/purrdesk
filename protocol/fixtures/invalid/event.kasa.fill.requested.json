@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 75,
+    "event": "kasa.fill.requested",
+    "data": {
+      "request_id": "req-1"
+    }
+  }
+}

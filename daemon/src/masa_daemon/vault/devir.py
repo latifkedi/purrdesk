@@ -1,0 +1,47 @@
+"""`<Ad> - devir.md` ve `<Ad> - kararlar.md` ayrıştırıcıları. Plan §4.7."""
+
+import re
+
+from .. import protocol as p
+
+_ITEM = re.compile(r"^\s*[-*]\s+\*\*(.+?):?\*\*:?\s*(.*)$")
+_FIELDS = (
+    ("aktif hedef", "active_goal"), ("son yapılan adım", "last_step"),
+    ("sıradaki adım", "next_step"), ("açık soru", "open_question"),
+)
+FIELD_MAX = 2000
+RAW_LINES = 20
+RAW_MAX = 4000
+DECISIONS = 5
+
+
+def _body(text: str) -> list[str]:
+    lines = text.lstrip("﻿").splitlines()
+    if lines and lines[0].strip() == "---":
+        for i, line in enumerate(lines[1:], 1):
+            if line.strip() == "---":
+                return lines[i + 1:]
+    return lines
+
+
+def parse_handoff(text: str) -> p.Handoff:
+    """Kalın başlıklı maddeleri alır; hiçbiri tutmazsa ham ilk 20 satır."""
+    found: dict[str, str] = {}
+    for line in _body(text):
+        m = _ITEM.match(line)
+        if not m:
+            continue
+        title = m.group(1).strip().lower()
+        for prefix, key in _FIELDS:
+            if title.startswith(prefix) and key not in found:
+                found[key] = m.group(2).strip()[:FIELD_MAX]
+    if found:
+        return p.Handoff(**found)
+    raw = "\n".join(_body(text)[:RAW_LINES]).strip()[:RAW_MAX]
+    return p.Handoff(raw=raw or None)
+
+
+def parse_decisions(text: str) -> list[str]:
+    """Son 5 `##` başlığı (dosya sırasıyla; yeni karar sonda)."""
+    heads = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", "\n".join(_body(text)), re.M)]
+    return heads[-DECISIONS:]

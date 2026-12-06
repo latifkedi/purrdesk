@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "73",
+  "cmd": "api.set_budget",
+  "data": {
+    "id": "api1",
+    "budget_usd": 25.5,
+    "auto_pause": true
+  }
+}

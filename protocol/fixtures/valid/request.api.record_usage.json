@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "76",
+  "cmd": "api.record_usage",
+  "data": {
+    "id": "api1",
+    "model": "gpt-4o",
+    "input_tokens": 1200,
+    "output_tokens": 300
+  }
+}

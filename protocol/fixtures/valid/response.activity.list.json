@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "id": "7",
+  "ok": true,
+  "data": {
+    "items": [
+      {
+        "id": "a1",
+        "ts": 1794380430000,
+        "project_id": "projeler-yonetim",
+        "terminal_id": "t2",
+        "session_id": "s-sef",
+        "kind": "permission.request",
+        "state_after": "permission",
+        "detail": {
+          "tool_name": "Bash"
+        }
+      }
+    ]
+  }
+}

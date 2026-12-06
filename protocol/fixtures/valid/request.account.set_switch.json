@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "44",
+  "cmd": "account.set_switch",
+  "data": {
+    "auto": true,
+    "threshold_pct": 95,
+    "caps": {
+      "hesap2": 80
+    }
+  }
+}

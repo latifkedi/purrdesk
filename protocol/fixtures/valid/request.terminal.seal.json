@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "60",
+  "cmd": "terminal.seal",
+  "data": {
+    "id": "t1"
+  }
+}

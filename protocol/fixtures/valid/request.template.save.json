@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "83",
+  "cmd": "template.save",
+  "data": {
+    "label": "Temiz",
+    "profile": "claude-ilk",
+    "where": "project",
+    "prompt": "/start-project-session"
+  }
+}

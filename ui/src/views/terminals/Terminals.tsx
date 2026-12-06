@@ -1,0 +1,530 @@
+// Ajanlar ve terminaller: sekme şeridi + gerçek xterm terminali; sekme başına 1-4 bölme. Görünmeyen sekmelerin
+// soketi kapatılır, en son kullanılan 2'si açık tutulur (plan §4.5); geri dönülen terminal daemon'un tamponundan gelir.
+import { Columns2, EyeOff, Globe, History, Rows2, Undo2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import type { Terminal } from "../../lib/protocol.gen";
+import {
+  cancelSeal, cleanStart, closePane, commitLayout, focusPaneAction, focusTerminalAction, hasTerminalAttention,
+  liveLayout, notifyActionError, openBrowserPage, renameTabAction, sealTerminal, setTerminalHidden, splitTab,
+} from "../../app/actions";
+import { BrowserPane } from "../../browser/BrowserPane";
+import { NextAccountButton } from "../../components/AccountBadge";
+import { ContextBadge } from "../../components/ContextBadge";
+import { RestoreCard } from "../../components/RestoreCard";
+import { TR } from "../../metin/tr";
+import { contextLevel, contextText, SEAL_TEXT } from "../../lib/p27";
+import { profileTool } from "../../lib/accounts";
+import { LaunchPanel, NewMenu } from "../../components/Launch";
+import { Button, Icon, TabBar } from "../../components/ui";
+import { isTerminalRateLimited, nextAccountForTerminal } from "../../lib/accounts";
+import { terminalAgentDot } from "../../lib/agents";
+import { AGENT_LABEL, ago } from "../../lib/format";
+import { comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
+import { useStore } from "../../lib/store";
+import { useNow } from "../../lib/useNow";
+import {
+  currentLayout, cycleFocus, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, tabDisplayInfo,
+} from "../../terminal/layout";
+import type { SplitDir } from "../../terminal/layout";
+import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
+import { TabContextMenu } from "../../terminal/TabContextMenu";
+import type { TabMenuState } from "../../terminal/TabContextMenu";
+import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
+import { pruneTermPool } from "../../terminal/termPool";
+import { TerminalView } from "../../terminal/TerminalView";
+
+/** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
+export const KEEP_ALIVE = 3;
+/** P26: sekme kapatma 5 sn geri alınabilir (Notlar'daki kalıp). */
+export const CLOSE_UNDO_MS = 5000;
+
+export function Terminals() {
+  const terminals = useStore((s) => s.terminals);
+  const browserPages = useStore((s) => s.browserPages);
+  const agents = useStore((s) => s.agents);
+  const projects = useStore((s) => s.projects);
+  const settings = useStore((s) => s.settings);
+  const selected = useStore((s) => s.terminalId);
+  const recentTabs = useStore((s) => s.recentTabs);
+  const touchTab = useStore((s) => s.touchTab);
+  const go = useStore((s) => s.go);
+  const setStore = useStore((s) => s.set);
+  const accounts = useStore((s) => s.accounts);
+  const accountSwitch = useStore((s) => s.accountSwitch);
+  const now = useNow();
+  const [error, setError] = useState("");
+  const [pendingClose, setPendingClose] = useState<{ tabId: string; panes: string[]; label: string } | null>(null);
+  const [selectedTabs, setSelectedTabs] = useState<string[]>([]);
+  const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const aliveIds = useMemo(
+    () => [...terminals.map((t) => t.id), ...browserPages.map((p) => paneIdForPage(p.id))],
+    [terminals, browserPages],
+  );
+  const fullLayout = useMemo(() => currentLayout(settings, aliveIds), [settings, aliveIds]);
+  // kapatılmayı bekleyen sekme görünmez ama terminali/sayfası 5 sn yaşar (Geri al)
+  const layout = useMemo(() => (pendingClose
+    ? { ...fullLayout, tabs: fullLayout.tabs.filter((t) => t.id !== pendingClose.tabId) }
+    : fullLayout), [fullLayout, pendingClose]);
+  const tab = layout.tabs.find((t) => t.panes.includes(selected ?? "")) ?? layout.tabs[0] ?? null;
+  const activePane = tab ? (selected && tab.panes.includes(selected) ? selected : tab.focus) : null;
+  const activePageId = activePane ? pageIdOf(activePane) : null;
+  const current = activePane && !activePageId ? terminals.find((t) => t.id === activePane) ?? null : null;
+  const currentPage = activePageId ? browserPages.find((p) => p.id === activePageId) ?? null : null;
+  const validTabIds = useMemo(() => layout.tabs.map((t) => t.id), [layout.tabs]);
+  const liveSelectedTabs = useMemo(
+    () => selectedTabs.filter((id) => validTabIds.includes(id)),
+    [selectedTabs, validTabIds],
+  );
+  const mounted = useMemo(() => {
+    if (!tab) return [];
+    const valid = new Set(validTabIds);
+    return [tab.id, ...recentTabs.filter((id) => id !== tab.id && valid.has(id))].slice(0, KEEP_ALIVE);
+  }, [tab, recentTabs, validTabIds]);
+  const tabInfo = useMemo(
+    () => tabDisplayInfo(layout.tabs, terminals, browserPages, projects),
+    [layout.tabs, terminals, browserPages, projects],
+  );
+  const paneLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const t of layout.tabs) {
+      const info = tabInfo.get(t.id);
+      for (const pid of t.panes) {
+        if (t.panes.length === 1 && info?.label) {
+          map.set(pid, info.label);
+        } else {
+          const term = terminals.find((x) => x.id === pid);
+          map.set(pid, term?.title || info?.label || "Terminal");
+        }
+      }
+    }
+    return map;
+  }, [layout.tabs, tabInfo, terminals]);
+  const agent = current ? agents.find((a) => a.terminal_id === current.id) : undefined;
+  const tabDot = (t: (typeof terminals)[number] | undefined) => terminalAgentDot(t, agents);
+  const closeOneDirect = (id: string) => {
+    setError("");
+    void closePane(id);
+  };
+  const commitPending = (p: { panes: string[] } | null) => p?.panes.forEach(closeOneDirect);
+  const startSoftCloseTab = (tabId: string, panes: string[], label: string) => {
+    clearTimeout(closeTimer.current);
+    commitPending(pendingClose); // önceki bekleyen hemen kapanır
+    const next = { tabId, panes: [...panes], label };
+    setPendingClose(next);
+    const other = layout.tabs.find((x) => x.id !== tabId);
+    if (tab?.id === tabId && other) go("terminals", { terminalId: other.focus });
+    closeTimer.current = setTimeout(() => {
+      setPendingClose((cur) => (cur?.tabId === tabId ? null : cur));
+      commitPending(next);
+    }, CLOSE_UNDO_MS);
+  };
+  const requestClosePanes = (paneIds: string[], opts?: { softTabId?: string; softLabel?: string }) => {
+    setError("");
+    requestTerminalClose(paneIds, {
+      labels: paneLabels,
+      onDirectClose: opts?.softTabId
+        ? (existing) => startSoftCloseTab(opts.softTabId!, existing, opts.softLabel ?? "Terminal")
+        : undefined,
+      onConfirmed: () => setSelectedTabs([]),
+    });
+  };
+  const closeOne = (id: string) => {
+    setError("");
+    requestTerminalClose([id], { labels: paneLabels, onConfirmed: () => setSelectedTabs([]) });
+  };
+  const closeTabsList = (tabsToClose: typeof layout.tabs) => {
+    if (tabsToClose.length === 0) return;
+    if (tabsToClose.length === 1) {
+      const only = tabsToClose[0];
+      requestClosePanes(only.panes, { softTabId: only.id, softLabel: tabInfo.get(only.id)?.label ?? "Terminal" });
+      return;
+    }
+    requestClosePanes(tabsToClose.flatMap((x) => x.panes));
+  };
+  const closeTab = (tabId: string) => {
+    if (liveSelectedTabs.length > 1 && liveSelectedTabs.includes(tabId)) {
+      closeTabsList(layout.tabs.filter((x) => liveSelectedTabs.includes(x.id)));
+      return;
+    }
+    const t = layout.tabs.find((x) => x.id === tabId);
+    if (!t) return;
+    closeTabsList([t]);
+  };
+  const handleMultiSelect = (tabId: string, e: React.MouseEvent) => {
+    if (e.shiftKey && tab) {
+      const a = layout.tabs.findIndex((x) => x.id === tab.id);
+      const b = layout.tabs.findIndex((x) => x.id === tabId);
+      if (a !== -1 && b !== -1) {
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        setSelectedTabs(layout.tabs.slice(lo, hi + 1).map((x) => x.id));
+        return;
+      }
+    }
+    setSelectedTabs((prev) => {
+      const base = prev.filter((id) => validTabIds.includes(id));
+      if (base.length === 0 && tab && tab.id !== tabId) return [tab.id, tabId];
+      return base.includes(tabId) ? base.filter((id) => id !== tabId) : [...base, tabId];
+    });
+  };
+  const undoClose = () => {
+    clearTimeout(closeTimer.current);
+    const p = pendingClose;
+    setPendingClose(null);
+    if (p) go("terminals", { terminalId: p.panes[0] });
+  };
+  const limited = terminals.find((t) => t.status === "running"
+    && isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))
+    && nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null);
+  const split = (dir: SplitDir) => {
+    if (!tab) return;
+    setError("");
+    splitTab(tab.id, dir).catch((e: Error) => setError(e.message || "Terminal bölünemedi"));
+  };
+  const openPageSplit = () => {
+    setError("");
+    if (tab && tab.panes.length < MAX_PANES) {
+      openBrowserPage("", { splitDir: "cols", inTabId: tab.id, useHomepage: true });
+    } else {
+      openBrowserPage("", { newTab: true, useHomepage: true });
+    }
+  };
+  const focusOn = focusPaneAction;
+  const currentId = current?.id ?? null;
+
+  // Sayfadan çıkılırsa bekleyen kapatma hemen uygulanır (geri alma penceresi sayfaya bağlı).
+  const pendingRef = useRef(pendingClose);
+  useEffect(() => { pendingRef.current = pendingClose; }, [pendingClose]);
+  useEffect(() => () => {
+    clearTimeout(closeTimer.current);
+    pendingRef.current?.panes.forEach((id) => void closePane(id));
+  }, []);
+
+  useEffect(() => {
+    if (tab) touchTab(tab.id, validTabIds, KEEP_ALIVE);
+  }, [tab, validTabIds, touchTab]);
+
+  useEffect(() => {
+    const keep = new Set<string>();
+    for (const tabId of mounted) {
+      const t = layout.tabs.find((x) => x.id === tabId);
+      if (t) t.panes.forEach((p) => keep.add(p));
+    }
+    pruneTermPool(keep);
+  }, [mounted, layout.tabs]);
+
+  useEffect(() => {
+    if (currentId) focusTerminalAction(currentId);
+  }, [currentId]);
+
+  // Terminal kısayolları: sekme/bölme geçişi, bölme, kapatma (xterm bunları pencereye bırakır).
+  const keyCloseRef = useRef<{
+    closeOne: (id: string) => void;
+    closeTabsList: (tabsToClose: typeof layout.tabs) => void;
+    liveSelectedTabs: string[];
+    layout: typeof layout;
+  } | null>(null);
+  useEffect(() => {
+    keyCloseRef.current = { closeOne, closeTabsList, liveSelectedTabs, layout };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const combo = eventCombo(e);
+      const isCtrlW = combo === "Ctrl+W";
+      const hit = combo ? resolveShortcut(combo) : null;
+      const s = useStore.getState();
+      if ((!hit && !isCtrlW) || s.paletteOpen || s.noteOpen || s.browserHistoryOpen || s.quitConfirmOpen || isCloseConfirmOpen()
+        || (s.terminals.length === 0 && s.browserPages.length === 0)) return;
+      const live = liveLayout();
+      const tabs = live.tabs;
+      const at = Math.max(0, tabs.findIndex((t) => t.panes.includes(s.terminalId ?? "")));
+      const cur = tabs[at];
+      if (!cur) return;
+      if (isCtrlW || hit?.id === "terminal.close") {
+        const ref = keyCloseRef.current;
+        if (ref && ref.liveSelectedTabs.length > 1) {
+          ref.closeTabsList(ref.layout.tabs.filter((x) => ref.liveSelectedTabs.includes(x.id)));
+        } else if (ref) {
+          ref.closeOne(cur.focus);
+        }
+      } else if (hit?.id === "tab.next" || hit?.id === "tab.prev") {
+        const step = hit.id === "tab.next" ? 1 : -1;
+        s.go("terminals", { terminalId: tabs[(at + step + tabs.length) % tabs.length].focus });
+      } else if (hit?.id === "split") {
+        splitTab(cur.id, "cols").catch((err: Error) => setError(err.message || "Terminal bölünemedi"));
+      } else if (hit?.id === "pane.next" || hit?.id === "pane.prev") {
+        commitLayout(cycleFocus(live, cur.id, hit.id === "pane.next" ? 1 : -1));
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="term-page">
+      <div className="term-bar">
+        {layout.tabs.length > 0 && (
+          <TabBar label="Açık terminaller" active={tab?.id ?? null}
+            onSelect={(id) => {
+              const t = layout.tabs.find((x) => x.id === id);
+              if (!t) return;
+              setSelectedTabs([]);
+              if (t.id === tab?.id && hasTerminalAttention(t.focus)) focusTerminalAction(t.focus);
+              go("terminals", { terminalId: t.focus });
+            }}
+            onClose={closeTab} onRename={renameTabAction}
+            onMultiSelect={handleMultiSelect}
+            onContextMenu={(id, e) => setTabMenu({ tabId: id, x: e.clientX, y: e.clientY })}
+            renamingId={renamingId}
+            onRenameDone={() => setRenamingId(null)}
+            tabs={layout.tabs.map((t) => {
+              const dot = tabDot(terminals.find((x) => x.id === t.focus));
+              // P27: sekmedeki en dolu Claude oturumunun bağlamı (%70 altı gösterilmez: sekme şeridi sakin kalsın)
+              const ag = agents.filter((a) => a.terminal_id && t.panes.includes(a.terminal_id) && a.context_pct != null)
+                .sort((x, y) => (y.context_pct ?? 0) - (x.context_pct ?? 0))[0];
+              const level = contextLevel(ag?.context_pct);
+              const text = contextText(ag);
+              const badge = ag && text && level && level !== "ok" ? { text, level, title: `Bağlam ${text}` } : undefined;
+              // P30/P48: bölmelerden biri gizli terminal veya kayıtsız tarayıcıysa sekme rozeti
+              const hasHiddenTerm = t.panes.some((id) => terminals.find((x) => x.id === id)?.hidden);
+              const hasIncognitoPage = t.panes.some((id) => {
+                const pid = pageIdOf(id);
+                return pid ? browserPages.find((p) => p.id === pid)?.incognito : false;
+              });
+              const secret = hasHiddenTerm
+                ? { text: TR.gizli.rozet, title: TR.gizli.rozetBaslik }
+                : hasIncognitoPage
+                  ? { text: TR.tarayici.kayitsizRozet, title: TR.tarayici.kayitsizIpucu }
+                  : undefined;
+              const focusTerm = isPagePane(t.focus) ? undefined : terminals.find((x) => x.id === t.focus);
+              const focusDot = focusTerm ? dot : { tone: undefined, pulse: false, shape: undefined };
+              const info = tabInfo.get(t.id);
+              return {
+                id: t.id,
+                label: info?.label ?? "Terminal",
+                title: info?.fullTitle ?? info?.label ?? "Terminal",
+                selected: liveSelectedTabs.includes(t.id),
+                tone: focusDot.tone,
+                pulse: focusDot.pulse,
+                shape: focusDot.shape,
+                badge,
+                secret,
+              };
+            })} />
+        )}
+        {layout.tabs.length === 0 && <span className="meta faint term-bar-empty">Açık terminal yok</span>}
+        <span className="term-bar-spacer" />
+        <div className="pane-tools" role="group" aria-label="Bölme ve tarayıcı">
+          {tab && (
+            <>
+              <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("cols")}
+                title={`Yan yana böl (${comboOf("split")})`} aria-label="Yan yana böl"><Icon as={Columns2} size={14} /></button>
+              <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("rows")}
+                title="Alt alta böl" aria-label="Alt alta böl"><Icon as={Rows2} size={14} /></button>
+            </>
+          )}
+          <button type="button" className="btn browser-open-btn" data-variant="ghost" onClick={openPageSplit}
+            title={TR.tarayici.yeniBolme} aria-label={TR.tarayici.yeniBolme}>
+            <Icon as={Globe} size={14} /><span>{TR.tarayici.yeniBolme}</span>
+          </button>
+          <button type="button" className="btn" data-variant="ghost" onClick={() => openBrowserPage("", { incognito: true, newTab: true })}
+            title={TR.tarayici.kayitsizAc} aria-label={TR.tarayici.kayitsizAc}>
+            <Icon as={EyeOff} size={14} />
+          </button>
+          <button type="button" className="btn" data-variant="ghost" onClick={() => setStore({ browserHistoryOpen: true })}
+            title={TR.tarayici.gecmisBaslik} aria-label={TR.tarayici.gecmisBaslik}>
+            <Icon as={History} size={14} />
+          </button>
+        </div>
+        {terminals.length > 0 && <NewMenu />}
+      </div>
+      {liveSelectedTabs.length > 1 && (
+        <div className="term-strip" role="region" aria-label={TR.terminal.seciliBilgi(liveSelectedTabs.length)}>
+          <span className="meta"><b>{TR.terminal.seciliBilgi(liveSelectedTabs.length)}</b></span>
+          <Button variant="ghost" onClick={() => closeTabsList(layout.tabs.filter((x) => liveSelectedTabs.includes(x.id)))}>
+            {TR.terminal.menuSeciliKapat(liveSelectedTabs.length)}
+          </Button>
+          <Button variant="ghost" onClick={() => setSelectedTabs([])}>{TR.terminal.seciliTemizle}</Button>
+        </div>
+      )}
+      {pendingClose && (
+        <div className="term-strip" role="status">
+          <span><b>{pendingClose.label}</b> kapatılıyor…</span>
+          <Button variant="ghost" onClick={undoClose}><Icon as={Undo2} size={14} />Geri al</Button>
+        </div>
+      )}
+      <RestoreCard />
+      {limited && (
+        <div className="term-strip" role="region" aria-label="Limit geçişi">
+          <span className="meta"><b>{limited.title}</b>{limited.account_label ? ` (${limited.account_label})` : ""} limit doldu</span>
+          <NextAccountButton terminal={limited} agent={agents.find((a) => a.terminal_id === limited.id)} stay />
+        </div>
+      )}
+
+      <div className="term-region" role="region" aria-label="Terminal alanı" data-live={current || currentPage ? "true" : "false"}>
+        {tab ? (
+          mounted.map((tabId) => {
+            const t = layout.tabs.find((x) => x.id === tabId);
+            if (!t) return null;
+            const active = t.id === tab.id;
+            return (
+              <div key={t.id} className="pane-grid" hidden={!active} data-dir={t.dir} data-split={t.panes.length > 1}
+                style={{ "--n": t.panes.length } as CSSProperties}>
+                {t.panes.map((id) => {
+                  const pid = pageIdOf(id);
+                  if (pid) {
+                    return (
+                      <div key={id} className="pane pane-browser" data-focus={activePane === id} data-pane={id}
+                        onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
+                        <BrowserPane pageId={pid} visible={active} focused={activePane === id} />
+                        {t.panes.length > 1 && (
+                          <button type="button" className="pane-close" aria-label="Bölmeyi kapat" title="Bölmeyi kapat"
+                            onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
+                        )}
+                      </div>
+                    );
+                  }
+                  const term = terminals.find((x) => x.id === id);
+                  const ended = term?.status === "exited" ? { code: term.exit_code ?? null } : null;
+                  return (
+                    <div key={id} className="pane" data-focus={activePane === id} data-pane={id}
+                      onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
+                      <TerminalView id={id} visible={active} focused={activePane === id} panes={t.panes.length} ended={ended} />
+                      {t.panes.length > 1 && (
+                        <button type="button" className="pane-close" aria-label="Bölmeyi kapat" title="Bölmeyi kapat"
+                          onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })
+        ) : (
+          <div className="term-hold">
+            <h1 className="card-title">Henüz açık terminal yok</h1>
+            <span className="meta">Bir ajan seç; terminal burada tam yükseklikte açılır. Sonra {comboOf("terminal.new")} ile yenisini ekle.</span>
+            <LaunchPanel />
+          </div>
+        )}
+      </div>
+
+      <div className="term-status">
+        {error && <span role="alert" className="error-text">{error}</span>}
+        {current ? (
+          <>
+            <span>{current.profile}</span>
+            <span>{projects.find((p) => p.id === current.project_id)?.name ?? "Şef"}</span>
+            {agent && <span>{AGENT_LABEL[agent.state]?.text}</span>}
+            <ContextBadge agent={agent} />
+            <SealControls term={current} />
+            <HiddenToggle term={current} />
+            {(!agent || current.status === "exited") && <span>{current.status === "running" ? "Çalışıyor" : `Bitti${current.exit_code != null ? ` · çıkış ${current.exit_code}` : ""}`}</span>}
+            <span className="mono">{current.cwd}</span>
+            <span>Son etkinlik {ago(current.last_activity_at, now)}</span>
+          </>
+        ) : currentPage ? (
+          <>
+            <span>Tarayıcı</span>
+            {currentPage.incognito && <span>{TR.tarayici.kayitsizRozet}</span>}
+            {!currentPage.incognito && currentPage.excluded && <span>{TR.tarayici.haricRozet}</span>}
+            {currentPage.shared && <span>{TR.tarayici.paylasiliyor}</span>}
+            <span className="mono">{currentPage.url || "Boş sekme"}</span>
+          </>
+        ) : <span>{terminals.length} terminal{browserPages.length > 0 ? ` · ${browserPages.length} sayfa` : ""}</span>}
+      </div>
+      <TabContextMenu
+        menu={tabMenu}
+        totalTabs={layout.tabs.length}
+        hasRightTabs={tabMenu ? layout.tabs.findIndex((x) => x.id === tabMenu.tabId) < layout.tabs.length - 1 : false}
+        selectedCount={liveSelectedTabs.length}
+        inSelection={tabMenu ? liveSelectedTabs.includes(tabMenu.tabId) : false}
+        onClose={() => setTabMenu(null)}
+        onRename={(id) => setRenamingId(id)}
+        onCloseTab={(id) => {
+          const t = layout.tabs.find((x) => x.id === id);
+          if (t) closeTabsList([t]);
+        }}
+        onCloseSelected={() => closeTabsList(layout.tabs.filter((x) => liveSelectedTabs.includes(x.id)))}
+        onCloseOthers={(id) => closeTabsList(layout.tabs.filter((x) => x.id !== id))}
+        onCloseRight={(id) => {
+          const idx = layout.tabs.findIndex((x) => x.id === id);
+          if (idx >= 0) closeTabsList(layout.tabs.slice(idx + 1));
+        }}
+        onCloseAll={() => closeTabsList(layout.tabs)}
+      />
+      <TerminalCloseDialog />
+    </div>
+  );
+}
+
+/** P30 (K21): gizli oturum bayrağını değiştirir; hata kullanıcıya üst çubukta gösterilir. */
+export async function toggleTerminalHidden(id: string, nextHidden: boolean): Promise<void> {
+  try {
+    await setTerminalHidden(id, nextHidden);
+  } catch (e) {
+    notifyActionError(e, nextHidden ? "Gizli oturum açılamadı" : "Gizli oturum kapatılamadı");
+  }
+}
+
+/** P30 (K21): terminal başına gizli oturum anahtarı. */
+function HiddenToggle({ term }: { term: Terminal }) {
+  const [busy, setBusy] = useState(false);
+  if (term.status !== "running") return term.hidden ? <span className="secret-badge">{TR.gizli.rozet}</span> : null;
+  const on = !!term.hidden;
+  return (
+    <button type="button" className="btn hidden-toggle" data-variant="ghost" aria-pressed={on} disabled={busy}
+      title={on ? TR.gizli.kapatIpucu : TR.gizli.acIpucu}
+      onClick={() => { setBusy(true); void toggleTerminalHidden(term.id, !on).finally(() => setBusy(false)); }}>
+      {on ? TR.gizli.kapat : TR.gizli.ac}
+    </button>
+  );
+}
+
+/** P27: mühürlenen terminali temiz oturumla yeniler; hata üst çubukta gösterilir. */
+export async function runCleanStart(id: string): Promise<void> {
+  try {
+    await cleanStart(id);
+  } catch (e) {
+    notifyActionError(e, "Temiz oturum başlatılamadı");
+  }
+}
+
+/**
+ * P27 (Ö11): Mühürle ve kapat. Yalnız Claude terminali. Ajan çalışıyorsa daemon bitmesini bekler; izin istemi
+ * çıkarsa dikkat satırı olarak görünür (mühür takılmaz, zaman aşımı var). Mühürlenince "Temiz başlat".
+ */
+function SealControls({ term }: { term: Terminal }) {
+  const [busy, setBusy] = useState(false);
+  if (profileTool(term.profile) !== "claude") return null;
+  const seal = term.seal ?? null;
+  if (seal === "done") {
+    return (
+      <span className="seal-ctl" data-seal="done">
+        <span>{SEAL_TEXT.done}</span>
+        <button type="button" className="btn" data-variant="primary" disabled={busy}
+          onClick={() => { setBusy(true); void runCleanStart(term.id).finally(() => setBusy(false)); }}>Temiz başlat</button>
+      </span>
+    );
+  }
+  if (term.status !== "running") return null;
+  if (seal === "waiting" || seal === "sent") {
+    return (
+      <span className="seal-ctl" data-seal={seal}>
+        <span>{SEAL_TEXT[seal]}</span>
+        <button type="button" className="btn" data-variant="ghost" onClick={() => void cancelSeal(term.id)}>Vazgeç</button>
+      </span>
+    );
+  }
+  return (
+    <span className="seal-ctl" data-seal={seal ?? undefined}>
+      {seal === "timeout" && <span>{SEAL_TEXT.timeout}</span>}
+      <button type="button" className="btn" data-variant="ghost" disabled={busy}
+        title="Devir notunu yazdırır; ajan bitirince terminal kapanır"
+        onClick={() => { setBusy(true); void sealTerminal(term.id).finally(() => setBusy(false)); }}>Mühürle ve kapat</button>
+    </span>
+  );
+}

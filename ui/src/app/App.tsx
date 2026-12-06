@@ -1,0 +1,259 @@
+import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
+import type { ErrorInfo, ReactNode } from "react";
+import { ConnectingScreen, MismatchScreen, OfflineScreen } from "../components/ConnectionScreens";
+import { BrowserHistoryDialog } from "../browser/BrowserHistoryDialog";
+import { useBrowserBridge } from "../browser/useBrowserBridge";
+import { HistoryDialog } from "../components/History";
+import { TermLogViewer } from "../components/TermLogViewer";
+import { NoteDialog } from "../components/NoteDialog";
+import { SetupDialog } from "../components/SetupDialog";
+import { Palette } from "../components/Palette";
+import { LaunchDialog } from "../components/Launch";
+import { QuitDialog } from "../components/QuitDialog";
+import { Sidebar, TopBar } from "../components/Shell";
+import { useSideMode } from "../components/side/sideMode";
+import { Button, Dialog, EmptyState } from "../components/ui";
+import { insideTauri } from "../lib/daemon";
+import { isStarting, STARTUP_GRACE_MS } from "../lib/startup";
+import { useStore } from "../lib/store";
+import { FONT_SIZE_KEY, GLASS_KEY, THEME_KEY, parseFontSize, useTheme } from "../lib/theme";
+import { Home } from "../views/home/Home";
+import { persistUiState, refreshSetup, restoreLayout } from "./actions";
+import { RESTORE_AUTO_KEY, restoreCount } from "../lib/p27";
+import { client } from "./connection";
+import { shouldAutoOpen } from "../lib/setup";
+import { NotificationWatcher } from "./useNotifications";
+import { useQuitListener } from "./useQuitListener";
+import { useShortcuts } from "./useShortcuts";
+import { AutoSwitchWatcher } from "./useAutoSwitch";
+import { ApiBudgetWatcher } from "../views/home/BudgetStrip";
+import { Onboarding } from "../onboarding/Onboarding";
+
+const Chiefs = lazy(() => import("../views/chiefs/Chiefs").then((m) => ({ default: m.Chiefs })));
+const Notes = lazy(() => import("../views/notes/Notes").then((m) => ({ default: m.Notes })));
+const PanelPage = lazy(() => import("../views/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
+const Panels = lazy(() => import("../views/panels/Panels").then((m) => ({ default: m.Panels })));
+const ProjectPage = lazy(() => import("../views/projects/ProjectPage").then((m) => ({ default: m.ProjectPage })));
+const Projects = lazy(() => import("../views/projects/Projects").then((m) => ({ default: m.Projects })));
+const Settings = lazy(() => import("../views/settings/Settings").then((m) => ({ default: m.Settings })));
+const Terminals = lazy(() => import("../views/terminals/Terminals").then((m) => ({ default: m.Terminals })));
+const TanismaDialog = lazy(() => import("../components/tanisma/TanismaWizard").then((m) => ({ default: m.TanismaDialog })));
+const ImportGuideDialog = lazy(() => import("../components/importer/ImportGuideDialog").then((m) => ({ default: m.ImportGuideDialog })));
+
+/** Beklenmeyen bir görünüm hatası pencereyi boşaltmasın: hata loglanır, gösterilir, yeniden denenebilir. */
+export class ViewBoundary extends Component<
+  { children: ReactNode; resetKey: string; compact?: string; label?: string },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(`[Masa] ${this.props.label ?? "Görünüm"} hatası:`, error, info.componentStack);
+  }
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    if (this.props.compact) {
+      return (
+        <div className={`boundary-compact ${this.props.compact}`} role="alert">
+          <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>Hata · yeniden dene</button>
+        </div>
+      );
+    }
+    return (
+      <div className="view-pad" role="alert">
+        <EmptyState title="Bu görünüm açılamadı" hint="Beklenmeyen veri geldi. Başka bir görünüme geçip dönebilirsin." />
+        <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>Yeniden dene</button>
+      </div>
+    );
+  }
+}
+
+/** Diyalog hata sınırı: tek bir penceredeki render hatası tüm uygulamayı boşaltmaz; kapatılıp sıfırlanabilir. */
+export class DialogBoundary extends Component<
+  { children: ReactNode; label: string; onClose(): void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(`[Masa] Diyalog hatası (${this.props.label}):`, error, info.componentStack);
+  }
+  private dismiss = () => {
+    this.setState({ failed: false });
+    this.props.onClose();
+  };
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <Dialog open onClose={this.dismiss} title={`${this.props.label} açılamadı`}>
+        <div className="dialog-body stack" role="alert">
+          <span className="meta">Beklenmeyen bir hata oluştu. Pencereyi kapatıp çalışmaya devam edebilirsin.</span>
+        </div>
+        <div className="dialog-actions">
+          <Button variant="primary" onClick={this.dismiss}>Kapat</Button>
+        </div>
+      </Dialog>
+    );
+  }
+}
+
+function ViewFallback() {
+  return (
+    <div className="view-pad">
+      <div className="skeleton" aria-busy="true" aria-label="Görünüm yükleniyor"><i /><i /><i /></div>
+    </div>
+  );
+}
+
+function View() {
+  const view = useStore((s) => s.view);
+  let node: ReactNode;
+  switch (view) {
+    case "home": return <Home />;
+    case "project": node = <ProjectPage />; break;
+    case "projects": node = <Projects />; break;
+    case "panels": node = <Panels />; break;
+    case "panel": node = <PanelPage />; break;
+    case "terminals": node = <Terminals />; break;
+    case "chiefs": node = <Chiefs />; break;
+    case "notes": node = <Notes />; break;
+    case "settings": node = <Settings />; break;
+  }
+  return <Suspense fallback={<ViewFallback />}>{node}</Suspense>;
+}
+
+const APP_START = Date.now();
+let autoRestoreTried = false;
+
+/** P27: "Açılışta otomatik geri yükle" açıksa öneri gelince bir kez (pencere başına) sormadan geri yükler. */
+function AutoRestoreWatcher(): null {
+  const loaded = useStore((s) => s.loaded);
+  const offer = useStore((s) => s.restore);
+  const auto = useStore((s) => s.settings[RESTORE_AUTO_KEY] === true);
+  useEffect(() => {
+    if (!loaded || autoRestoreTried || !offer) return;
+    autoRestoreTried = true;
+    if (auto && restoreCount(offer) > 0) void restoreLayout();
+  }, [loaded, offer, auto]);
+  return null;
+}
+
+let setupChecked = false;
+
+/** K4: eksik araç varsa ve kullanıcı daha önce kapatmadıysa ilk açılış kurulum penceresi bir kez (pencere başına) açılır.
+ * Yeniden bağlanmalarda (yeni snapshot) `refreshSetup()` tekrar koşarak bayat `restart_needed` / klasör durumunu tazeler. */
+function FirstRunSetupWatcher(): null {
+  const loaded = useStore((s) => s.loaded);
+  const snapshotSeq = useStore((s) => s.snapshotSeq);
+  const lastSeqRef = useRef(-1);
+  useEffect(() => {
+    if (!loaded || snapshotSeq === lastSeqRef.current) return;
+    lastSeqRef.current = snapshotSeq;
+    const isFirst = !setupChecked;
+    setupChecked = true;
+    void refreshSetup().then((st) => {
+      if (!isFirst) return;
+      // v0.4 P5: kurulum denetimi bitti; Tanışma otomatik açılışı bu bayraktan SONRA karar verir (Kurulum → Tanışma → Tur sırası).
+      useStore.getState().set({
+        setupReady: true,
+        ...(shouldAutoOpen(st, useStore.getState().settings) ? { setupOpen: true } : {}),
+      });
+    });
+  }, [loaded, snapshotSeq]);
+  return null;
+}
+
+export function App() {
+  const conn = useStore((s) => s.conn);
+  const loaded = useStore((s) => s.loaded);
+  const everOnline = useStore((s) => s.everOnline);
+  const view = useStore((s) => s.view);
+  const projectId = useStore((s) => s.projectId);
+  const panelId = useStore((s) => s.panelId);
+  const reduce = useStore((s) => s.settings["reduce_motion"] === true || s.reduceMotion);
+  const fontSize = useStore((s) => s.settings[FONT_SIZE_KEY]);
+  const glassOff = useStore((s) => s.settings[GLASS_KEY] === false);
+  const sideMode = useSideMode((s) => s.mode);
+  useTheme(useStore((s) => s.settings[THEME_KEY]));
+  const lastSyncedRef = useRef<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const startFailed = useStore((s) => s.startError !== null);
+  const starting = isStarting(conn, everOnline, now - APP_START, insideTauri(), startFailed);
+  useShortcuts();
+  useQuitListener();
+  useBrowserBridge();
+  useEffect(() => {
+    client.start();
+    return () => client.stop();
+  }, []);
+  useEffect(() => {
+    // Başlatılıyor süresi dolunca hata ekranına geçmek için bir kez yeniden çiz.
+    if (everOnline) return;
+    const left = STARTUP_GRACE_MS - (Date.now() - APP_START);
+    if (left <= 0) return;
+    const t = setTimeout(() => setNow(Date.now()), left + 50);
+    return () => clearTimeout(t);
+  }, [everOnline]);
+  useEffect(() => {
+    document.documentElement.dataset.reduceMotion = String(reduce);
+  }, [reduce]);
+  useEffect(() => {
+    // v0.3 Görünüm: yazı boyutu (14/15/16) ve cam efekti; geçersiz değer varsayılana (15, cam açık) düşer.
+    const root = document.documentElement;
+    root.dataset.fontSize = String(parseFontSize(fontSize));
+    if (glassOff) root.dataset.glass = "off";
+    else delete root.dataset.glass;
+  }, [fontSize, glassOff]);
+  useEffect(() => {
+    if (!loaded) { lastSyncedRef.current = null; return; }
+    const key = JSON.stringify({ view, projectId, panelId });
+    if (lastSyncedRef.current === null) {
+      lastSyncedRef.current = key;
+      return;
+    }
+    if (lastSyncedRef.current !== key) {
+      lastSyncedRef.current = key;
+      persistUiState({ view, projectId, panelId });
+    }
+  }, [loaded, view, projectId, panelId]);
+
+  // Bir kez bağlandıktan sonra kopma olsa da son veri ekranda kalır; pencere boşalmaz.
+  let body;
+  if (conn === "mismatch") body = <MismatchScreen />;
+  else if (starting) body = <ConnectingScreen starting />;
+  else if (!everOnline && conn === "connecting") body = <ConnectingScreen />;
+  else if (!everOnline) body = <OfflineScreen />;
+  else if (!loaded) body = <ConnectingScreen />;
+  else body = <ViewBoundary resetKey={view} label="Görünüm"><View /></ViewBoundary>;
+
+  const setUi = useStore.getState().set;
+
+  return (
+    <div className="app" data-side={sideMode}>
+      <NotificationWatcher />
+      <AutoSwitchWatcher />
+      <ApiBudgetWatcher />
+      <AutoRestoreWatcher />
+      <FirstRunSetupWatcher />
+      <Onboarding />
+      <ViewBoundary resetKey={view} compact="side" label="Yan çubuk"><Sidebar /></ViewBoundary>
+      <div className="main">
+        <ViewBoundary resetKey={view} compact="topbar" label="Üst çubuk"><TopBar /></ViewBoundary>
+        <main className="view" id="view">{body}</main>
+      </div>
+      <DialogBoundary label="Komut paleti" onClose={() => setUi({ paletteOpen: false })}><Palette /></DialogBoundary>
+      <DialogBoundary label="Hızlı not" onClose={() => setUi({ noteOpen: false })}><NoteDialog /></DialogBoundary>
+      <DialogBoundary label="İlk kurulum" onClose={() => setUi({ setupOpen: false })}><SetupDialog /></DialogBoundary>
+      <DialogBoundary label="Tanışma Sihirbazı" onClose={() => setUi({ tanismaOpen: false, tanismaDismissWarningOpen: false })}><Suspense fallback={null}><TanismaDialog /></Suspense></DialogBoundary>
+      <DialogBoundary label="Veri İçe Aktarma" onClose={() => setUi({ importerOpen: false })}><Suspense fallback={null}><ImportGuideDialog /></Suspense></DialogBoundary>
+      <DialogBoundary label="Oturum geçmişi" onClose={() => setUi({ historySession: null })}><HistoryDialog /></DialogBoundary>
+      <DialogBoundary label="Tarayıcı geçmişi" onClose={() => setUi({ browserHistoryOpen: false })}><BrowserHistoryDialog /></DialogBoundary>
+      <DialogBoundary label="Terminal kaydı" onClose={() => setUi({ termlogViewer: null })}><TermLogViewer /></DialogBoundary>
+      <DialogBoundary label="Ajan başlat" onClose={() => setUi({ launchOpen: false })}><LaunchDialog /></DialogBoundary>
+      <DialogBoundary label="Çıkış onayı" onClose={() => setUi({ quitConfirmOpen: false })}><QuitDialog /></DialogBoundary>
+    </div>
+  );
+}

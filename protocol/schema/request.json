@@ -1,0 +1,7413 @@
+{
+  "$defs": {
+    "AccountAddApiRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.add_api",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ApiAddParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountAddApiRequest",
+      "type": "object"
+    },
+    "AccountAddParams": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "enum": [
+            "claude",
+            "agy",
+            "codex"
+          ],
+          "title": "Tool",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "title": "AccountAddParams",
+      "type": "object"
+    },
+    "AccountAddRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.add",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountAddParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountAddRequest",
+      "type": "object"
+    },
+    "AccountIdParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AccountIdParams",
+      "type": "object"
+    },
+    "AccountListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountListRequest",
+      "type": "object"
+    },
+    "AccountRemoveRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.remove",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountRemoveRequest",
+      "type": "object"
+    },
+    "AccountRenameParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "AccountRenameParams",
+      "type": "object"
+    },
+    "AccountRenameRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.rename",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountRenameParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountRenameRequest",
+      "type": "object"
+    },
+    "AccountSetDefaultRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.set_default",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountSetDefaultRequest",
+      "type": "object"
+    },
+    "AccountSetSwitchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "account.set_switch",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountSwitch"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "AccountSetSwitchRequest",
+      "type": "object"
+    },
+    "AccountSwitch": {
+      "additionalProperties": false,
+      "description": "P26: limit dolunca sıradaki hesaba otomatik geçiş (masa.local.toml [account_switch]).",
+      "properties": {
+        "auto": {
+          "default": false,
+          "title": "Auto",
+          "type": "boolean"
+        },
+        "threshold_pct": {
+          "default": 95,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Threshold Pct",
+          "type": "integer"
+        },
+        "caps": {
+          "additionalProperties": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": "Caps",
+          "type": "object"
+        }
+      },
+      "title": "AccountSwitch",
+      "type": "object"
+    },
+    "ActivityListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before"
+        },
+        "limit": {
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "limit"
+      ],
+      "title": "ActivityListParams",
+      "type": "object"
+    },
+    "ActivityListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "activity.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ActivityListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ActivityListRequest",
+      "type": "object"
+    },
+    "ApiAckPaidRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "api.ack_paid",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ApiAckPaidRequest",
+      "type": "object"
+    },
+    "ApiAddParams": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "openrouter",
+            "groq",
+            "mistral",
+            "deepseek",
+            "custom"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "api_key": {
+          "title": "Api Key",
+          "type": "string"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Url"
+        },
+        "budget_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Usd"
+        }
+      },
+      "required": [
+        "provider",
+        "api_key"
+      ],
+      "title": "ApiAddParams",
+      "type": "object"
+    },
+    "ApiBudgetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "budget_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Budget Usd"
+        },
+        "auto_pause": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Auto Pause"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ApiBudgetParams",
+      "type": "object"
+    },
+    "ApiPausedParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "paused": {
+          "title": "Paused",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "paused"
+      ],
+      "title": "ApiPausedParams",
+      "type": "object"
+    },
+    "ApiRecordUsageRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "api.record_usage",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ApiUsageParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ApiRecordUsageRequest",
+      "type": "object"
+    },
+    "ApiSetBudgetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "api.set_budget",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ApiBudgetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ApiSetBudgetRequest",
+      "type": "object"
+    },
+    "ApiSetPausedRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "api.set_paused",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ApiPausedParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ApiSetPausedRequest",
+      "type": "object"
+    },
+    "ApiTestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "api.test",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/AccountIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ApiTestRequest",
+      "type": "object"
+    },
+    "ApiUsageParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "input_tokens": {
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "model",
+        "input_tokens",
+        "output_tokens"
+      ],
+      "title": "ApiUsageParams",
+      "type": "object"
+    },
+    "BrowserAgentExecParams": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "tabs",
+            "navigate",
+            "snapshot",
+            "click",
+            "type",
+            "scroll",
+            "wait",
+            "screenshot"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "page_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Id"
+        },
+        "url": {
+          "default": "",
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        },
+        "new_tab": {
+          "default": false,
+          "title": "New Tab",
+          "type": "boolean"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "pattern": "^e[1-9][0-9]{0,3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "delta_y": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": -10000,
+          "title": "Delta Y",
+          "type": "integer"
+        },
+        "wait_ms": {
+          "default": 500,
+          "maximum": 10000,
+          "minimum": 50,
+          "title": "Wait Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "BrowserAgentExecParams",
+      "type": "object"
+    },
+    "BrowserAgentExecRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.agent.exec",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserAgentExecParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserAgentExecRequest",
+      "type": "object"
+    },
+    "BrowserAgentReplyParams": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "page_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Id"
+        },
+        "url": {
+          "default": "",
+          "title": "Url",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "snapshot": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Snapshot",
+          "type": "string"
+        },
+        "image_b64": {
+          "default": "",
+          "maxLength": 3000000,
+          "title": "Image B64",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "ok"
+      ],
+      "title": "BrowserAgentReplyParams",
+      "type": "object"
+    },
+    "BrowserAgentReplyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.agent.reply",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserAgentReplyParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserAgentReplyRequest",
+      "type": "object"
+    },
+    "BrowserAgentStopParams": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "default": "kullanıcı durdurdu (Esc)",
+          "maxLength": 200,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "title": "BrowserAgentStopParams",
+      "type": "object"
+    },
+    "BrowserAgentStopRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.agent.stop",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserAgentStopParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserAgentStopRequest",
+      "type": "object"
+    },
+    "BrowserExclusionsGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.exclusions.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserExclusionsGetRequest",
+      "type": "object"
+    },
+    "BrowserExclusionsSetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "custom": {
+          "items": {
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Custom",
+          "type": "array"
+        }
+      },
+      "required": [
+        "custom"
+      ],
+      "title": "BrowserExclusionsSetParams",
+      "type": "object"
+    },
+    "BrowserExclusionsSetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.exclusions.set",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserExclusionsSetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserExclusionsSetRequest",
+      "type": "object"
+    },
+    "BrowserOpenTab": {
+      "additionalProperties": false,
+      "properties": {
+        "page_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Page Id",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 512,
+          "title": "Title",
+          "type": "string"
+        },
+        "active": {
+          "default": false,
+          "title": "Active",
+          "type": "boolean"
+        },
+        "has_password_field": {
+          "default": false,
+          "title": "Has Password Field",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page_id"
+      ],
+      "title": "BrowserOpenTab",
+      "type": "object"
+    },
+    "BrowserPageShareParams": {
+      "additionalProperties": false,
+      "properties": {
+        "page_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Page Id",
+          "type": "string"
+        },
+        "shared": {
+          "title": "Shared",
+          "type": "boolean"
+        },
+        "url": {
+          "default": "",
+          "maxLength": 2048,
+          "title": "Url",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 512,
+          "title": "Title",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 12288,
+          "title": "Text",
+          "type": "string"
+        },
+        "incognito": {
+          "default": false,
+          "title": "Incognito",
+          "type": "boolean"
+        },
+        "has_password_field": {
+          "default": false,
+          "title": "Has Password Field",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page_id",
+        "shared"
+      ],
+      "title": "BrowserPageShareParams",
+      "type": "object"
+    },
+    "BrowserPageShareRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.page.share",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserPageShareParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserPageShareRequest",
+      "type": "object"
+    },
+    "BrowserPageSharedRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.page.shared",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserPageSharedRequest",
+      "type": "object"
+    },
+    "BrowserTabsSyncParams": {
+      "additionalProperties": false,
+      "properties": {
+        "tabs": {
+          "items": {
+            "$ref": "#/$defs/BrowserOpenTab"
+          },
+          "maxItems": 20,
+          "title": "Tabs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "tabs"
+      ],
+      "title": "BrowserTabsSyncParams",
+      "type": "object"
+    },
+    "BrowserTabsSyncRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.tabs.sync",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserTabsSyncParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserTabsSyncRequest",
+      "type": "object"
+    },
+    "BrowserVisitClearParams": {
+      "additionalProperties": false,
+      "properties": {
+        "visit_id": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visit Id"
+        },
+        "host": {
+          "anyOf": [
+            {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Host"
+        },
+        "all": {
+          "default": false,
+          "title": "All",
+          "type": "boolean"
+        }
+      },
+      "title": "BrowserVisitClearParams",
+      "type": "object"
+    },
+    "BrowserVisitClearRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.visit.clear",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserVisitClearParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserVisitClearRequest",
+      "type": "object"
+    },
+    "BrowserVisitRecentParams": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "host": {
+          "anyOf": [
+            {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Host"
+        }
+      },
+      "title": "BrowserVisitRecentParams",
+      "type": "object"
+    },
+    "BrowserVisitRecentRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.visit.recent",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserVisitRecentParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserVisitRecentRequest",
+      "type": "object"
+    },
+    "BrowserVisitRecordParams": {
+      "additionalProperties": false,
+      "properties": {
+        "visit_id": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visit Id"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "pattern": "^https?://",
+          "title": "Url",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 512,
+          "title": "Title",
+          "type": "string"
+        },
+        "visited_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visited At"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "incognito": {
+          "default": false,
+          "title": "Incognito",
+          "type": "boolean"
+        },
+        "page_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Id"
+        },
+        "redirect_chain": {
+          "items": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^https?://",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Redirect Chain",
+          "type": "array"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "BrowserVisitRecordParams",
+      "type": "object"
+    },
+    "BrowserVisitRecordRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.visit.record",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserVisitRecordParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserVisitRecordRequest",
+      "type": "object"
+    },
+    "BrowserVisitSearchParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "host": {
+          "anyOf": [
+            {
+              "maxLength": 253,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Host"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "BrowserVisitSearchParams",
+      "type": "object"
+    },
+    "BrowserVisitSearchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "browser.visit.search",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/BrowserVisitSearchParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "BrowserVisitSearchRequest",
+      "type": "object"
+    },
+    "ComponentEmergencyStopRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "component.emergency_stop",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ComponentEmergencyStopRequest",
+      "type": "object"
+    },
+    "ComponentListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "component.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ComponentListRequest",
+      "type": "object"
+    },
+    "ComponentNameParams": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ComponentNameParams",
+      "type": "object"
+    },
+    "ComponentRestartRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "component.restart",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ComponentNameParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ComponentRestartRequest",
+      "type": "object"
+    },
+    "ComponentStartRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "component.start",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ComponentNameParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ComponentStartRequest",
+      "type": "object"
+    },
+    "ComponentStopRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "component.stop",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ComponentNameParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ComponentStopRequest",
+      "type": "object"
+    },
+    "DaemonShutdownParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kill_terminals": {
+          "title": "Kill Terminals",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kill_terminals"
+      ],
+      "title": "DaemonShutdownParams",
+      "type": "object"
+    },
+    "DaemonShutdownRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "daemon.shutdown",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DaemonShutdownParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "DaemonShutdownRequest",
+      "type": "object"
+    },
+    "DataPanelGetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "DataPanelGetParams",
+      "type": "object"
+    },
+    "Empty": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "Empty",
+      "type": "object"
+    },
+    "HelloParams": {
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "title": "Token",
+          "type": "string"
+        },
+        "protocol_version": {
+          "title": "Protocol Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "token",
+        "protocol_version"
+      ],
+      "title": "HelloParams",
+      "type": "object"
+    },
+    "HelloRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "hello",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/HelloParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "HelloRequest",
+      "type": "object"
+    },
+    "HistoryContinueParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "HistoryContinueParams",
+      "type": "object"
+    },
+    "HistoryContinueRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "history.continue",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/HistoryContinueParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "HistoryContinueRequest",
+      "type": "object"
+    },
+    "HistorySearchParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "HistorySearchParams",
+      "type": "object"
+    },
+    "HistorySearchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "history.search",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/HistorySearchParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "HistorySearchRequest",
+      "type": "object"
+    },
+    "HistorySessionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "HistorySessionParams",
+      "type": "object"
+    },
+    "HistorySessionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "history.session",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/HistorySessionParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "HistorySessionRequest",
+      "type": "object"
+    },
+    "HistorySessionsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 100000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 30,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "HistorySessionsParams",
+      "type": "object"
+    },
+    "HistorySessionsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "history.sessions",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/HistorySessionsParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "HistorySessionsRequest",
+      "type": "object"
+    },
+    "IcerialCommitParams": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "enum": [
+            "google_takeout",
+            "apple_privacy",
+            "whatsapp",
+            "bookmarks",
+            "youtube",
+            "meta",
+            "x_twitter",
+            "microsoft",
+            "spotify",
+            "telegram",
+            "discord",
+            "netflix",
+            "linkedin"
+          ],
+          "title": "Source Id",
+          "type": "string"
+        },
+        "file_path": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "File Path",
+          "type": "string"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        },
+        "raw_data_dir": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Data Dir"
+        },
+        "selected_sender": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Sender"
+        },
+        "selected_chat": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Chat"
+        },
+        "include_messages": {
+          "default": false,
+          "title": "Include Messages",
+          "type": "boolean"
+        },
+        "write_to_vault": {
+          "default": true,
+          "title": "Write To Vault",
+          "type": "boolean"
+        },
+        "confirm_vault_write": {
+          "default": false,
+          "title": "Confirm Vault Write",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source_id",
+        "file_path"
+      ],
+      "title": "IcerialCommitParams",
+      "type": "object"
+    },
+    "IcerialCommitRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "icerial.commit",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IcerialCommitParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IcerialCommitRequest",
+      "type": "object"
+    },
+    "IcerialPreviewParams": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "enum": [
+            "google_takeout",
+            "apple_privacy",
+            "whatsapp",
+            "bookmarks",
+            "youtube",
+            "meta",
+            "x_twitter",
+            "microsoft",
+            "spotify",
+            "telegram",
+            "discord",
+            "netflix",
+            "linkedin"
+          ],
+          "title": "Source Id",
+          "type": "string"
+        },
+        "file_path": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "File Path",
+          "type": "string"
+        },
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        },
+        "raw_data_dir": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Data Dir"
+        },
+        "selected_sender": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Sender"
+        },
+        "selected_chat": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selected Chat"
+        },
+        "include_messages": {
+          "default": false,
+          "title": "Include Messages",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "source_id",
+        "file_path"
+      ],
+      "title": "IcerialPreviewParams",
+      "type": "object"
+    },
+    "IcerialPreviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "icerial.preview",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IcerialPreviewParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IcerialPreviewRequest",
+      "type": "object"
+    },
+    "IcerialSourcesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "IcerialSourcesParams",
+      "type": "object"
+    },
+    "IcerialSourcesRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "icerial.sources",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IcerialSourcesParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IcerialSourcesRequest",
+      "type": "object"
+    },
+    "IdeaAddParams": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "status": {
+          "default": "demleniyor",
+          "enum": [
+            "demleniyor",
+            "plana_alindi",
+            "birakildi"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "IdeaAddParams",
+      "type": "object"
+    },
+    "IdeaAddRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "idea.add",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IdeaAddParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IdeaAddRequest",
+      "type": "object"
+    },
+    "IdeaCandidatesRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "idea.candidates",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IdeaCandidatesRequest",
+      "type": "object"
+    },
+    "IdeaDeleteParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "IdeaDeleteParams",
+      "type": "object"
+    },
+    "IdeaDeleteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "idea.delete",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IdeaDeleteParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IdeaDeleteRequest",
+      "type": "object"
+    },
+    "IdeaImportItem": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Origin",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "origin",
+        "title"
+      ],
+      "title": "IdeaImportItem",
+      "type": "object"
+    },
+    "IdeaImportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/IdeaImportItem"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "IdeaImportParams",
+      "type": "object"
+    },
+    "IdeaImportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "idea.import",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IdeaImportParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IdeaImportRequest",
+      "type": "object"
+    },
+    "IdeaListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "demleniyor",
+                "plana_alindi",
+                "birakildi"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "masa",
+                "ajan",
+                "ice_aktarim",
+                "vault_inbox",
+                "vault_not"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        }
+      },
+      "title": "IdeaListParams",
+      "type": "object"
+    },
+    "IdeaListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "idea.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IdeaListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IdeaListRequest",
+      "type": "object"
+    },
+    "IdeaUpdateParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "demleniyor",
+                "plana_alindi",
+                "birakildi"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "IdeaUpdateParams",
+      "type": "object"
+    },
+    "IdeaUpdateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "idea.update",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/IdeaUpdateParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "IdeaUpdateRequest",
+      "type": "object"
+    },
+    "InboxAppendParams": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "InboxAppendParams",
+      "type": "object"
+    },
+    "InboxAppendRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "inbox.append",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/InboxAppendParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "InboxAppendRequest",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "KasaApproveRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.approve",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaSiteParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaApproveRequest",
+      "type": "object"
+    },
+    "KasaChangePasswordParams": {
+      "additionalProperties": false,
+      "properties": {
+        "old_password": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Old Password",
+          "type": "string"
+        },
+        "new_password": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "New Password",
+          "type": "string"
+        }
+      },
+      "required": [
+        "old_password",
+        "new_password"
+      ],
+      "title": "KasaChangePasswordParams",
+      "type": "object"
+    },
+    "KasaChangePasswordRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.change_password",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaChangePasswordParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaChangePasswordRequest",
+      "type": "object"
+    },
+    "KasaCopyParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "field": {
+          "default": "password",
+          "enum": [
+            "password",
+            "username"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "KasaCopyParams",
+      "type": "object"
+    },
+    "KasaCopyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.copy",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaCopyParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaCopyRequest",
+      "type": "object"
+    },
+    "KasaDeleteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.delete",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaEntryIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaDeleteRequest",
+      "type": "object"
+    },
+    "KasaEntryIdParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "KasaEntryIdParams",
+      "type": "object"
+    },
+    "KasaFillCandidatesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "pattern": "^https?://",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "KasaFillCandidatesParams",
+      "type": "object"
+    },
+    "KasaFillCandidatesRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.fill.candidates",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaFillCandidatesParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaFillCandidatesRequest",
+      "type": "object"
+    },
+    "KasaFillRequestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "page_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Id"
+        },
+        "query": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "title": "KasaFillRequestParams",
+      "type": "object"
+    },
+    "KasaFillRequestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.fill.request",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaFillRequestParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaFillRequestRequest",
+      "type": "object"
+    },
+    "KasaForgetDeviceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.forget_device",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaForgetDeviceRequest",
+      "type": "object"
+    },
+    "KasaGrantParams": {
+      "additionalProperties": false,
+      "properties": {
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "title": "KasaGrantParams",
+      "type": "object"
+    },
+    "KasaImportDeleteSourceRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.import.delete_source",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaPathParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaImportDeleteSourceRequest",
+      "type": "object"
+    },
+    "KasaImportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "format": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "bitwarden_json",
+            "bitwarden_encrypted_json",
+            "bitwarden_csv",
+            "1password_1pux",
+            "1password_csv",
+            "chrome_csv"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "export_password": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Export Password"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "KasaImportParams",
+      "type": "object"
+    },
+    "KasaImportRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.import",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaImportParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaImportRequest",
+      "type": "object"
+    },
+    "KasaListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Query",
+          "type": "string"
+        },
+        "limit": {
+          "default": 1000,
+          "maximum": 5000,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "title": "KasaListParams",
+      "type": "object"
+    },
+    "KasaListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaListRequest",
+      "type": "object"
+    },
+    "KasaLockRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.lock",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaLockRequest",
+      "type": "object"
+    },
+    "KasaLookupParams": {
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "maxLength": 253,
+          "minLength": 1,
+          "title": "Host",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host"
+      ],
+      "title": "KasaLookupParams",
+      "type": "object"
+    },
+    "KasaLookupRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.lookup",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaLookupParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaLookupRequest",
+      "type": "object"
+    },
+    "KasaPathParams": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "KasaPathParams",
+      "type": "object"
+    },
+    "KasaRevokeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.revoke",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaSiteParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaRevokeRequest",
+      "type": "object"
+    },
+    "KasaSettingsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "idle_minutes": {
+          "anyOf": [
+            {
+              "maximum": 240,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Idle Minutes"
+        },
+        "clipboard_seconds": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clipboard Seconds"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "title": "KasaSettingsParams",
+      "type": "object"
+    },
+    "KasaSettingsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.settings",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaSettingsParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaSettingsRequest",
+      "type": "object"
+    },
+    "KasaSetupParams": {
+      "additionalProperties": false,
+      "properties": {
+        "password": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Password",
+          "type": "string"
+        },
+        "idle_minutes": {
+          "default": 15,
+          "maximum": 240,
+          "minimum": 1,
+          "title": "Idle Minutes",
+          "type": "integer"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "required": [
+        "password"
+      ],
+      "title": "KasaSetupParams",
+      "type": "object"
+    },
+    "KasaSetupRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.setup",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaSetupParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaSetupRequest",
+      "type": "object"
+    },
+    "KasaSiteParams": {
+      "additionalProperties": false,
+      "properties": {
+        "site": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Site",
+          "type": "string"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 20,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grant"
+        }
+      },
+      "required": [
+        "site"
+      ],
+      "title": "KasaSiteParams",
+      "type": "object"
+    },
+    "KasaStatusRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.status",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaStatusRequest",
+      "type": "object"
+    },
+    "KasaUnlockParams": {
+      "additionalProperties": false,
+      "properties": {
+        "password": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "title": "Password",
+          "type": "string"
+        },
+        "remember": {
+          "default": false,
+          "title": "Remember",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "password"
+      ],
+      "title": "KasaUnlockParams",
+      "type": "object"
+    },
+    "KasaUnlockRememberedRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.unlock_remembered",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaGrantParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaUnlockRememberedRequest",
+      "type": "object"
+    },
+    "KasaUnlockRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "kasa.unlock",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/KasaUnlockParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "KasaUnlockRequest",
+      "type": "object"
+    },
+    "NoteAddParams": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        },
+        "source": {
+          "default": "masa",
+          "enum": [
+            "masa",
+            "cli",
+            "telegram"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "media": {
+          "items": {
+            "$ref": "#/$defs/NoteMediaRef"
+          },
+          "title": "Media",
+          "type": "array"
+        }
+      },
+      "title": "NoteAddParams",
+      "type": "object"
+    },
+    "NoteAddRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.add",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteAddParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteAddRequest",
+      "type": "object"
+    },
+    "NoteDeleteParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "NoteDeleteParams",
+      "type": "object"
+    },
+    "NoteDeleteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.delete",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteDeleteParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteDeleteRequest",
+      "type": "object"
+    },
+    "NoteListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "acik",
+                "isleniyor",
+                "bitti",
+                "arsiv"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "title": "NoteListParams",
+      "type": "object"
+    },
+    "NoteListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteListRequest",
+      "type": "object"
+    },
+    "NoteMediaAttachParams": {
+      "additionalProperties": false,
+      "properties": {
+        "note_id": {
+          "minimum": 1,
+          "title": "Note Id",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "original_name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Original Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "note_id",
+        "sha256",
+        "original_name"
+      ],
+      "title": "NoteMediaAttachParams",
+      "type": "object"
+    },
+    "NoteMediaAttachRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.media_attach",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteMediaAttachParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteMediaAttachRequest",
+      "type": "object"
+    },
+    "NoteMediaDetachParams": {
+      "additionalProperties": false,
+      "properties": {
+        "note_id": {
+          "minimum": 1,
+          "title": "Note Id",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "note_id",
+        "sha256"
+      ],
+      "title": "NoteMediaDetachParams",
+      "type": "object"
+    },
+    "NoteMediaDetachRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.media_detach",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteMediaDetachParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteMediaDetachRequest",
+      "type": "object"
+    },
+    "NoteMediaRef": {
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "original_name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Original Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "original_name"
+      ],
+      "title": "NoteMediaRef",
+      "type": "object"
+    },
+    "NoteMediaSignParams": {
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256"
+      ],
+      "title": "NoteMediaSignParams",
+      "type": "object"
+    },
+    "NoteMediaSignRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.media_sign",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteMediaSignParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteMediaSignRequest",
+      "type": "object"
+    },
+    "NoteUpdateParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "title": "Id",
+          "type": "integer"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "acik",
+                "isleniyor",
+                "bitti",
+                "arsiv"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "agent_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agent Note"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "NoteUpdateParams",
+      "type": "object"
+    },
+    "NoteUpdateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "note.update",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/NoteUpdateParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "NoteUpdateRequest",
+      "type": "object"
+    },
+    "PanelGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "panel.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/DataPanelGetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "PanelGetRequest",
+      "type": "object"
+    },
+    "PanelListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "panel.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "PanelListRequest",
+      "type": "object"
+    },
+    "ProjectGetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "ProjectGetParams",
+      "type": "object"
+    },
+    "ProjectGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "project.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/ProjectGetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "ProjectGetRequest",
+      "type": "object"
+    },
+    "ProjectSuggestion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "code_path": {
+          "title": "Code Path",
+          "type": "string"
+        },
+        "rel_code_path": {
+          "title": "Rel Code Path",
+          "type": "string"
+        },
+        "has_git": {
+          "default": true,
+          "title": "Has Git",
+          "type": "boolean"
+        },
+        "default_branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "master",
+          "title": "Default Branch"
+        },
+        "already_in_vault": {
+          "default": false,
+          "title": "Already In Vault",
+          "type": "boolean"
+        },
+        "selected": {
+          "default": true,
+          "title": "Selected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "code_path",
+        "rel_code_path"
+      ],
+      "title": "ProjectSuggestion",
+      "type": "object"
+    },
+    "RestoreDismissRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "restore.dismiss",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RestoreDismissRequest",
+      "type": "object"
+    },
+    "RestoreRunRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "restore.run",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RestoreRunRequest",
+      "type": "object"
+    },
+    "SettingsGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "settings.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SettingsGetRequest",
+      "type": "object"
+    },
+    "SettingsSetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "title": "SettingsSetParams",
+      "type": "object"
+    },
+    "SettingsSetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "settings.set",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SettingsSetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SettingsSetRequest",
+      "type": "object"
+    },
+    "SetupCancelRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.cancel",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupCancelRequest",
+      "type": "object"
+    },
+    "SetupConfigureParams": {
+      "additionalProperties": false,
+      "properties": {
+        "vault_root": {
+          "title": "Vault Root",
+          "type": "string"
+        },
+        "code_root": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code Root"
+        }
+      },
+      "required": [
+        "vault_root"
+      ],
+      "title": "SetupConfigureParams",
+      "type": "object"
+    },
+    "SetupConfigureRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.configure",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SetupConfigureParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupConfigureRequest",
+      "type": "object"
+    },
+    "SetupInspectVaultParams": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "SetupInspectVaultParams",
+      "type": "object"
+    },
+    "SetupInspectVaultRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.inspect_vault",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SetupInspectVaultParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupInspectVaultRequest",
+      "type": "object"
+    },
+    "SetupInstallParams": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "enum": [
+            "claude",
+            "agy",
+            "obsidian"
+          ],
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "SetupInstallParams",
+      "type": "object"
+    },
+    "SetupInstallRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.install",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SetupInstallParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupInstallRequest",
+      "type": "object"
+    },
+    "SetupScanCodeParams": {
+      "additionalProperties": false,
+      "properties": {
+        "code_root": {
+          "title": "Code Root",
+          "type": "string"
+        },
+        "vault_root": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vault Root"
+        }
+      },
+      "required": [
+        "code_root"
+      ],
+      "title": "SetupScanCodeParams",
+      "type": "object"
+    },
+    "SetupScanCodeProjectsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.scan_code_projects",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SetupScanCodeParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupScanCodeProjectsRequest",
+      "type": "object"
+    },
+    "SetupStatusRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.status",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupStatusRequest",
+      "type": "object"
+    },
+    "SetupWizardStatusRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.wizard_status",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupWizardStatusRequest",
+      "type": "object"
+    },
+    "SetupWizardSubmitParams": {
+      "additionalProperties": false,
+      "properties": {
+        "lang": {
+          "default": "tr",
+          "title": "Lang",
+          "type": "string"
+        },
+        "user_name": {
+          "default": "",
+          "title": "User Name",
+          "type": "string"
+        },
+        "vault_root": {
+          "title": "Vault Root",
+          "type": "string"
+        },
+        "use_subfolder": {
+          "default": false,
+          "title": "Use Subfolder",
+          "type": "boolean"
+        },
+        "code_root": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code Root"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/ProjectSuggestion"
+          },
+          "title": "Projects",
+          "type": "array"
+        },
+        "selected_tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Selected Tools",
+          "type": "array"
+        },
+        "skill_profile": {
+          "default": "yazilim",
+          "enum": [
+            "minimal",
+            "yazilim",
+            "web",
+            "oyun"
+          ],
+          "title": "Skill Profile",
+          "type": "string"
+        },
+        "link_instructions": {
+          "default": false,
+          "title": "Link Instructions",
+          "type": "boolean"
+        },
+        "agent_isolation": {
+          "default": false,
+          "title": "Agent Isolation",
+          "type": "boolean"
+        },
+        "tanisma_aktar": {
+          "default": false,
+          "title": "Tanisma Aktar",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "vault_root"
+      ],
+      "title": "SetupWizardSubmitParams",
+      "type": "object"
+    },
+    "SetupWizardSubmitRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "setup.wizard_submit",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/SetupWizardSubmitParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SetupWizardSubmitRequest",
+      "type": "object"
+    },
+    "SnapshotRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "snapshot",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SnapshotRequest",
+      "type": "object"
+    },
+    "TanismaDismissParams": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "title": "TanismaDismissParams",
+      "type": "object"
+    },
+    "TanismaDismissRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "tanisma.dismiss",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TanismaDismissParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TanismaDismissRequest",
+      "type": "object"
+    },
+    "TanismaFinishParams": {
+      "additionalProperties": false,
+      "properties": {
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "hizli",
+                "tam"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "answers": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "maxLength": 65536,
+                "type": "string"
+              },
+              "propertyNames": {
+                "maxLength": 64
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answers"
+        },
+        "skipped": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped"
+        }
+      },
+      "title": "TanismaFinishParams",
+      "type": "object"
+    },
+    "TanismaFinishRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "tanisma.finish",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TanismaFinishParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TanismaFinishRequest",
+      "type": "object"
+    },
+    "TanismaGetParams": {
+      "additionalProperties": false,
+      "properties": {
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        }
+      },
+      "title": "TanismaGetParams",
+      "type": "object"
+    },
+    "TanismaGetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "tanisma.get",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TanismaGetParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TanismaGetRequest",
+      "type": "object"
+    },
+    "TanismaSaveDraftParams": {
+      "additionalProperties": false,
+      "properties": {
+        "lang": {
+          "anyOf": [
+            {
+              "enum": [
+                "tr",
+                "en"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lang"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "hizli",
+                "tam"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "current_index": {
+          "anyOf": [
+            {
+              "maximum": 50,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Index"
+        },
+        "answers": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "maxLength": 65536,
+                "type": "string"
+              },
+              "propertyNames": {
+                "maxLength": 64
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answers"
+        },
+        "skipped": {
+          "anyOf": [
+            {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped"
+        }
+      },
+      "title": "TanismaSaveDraftParams",
+      "type": "object"
+    },
+    "TanismaSaveDraftRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "tanisma.save_draft",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TanismaSaveDraftParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TanismaSaveDraftRequest",
+      "type": "object"
+    },
+    "TemplateDeleteParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "TemplateDeleteParams",
+      "type": "object"
+    },
+    "TemplateDeleteRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "template.delete",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TemplateDeleteParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TemplateDeleteRequest",
+      "type": "object"
+    },
+    "TemplateLaunchParams": {
+      "additionalProperties": false,
+      "properties": {
+        "template_id": {
+          "minLength": 1,
+          "title": "Template Id",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        }
+      },
+      "required": [
+        "template_id"
+      ],
+      "title": "TemplateLaunchParams",
+      "type": "object"
+    },
+    "TemplateLaunchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "template.launch",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TemplateLaunchParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TemplateLaunchRequest",
+      "type": "object"
+    },
+    "TemplateListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "template.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TemplateListRequest",
+      "type": "object"
+    },
+    "TemplateSaveParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "label": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "profile": {
+          "minLength": 1,
+          "title": "Profile",
+          "type": "string"
+        },
+        "where": {
+          "enum": [
+            "project",
+            "chief"
+          ],
+          "title": "Where",
+          "type": "string"
+        },
+        "prompt": {
+          "default": "",
+          "maxLength": 1500,
+          "title": "Prompt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "profile",
+        "where"
+      ],
+      "title": "TemplateSaveParams",
+      "type": "object"
+    },
+    "TemplateSaveRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "template.save",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TemplateSaveParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TemplateSaveRequest",
+      "type": "object"
+    },
+    "TerminalCloseParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "force": {
+          "title": "Force",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "force"
+      ],
+      "title": "TerminalCloseParams",
+      "type": "object"
+    },
+    "TerminalCloseRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.close",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalCloseParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalCloseRequest",
+      "type": "object"
+    },
+    "TerminalContinueParams": {
+      "additionalProperties": false,
+      "description": "P26: limit dolan terminali başka hesapta sürdür (oturum kopyası + --resume; olmazsa devir mesajı).",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "TerminalContinueParams",
+      "type": "object"
+    },
+    "TerminalContinueRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.continue",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalContinueParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalContinueRequest",
+      "type": "object"
+    },
+    "TerminalFocusParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "TerminalFocusParams",
+      "type": "object"
+    },
+    "TerminalFocusRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.focus",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalFocusParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalFocusRequest",
+      "type": "object"
+    },
+    "TerminalHiddenParams": {
+      "additionalProperties": false,
+      "description": "P30: gizli oturum anahtarı. Gizlenen oturumun geçmişteki turları silinir; açılınca yalnız yeni oturumlar\ndizine girer (gizlenmiş oturum gizli kalır).",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "hidden": {
+          "title": "Hidden",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "hidden"
+      ],
+      "title": "TerminalHiddenParams",
+      "type": "object"
+    },
+    "TerminalOpenParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "profile": {
+          "minLength": 1,
+          "title": "Profile",
+          "type": "string"
+        },
+        "worktree_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worktree Id"
+        },
+        "account_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Account Id"
+        },
+        "hidden": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hidden"
+        }
+      },
+      "required": [
+        "profile"
+      ],
+      "title": "TerminalOpenParams",
+      "type": "object"
+    },
+    "TerminalOpenRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.open",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalOpenParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalOpenRequest",
+      "type": "object"
+    },
+    "TerminalRenameParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "TerminalRenameParams",
+      "type": "object"
+    },
+    "TerminalRenameRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.rename",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalRenameParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalRenameRequest",
+      "type": "object"
+    },
+    "TerminalSealCancelRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.seal_cancel",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalSealParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalSealCancelRequest",
+      "type": "object"
+    },
+    "TerminalSealParams": {
+      "additionalProperties": false,
+      "description": "P27: Mühürle ve kapat (yalnız Claude terminali) / vazgeç.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "TerminalSealParams",
+      "type": "object"
+    },
+    "TerminalSealRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.seal",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalSealParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalSealRequest",
+      "type": "object"
+    },
+    "TerminalSetHiddenRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.set_hidden",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalHiddenParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalSetHiddenRequest",
+      "type": "object"
+    },
+    "TermlogListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "terminal_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        }
+      },
+      "title": "TermlogListParams",
+      "type": "object"
+    },
+    "TermlogListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "termlog.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TermlogListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TermlogListRequest",
+      "type": "object"
+    },
+    "TermlogReadParams": {
+      "additionalProperties": false,
+      "properties": {
+        "terminal_id": {
+          "minLength": 1,
+          "title": "Terminal Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 262144,
+          "maximum": 1048576,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "terminal_id",
+        "seq"
+      ],
+      "title": "TermlogReadParams",
+      "type": "object"
+    },
+    "TermlogReadRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "termlog.read",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TermlogReadParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TermlogReadRequest",
+      "type": "object"
+    },
+    "TermlogSearchParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "terminal_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Terminal Id"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "TermlogSearchParams",
+      "type": "object"
+    },
+    "TermlogSearchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "termlog.search",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TermlogSearchParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TermlogSearchRequest",
+      "type": "object"
+    },
+    "TermlogSegmentsParams": {
+      "additionalProperties": false,
+      "properties": {
+        "terminal_id": {
+          "minLength": 1,
+          "title": "Terminal Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "terminal_id"
+      ],
+      "title": "TermlogSegmentsParams",
+      "type": "object"
+    },
+    "TermlogSegmentsRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "termlog.segments",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TermlogSegmentsParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TermlogSegmentsRequest",
+      "type": "object"
+    },
+    "VaultApplyParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "worker.remove",
+            "task.status",
+            "handoff.next_step"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "base_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Base Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "base_sha256"
+      ],
+      "title": "VaultApplyParams",
+      "type": "object"
+    },
+    "VaultApplyRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "vault.apply",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/VaultApplyParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "VaultApplyRequest",
+      "type": "object"
+    },
+    "VaultEditParams": {
+      "additionalProperties": false,
+      "description": "worker.remove: project_id + target (satır metni) · task.status: target (görev kimliği) + value (durum) ·\nhandoff.next_step: project_id + value. Arayüz yol yollamaz; dosya daemon'da kimlikten bulunur.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "worker.remove",
+            "task.status",
+            "handoff.next_step"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "VaultEditParams",
+      "type": "object"
+    },
+    "VaultProposeRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "vault.propose",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/VaultEditParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "VaultProposeRequest",
+      "type": "object"
+    },
+    "WeatherPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "admin1": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Admin1"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        },
+        "country_code": {
+          "anyOf": [
+            {
+              "maxLength": 2,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country Code"
+        },
+        "latitude": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Latitude",
+          "type": "number"
+        },
+        "longitude": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Longitude",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "latitude",
+        "longitude"
+      ],
+      "title": "WeatherPlace",
+      "type": "object"
+    },
+    "WeatherSearchParams": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "maxLength": 80,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "WeatherSearchParams",
+      "type": "object"
+    },
+    "WeatherSearchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "weather.search",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WeatherSearchParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WeatherSearchRequest",
+      "type": "object"
+    },
+    "WeatherSetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "weather.set",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WeatherPlace"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WeatherSetRequest",
+      "type": "object"
+    },
+    "WorktreeDiffParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "scope": {
+          "default": "work",
+          "enum": [
+            "work",
+            "branch"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id",
+        "path"
+      ],
+      "title": "WorktreeDiffParams",
+      "type": "object"
+    },
+    "WorktreeDiffRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.diff",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeDiffParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeDiffRequest",
+      "type": "object"
+    },
+    "WorktreeFilesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "scope": {
+          "default": "work",
+          "enum": [
+            "work",
+            "branch"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id"
+      ],
+      "title": "WorktreeFilesParams",
+      "type": "object"
+    },
+    "WorktreeFilesRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.files",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeFilesParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeFilesRequest",
+      "type": "object"
+    },
+    "WorktreeListParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "WorktreeListParams",
+      "type": "object"
+    },
+    "WorktreeListRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.list",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeListParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeListRequest",
+      "type": "object"
+    },
+    "WorktreeOverviewParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "refresh": {
+          "default": false,
+          "title": "Refresh",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "title": "WorktreeOverviewParams",
+      "type": "object"
+    },
+    "WorktreeOverviewRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.overview",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeOverviewParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeOverviewRequest",
+      "type": "object"
+    },
+    "WorktreeRemoveParams": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id"
+      ],
+      "title": "WorktreeRemoveParams",
+      "type": "object"
+    },
+    "WorktreeRemoveRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.remove",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeRemoveParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeRemoveRequest",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "account.add": "#/$defs/AccountAddRequest",
+      "account.add_api": "#/$defs/AccountAddApiRequest",
+      "account.list": "#/$defs/AccountListRequest",
+      "account.remove": "#/$defs/AccountRemoveRequest",
+      "account.rename": "#/$defs/AccountRenameRequest",
+      "account.set_default": "#/$defs/AccountSetDefaultRequest",
+      "account.set_switch": "#/$defs/AccountSetSwitchRequest",
+      "activity.list": "#/$defs/ActivityListRequest",
+      "api.ack_paid": "#/$defs/ApiAckPaidRequest",
+      "api.record_usage": "#/$defs/ApiRecordUsageRequest",
+      "api.set_budget": "#/$defs/ApiSetBudgetRequest",
+      "api.set_paused": "#/$defs/ApiSetPausedRequest",
+      "api.test": "#/$defs/ApiTestRequest",
+      "browser.agent.exec": "#/$defs/BrowserAgentExecRequest",
+      "browser.agent.reply": "#/$defs/BrowserAgentReplyRequest",
+      "browser.agent.stop": "#/$defs/BrowserAgentStopRequest",
+      "browser.exclusions.get": "#/$defs/BrowserExclusionsGetRequest",
+      "browser.exclusions.set": "#/$defs/BrowserExclusionsSetRequest",
+      "browser.page.share": "#/$defs/BrowserPageShareRequest",
+      "browser.page.shared": "#/$defs/BrowserPageSharedRequest",
+      "browser.tabs.sync": "#/$defs/BrowserTabsSyncRequest",
+      "browser.visit.clear": "#/$defs/BrowserVisitClearRequest",
+      "browser.visit.recent": "#/$defs/BrowserVisitRecentRequest",
+      "browser.visit.record": "#/$defs/BrowserVisitRecordRequest",
+      "browser.visit.search": "#/$defs/BrowserVisitSearchRequest",
+      "component.emergency_stop": "#/$defs/ComponentEmergencyStopRequest",
+      "component.list": "#/$defs/ComponentListRequest",
+      "component.restart": "#/$defs/ComponentRestartRequest",
+      "component.start": "#/$defs/ComponentStartRequest",
+      "component.stop": "#/$defs/ComponentStopRequest",
+      "daemon.shutdown": "#/$defs/DaemonShutdownRequest",
+      "hello": "#/$defs/HelloRequest",
+      "history.continue": "#/$defs/HistoryContinueRequest",
+      "history.search": "#/$defs/HistorySearchRequest",
+      "history.session": "#/$defs/HistorySessionRequest",
+      "history.sessions": "#/$defs/HistorySessionsRequest",
+      "icerial.commit": "#/$defs/IcerialCommitRequest",
+      "icerial.preview": "#/$defs/IcerialPreviewRequest",
+      "icerial.sources": "#/$defs/IcerialSourcesRequest",
+      "idea.add": "#/$defs/IdeaAddRequest",
+      "idea.candidates": "#/$defs/IdeaCandidatesRequest",
+      "idea.delete": "#/$defs/IdeaDeleteRequest",
+      "idea.import": "#/$defs/IdeaImportRequest",
+      "idea.list": "#/$defs/IdeaListRequest",
+      "idea.update": "#/$defs/IdeaUpdateRequest",
+      "inbox.append": "#/$defs/InboxAppendRequest",
+      "kasa.approve": "#/$defs/KasaApproveRequest",
+      "kasa.change_password": "#/$defs/KasaChangePasswordRequest",
+      "kasa.copy": "#/$defs/KasaCopyRequest",
+      "kasa.delete": "#/$defs/KasaDeleteRequest",
+      "kasa.fill.candidates": "#/$defs/KasaFillCandidatesRequest",
+      "kasa.fill.request": "#/$defs/KasaFillRequestRequest",
+      "kasa.forget_device": "#/$defs/KasaForgetDeviceRequest",
+      "kasa.import": "#/$defs/KasaImportRequest",
+      "kasa.import.delete_source": "#/$defs/KasaImportDeleteSourceRequest",
+      "kasa.list": "#/$defs/KasaListRequest",
+      "kasa.lock": "#/$defs/KasaLockRequest",
+      "kasa.lookup": "#/$defs/KasaLookupRequest",
+      "kasa.revoke": "#/$defs/KasaRevokeRequest",
+      "kasa.settings": "#/$defs/KasaSettingsRequest",
+      "kasa.setup": "#/$defs/KasaSetupRequest",
+      "kasa.status": "#/$defs/KasaStatusRequest",
+      "kasa.unlock": "#/$defs/KasaUnlockRequest",
+      "kasa.unlock_remembered": "#/$defs/KasaUnlockRememberedRequest",
+      "note.add": "#/$defs/NoteAddRequest",
+      "note.delete": "#/$defs/NoteDeleteRequest",
+      "note.list": "#/$defs/NoteListRequest",
+      "note.media_attach": "#/$defs/NoteMediaAttachRequest",
+      "note.media_detach": "#/$defs/NoteMediaDetachRequest",
+      "note.media_sign": "#/$defs/NoteMediaSignRequest",
+      "note.update": "#/$defs/NoteUpdateRequest",
+      "panel.get": "#/$defs/PanelGetRequest",
+      "panel.list": "#/$defs/PanelListRequest",
+      "project.get": "#/$defs/ProjectGetRequest",
+      "restore.dismiss": "#/$defs/RestoreDismissRequest",
+      "restore.run": "#/$defs/RestoreRunRequest",
+      "settings.get": "#/$defs/SettingsGetRequest",
+      "settings.set": "#/$defs/SettingsSetRequest",
+      "setup.cancel": "#/$defs/SetupCancelRequest",
+      "setup.configure": "#/$defs/SetupConfigureRequest",
+      "setup.inspect_vault": "#/$defs/SetupInspectVaultRequest",
+      "setup.install": "#/$defs/SetupInstallRequest",
+      "setup.scan_code_projects": "#/$defs/SetupScanCodeProjectsRequest",
+      "setup.status": "#/$defs/SetupStatusRequest",
+      "setup.wizard_status": "#/$defs/SetupWizardStatusRequest",
+      "setup.wizard_submit": "#/$defs/SetupWizardSubmitRequest",
+      "snapshot": "#/$defs/SnapshotRequest",
+      "tanisma.dismiss": "#/$defs/TanismaDismissRequest",
+      "tanisma.finish": "#/$defs/TanismaFinishRequest",
+      "tanisma.get": "#/$defs/TanismaGetRequest",
+      "tanisma.save_draft": "#/$defs/TanismaSaveDraftRequest",
+      "template.delete": "#/$defs/TemplateDeleteRequest",
+      "template.launch": "#/$defs/TemplateLaunchRequest",
+      "template.list": "#/$defs/TemplateListRequest",
+      "template.save": "#/$defs/TemplateSaveRequest",
+      "terminal.close": "#/$defs/TerminalCloseRequest",
+      "terminal.continue": "#/$defs/TerminalContinueRequest",
+      "terminal.focus": "#/$defs/TerminalFocusRequest",
+      "terminal.open": "#/$defs/TerminalOpenRequest",
+      "terminal.rename": "#/$defs/TerminalRenameRequest",
+      "terminal.seal": "#/$defs/TerminalSealRequest",
+      "terminal.seal_cancel": "#/$defs/TerminalSealCancelRequest",
+      "terminal.set_hidden": "#/$defs/TerminalSetHiddenRequest",
+      "termlog.list": "#/$defs/TermlogListRequest",
+      "termlog.read": "#/$defs/TermlogReadRequest",
+      "termlog.search": "#/$defs/TermlogSearchRequest",
+      "termlog.segments": "#/$defs/TermlogSegmentsRequest",
+      "vault.apply": "#/$defs/VaultApplyRequest",
+      "vault.propose": "#/$defs/VaultProposeRequest",
+      "weather.search": "#/$defs/WeatherSearchRequest",
+      "weather.set": "#/$defs/WeatherSetRequest",
+      "worktree.diff": "#/$defs/WorktreeDiffRequest",
+      "worktree.files": "#/$defs/WorktreeFilesRequest",
+      "worktree.list": "#/$defs/WorktreeListRequest",
+      "worktree.overview": "#/$defs/WorktreeOverviewRequest",
+      "worktree.remove": "#/$defs/WorktreeRemoveRequest"
+    },
+    "propertyName": "cmd"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/HelloRequest"
+    },
+    {
+      "$ref": "#/$defs/SnapshotRequest"
+    },
+    {
+      "$ref": "#/$defs/ProjectGetRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalOpenRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalCloseRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalRenameRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalFocusRequest"
+    },
+    {
+      "$ref": "#/$defs/ActivityListRequest"
+    },
+    {
+      "$ref": "#/$defs/SettingsGetRequest"
+    },
+    {
+      "$ref": "#/$defs/SettingsSetRequest"
+    },
+    {
+      "$ref": "#/$defs/InboxAppendRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountAddRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountListRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountRemoveRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountRenameRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountSetDefaultRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountSetSwitchRequest"
+    },
+    {
+      "$ref": "#/$defs/AccountAddApiRequest"
+    },
+    {
+      "$ref": "#/$defs/ApiTestRequest"
+    },
+    {
+      "$ref": "#/$defs/ApiSetBudgetRequest"
+    },
+    {
+      "$ref": "#/$defs/ApiSetPausedRequest"
+    },
+    {
+      "$ref": "#/$defs/ApiAckPaidRequest"
+    },
+    {
+      "$ref": "#/$defs/ApiRecordUsageRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalContinueRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalSealRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalSealCancelRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalSetHiddenRequest"
+    },
+    {
+      "$ref": "#/$defs/RestoreRunRequest"
+    },
+    {
+      "$ref": "#/$defs/RestoreDismissRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteListRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteAddRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteUpdateRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteDeleteRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteMediaAttachRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteMediaDetachRequest"
+    },
+    {
+      "$ref": "#/$defs/NoteMediaSignRequest"
+    },
+    {
+      "$ref": "#/$defs/HistorySearchRequest"
+    },
+    {
+      "$ref": "#/$defs/HistorySessionsRequest"
+    },
+    {
+      "$ref": "#/$defs/HistorySessionRequest"
+    },
+    {
+      "$ref": "#/$defs/HistoryContinueRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeListRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeRemoveRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeOverviewRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeFilesRequest"
+    },
+    {
+      "$ref": "#/$defs/WorktreeDiffRequest"
+    },
+    {
+      "$ref": "#/$defs/TemplateListRequest"
+    },
+    {
+      "$ref": "#/$defs/TemplateSaveRequest"
+    },
+    {
+      "$ref": "#/$defs/TemplateDeleteRequest"
+    },
+    {
+      "$ref": "#/$defs/TemplateLaunchRequest"
+    },
+    {
+      "$ref": "#/$defs/TermlogListRequest"
+    },
+    {
+      "$ref": "#/$defs/TermlogSegmentsRequest"
+    },
+    {
+      "$ref": "#/$defs/TermlogReadRequest"
+    },
+    {
+      "$ref": "#/$defs/TermlogSearchRequest"
+    },
+    {
+      "$ref": "#/$defs/VaultProposeRequest"
+    },
+    {
+      "$ref": "#/$defs/VaultApplyRequest"
+    },
+    {
+      "$ref": "#/$defs/DaemonShutdownRequest"
+    },
+    {
+      "$ref": "#/$defs/PanelListRequest"
+    },
+    {
+      "$ref": "#/$defs/PanelGetRequest"
+    },
+    {
+      "$ref": "#/$defs/WeatherSearchRequest"
+    },
+    {
+      "$ref": "#/$defs/WeatherSetRequest"
+    },
+    {
+      "$ref": "#/$defs/IdeaListRequest"
+    },
+    {
+      "$ref": "#/$defs/IdeaAddRequest"
+    },
+    {
+      "$ref": "#/$defs/IdeaUpdateRequest"
+    },
+    {
+      "$ref": "#/$defs/IdeaDeleteRequest"
+    },
+    {
+      "$ref": "#/$defs/IdeaCandidatesRequest"
+    },
+    {
+      "$ref": "#/$defs/IdeaImportRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupStatusRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupInstallRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupCancelRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupConfigureRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupInspectVaultRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupScanCodeProjectsRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupWizardStatusRequest"
+    },
+    {
+      "$ref": "#/$defs/SetupWizardSubmitRequest"
+    },
+    {
+      "$ref": "#/$defs/TanismaGetRequest"
+    },
+    {
+      "$ref": "#/$defs/TanismaSaveDraftRequest"
+    },
+    {
+      "$ref": "#/$defs/TanismaFinishRequest"
+    },
+    {
+      "$ref": "#/$defs/TanismaDismissRequest"
+    },
+    {
+      "$ref": "#/$defs/IcerialSourcesRequest"
+    },
+    {
+      "$ref": "#/$defs/IcerialPreviewRequest"
+    },
+    {
+      "$ref": "#/$defs/IcerialCommitRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserVisitRecordRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserVisitRecentRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserVisitSearchRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserVisitClearRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserExclusionsGetRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserExclusionsSetRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserPageShareRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserPageSharedRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserTabsSyncRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserAgentExecRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserAgentReplyRequest"
+    },
+    {
+      "$ref": "#/$defs/BrowserAgentStopRequest"
+    },
+    {
+      "$ref": "#/$defs/ComponentListRequest"
+    },
+    {
+      "$ref": "#/$defs/ComponentStartRequest"
+    },
+    {
+      "$ref": "#/$defs/ComponentStopRequest"
+    },
+    {
+      "$ref": "#/$defs/ComponentRestartRequest"
+    },
+    {
+      "$ref": "#/$defs/ComponentEmergencyStopRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaStatusRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaSetupRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaUnlockRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaUnlockRememberedRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaForgetDeviceRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaLockRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaSettingsRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaChangePasswordRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaListRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaLookupRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaCopyRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaApproveRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaRevokeRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaDeleteRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaImportRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaImportDeleteSourceRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaFillCandidatesRequest"
+    },
+    {
+      "$ref": "#/$defs/KasaFillRequestRequest"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "seq": 80,
+  "event": "browser.agent.request",
+  "data": {
+    "request_id": "req-1",
+    "action": "click",
+    "page_id": "p1",
+    "ref": "e1"
+  }
+}

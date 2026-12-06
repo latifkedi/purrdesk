@@ -1,0 +1,13 @@
+# Günlük Bakış (P14b → F3-1): piyasa (4 kalem) + 3 haber başlığı. Sözleşme: docs/gelistirici/paneller.md
+name = "gunluk-bakis"
+title = "Günlük bakış"
+interval_s = 1800
+stale_after_s = 2700
+timeout_s = 120
+privacy = "E0"
+
+# Varsayılanlar; masa.local.toml [panels.gunluk-bakis] ile ezilir. Göreli yol depo köküne göredir.
+[settings]
+ahbar_path = "../haber/data/latest.tr.json"
+market_4 = "EUR/TRY"
+expires_minutes = 45

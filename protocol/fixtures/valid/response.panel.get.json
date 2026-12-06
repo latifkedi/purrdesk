@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "id": "122",
+  "ok": true,
+  "data": {
+    "name": "gunluk-bakis",
+    "title": "Günlük bakış",
+    "privacy": "E0",
+    "interval_s": 1800,
+    "stale_after_s": 2700,
+    "stale": false,
+    "generated_at": 1794380400000,
+    "last_error": null,
+    "last_error_at": null,
+    "problem": null,
+    "data": {
+      "mesaj": "Merhaba, Masa",
+      "sayac": 3
+    }
+  }
+}

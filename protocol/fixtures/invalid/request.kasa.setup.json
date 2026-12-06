@@ -1,0 +1,12 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "701",
+    "cmd": "kasa.setup",
+    "data": {
+      "password": "sahte-test-parolasi",
+      "idle_minutes": 0
+    }
+  }
+}

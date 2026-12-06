@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "303",
+    "cmd": "browser.page.share",
+    "data": {
+      "shared": true
+    }
+  }
+}

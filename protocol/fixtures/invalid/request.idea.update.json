@@ -1,0 +1,12 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "603",
+    "cmd": "idea.update",
+    "data": {
+      "id": 0,
+      "status": "plana_alindi"
+    }
+  }
+}

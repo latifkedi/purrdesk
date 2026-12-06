@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "202",
+  "ok": true,
+  "data": {
+    "tools": [
+      {
+        "target": "claude",
+        "state": "eski",
+        "version": "1.9.0",
+        "path": "C:/Users/kullanici/.local/bin/claude.exe",
+        "note": "Sürüm eski: Kur düğmesi `claude update` çalıştırır.",
+        "manual_url": "https://code.claude.com/docs/en/setup"
+      },
+      {
+        "target": "agy",
+        "state": "yok",
+        "version": null,
+        "path": null,
+        "note": null,
+        "manual_url": "https://antigravity.google/docs/getting-started?tab=cli"
+      }
+    ],
+    "busy": null,
+    "last": [
+      {
+        "target": "agy",
+        "phase": "atlandi-ag",
+        "message": "Ağa ulaşılamadı. Bağlantıyı denetleyip tekrar dene."
+      }
+    ]
+  }
+}

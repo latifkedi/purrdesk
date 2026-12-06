@@ -1,0 +1,13 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "301",
+    "cmd": "browser.exclusions.set",
+    "data": {
+      "custom": [
+        ""
+      ]
+    }
+  }
+}

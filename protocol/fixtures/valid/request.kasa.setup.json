@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "701",
+  "cmd": "kasa.setup",
+  "data": {
+    "password": "sahte-test-parolasi",
+    "idle_minutes": 15
+  }
+}

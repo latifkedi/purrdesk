@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "230",
+  "cmd": "browser.agent.exec",
+  "data": {
+    "action": "snapshot",
+    "page_id": "p1"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "314",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "https://ornek.com/",
+      "visit_id": 0
+    }
+  }
+}

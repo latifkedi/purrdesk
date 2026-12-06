@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "202",
+  "cmd": "browser.visit.search",
+  "data": {
+    "query": "ıslak zemin",
+    "host": "ornek.com",
+    "since": 1794300000000,
+    "until": 1794400000000,
+    "limit": 20
+  }
+}

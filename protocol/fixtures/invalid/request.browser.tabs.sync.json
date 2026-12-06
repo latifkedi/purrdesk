@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "220",
+    "cmd": "browser.tabs.sync",
+    "data": {
+      "tabs": [],
+      "extra_field": true
+    }
+  }
+}

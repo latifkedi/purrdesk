@@ -1,0 +1,21 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "seq": 11,
+    "event": "component.changed",
+    "data": {
+      "name": "asistan",
+      "label": "Asistan",
+      "enabled": true,
+      "status": "zombi",
+      "mcp": true,
+      "port": null,
+      "pid": null,
+      "restarts": 1,
+      "started_at": 1794380000000,
+      "next_retry_at": 1794380001000,
+      "last_error": "süreç çıktı (kod 3)"
+    }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "type": "object",
+  "required": [
+    "generated_at",
+    "items",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "generated_at": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "value",
+          "change_pct",
+          "spark",
+          "as_of",
+          "stale"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0
+          },
+          "change_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -100000,
+            "maximum": 100000
+          },
+          "spark": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "as_of": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "maxLength": 120
+      }
+    },
+    "groups": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "note",
+          "items"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "label",
+                "value",
+                "change_pct",
+                "spark",
+                "as_of",
+                "stale"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "change_pct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "spark": {
+                  "type": "array",
+                  "maxItems": 40,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "as_of": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "stale": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "groups_at": {
+      "type": "string",
+      "maxLength": 40
+    }
+  }
+}

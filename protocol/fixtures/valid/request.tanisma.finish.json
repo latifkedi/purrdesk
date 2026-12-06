@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "303",
+  "cmd": "tanisma.finish",
+  "data": {
+    "lang": "tr",
+    "mode": "hizli",
+    "answers": {
+      "q01_hitap": "Deniz"
+    },
+    "skipped": []
+  }
+}

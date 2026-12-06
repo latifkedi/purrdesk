@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "700",
+    "cmd": "kasa.status",
+    "data": {
+      "x": 1
+    }
+  }
+}

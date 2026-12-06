@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "605",
+    "cmd": "idea.candidates",
+    "data": {
+      "ekstra": 1
+    }
+  }
+}

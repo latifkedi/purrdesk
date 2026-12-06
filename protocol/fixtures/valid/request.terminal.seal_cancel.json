@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "61",
+  "cmd": "terminal.seal_cancel",
+  "data": {
+    "id": "t1"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 80,
+    "event": "browser.agent.request",
+    "data": {
+      "request_id": "req-1"
+    }
+  }
+}

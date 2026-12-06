@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "205",
+  "cmd": "browser.exclusions.set",
+  "data": {
+    "custom": [
+      "ornekbank.com",
+      "*.ornek.net"
+    ]
+  }
+}

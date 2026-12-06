@@ -1,0 +1,11 @@
+{
+  "expect": "string_too_long",
+  "message": {
+    "v": 1,
+    "id": "402",
+    "cmd": "weather.search",
+    "data": {
+      "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  }
+}

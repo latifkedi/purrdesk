@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "703",
+    "cmd": "kasa.unlock_remembered",
+    "data": {
+      "x": 1
+    }
+  }
+}

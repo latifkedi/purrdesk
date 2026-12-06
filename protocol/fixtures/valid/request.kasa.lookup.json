@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "709",
+  "cmd": "kasa.lookup",
+  "data": {
+    "host": "ornek.com"
+  }
+}

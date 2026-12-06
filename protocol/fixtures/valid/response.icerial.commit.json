@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "403",
+  "ok": true,
+  "data": {
+    "source_id": "bookmarks",
+    "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "raw_archive_path": "D:/Sentetik/ham-veri/bookmarks/2026-12-03/bookmarks.html",
+    "manifest_path": "D:/Sentetik/ham-veri/bookmarks/2026-12-03/manifest.json",
+    "raw_copied": true,
+    "vault_note_rel": "03-kaynaklar/icerial-bookmarks-aaaaaaaa-bbbbbb.md",
+    "vault_written": true,
+    "duplicate": false,
+    "sensitivity": "E3",
+    "message": "Ham dosya vault dışına arşivlendi, özet not kaydedildi."
+  }
+}

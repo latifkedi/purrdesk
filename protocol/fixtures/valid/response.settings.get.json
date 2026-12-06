@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "8",
+  "ok": true,
+  "data": {
+    "values": {
+      "layout": {
+        "split": "vertical",
+        "tabs": [
+          "t1",
+          "t2"
+        ]
+      },
+      "notifications": true
+    }
+  }
+}

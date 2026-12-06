@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "203",
+  "cmd": "setup.configure",
+  "data": {
+    "vault_root": "C:/Users/kullanici/Documents/Vault",
+    "code_root": null
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "1",
+    "ok": true,
+    "data": {},
+    "error": {
+      "code": "internal",
+      "message": "x"
+    }
+  }
+}

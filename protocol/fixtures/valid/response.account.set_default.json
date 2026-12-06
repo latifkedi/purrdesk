@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "id": "43",
+  "ok": true,
+  "data": {
+    "accounts": [
+      {
+        "id": "claude-ana",
+        "label": "Ana",
+        "tool": "claude",
+        "order": 1,
+        "uses_home_config": true,
+        "launch_default": false,
+        "logged_in": true
+      },
+      {
+        "id": "hesap2",
+        "label": "Okul",
+        "tool": "claude",
+        "order": 2,
+        "uses_home_config": false,
+        "launch_default": true,
+        "logged_in": null
+      }
+    ]
+  }
+}

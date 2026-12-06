@@ -1,0 +1,9 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 2,
+    "id": "1",
+    "cmd": "snapshot",
+    "data": {}
+  }
+}

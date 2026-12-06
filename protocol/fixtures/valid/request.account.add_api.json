@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "71",
+  "cmd": "account.add_api",
+  "data": {
+    "provider": "openai",
+    "label": "OpenAI",
+    "api_key": "sk-test-0000",
+    "budget_usd": 20
+  }
+}

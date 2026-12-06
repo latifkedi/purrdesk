@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "403",
+  "cmd": "icerial.commit",
+  "data": {
+    "source_id": "bookmarks",
+    "file_path": "D:/Sentetik/bookmarks.html",
+    "lang": "tr",
+    "write_to_vault": true,
+    "confirm_vault_write": true
+  }
+}

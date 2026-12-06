@@ -1,0 +1,45 @@
+MASA - YEREL AJAN VE PROJE KOMUTA MASASI
+========================================
+
+NE ISE YARAR?
+Masa, kod projelerini, markdown/Obsidian notlarini (vault) ve terminal/yapay zeka
+oturumlarini (PowerShell, Claude Code vb.) tek bir masaustu penceresinde toplar.
+Tum veriler yalniz kendi bilgisayarinda (127.0.0.1) kalir; disari veri gonderilmez.
+
+KURULUM (TEK TIKLA)
+1. "Masa-Kurulum-<surum>.exe" dosyasina cift tikla. Internet gerekmez (Python icinde gelir).
+   Windows "SmartScreen" (Windows bilgisayarinizi korudu) uyarisi cikarsa:
+   "Ek bilgi" yazisina tikla, sonra "Yine de calistir" dugmesine bas.
+   (Masa imzali bir uygulama degil; uyari normaldir, kod yalniz yerelde calisir.)
+   - Yonetici yetkisi gerekmez; hicbir terminal penceresi acilmaz.
+   - Varsayilan kurulum klasoru "%USERPROFILE%\Masa".
+   - Masa aciksa kurulum once kapatir.
+   - Kurulum yarida kalirsa (elektrik, kapatma) ayni exe'yi yeniden calistir:
+     kaldigi yerden tamamlar. Adimlar: Masa\data\kurulum\durum.json
+2. Vault, kod klasoru ve Claude Code / Antigravity kurulumu Masa'nin ilk acilis
+   ekraninda sorulur.
+
+ILK ACILIS
+- Ilk acilista Windows SmartScreen yine uyarabilir: "Ek bilgi" -> "Yine de calistir".
+- Ilk acilista hazirlik 30 saniyeye kadar surebilir; "Masa baslatiliyor..." yazisini bekle,
+  hata cikarsa "Tekrar dene" dugmesine bas.
+- Masaustunde veya Baslat Menusunde olusan "Masa" kisayoluna tikla.
+- Arka plan servisi (daemon) otomatik baslar ve pencere acilir.
+- Pencereyi kapattiginda uygulama sistem tepsisinde calismaya devam edebilir;
+  tamamen kapatmak icin sistem tepsisindeki Masa simgesine sag tiklayip cik.
+- Kaldirmak icin: Ayarlar > Uygulamalar > Yuklu uygulamalar > Masa > Kaldir.
+  (Kaldirma araci vault ve kod klasorlerine ASLA dokunmaz.)
+
+BILINEN SINIRLAR
+- Yalniz Windows 10 / Windows 11 desteklenir.
+- Claude Code (claude) ve Antigravity (agy) gibi araclar ayri kurulmalidir;
+  bunlar yoksa bile normal PowerShell terminali ve vault ozellikleri calisir.
+- Bu bir ilk surum (erken test) paketidir.
+
+GERI BILDIRIM SORULARI (Lutfen deneyip cevapla)
+1. Kurulum sihirbazi kac dakikada bitti ve takildigin bir adim oldu mu?
+2. Python / .venv kurulumu sorunsuz calisti mi, hata mesaji aldin mi?
+3. Ilk acilista arayuz hizli acildi mi ve Turkce metinler anlasilir miydi?
+4. Vault / proje kartlari mantigini anlamak kolay miydi?
+5. Terminal sekmesi acip normal komut veya ajan calistirabildin mi?
+6. En cok begendigin ve en cok eksik/karisik buldugun sey ne oldu?

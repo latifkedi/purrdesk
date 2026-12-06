@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "id": "42",
+  "ok": true,
+  "data": {
+    "id": 2,
+    "text": "Kombin planına bak; çarşamba günü İstanbul'da 🧥\nikinci satır",
+    "kind": "metin",
+    "status": "bitti",
+    "source": "cli",
+    "project": "Masa",
+    "agent_note": "Karantinaya alındı, inceleme bekliyor",
+    "created_at": 1763240000000,
+    "updated_at": 1763250000000
+  }
+}

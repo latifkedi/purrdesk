@@ -1,0 +1,12 @@
+{
+  "expect": "bool_type",
+  "message": {
+    "v": 1,
+    "id": "74",
+    "cmd": "api.set_paused",
+    "data": {
+      "id": "api1",
+      "paused": "evet"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "313",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "https://ornek.com/",
+      "token": "x"
+    }
+  }
+}

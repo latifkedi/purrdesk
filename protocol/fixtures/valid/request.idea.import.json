@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "506",
+  "cmd": "idea.import",
+  "data": {
+    "items": [
+      {
+        "origin": "inbox:abc123",
+        "title": "Offline okuma listesi",
+        "note": "n"
+      }
+    ]
+  }
+}

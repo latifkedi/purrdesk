@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "208",
+  "cmd": "browser.page.share",
+  "data": {
+    "page_id": "page-1",
+    "shared": false
+  }
+}

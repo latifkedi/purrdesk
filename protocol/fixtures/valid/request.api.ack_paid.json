@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "75",
+  "cmd": "api.ack_paid",
+  "data": {
+    "id": "api1"
+  }
+}

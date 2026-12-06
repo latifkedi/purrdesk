@@ -1,0 +1,11 @@
+{
+  "expect": "string_type",
+  "message": {
+    "v": 1,
+    "id": "12",
+    "cmd": "terminal.focus",
+    "data": {
+      "id": 3
+    }
+  }
+}

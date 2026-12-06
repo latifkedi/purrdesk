@@ -1,0 +1,11 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "706",
+    "cmd": "kasa.settings",
+    "data": {
+      "clipboard_seconds": 600
+    }
+  }
+}

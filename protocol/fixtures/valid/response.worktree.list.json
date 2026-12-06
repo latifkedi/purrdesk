@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "id": "80",
+  "ok": true,
+  "data": {
+    "project_id": "projeler-masa",
+    "available": true,
+    "items": [
+      {
+        "id": "a1b2c3d4e5f6",
+        "path": "C:\\Users\\kullanici\\Documents\\code\\masa",
+        "branch": "master",
+        "detached": false,
+        "is_main": true,
+        "missing": false,
+        "prunable": false,
+        "locked": false,
+        "lock_reason": null,
+        "changed": 0,
+        "commit": {
+          "hash": "3fed2d6",
+          "subject": "P30 denetim",
+          "ts": 1794380400000
+        },
+        "merged": true,
+        "terminals": [
+          "t1"
+        ],
+        "removable": false,
+        "blocked_reason": "Ana klasör silinemez"
+      },
+      {
+        "id": "f6e5d4c3b2a1",
+        "path": "C:\\Users\\kullanici\\Documents\\code\\masa\\.claude\\worktrees\\p34",
+        "branch": "paket/p34-worktree",
+        "detached": false,
+        "is_main": false,
+        "missing": false,
+        "prunable": false,
+        "locked": false,
+        "lock_reason": null,
+        "changed": 0,
+        "commit": {
+          "hash": "3fed2d6",
+          "subject": "P30 denetim",
+          "ts": 1794380400000
+        },
+        "merged": true,
+        "terminals": [],
+        "removable": true,
+        "blocked_reason": null
+      }
+    ],
+    "truncated": false
+  }
+}

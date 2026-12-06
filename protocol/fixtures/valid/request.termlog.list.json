@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "95",
+  "cmd": "termlog.list",
+  "data": {
+    "project_id": "projeler-masa",
+    "profile": "pwsh"
+  }
+}

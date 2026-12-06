@@ -1,0 +1,63 @@
+# Bu dosyayı masa.local.toml olarak kopyala (git dışıdır); yalnız bu makineye özgü değerleri yaz.
+# Sır, anahtar, token yazma.
+
+[paths]
+vault_root = "C:/Users/kullanici/Documents/vault"
+code_root = "C:/Users/kullanici/Documents/code"
+
+# Port verilmezse kullanıcı başına otomatik seçilir (önerilen). Tercih vermek için açın; doluysa otomatik porta geçilir.
+# [daemon]
+# port = 8770
+
+# İsteğe bağlı profil ortamı (%USERPROFILE% ve ~ genişletilir):
+# [profiles.claude.env]
+# CLAUDE_CONFIG_DIR = "%USERPROFILE%\\.claude"
+
+# Çoklu AI hesapları (Claude Code, Antigravity, Codex). Gerçek e-posta veya sır yazma.
+# [[accounts]]
+# id = "claude-ana"
+# label = "Ana"
+# tool = "claude"
+# order = 1
+#
+# [[accounts]]
+# id = "claude-hesap2"
+# label = "Hesap 2"
+# tool = "claude"
+# order = 2
+# [accounts.env]
+# CLAUDE_CONFIG_DIR = "%USERPROFILE%\\.claude-hesap2"
+#
+# [[accounts]]
+# id = "agy-bir"
+# label = "AGY 1"
+# tool = "agy"
+# order = 1
+# [accounts.env]
+# AGY_ACCOUNT = "hesap-1"
+#
+# [[accounts]]
+# id = "codex-bir"
+# label = "Codex 1"
+# tool = "codex"
+# order = 1
+# [accounts.env]
+# CODEX_HOME = "%USERPROFILE%\\.codex-hesap1"
+
+# Paneller (isteğe bağlı): konum ve izleme listesi makineye özgüdür; gerçek adres yazma, yalnız şehir adı + koordinat.
+# [panels.hava]
+# location = "Şehir adı"
+# latitude = 41.0
+# longitude = 29.0
+#
+# [panels.piyasa]
+# watchlist = ["USD/TRY", "EUR/TRY", "GRAM-ALTIN", "BIST100", "BTC/USD"]
+#
+# [panels.haber]
+# max_items = 20
+# feeds = [{ name = "Kaynak", url = "https://ornek.org/rss" }]
+#
+# Ücretsiz API havuzu (FreeLLMAPI/Evren) göstergesi: kullanımı yazan JSON dosyası
+# {"used_pct": 0-100, "updated": epoch saniye, "label": "Evren"}. Tanımlı değilse Limit sayfası "bilinmiyor" der.
+# [quota]
+# pool_file = "data/havuz-kota.json"

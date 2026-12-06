@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "131",
+  "ok": true,
+  "data": {
+    "name": "asistan",
+    "label": "Asistan",
+    "enabled": true,
+    "status": "running",
+    "mcp": true,
+    "port": 8771,
+    "pid": 4242,
+    "restarts": 0,
+    "started_at": 1794380000000,
+    "next_retry_at": null,
+    "last_error": ""
+  }
+}

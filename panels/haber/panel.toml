@@ -1,0 +1,42 @@
+# Haber (W1-C): kategori başına sekme. Ücretsiz, herkese açık RSS/Atom kaynakları (26.11.2026'da tek tek doğrulandı).
+# Sekme eklemek: [settings] categories'e {id, label}, feeds'e {name, url, cat = "<id>"} ekle. Makineye özgü liste
+# masa.local.toml [panels.haber] ile ezilir. `type` varsayılan "rss"; ileride twitter / youtube / instagram türleri eklenecek
+# (şimdi desteklenmez: o kaynak "desteklenmiyor" diye işaretlenir, diğerleri çalışır). `limit` = o kaynaktan en çok kaç başlık.
+# Ahbar (Bilim-Teknoloji): kişisel yayın adresi depoda tutulmaz. masa.local.toml içine şunu yaz:
+#   [panels.haber]
+#   ahbar_base = "https://<kullanıcı>.github.io/ahbar"
+# (yol: feed/all.xml, feed/area-<alan>.xml). Verilmezse Ahbar atlanır, sekme TRT Bilim-Teknoloji ile çalışır.
+name = "haber"
+title = "Haberler"
+interval_s = 900
+stale_after_s = 2700
+timeout_s = 240
+privacy = "E0"
+
+[settings]
+per_cat = 15
+per_feed = 8
+ahbar_base = ""
+categories = [
+  { id = "yurtici", label = "Yurt içi" },
+  { id = "yurtdisi", label = "Yurt dışı" },
+  { id = "ekonomi", label = "Ekonomi" },
+  { id = "tarim", label = "Tarım" },
+  { id = "bilim", label = "Bilim-Teknoloji" },
+]
+feeds = [
+  { name = "TRT Haber", url = "https://www.trthaber.com/turkiye_articles.rss", cat = "yurtici" },
+  { name = "Cumhuriyet", url = "https://www.cumhuriyet.com.tr/rss/son_dakika.xml", cat = "yurtici" },
+  { name = "TRT Haber", url = "https://www.trthaber.com/dunya_articles.rss", cat = "yurtdisi" },
+  { name = "BBC Türkçe", url = "https://feeds.bbci.co.uk/turkce/rss.xml", cat = "yurtdisi" },
+  { name = "DW Türkçe", url = "https://rss.dw.com/xml/rss-tur-all", cat = "yurtdisi" },
+  { name = "NTV", url = "https://www.ntv.com.tr/dunya.rss", cat = "yurtdisi" },
+  { name = "TRT Haber", url = "https://www.trthaber.com/ekonomi_articles.rss", cat = "ekonomi" },
+  { name = "Bloomberg HT", url = "https://www.bloomberght.com/rss", cat = "ekonomi" },
+  { name = "Habertürk", url = "https://www.haberturk.com/rss/ekonomi.xml", cat = "ekonomi" },
+  { name = "Tarım Dünyası", url = "https://www.tarimdunyasi.net/feed/", cat = "tarim" },
+  { name = "AgroTV", url = "https://www.agrotv.net/feed", cat = "tarim" },
+  { name = "Haberler.com", url = "https://www.haberler.com/tarim/rss/", cat = "tarim" },
+  { name = "Ahbar", url = "ahbar:feed/all.xml", cat = "bilim", limit = 20 },
+  { name = "TRT Haber", url = "https://www.trthaber.com/bilim_teknoloji_articles.rss", cat = "bilim", limit = 6 },
+]

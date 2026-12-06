@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "id": "45",
+  "ok": true,
+  "data": {
+    "id": 3,
+    "text": "Ekran görüntüsü notu",
+    "kind": "metin",
+    "status": "acik",
+    "source": "masa",
+    "project": null,
+    "agent_note": null,
+    "created_at": 1763250000000,
+    "updated_at": 1763250001000,
+    "media": [
+      {
+        "id": 1,
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "mime": "image/png",
+        "kind": "image",
+        "size_bytes": 1280,
+        "original_name": "ekran-goruntusu.png",
+        "created_at": 1763250001000,
+        "position": 0,
+        "url": "/media/notes/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?exp=1763250300&sig=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "url_expires_at": 1763250300000
+      }
+    ]
+  }
+}

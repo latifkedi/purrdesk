@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "705",
+  "ok": true,
+  "data": {
+    "exists": true,
+    "unlocked": false,
+    "entry_count": null,
+    "remembered": false,
+    "idle_minutes": 15,
+    "clipboard_seconds": 20,
+    "locks_at": null,
+    "retry_after_ms": 0,
+    "recovered": false,
+    "source_pending": false
+  }
+}

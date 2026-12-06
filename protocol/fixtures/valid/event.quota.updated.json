@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "seq": 10,
+  "event": "quota.updated",
+  "data": {
+    "antigravity_last_error_at": 1794380100000,
+    "pool": {
+      "label": "havuz",
+      "pct": 37.5,
+      "measured_at": 1794380000000,
+      "certainty": "measured"
+    }
+  }
+}

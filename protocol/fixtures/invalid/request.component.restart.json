@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "1331",
+    "cmd": "component.restart",
+    "data": {
+      "name": "asistan",
+      "x": 1
+    }
+  }
+}

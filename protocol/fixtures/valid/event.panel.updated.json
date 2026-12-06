@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "seq": 40,
+  "event": "panel.updated",
+  "data": {
+    "name": "gunluk-bakis",
+    "title": "Günlük bakış",
+    "privacy": "E0",
+    "interval_s": 1800,
+    "stale_after_s": 2700,
+    "stale": true,
+    "generated_at": 1794380400000,
+    "last_error": "HTTP 503 (https://ornek.test/)",
+    "last_error_at": 1794384000000,
+    "problem": null,
+    "data": {
+      "mesaj": "Merhaba, Masa",
+      "sayac": 3
+    }
+  }
+}

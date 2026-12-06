@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "91",
+  "cmd": "history.sessions",
+  "data": {
+    "project": "projeler-masa",
+    "offset": 0,
+    "limit": 30
+  }
+}

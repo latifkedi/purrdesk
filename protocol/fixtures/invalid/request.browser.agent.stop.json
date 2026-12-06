@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "232",
+    "cmd": "browser.agent.stop",
+    "data": {
+      "unknown_key": true
+    }
+  }
+}

@@ -1,0 +1,8 @@
+# Bu dosyayı paket-kimlik.local.toml olarak kopyala (git dışıdır, *.local.toml). Paketlemede kapı bu değerleri arar.
+# Yoksa kapı git user.name/user.email, kullanıcı klasörü ve masa.local.toml yollarından türetir. Gerçek değer depoya GİRMEZ.
+[kimlik]
+adlar = ["Ad Soyad"]
+epostalar = ["ornek@example.com"]
+kullanici_adlari = ["kullanici-adi"]
+vault_adlari = ["vault-klasor-adi"]
+yollar = ["C:/Users/kullanici/Documents"]

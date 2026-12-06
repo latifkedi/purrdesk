@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "id": "402",
+  "ok": true,
+  "data": {
+    "source_id": "bookmarks",
+    "lang": "tr",
+    "file_name": "bookmarks.html",
+    "file_size_bytes": 2048,
+    "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "has_parser": true,
+    "sensitivity": "E3",
+    "allow_external_ai": false,
+    "target_vault_rel": "03-kaynaklar/icerial-bookmarks-aaaaaaaa-bbbbbb.md",
+    "raw_data_dir": "D:/Sentetik/ham-veri",
+    "vault_ready": true,
+    "vault_mode": "yeni_iskelet",
+    "already_imported": false,
+    "item_count": 12,
+    "stats": {
+      "bookmarks": 12,
+      "unique_domains": 5,
+      "folders": 2
+    },
+    "warnings": [],
+    "available_senders": [],
+    "available_chats": [],
+    "markdown_preview": "# İçe Aktarılan Veri: Yer İmleri\n"
+  }
+}

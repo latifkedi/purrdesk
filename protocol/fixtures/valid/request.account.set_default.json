@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "43",
+  "cmd": "account.set_default",
+  "data": {
+    "id": "hesap2"
+  }
+}

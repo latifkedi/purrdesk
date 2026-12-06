@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "303",
+  "ok": true,
+  "data": {
+    "state": {
+      "status": "tamamlandi",
+      "lang": "tr",
+      "mode": "hizli",
+      "current_index": 0,
+      "answers": {
+        "q01_hitap": "Deniz"
+      },
+      "skipped": [],
+      "answered_count": 1,
+      "total_count": 50,
+      "quick_count": 6,
+      "vault_ready": true,
+      "vault_synced": true,
+      "profile_rel_path": "00-ozet/Beni tanı.md",
+      "private_rel_path": "ozel/tanisma-cevaplari.md",
+      "profile_protected": false,
+      "updated_at": "2026-12-03T10:05:00+00:00",
+      "completed_at": "2026-12-03T10:05:00+00:00",
+      "dismissed_at": null
+    },
+    "profile_written": true,
+    "private_written": true,
+    "profile_protected": false,
+    "profile_preview": "# Beni tanı (Deniz)\n",
+    "message": "Yerel vault'taki 00-ozet/Beni tanı.md (E3) dosyasına kaydedildi."
+  }
+}

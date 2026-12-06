@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "id": "403",
+  "cmd": "weather.set",
+  "data": {
+    "name": "Çankaya",
+    "admin1": "Ankara",
+    "country": "Türkiye",
+    "country_code": "TR",
+    "latitude": 39.92,
+    "longitude": 32.85
+  }
+}

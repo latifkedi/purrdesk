@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "id": "71",
+  "ok": true,
+  "data": {
+    "kind": "worker.remove",
+    "path": "projeler/Masa/Masa.md",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "diff": [
+      {
+        "op": "hunk",
+        "text": "@@ -10,3 +10,2 @@"
+      },
+      {
+        "op": "ctx",
+        "text": "## Şu an çalışan"
+      },
+      {
+        "op": "del",
+        "text": "- 2026-11-17 01:00 · claude · eski iş"
+      }
+    ],
+    "truncated": false
+  }
+}

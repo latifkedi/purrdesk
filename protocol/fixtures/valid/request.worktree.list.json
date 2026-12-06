@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "80",
+  "cmd": "worktree.list",
+  "data": {
+    "project_id": "projeler-masa"
+  }
+}

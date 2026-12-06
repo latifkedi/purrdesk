@@ -1,0 +1,30 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "protocol_version": {
+      "title": "Protocol Version",
+      "type": "integer"
+    },
+    "daemon_version": {
+      "title": "Daemon Version",
+      "type": "string"
+    },
+    "pid": {
+      "minimum": 0,
+      "title": "Pid",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "ok",
+    "protocol_version",
+    "daemon_version",
+    "pid"
+  ],
+  "title": "Health",
+  "type": "object"
+}

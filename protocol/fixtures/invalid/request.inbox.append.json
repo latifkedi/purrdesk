@@ -1,0 +1,13 @@
+{
+  "expect": "string_type",
+  "message": {
+    "v": 1,
+    "id": "10",
+    "cmd": "inbox.append",
+    "data": {
+      "text": [
+        "çoklu"
+      ]
+    }
+  }
+}

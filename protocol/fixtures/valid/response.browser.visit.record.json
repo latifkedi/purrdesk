@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "200",
+  "ok": true,
+  "data": {
+    "recorded": true,
+    "visit": {
+      "id": 7,
+      "url": "https://ornek.com/haber/ıslak-zemin",
+      "host": "ornek.com",
+      "title": "Islak zemin haberi",
+      "visited_at": 1794380400000,
+      "duration_ms": 4200
+    },
+    "reason": "ok"
+  }
+}

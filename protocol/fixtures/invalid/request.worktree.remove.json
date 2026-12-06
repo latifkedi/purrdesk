@@ -1,0 +1,13 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "81",
+    "cmd": "worktree.remove",
+    "data": {
+      "project_id": "projeler-masa",
+      "worktree_id": "f6e5d4c3b2a1",
+      "force": true
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# Örnek yerel politika: bunu `tools/skill_politika.local.toml` olarak kopyalayıp KENDİ terimlerinle doldur.
+# Dosya git dışıdır (.gitignore: *.local.toml); depoya ASLA girmez. Bu örnekteki terimler sentetiktir.
+# Yoksa ya da [notr_degistir] boşsa skill paketlenmez (fail-closed). Çıktıda sol taraftaki terim kalırsa da paket düşer.
+
+[notr_degistir]
+# "kişisel terim" = "nötr karşılık" (büyük/küçük harf, Türkçe İ/ı ve aksan farkı gözetilmez)
+"ÖrnekProje" = "proje-a"
+"Örnek Servis" = "servis-x"
+"ornek-not-adi" = "not-1"
+
+[dagitim]
+# Yalnız bu makinede dışarı çıkmaması gereken skill adları (sınıf: kisisel)
+kisisel = ["ornek-ozel-skill"]

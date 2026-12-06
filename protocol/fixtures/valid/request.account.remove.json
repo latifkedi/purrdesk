@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "41",
+  "cmd": "account.remove",
+  "data": {
+    "id": "hesap3"
+  }
+}

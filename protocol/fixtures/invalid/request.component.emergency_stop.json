@@ -1,0 +1,11 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "1341",
+    "cmd": "component.emergency_stop",
+    "data": {
+      "name": "x"
+    }
+  }
+}

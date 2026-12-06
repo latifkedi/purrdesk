@@ -1,0 +1,12 @@
+{
+  "expect": "string_too_short",
+  "message": {
+    "v": 1,
+    "id": "6",
+    "cmd": "terminal.rename",
+    "data": {
+      "id": "t1",
+      "title": ""
+    }
+  }
+}

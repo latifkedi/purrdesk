@@ -1,0 +1,122 @@
+# U5 / v0.4 P2 skill dışa aktarım politikası (tools/skill_disa_aktar.py).
+# Vault'a yazılmaz; sınıflar ve genel profil eşlemeleri burada tutulur. Kişisel ad/proje adı GİRMEZ.
+# Sınıflar: paket (gömülür; kısıtlı lisans ise otomatik katalog) | opsiyonel (ilgili CLI algılanınca bağlanır)
+# | istege (yalnız katalogda kaynak bağlantısı) | kisisel/yok (asla dışarı çıkmaz).
+# Fail-closed: varsayılan "yok"; lisansı belirsiz, review_status approved/reviewed olmayan, quarantine/projects
+# altındaki ya da bağ/junction dışına çıkan skill hangi sınıfta olursa olsun dışarıda kalır.
+
+[lisans]
+izinli = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unlicense"]  # paket/opsiyonel'e gömülebilir
+kisitli = ["CC-BY-SA-4.0", "Unity-Companion", "GPL-3.0", "AGPL-3.0", "LGPL-3.0", "MPL-2.0"]  # yalnız katalog (kaynak bağlantısı)
+
+[sahip]
+# Kendi yazdığımız genel skill'ler: LOCK "source" değeri bunlardan biriyse şablon MIT lisansı yazılır.
+kaynaklar = ["personal"]
+lisans = "MIT"
+
+[dagitim]
+varsayilan = "yok"
+# 15 genel MIT skill (gömülü)
+paket = [
+  "start-project-session",
+  "close-project-session",
+  "project-handoff",
+  "capture-idea",
+  "create-vault-proposal",
+  "vault-audit",
+  "vault-update-plan",
+  "research-to-vault",
+  "review-open-loops",
+  "skill-security-review",
+  "skill-bul",
+  "process-transcript",
+  "daily-briefing",
+  "smart-delegate",
+  "provider-quota-check",
+]
+# 2 opsiyonel CLI skill: kurulum paketine MIT + nötr girer; yalnız ilgili CLI algılandığında bağlanır/önerilir.
+opsiyonel = ["antigravity-fleet", "codex-fleet"]
+istege = []
+kisisel = []
+
+[opsiyonel_arac]
+# Opsiyonel skill -> gerekli yerel CLI aracı
+"antigravity-fleet" = "agy"
+"codex-fleet" = "codex"
+
+[profiller]
+# Sihirbaz skill profilleri (minimal / yazilim / web / oyun) -> bağlanacak çekirdek/genel skill listesi.
+minimal = [
+  "start-project-session",
+  "close-project-session",
+  "project-handoff",
+  "capture-idea",
+  "skill-bul",
+]
+yazilim = [
+  "start-project-session",
+  "close-project-session",
+  "project-handoff",
+  "capture-idea",
+  "create-vault-proposal",
+  "vault-audit",
+  "vault-update-plan",
+  "research-to-vault",
+  "review-open-loops",
+  "skill-security-review",
+  "skill-bul",
+  "process-transcript",
+  "daily-briefing",
+  "smart-delegate",
+  "provider-quota-check",
+]
+web = [
+  "start-project-session",
+  "close-project-session",
+  "project-handoff",
+  "capture-idea",
+  "create-vault-proposal",
+  "vault-audit",
+  "vault-update-plan",
+  "research-to-vault",
+  "review-open-loops",
+  "skill-security-review",
+  "skill-bul",
+  "process-transcript",
+  "daily-briefing",
+  "smart-delegate",
+  "provider-quota-check",
+]
+oyun = [
+  "start-project-session",
+  "close-project-session",
+  "project-handoff",
+  "capture-idea",
+  "create-vault-proposal",
+  "vault-audit",
+  "vault-update-plan",
+  "research-to-vault",
+  "review-open-loops",
+  "skill-security-review",
+  "skill-bul",
+  "process-transcript",
+  "daily-briefing",
+  "smart-delegate",
+  "provider-quota-check",
+]
+
+[kaynak_varsayilan]
+# LOCK "source" -> sınıf (adı yukarıdaki listelerde olmayan skill'ler için)
+# Karar 24.11: reviewed + yeniden dağıtıma izin veren lisanslı (izinli listesi) üçüncü taraf pakete girer; kısıtlı lisanslı
+# (ör. Unity-Companion) lisans kapısında kendiliğinden kataloğa (kaynak bağlantısı) düşer, lisansı belirsiz olan dışarıda kalır.
+vendor = "paket"
+curated = "paket"
+"android-skills" = "paket"
+"unity-skills" = "paket"
+
+[yol_kaynagi]
+# Vault yol öneki -> SOURCES.yaml kimliği (LOCK source "vendor" tek başına depo bilgisi vermez)
+"vendor/anthropic" = "skills"
+
+[notr_degistir]
+# Makineye/sahibe özel proje adı eşlemeleri buraya yazılmaz; git dışı `tools/skill_politika.local.toml` kullanılır.

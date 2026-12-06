@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "712",
+    "cmd": "kasa.revoke",
+    "data": {}
+  }
+}

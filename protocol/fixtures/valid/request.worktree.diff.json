@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "83",
+  "cmd": "worktree.diff",
+  "data": {
+    "project_id": "projeler-masa",
+    "worktree_id": "a1b2c3d4e5f6",
+    "scope": "work",
+    "path": "daemon/src/x.py"
+  }
+}

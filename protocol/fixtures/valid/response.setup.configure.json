@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "203",
+  "ok": true,
+  "data": {
+    "tools": [],
+    "config": {
+      "vault_root": "C:/Users/kullanici/Masa/vault",
+      "vault_ok": false,
+      "code_root": "C:/Users/kullanici/Masa/code",
+      "code_ok": false,
+      "accounts": 0,
+      "local_file": true,
+      "restart_needed": true
+    },
+    "busy": null,
+    "last": []
+  }
+}

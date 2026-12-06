@@ -1,0 +1,11 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "604",
+    "cmd": "idea.delete",
+    "data": {
+      "id": 0
+    }
+  }
+}

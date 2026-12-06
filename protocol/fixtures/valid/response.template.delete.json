@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "84",
+  "ok": true,
+  "data": {
+    "items": [
+      {
+        "id": "sef-ac",
+        "label": "Bu projede şef aç",
+        "profile": "claude-ilk",
+        "where": "project",
+        "prompt": "Bu oturumda {proje} projesinin şefisin.",
+        "builtin": true
+      }
+    ]
+  }
+}

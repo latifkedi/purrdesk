@@ -1,0 +1,45 @@
+{
+  "v": 1,
+  "id": "70",
+  "ok": true,
+  "data": {
+    "opened": [
+      {
+        "key": "t1",
+        "terminal": {
+          "id": "t9",
+          "launch_id": "l9",
+          "project_id": "projeler-masa",
+          "profile": "claude-surdur",
+          "seal": null,
+          "title": "masa · claude",
+          "cwd": "C:\\Users\\kullanici\\Documents\\code\\masa",
+          "status": "running",
+          "exit_code": null,
+          "started_at": 1794380400000,
+          "last_activity_at": 1794380460000
+        },
+        "note": null
+      }
+    ],
+    "failed": [
+      {
+        "key": "t2",
+        "reason": "proje bulunamadı (klasör silinmiş ya da gizli)"
+      }
+    ],
+    "layout": {
+      "tabs": [
+        {
+          "id": "tab-r-t9",
+          "name": "",
+          "dir": "cols",
+          "panes": [
+            "t9"
+          ],
+          "focus": "t9"
+        }
+      ]
+    }
+  }
+}

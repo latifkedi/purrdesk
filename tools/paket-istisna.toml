@@ -1,0 +1,8 @@
+# Bilinçli istisnalar: dosya yolu (paket köküne göre) + SHA-256. İçerik değişirse istisna düşer.
+# İsteğe bağlı `desen`: yalnız o bulgu türü yok sayılır (verilmezse dosyadaki tüm bulgular).
+# Örnek:
+# [[istisna]]
+# yol = "migrations/0002_notes.sql"
+# sha256 = "<64 hane>"
+# desen = "kimlik-ad"
+# neden = "kısa gerekçe (kişisel veri yazma)"

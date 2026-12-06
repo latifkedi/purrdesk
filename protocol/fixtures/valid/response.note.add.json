@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "id": "41",
+  "ok": true,
+  "data": {
+    "id": 4,
+    "text": "Skill deposu: https://github.com/ornek/skill-paketi incele",
+    "kind": "link",
+    "status": "acik",
+    "source": "masa",
+    "project": null,
+    "agent_note": null,
+    "created_at": 1763250000000,
+    "updated_at": 1763250000000
+  }
+}

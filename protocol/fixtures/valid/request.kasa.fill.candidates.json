@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "221",
+  "cmd": "kasa.fill.candidates",
+  "data": {
+    "url": "https://example.com/login"
+  }
+}

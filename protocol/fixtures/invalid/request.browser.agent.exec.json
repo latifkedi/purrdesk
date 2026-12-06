@@ -1,0 +1,11 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "230",
+    "cmd": "browser.agent.exec",
+    "data": {
+      "action": "eval_raw_js"
+    }
+  }
+}

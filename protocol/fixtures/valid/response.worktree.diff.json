@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "83",
+  "ok": true,
+  "data": {
+    "path": "daemon/src/x.py",
+    "scope": "work",
+    "diff": "@@ -1 +1 @@\n-a\n+b\n",
+    "truncated": false,
+    "binary": false
+  }
+}

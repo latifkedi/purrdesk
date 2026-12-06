@@ -1,0 +1,9 @@
+# Masa API fiyat tablosu (düzenlenebilir). Birim: USD / 1 milyon token. Masa fiyat UYDURMAZ:
+# bir model burada yoksa maliyeti "bilinmiyor" gösterilir ve bütçe hesabına katılmaz.
+# Kendi sağlayıcının güncel fiyat sayfasına bakıp doldur. Model adı tam eşleşir; yoksa en uzun ön ek eşleşir
+# (örn. "gpt-x" satırı "gpt-x-2025-01-01" adlı modeli de kapsar).
+#
+# Örnek (SAHTE sayılar, silip kendi değerlerini yaz):
+# [openai."ornek-model"]
+# input = 1.00
+# output = 2.00

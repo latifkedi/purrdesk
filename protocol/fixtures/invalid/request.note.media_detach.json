@@ -1,0 +1,12 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "46",
+    "cmd": "note.media_detach",
+    "data": {
+      "note_id": 3,
+      "sha256": "kisa"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "type": "resize",
+    "cols": 0,
+    "rows": 40
+  }
+}

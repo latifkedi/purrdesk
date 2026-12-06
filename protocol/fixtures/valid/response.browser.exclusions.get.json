@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "204",
+  "ok": true,
+  "data": {
+    "defaults": [
+      "turkiye.gov.tr",
+      "*bank*"
+    ],
+    "custom": [
+      "ornekbank.com"
+    ]
+  }
+}

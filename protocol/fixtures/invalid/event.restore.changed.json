@@ -1,0 +1,42 @@
+{
+  "expect": "bool_type",
+  "message": {
+    "v": 1,
+    "seq": 14,
+    "event": "restore.changed",
+    "data": {
+      "offer": {
+        "saved_at": 1794380400000,
+        "clean": "hayır",
+        "items": [
+          {
+            "key": "t1",
+            "profile": "claude",
+            "project_id": "projeler-masa",
+            "worktree_id": null,
+            "account_id": "claude-ana",
+            "account_label": "Ana",
+            "title": "masa · claude",
+            "cwd": "C:\\Users\\kullanici\\Documents\\code\\masa",
+            "resume": true,
+            "problem": null,
+            "note": null
+          },
+          {
+            "key": "t2",
+            "profile": "pwsh",
+            "project_id": "projeler-eski",
+            "worktree_id": null,
+            "account_id": null,
+            "account_label": null,
+            "title": "pwsh",
+            "cwd": "C:\\Users\\kullanici\\Documents\\code\\masa-eski",
+            "resume": false,
+            "problem": "klasör silinmiş",
+            "note": null
+          }
+        ]
+      }
+    }
+  }
+}

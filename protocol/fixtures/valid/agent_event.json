@@ -1,0 +1,14 @@
+{
+  "ts": 1794380400000,
+  "provider": "claude",
+  "kind": "tool.start",
+  "source": "hook",
+  "confidence": "certain",
+  "session_id": "s-masa",
+  "project_id": "projeler-masa",
+  "terminal_id": "t1",
+  "launch_id": "l1",
+  "detail": {
+    "tool_name": "Edit"
+  }
+}

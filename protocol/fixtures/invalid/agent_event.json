@@ -1,0 +1,12 @@
+{
+  "expect": "dict_type",
+  "message": {
+    "ts": 1794380400000,
+    "provider": "claude",
+    "kind": "prompt",
+    "source": "hook",
+    "confidence": "certain",
+    "session_id": "s-masa",
+    "detail": "prompt metni"
+  }
+}

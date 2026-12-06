@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "710",
+  "ok": true,
+  "data": {
+    "field": "password",
+    "site": "ornek.com",
+    "clear_after_s": 20
+  }
+}

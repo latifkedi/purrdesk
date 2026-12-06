@@ -1,0 +1,47 @@
+{
+  "v": 1,
+  "id": "212",
+  "ok": true,
+  "data": {
+    "current_step": "dil",
+    "lang": "tr",
+    "user_name": "",
+    "vault_root": "",
+    "vault_mode": null,
+    "code_root": "",
+    "project_suggestions": [],
+    "selected_tools": ["claude", "agy"],
+    "detected_tools": [
+      {
+        "target": "claude",
+        "state": "eski",
+        "version": "1.9.0",
+        "path": null,
+        "manual_url": "https://code.claude.com/docs/en/setup"
+      },
+      {
+        "target": "agy",
+        "state": "yok",
+        "version": null,
+        "path": null,
+        "manual_url": "https://antigravity.google/docs/getting-started?tab=cli"
+      },
+      {
+        "target": "codex",
+        "state": "yok",
+        "version": null,
+        "path": null,
+        "manual_url": "https://github.com/openai/codex"
+      },
+      {
+        "target": "gemini",
+        "state": "yok",
+        "version": null,
+        "path": null,
+        "manual_url": "https://github.com/google-gemini/gemini-cli"
+      }
+    ],
+    "skill_profile": "yazilim",
+    "completed": false
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "expect": "too_short",
+  "message": {
+    "v": 1,
+    "id": "606",
+    "cmd": "idea.import",
+    "data": {
+      "items": []
+    }
+  }
+}

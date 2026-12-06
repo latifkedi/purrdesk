@@ -1,0 +1,11 @@
+{
+  "expect": "string_pattern_mismatch",
+  "message": {
+    "v": 1,
+    "id": "303",
+    "cmd": "browser.visit.record",
+    "data": {
+      "url": "data:text/html,x"
+    }
+  }
+}

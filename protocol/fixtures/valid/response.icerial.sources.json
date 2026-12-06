@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "id": "401",
+  "ok": true,
+  "data": {
+    "lang": "tr",
+    "sources": [
+      {
+        "id": "bookmarks",
+        "name": "Chrome / Edge / Firefox (Yer İmleri)",
+        "official_url": "chrome://bookmarks",
+        "secondary_urls": ["edge://favorites"],
+        "expected_duration": "Anlık",
+        "formats": [".html", ".json"],
+        "file_structure": "Netscape bookmarks.html veya Bookmarks JSON",
+        "best_data": "Klasörlenmiş yer imleri",
+        "difficulty": "kolay",
+        "steps": ["Ctrl+Shift+O ile yer imlerini dışa aktar"],
+        "privacy_note": "Tamamen yerel ayrıştırılır.",
+        "has_parser": true,
+        "default_sensitivity": "E3",
+        "default_target_dir": "03-kaynaklar"
+      }
+    ],
+    "raw_data_dir": "D:/Sentetik/ham-veri",
+    "vault_ready": true,
+    "vault_mode": "yeni_iskelet"
+  }
+}

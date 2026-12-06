@@ -1,0 +1,13 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "83",
+    "cmd": "template.save",
+    "data": {
+      "label": "Temiz",
+      "profile": "claude-ilk",
+      "where": "her yer"
+    }
+  }
+}

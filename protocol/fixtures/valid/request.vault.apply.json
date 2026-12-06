@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "72",
+  "cmd": "vault.apply",
+  "data": {
+    "kind": "handoff.next_step",
+    "project_id": "projeler-masa",
+    "value": "P30 denetimi",
+    "base_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

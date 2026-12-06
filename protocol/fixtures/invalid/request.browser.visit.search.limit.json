@@ -1,0 +1,12 @@
+{
+  "expect": "less_than_equal",
+  "message": {
+    "v": 1,
+    "id": "303",
+    "cmd": "browser.visit.search",
+    "data": {
+      "query": "x",
+      "limit": 101
+    }
+  }
+}

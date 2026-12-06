@@ -1,0 +1,660 @@
+{
+  "surum": 1,
+  "dil": "tr",
+  "kategoriler": [
+    {
+      "id": "kimlik",
+      "title": "Temel Kimlik ve İletişim",
+      "description": "Hitap şekli, dil ve ajanların seninle nasıl iletişim kurmasını istediğin.",
+      "hassas_e4": false
+    },
+    {
+      "id": "rutin",
+      "title": "Günlük Hayat ve Rutin",
+      "description": "Verimli saatlerin, günlük tempon ve çalışma alışkanlıkların.",
+      "hassas_e4": false
+    },
+    {
+      "id": "is_egitim",
+      "title": "İş, Eğitim ve Kariyer",
+      "description": "Ana uğraşın, uzmanlık alanın ve önündeki dönüm noktaları.",
+      "hassas_e4": false
+    },
+    {
+      "id": "projeler_teknik",
+      "title": "Projeler ve Teknik Ortam",
+      "description": "Aktif projelerin, kullandığın araçlar ve otonomi beklentin.",
+      "hassas_e4": false
+    },
+    {
+      "id": "calisma_tarzi",
+      "title": "Çalışma Tarzı ve Karar Alma",
+      "description": "Yeni konulara yaklaşımın, karar verme ve geri bildirim tercihlerin.",
+      "hassas_e4": false
+    },
+    {
+      "id": "ilgi_kultur",
+      "title": "İlgi Alanları, Öğrenme ve Kültür",
+      "description": "Merak alanların, öğrenme biçimin ve kişisel arşiv alışkanlıkların.",
+      "hassas_e4": false
+    },
+    {
+      "id": "hedefler",
+      "title": "Hedefler ve Öncelikler",
+      "description": "Kısa ve uzun vadeli önceliklerin ile ertelemek istediğin konular.",
+      "hassas_e4": false
+    },
+    {
+      "id": "hassas_baglam",
+      "title": "Değerler, Aile ve Hassas Bağlam",
+      "description": "İsteğe bağlı ve E4 korumalı. Bu cevaplar yalnız yerel ozel/ klasörüne yazılır, özet profile aktarılmaz.",
+      "hassas_e4": true
+    }
+  ],
+  "sorular": [
+    {
+      "id": "q01_hitap",
+      "kategori": "kimlik",
+      "tip": "text",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "Sana nasıl hitap edilmesini istersin?",
+      "ipucu": "Ad, takma ad veya tercih ettiğin hitap şekli (ör. Deniz).",
+      "secenekler": []
+    },
+    {
+      "id": "q02_dil_ton",
+      "kategori": "kimlik",
+      "tip": "single",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "Ajanların seninle hangi tonda konuşmasını tercih edersin?",
+      "ipucu": "Günlük çalışmada en rahat hissettiğin üslubu seç.",
+      "secenekler": [
+        "Kısa, net ve doğrudan",
+        "Açıklayıcı ve öğretici",
+        "Samimi ve rahat",
+        "Resmî ve yapılandırılmış"
+      ]
+    },
+    {
+      "id": "q03_saat_dilimi",
+      "kategori": "kimlik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Hangi saat diliminde yaşıyorsun ve takviminde hafta hangi gün başlıyor?",
+      "ipucu": "Örn. UTC+3, Pazartesi.",
+      "secenekler": []
+    },
+    {
+      "id": "q04_detay_duzeyi",
+      "kategori": "kimlik",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Cevaplarda ne kadar detay istersin?",
+      "ipucu": "Ajanların varsayılan yanıt uzunluğunu belirler.",
+      "secenekler": [
+        "Önce kısa özet, gerekirse detay",
+        "Doğrudan en kısa yanıt",
+        "Adım adım ayrıntılı anlatım",
+        "Konuya göre dengeli"
+      ]
+    },
+    {
+      "id": "q05_itiraz_uyari",
+      "kategori": "kimlik",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Bir öneri veya plan sunulurken ajanların sana itiraz edip gerçekçi uyarı yapmasını ister misin?",
+      "ipucu": "Abartılı hedeflerde veya riskli adımlarda dürüst geri bildirim tercihi.",
+      "secenekler": [
+        "Evet, açıkça itiraz etsin ve gerekçesini söylesin",
+        "Yalnız kritik risklerde uyarsın",
+        "Sadece alternatif sunsun, kararı bana bıraksın"
+      ]
+    },
+    {
+      "id": "q06_diller",
+      "kategori": "kimlik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Bildiğin veya aktif olarak kullandığın diller hangileri?",
+      "ipucu": "Örn. Türkçe (ana dil), İngilizce (teknik okuma/yazma).",
+      "secenekler": []
+    },
+    {
+      "id": "q07_verimli_saatler",
+      "kategori": "rutin",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Günün hangi saatlerinde zihnin en açık ve verimli olur?",
+      "ipucu": "Birden fazla zaman dilimi seçebilirsin.",
+      "secenekler": [
+        "Erken sabah",
+        "Kuşluk / öğleden önce",
+        "Öğleden sonra",
+        "Akşam",
+        "Gece geç saatler"
+      ]
+    },
+    {
+      "id": "q08_hafta_ici_sonu",
+      "kategori": "rutin",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Hafta içi ve hafta sonu tempon arasında büyük fark var mı?",
+      "ipucu": "Örn. Hafta içi yoğun ders/iş, hafta sonu kişisel projeler veya dinlenme.",
+      "secenekler": []
+    },
+    {
+      "id": "q09_aliskanliklar",
+      "kategori": "rutin",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Günlük rutinine düzenli olarak dahil ettiğin alışkanlıklar neler?",
+      "ipucu": "Okuma, yürüyüş, spor, günlük tutma, dil pratiği vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q10_dikkat_dagitan",
+      "kategori": "rutin",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Dikkatini en kolay dağıtan veya enerjini en çabuk düşüren şeyler nelerdir?",
+      "ipucu": "Bildirimler, belirsiz görevler, uzun toplantılar, aşırı detaylı planlar vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q11_plan_yapisi",
+      "kategori": "rutin",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Yoğun dönemlerde hafif ve esnek planları mı, yoksa saatlik katı programları mı tercih edersin?",
+      "ipucu": "Planlama önerilerinin yoğunluğunu ayarlar.",
+      "secenekler": [
+        "Hafif ve esnek bloklar (saatsiz)",
+        "Öncelikli kısa günlük liste (3–5 madde)",
+        "Saatlik ve katı zaman blokları",
+        "Döneme göre karışık"
+      ]
+    },
+    {
+      "id": "q12_tekrarli_isler",
+      "kategori": "rutin",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Düzenli takip etmek istediğin kişisel tekrarlı işler veya hatırlatmalar var mı?",
+      "ipucu": "Haftalık değerlendirme, not temizliği, yedekleme, başvuru takibi vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q13_ana_ugras",
+      "kategori": "is_egitim",
+      "tip": "single",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "Şu anki ana uğraşın nedir?",
+      "ipucu": "Günlük bağlamını en iyi tanımlayan seçeneği işaretle.",
+      "secenekler": [
+        "Öğrenci",
+        "Çalışan / profesyonel",
+        "Serbest çalışan (freelancer)",
+        "Girişimci / kurucu",
+        "Araştırmacı / akademisyen",
+        "Karışık (birden fazla rol)"
+      ]
+    },
+    {
+      "id": "q14_uzmanlik_alani",
+      "kategori": "is_egitim",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Hangi alanda eğitim alıyorsun veya çalışıyorsun?",
+      "ipucu": "Örn. yazılım geliştirme, ürün tasarımı, veri bilimi, hukuk, tıp vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q15_donum_noktasi",
+      "kategori": "is_egitim",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Önümüzdeki 6–12 ay içinde seni bekleyen önemli bir sınav, teslim, başvuru veya dönüm noktası var mı?",
+      "ipucu": "Tarih ve kısa bağlam yazabilirsin; yoksa atla.",
+      "secenekler": []
+    },
+    {
+      "id": "q16_tekrarli_gorevler",
+      "kategori": "is_egitim",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "İş veya okul tarafında en çok zamanını alan tekrarlı görevler hangileri?",
+      "ipucu": "Raporlama, kod inceleme, literatür tarama, e-posta/doküman hazırlama vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q17_kariyer_hedefi",
+      "kategori": "is_egitim",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Kariyerinde veya uzmanlık alanında 2–3 yıl içinde ulaşmak istediğin nokta nedir?",
+      "ipucu": "Kısa bir yön tarifi yeterli.",
+      "secenekler": []
+    },
+    {
+      "id": "q18_ekip_durumu",
+      "kategori": "is_egitim",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Tek başına mı çalışıyorsun, yoksa düzenli iş birliği yaptığın bir ekip veya ortakların var mı?",
+      "ipucu": "İletişim ve görev paylaşımı önerilerini etkiler.",
+      "secenekler": [
+        "Çoğunlukla tek başıma",
+        "Küçük bir ekip veya 1–2 ortakla",
+        "Orta/büyük bir organizasyon içinde",
+        "Projeye göre değişiyor"
+      ]
+    },
+    {
+      "id": "q19_ajan_destegi",
+      "kategori": "is_egitim",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "İş veya okul bağlamında ajanlardan en çok hangi desteği beklersin?",
+      "ipucu": "İlgili tüm başlıkları seçebilirsin.",
+      "secenekler": [
+        "Araştırma ve kaynak tarama",
+        "Özetleme ve not çıkarma",
+        "Kodlama ve hata ayıklama",
+        "Metin yazımı ve düzenleme",
+        "Planlama ve görev takibi"
+      ]
+    },
+    {
+      "id": "q20_aktif_projeler",
+      "kategori": "projeler_teknik",
+      "tip": "textarea",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "Şu an aktif olarak üzerinde çalıştığın 1–3 proje veya ana konu başlığı nedir?",
+      "ipucu": "Her biri için kısa bir ad ve tek cümlelik amaç yazabilirsin.",
+      "secenekler": []
+    },
+    {
+      "id": "q21_isletim_araclar",
+      "kategori": "projeler_teknik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Hangi işletim sistemini, kod editörünü ve temel araçları kullanıyorsun?",
+      "ipucu": "Örn. Windows, VS Code, Git, terminal araçları.",
+      "secenekler": []
+    },
+    {
+      "id": "q22_yazilim_yigini",
+      "kategori": "projeler_teknik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Yazılım geliştiriyorsan en sık kullandığın programlama dilleri ve çerçeveler hangileri?",
+      "ipucu": "Örn. Python, TypeScript, React, Rust, SQL; yazılım geliştirmiyorsan atla.",
+      "secenekler": []
+    },
+    {
+      "id": "q23_not_ortami",
+      "kategori": "projeler_teknik",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Notlarını ve belgelerini şu an nerede tutuyorsun?",
+      "ipucu": "Mevcut bilgi düzenini tanımaya yardımcı olur.",
+      "secenekler": [
+        "Markdown / Obsidian",
+        "Notion veya benzeri araçlar",
+        "Google Docs / Office dosyaları",
+        "Kâğıt defter",
+        "Dağınık yerel dosyalar"
+      ]
+    },
+    {
+      "id": "q24_ajan_otonomi",
+      "kategori": "projeler_teknik",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Ajanların kod veya proje dosyalarında ne kadar özerk olmasını istersin?",
+      "ipucu": "Varsayılan çalışma güvenli yerel commit ve onaylı dış işlemdir.",
+      "secenekler": [
+        "Her adımda önce sorup onay alsın",
+        "Planı onaylayayım, uygulamayı kendisi yapsın",
+        "Yüksek otonomi (yalnız kritik/geri alınamaz adımlarda sorsun)"
+      ]
+    },
+    {
+      "id": "q25_ai_araclari",
+      "kategori": "projeler_teknik",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Sık kullandığın yapay zekâ araçları veya yerel modeller hangileri?",
+      "ipucu": "Örn. Claude Code, Codex, Gemini CLI, Ollama vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q26_yan_fikirler",
+      "kategori": "projeler_teknik",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Eski veya yarım kalmış ama ileride dönmek istediğin yan proje fikirlerin var mı?",
+      "ipucu": "Kısa başlıklar halinde bırakabilirsin; hemen plana alınmaz.",
+      "secenekler": []
+    },
+    {
+      "id": "q27_baslama_tarzi",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "Yeni bir konuya başlarken nasıl ilerlemeyi seversin?",
+      "ipucu": "Ajanların ilk yanıt ve planlama yaklaşımını belirler.",
+      "secenekler": [
+        "Önce büyük resim ve kısa harita",
+        "Hemen küçük bir deneme / prototip ile",
+        "Kapsamlı belge ve kaynak okuyarak",
+        "Örnekler üzerinden soru-cevapla"
+      ]
+    },
+    {
+      "id": "q28_tikaninca_yardim",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Bir işte tıkandığında nasıl bir yardım işine yarar?",
+      "ipucu": "Blokaj anında ajanların nasıl yönlendireceğini seç.",
+      "secenekler": [
+        "Kısa seçenek listesi",
+        "Doğrudan tek net öneri",
+        "Adım adım soru-cevapla açma",
+        "En küçük sonraki somut adım"
+      ]
+    },
+    {
+      "id": "q29_karar_sunumu",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Karar verirken ajanların tek bir net öneri ve gerekçesini sunmasını mı, yoksa artı/eksi tablosu vermesini mi istersin?",
+      "ipucu": "Karar destek biçimini belirler.",
+      "secenekler": [
+        "Tek net öneri + kısa gerekçe",
+        "2–3 seçenekli artı/eksi karşılaştırması",
+        "Önce öneri, ardından kısa alternatifler"
+      ]
+    },
+    {
+      "id": "q30_odak_paralel",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Aynı anda tek bir işe odaklanmayı mı, yoksa birden fazla işi paralel yürütmeyi mi seversin?",
+      "ipucu": "Görev ve proje önerilerindeki yoğunluğu ayarlar.",
+      "secenekler": [
+        "Tek işe derin odak",
+        "2–3 işi paralel yürütme",
+        "Ana bir odak + küçük yan işler"
+      ]
+    },
+    {
+      "id": "q31_zorlayan_aliskanlik",
+      "kategori": "calisma_tarzi",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Seni en çok zorlayan çalışma alışkanlığın nedir?",
+      "ipucu": "Ajanların planı hafif ve sürdürülebilir tutmasına yardımcı olur.",
+      "secenekler": [
+        "Erteleme / başlamakta zorlanma",
+        "Aşırı detaycılık ve mükemmelliyetçilik",
+        "Dağınıklık ve bağlam kaybı",
+        "Ağır planlardan çabuk bunalma",
+        "Aynı anda çok fazla fikir açma"
+      ]
+    },
+    {
+      "id": "q32_once_cikar_hatirlat",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Yeni görev veya plan eklerken önce neyin çıkarılacağını/erteleneceğini hatırlatmamızı ister misin?",
+      "ipucu": "İş yükü şişmesini önlemeye yarar.",
+      "secenekler": [
+        "Evet, her zaman önce neyin çıkacağını sor",
+        "Yalnız yük çok arttığında hatırlat",
+        "Hayır, sadece ekle"
+      ]
+    },
+    {
+      "id": "q33_geribildirim_uslubu",
+      "kategori": "calisma_tarzi",
+      "tip": "single",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Geri bildirim ve eleştiride hangi üslup sana iyi gelir?",
+      "ipucu": "İnceleme ve değerlendirme dilini belirler.",
+      "secenekler": [
+        "Doğrudan, açık ve net",
+        "Yumuşak, yapıcı ve destekleyici",
+        "Önce güçlü yönler, sonra eksikler"
+      ]
+    },
+    {
+      "id": "q34_merak_alanlari",
+      "kategori": "ilgi_kultur",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "İş ve okul dışında seni en çok meraklandıran 3–5 konu alanı nedir?",
+      "ipucu": "Bilim, tarih, edebiyat, tasarım, felsefe, müzik, teknoloji vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q35_ogrenme_bicimi",
+      "kategori": "ilgi_kultur",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Yeni bir şey öğrenirken hangi kaynak biçimini tercih edersin?",
+      "ipucu": "Kaynak önerilerinde bu biçimler öne alınır.",
+      "secenekler": [
+        "Kitaplar",
+        "Kısa makale ve dokümantasyon",
+        "Video ve ders kayıtları",
+        "Etkileşimli uygulama / deney",
+        "Karşılıklı sohbet ve soru-cevap"
+      ]
+    },
+    {
+      "id": "q36_yayin_podcast",
+      "kategori": "ilgi_kultur",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Düzenli takip ettiğin kitap türleri, yayınlar, podcast'ler veya araştırma alanları neler?",
+      "ipucu": "Kısa bir liste veya tür adı yeterli.",
+      "secenekler": []
+    },
+    {
+      "id": "q37_bos_zaman",
+      "kategori": "ilgi_kultur",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Boş zamanlarında kafa dağıtmak için neler yaparsın?",
+      "ipucu": "Birden fazla seçenek işaretleyebilirsin.",
+      "secenekler": [
+        "Okuma",
+        "Oyun",
+        "Spor / yürüyüş",
+        "Müzik",
+        "Sinema / dizi",
+        "Yazı / üretim / el işi"
+      ]
+    },
+    {
+      "id": "q38_yeni_beceri",
+      "kategori": "ilgi_kultur",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Önümüzdeki dönemde öğrenmek istediğin yeni bir beceri veya yabancı dil var mı?",
+      "ipucu": "Örn. yeni bir dil, müzik aleti, teknik bir alan.",
+      "secenekler": []
+    },
+    {
+      "id": "q39_arsiv_aliskanligi",
+      "kategori": "ilgi_kultur",
+      "tip": "multi",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Bilgi toplarken neleri arşivlemeyi seversin?",
+      "ipucu": "Vault içindeki 02-notlar ve 03-kaynaklar kullanımını şekillendirir.",
+      "secenekler": [
+        "Alıntılar ve pasajlar",
+        "Faydalı bağlantılar ve araçlar",
+        "Kitap / makale özetleri",
+        "Fikir taslakları",
+        "Teknik tarifler ve kod parçaları"
+      ]
+    },
+    {
+      "id": "q40_uc_oncelik",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": true,
+      "hassas_e4": false,
+      "soru": "Şu an hayatındaki en önemli 3 öncelik sırasıyla nedir?",
+      "ipucu": "Örn. 1) Sağlık/uyku, 2) Ana iş/eğitim, 3) Kişisel proje.",
+      "secenekler": []
+    },
+    {
+      "id": "q41_uc_ay_hedefi",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Önümüzdeki 3 ay sonunda \"bunu başardım\" demek istediğin somut bir hedef var mı?",
+      "ipucu": "Tek bir net çıktı yazman yeterli.",
+      "secenekler": []
+    },
+    {
+      "id": "q42_uzun_vade_duzen",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Uzun vadede (5–10 yıl) kurmak istediğin hayat düzeni nasıl bir yer ve tempo içeriyor?",
+      "ipucu": "Sakinlik, bağımsızlık, uzmanlık, üretkenlik vb. yönler.",
+      "secenekler": []
+    },
+    {
+      "id": "q43_basarili_gun",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Kişisel üretkenlikte senin için \"başarılı bir gün\" neye benzer?",
+      "ipucu": "Günlük değerlendirme ve plan önerilerini gerçekçi kılar.",
+      "secenekler": []
+    },
+    {
+      "id": "q44_ertelenen_konular",
+      "kategori": "hedefler",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": false,
+      "soru": "Şu an bilinçli olarak ertelediğin ve ajanların seni bunlarla sıkıştırmamasını istediğin konular hangileri?",
+      "ipucu": "Şimdilik rafa kaldırılan hedefler veya sonraki dönem işleri.",
+      "secenekler": []
+    },
+    {
+      "id": "q45_temel_degerler",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Kararlarında ve hayat çizginde senin için vazgeçilmez olan temel değerler veya ilkeler nelerdir?",
+      "ipucu": "İsteğe bağlı · E4: Yalnız yerel ozel/tanisma-cevaplari.md dosyasına yazılır.",
+      "secenekler": []
+    },
+    {
+      "id": "q46_inanc_felsefe",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "İnanç, felsefe veya manevi pratiklerin günlük planlamanda dikkate alınmasını istediğin bir yönü var mı?",
+      "ipucu": "İsteğe bağlı · E4: Yalnız yerel ozel/ klasöründe kalır, dış yapay zekâya gitmez.",
+      "secenekler": []
+    },
+    {
+      "id": "q47_yasam_duzeni",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Aile veya yaşam düzeninle ilgili zamanını etkileyen bir bağlam var mı?",
+      "ipucu": "İsteğe bağlı · E4: Yalnız yaşama, paylaşımlı ev, bakım sorumluluğu vb.",
+      "secenekler": []
+    },
+    {
+      "id": "q48_butce_hassasiyeti",
+      "kategori": "hassas_baglam",
+      "tip": "text",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Bütçe veya harcama hassasiyetin var mı?",
+      "ipucu": "İsteğe bağlı · E4: Örn. ücretsiz veya düşük maliyetli seçenekleri önceliklendirme.",
+      "secenekler": []
+    },
+    {
+      "id": "q49_saglik_sinir",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Sağlık, uyku, beslenme veya spor düzeninde ajanların göz önünde bulundurmasını istediğin kişisel bir hedef ya da sınır var mı?",
+      "ipucu": "İsteğe bağlı · E4: Kesinlikle tıbbi veri paylaşmak zorunda değilsin; tamamen yerel kalır.",
+      "secenekler": []
+    },
+    {
+      "id": "q50_kirmizi_cizgiler",
+      "kategori": "hassas_baglam",
+      "tip": "textarea",
+      "hizli": false,
+      "hassas_e4": true,
+      "soru": "Ajanların kesinlikle dokunmamasını, yorum yapmamasını veya özel sınırda tutmasını istediğin konular nelerdir?",
+      "ipucu": "İsteğe bağlı · E4: Kişisel sınırlarını netleştirmek için kullanabilirsin.",
+      "secenekler": []
+    }
+  ]
+}

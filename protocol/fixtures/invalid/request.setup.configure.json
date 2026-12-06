@@ -1,0 +1,9 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "id": "206",
+    "cmd": "setup.configure",
+    "data": {}
+  }
+}

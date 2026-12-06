@@ -1,0 +1,25 @@
+{
+  "expect": "missing",
+  "message": {
+    "v": 1,
+    "seq": 2,
+    "event": "project.updated",
+    "data": {
+      "project": {
+        "id": "projeler-masa",
+        "name": "Masa",
+        "status": "aktif",
+        "phase": "Faz 1",
+        "next_action": "P1 protokol",
+        "folder": "code\\masa",
+        "updated": "2026-11-11",
+        "workers": [
+          {
+            "text": "2026-11-11 12:00 · yönetim/executor · P1 protokol",
+            "stale": false
+          }
+        ]
+      }
+    }
+  }
+}

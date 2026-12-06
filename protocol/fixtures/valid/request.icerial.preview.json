@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "402",
+  "cmd": "icerial.preview",
+  "data": {
+    "source_id": "bookmarks",
+    "file_path": "D:/Sentetik/bookmarks.html",
+    "lang": "tr"
+  }
+}

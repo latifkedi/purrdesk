@@ -1,0 +1,12 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "seq": 12,
+    "event": "termlog.state",
+    "data": {
+      "state": "bozuk",
+      "dropped": 0
+    }
+  }
+}
