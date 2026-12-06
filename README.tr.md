@@ -45,6 +45,7 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 - **Odak kartı:** İzin istekleri tam komutla ve tek tık İzin ver / Reddet ile ana ekranın en üst katmanına çıkar.
 - **Dahili tarayıcı ve şifre kasası:** "Ajanla paylaş" ile sayfayı ajana göster; formu kasa doldurur, şifre ajana asla dönmez. Bitwarden, 1Password, Chrome'dan içe aktarma.
 - **İkinci beyin:** Obsidian uyumlu Markdown vault: devir notları, kararlar, oturum geçmişi, fikirler, inbox.
+- **MCP sunucusu:** `tools/masa_mcp.py`, ajanın Purrdesk'ten proje, devir notu, ajan durumu, git durumu ve geçmiş araması sormasını sağlayan küçük bir stdio MCP sunucusudur. Yerel daemon'a salt-okunur token ile bağlanır, kişisel notları asla döndürmez. İzinle açılan isteğe bağlı araçlar dahili tarayıcıyı sürebilir; kurulum komutu için `python tools/masa_mcp.py --print-config`.
 - **Skill'ler:** Vault'ta bir kez yazılan, her projeye ve her ajana bağlanan talimat paketleri.
 - **Paneller ve limitler:** Bugün, Ders, Fikirler, Finans, Haberler, Piyasalar, Hava ve sağlayıcı başına kullanım göstergeleri.
 
@@ -59,7 +60,7 @@ Purrdesk, Windows için yerel bir masaüstü uygulaması: her ajanı tek pencere
 
 ## Kurulum durumu
 
-Herkese açık indirme henüz yok. **0.4.1** sürümü birkaç denemeciyle paylaşılan erken bir önizleme; ilk herkese açık sürüm, kurulum imzalandıktan sonra [sürümler sayfasında](https://github.com/latifkedi/purrdesk/releases) yayımlanacak.
+Herkese açık indirme henüz yok. **0.4.1** sürümü birkaç denemeciyle paylaşılan erken bir önizleme; ilk herkese açık sürüm, kurulum imzalandıktan sonra GitHub sürümler sayfasında yayımlanacak.
 
 Önizleme kurulumu **imzasız**; Windows SmartScreen uyarı verebilir ve **otomatik güncelleme kapalı.** Bugün denemek istersen [kaynak koddan derle](#kaynak-koddan-derleme).
 

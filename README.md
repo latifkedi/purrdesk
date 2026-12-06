@@ -54,6 +54,7 @@ Purrdesk is a local desktop app for Windows that puts every agent in one window,
 - **In-app browser.** Its own persistent profile. Flip *Share with agent* and the agent can read the page, marked as untrusted web data. Sharing switches off when the page changes.
 - **Local password vault.** Purrdesk fills logins itself; the agent only learns that a field was filled. Import from Bitwarden, 1Password or Chrome.
 - **Second brain.** An Obsidian-compatible Markdown vault: per-project handoff notes, decision logs, session history, ideas and an inbox.
+- **MCP server.** `tools/masa_mcp.py` is a small stdio MCP server that lets an agent ask Purrdesk for projects, handoff notes, agent states, git status and history search. It connects to the local daemon with a read-only token and never returns private notes. Optional tools (with permission) let an agent drive the in-app browser; run `python tools/masa_mcp.py --print-config` to see the setup command.
 - **Handoffs.** When one agent stops, the next one, in any tool, continues from the handoff note.
 - **Skills.** Reusable instruction packs written once in the vault and linked into every project for every agent. Third-party skills wait in quarantine until reviewed.
 - **Panels.** Today, Study, Ideas, Finance, News, Markets and Weather around the agents. Each can be turned off.
@@ -94,7 +95,7 @@ Purrdesk runs the agent CLIs you already have, with your own subscriptions. Thos
 
 ## Install status
 
-There is no public download yet. Version **0.4.1** is an early preview shared with a few testers. The first public build will ship as a Windows installer and a portable package on the [releases page](https://github.com/latifkedi/purrdesk/releases), after the installer is signed.
+There is no public download yet. Version **0.4.1** is an early preview shared with a few testers. The first public build will ship as a Windows installer and a portable package on the GitHub releases page, after the installer is signed.
 
 To be clear about what this is: the preview installer is **unsigned**, so Windows SmartScreen may show a warning, and **automatic updates are switched off**. If you want to try Purrdesk today, [build it from source](#building-from-source).
 
