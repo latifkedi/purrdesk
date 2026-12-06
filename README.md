@@ -6,7 +6,9 @@
 
 **One desk for all your AI agents. Three are working; Purrdesk tells you which one needs you.**
 
-[**Website**](https://latifkedi.github.io/purrdesk/) &nbsp;·&nbsp; [Türkçe](README.tr.md) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Privacy](#privacy-and-security)
+Purrdesk is a local-first Windows app that runs Claude Code, Antigravity and Codex side by side in real terminals, keeps them alive when you close the window, and pulls you in only when an agent is waiting for you.
+
+[**Website**](https://latifkedi.github.io/purrdesk/) &nbsp;·&nbsp; [Türkçe](README.tr.md) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Privacy](#privacy-and-security) &nbsp;·&nbsp; [Contributing](CONTRIBUTING.md)
 
 ![Status](https://img.shields.io/badge/status-early%20preview-ffd166?labelColor=120c18)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-6cc7ff?logo=windows&logoColor=white&labelColor=120c18)
@@ -20,11 +22,12 @@
 
 <br>
 
+<!-- TODO-GIF: replace the hero image below with docs/assets/img/demo.gif (20-30 s: three agents on one desk, a permission card, the vault) once it is recorded. -->
 <a href="https://latifkedi.github.io/purrdesk/">
   <img src="docs/assets/img/readme-hero.png" alt="Purrdesk home screen: an approval card for an agent that wants to run a command, usage rings, and three agent tiles with live terminal previews" width="900">
 </a>
 
-<sub>The source code is not published yet. This repository holds the website and will hold the app when it opens up. Star or watch to hear first.</sub>
+<sub>The source code (MIT) is in this repository. There is no public download yet: star or watch to hear about the first release.</sub>
 
 </div>
 
@@ -35,6 +38,12 @@
 Running several coding agents at once is powerful and messy. Terminal tabs pile up, one agent sits waiting for a "yes" while you read another, and the next session starts from zero because nobody wrote down where the last one stopped.
 
 Purrdesk is a local desktop app for Windows that puts every agent in one window, keeps them alive when the window closes, brings the one that needs you to the front, and gives all of them a shared memory in plain Markdown.
+
+## Three things that matter
+
+1. **One desk for every agent.** Claude Code, Antigravity, Codex or any shell, each in a real terminal tab. A local daemon owns the terminals, so closing the window never kills a session.
+2. **It tells you who needs you.** A hook bridge reports what each agent is really doing. Permission prompts rise to a focus card with the exact command and one-click Allow / Deny.
+3. **A shared memory in plain Markdown.** An Obsidian-compatible vault with handoff notes, decisions and skills, so the next agent, in any tool, continues where the last one stopped.
 
 ## Features
 
@@ -83,11 +92,11 @@ The window is a thin Tauri shell. All process, file and database work happens in
 
 Purrdesk runs the agent CLIs you already have, with your own subscriptions. Those agents talk to their own providers, just as they would in a normal terminal.
 
-## Quick start
+## Install status
 
-There is no public download yet. Version **0.4.1** is an early preview shared with a few testers. The first public build will ship as a Windows installer and a portable package on the [releases page](https://github.com/latifkedi/purrdesk/releases).
+There is no public download yet. Version **0.4.1** is an early preview shared with a few testers. The first public build will ship as a Windows installer and a portable package on the [releases page](https://github.com/latifkedi/purrdesk/releases), after the installer is signed.
 
-The preview installer is **unsigned**, so Windows SmartScreen may show a warning. **Automatic updates are switched off** for now.
+To be clear about what this is: the preview installer is **unsigned**, so Windows SmartScreen may show a warning, and **automatic updates are switched off**. If you want to try Purrdesk today, [build it from source](#building-from-source).
 
 **Requirements (planned):** Windows 10 or 11, 64-bit, with WebView2. At least one agent CLI (Claude Code, Antigravity or Codex) if you want agents; a plain shell works without one.
 
@@ -116,13 +125,27 @@ cd ui; npm ci; cd ..
 
 Full developer guide (in Turkish): [GELISTIRME.md](GELISTIRME.md). Design notes and decision records are in [`docs/gelistirici/`](docs/gelistirici/).
 
+## FAQ
+
+**Does Purrdesk send my data anywhere?** The daemon listens only on `127.0.0.1`, and there is no account or cloud sync. Your agents talk to their own providers, exactly as they do in a normal terminal.
+
+**Which agents work?** Claude Code, Antigravity and Codex, plus any shell. You need your own subscription for each agent CLI.
+
+**Does it run on macOS or Linux?** No. Purrdesk is Windows 10/11 only for now (it relies on ConPTY and WebView2).
+
+**Do I need Obsidian?** No. The vault is plain Markdown with front matter; it is Obsidian-compatible, not Obsidian-dependent.
+
+**Is it free?** The source code is MIT-licensed. The Purrdesk name and logo are trademarks, see [TRADEMARKS.md](TRADEMARKS.md).
+
+**Why is the installer unsigned?** Code signing is on the roadmap and comes before the first public release.
+
 ## Roadmap
 
 - [x] Agent desk with persistent terminals and real agent states
 - [x] Focus card, usage meters, panels
 - [x] In-app browser with agent sharing, local password vault
 - [x] Markdown second brain, handoffs, skills
-- [ ] Public source code
+- [x] Public source code (MIT)
 - [ ] Signed installer and auto-update
 - [ ] First public release
 - [ ] Notifications and tasks from a phone
@@ -139,7 +162,7 @@ Full developer guide (in Turkish): [GELISTIRME.md](GELISTIRME.md). Design notes 
 
 ## Contributing
 
-Ideas, bug reports and questions are welcome in [Issues](https://github.com/latifkedi/purrdesk/issues). Please open an issue before a large pull request.
+Ideas, bug reports and questions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; please open an issue before a large pull request. Look for issues labelled `good first issue`. Be kind: see the [Code of Conduct](CODE_OF_CONDUCT.md). Security reports go through [SECURITY.md](SECURITY.md), not public issues.
 
 ## Licence
 
