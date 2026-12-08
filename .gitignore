@@ -1,47 +1,32 @@
-# OS / editor
-Thumbs.db
-desktop.ini
-.DS_Store
-.vscode/
-.idea/
-*.swp
-
-# Local / secrets
-.env
-.env.*
-*.local
-*.local.toml
-*.key
-*.pem
-
-# Tooling
-node_modules/
-.omc/
-.claude/
-.agents/
-*.log
-tmp/
-
-# Purrdesk source (build outputs, local runtime, secrets)
 .venv/
-__pycache__/
-.pytest_cache/
 *.db
+__pycache__/
+.env
+.pytest_cache/
 data/
+node_modules/
 target/
 dist/
-/.runtime/
-ui/test-results/
-masa.local.toml.lock
-VERSION.lock
-shell/src-tauri/windows/hazirla-yolu.nsh
-# encrypted vault files and side files never enter git
+.omc/
+*.local.toml
+.claude/worktrees/
+*.pem
+*.key
+# W2-H kasa: şifreli kasa, yedeği ve DPAPI kilidi hiçbir yerde git'e girmez
 *.masakasa
 *.masakasa.yedek
 kasa.dpapi
+# denetim 1 D5: yarım kalmış atomik yazım ve kasa yan dosyaları (data_dir başka yere taşınsa da)
 .kasa.*.tmp
 kasa.denemeler
 kasa.kilit
 kasa.nesil
 kasa.pano
+ui/test-results/
+/.runtime/
+masa.local.toml.lock
+VERSION.lock
+
+shell/src-tauri/windows/hazirla-yolu.nsh
+
 ui/e2e/__screenshots__/

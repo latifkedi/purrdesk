@@ -164,8 +164,8 @@ jobs:
         with:
           projectPath: shell/src-tauri
           tagName: ${{ needs.gate.outputs.tag }}
-          releaseName: "Masa ${{ needs.gate.outputs.tag }}"
-          releaseBody: "Masa ${{ needs.gate.outputs.tag }} (${{ needs.gate.outputs.channel }}). Verify checksums in SHA256SUMS.txt before publishing."
+          releaseName: "Purrdesk ${{ needs.gate.outputs.tag }}"
+          releaseBody: "Purrdesk ${{ needs.gate.outputs.tag }} (${{ needs.gate.outputs.channel }}). Verify checksums in SHA256SUMS.txt before publishing."
           releaseDraft: true
           prerelease: ${{ needs.gate.outputs.channel == 'preview' }}
           includeUpdaterJson: true
