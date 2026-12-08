@@ -37,7 +37,7 @@ test("w2-tur: ilk açılışta animasyon oynar, sonra kurulum sihirbazı, sonra 
   await page.goto(url);
   const intro = page.getByTestId("intro");
   await expect(intro).toBeVisible();
-  await expect(intro.getByRole("img", { name: "Masa" })).toBeVisible();
+  await expect(intro.getByRole("img", { name: "Purrdesk" })).toBeVisible();
   await page.waitForTimeout(350); await shot(page, "w2-tur-animasyon-1");
   await page.waitForTimeout(900); await shot(page, "w2-tur-animasyon-2");
   await page.waitForTimeout(900); await shot(page, "w2-tur-animasyon-3");

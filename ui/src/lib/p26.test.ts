@@ -174,7 +174,7 @@ describe("ana ekran şeridi: tek kayıt, bitenler, Desktop, Şef", () => {
     expect(buildStripRows(agents, [], term, projects, new Map(), new Set(["e1", "i1"])).finished).toHaveLength(0);
   });
 
-  it("Claude Desktop oturumu 'Masa dışı' değil 'Desktop' rozetli", () => {
+  it("Claude Desktop oturumu 'Purrdesk dışı' değil 'Desktop' rozetli", () => {
     const r = buildStripRows([ag({ session_id: "d1", terminal_id: null, desktop: true, attention: false, state: "running" })],
       [], term, projects, new Map());
     expect(r.live[0].row.badge).toBe("Desktop");

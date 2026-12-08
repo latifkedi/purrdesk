@@ -142,8 +142,8 @@ test("1 dikkat sırası (izin > hata > sıra sende; en eski önce), dış oturum
   // P26: dikkat isteyen ajanlar ayrı kutuda değil, tek listede üstte ve rozetli
   const attn = page.getByRole("region", { name: "Ajan şeridi" }).getByRole("listitem");
   await expect(attn).toHaveCount(5);
-  await expect(attn.nth(0)).toContainText("Masa dışında açılmış oturum");
-  await expect(attn.nth(0)).toContainText("Masa dışı");
+  await expect(attn.nth(0)).toContainText("Purrdesk dışında açılmış oturum");
+  await expect(attn.nth(0)).toContainText("Purrdesk dışı");
   await expect(attn.nth(1)).toContainText("Perm New");
   await expect(attn.nth(1)).toContainText("Claude");
   await expect(attn.nth(2)).toContainText("Err Old");

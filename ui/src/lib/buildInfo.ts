@@ -35,7 +35,7 @@ export function versionText(
   daemon: { daemon: string; protocol: number } | null,
 ): string {
   const d = daemon ? `daemon ${daemon.daemon} · protokol ${daemon.protocol}` : "daemon bağlantı yok";
-  return `Masa ${build.version} (${build.commit}) · derleme ${formatBuildDate(build.date)} · ${d}`;
+  return `Purrdesk ${build.version} (${build.commit}) · derleme ${formatBuildDate(build.date)} · ${d}`;
 }
 
 /** Panoya yazar: Clipboard API yoksa ya da reddederse gizli textarea + execCommand; ikisi de olmazsa false. */

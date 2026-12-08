@@ -94,7 +94,7 @@ class SetupService:
             return
         if target in det.TARGETS:
             self.last[target] = p.SetupProgress(
-                target=target, phase="hata", message="Önceki kurulum yarıda kaldı (Masa kapanmış). Tekrar dene.")
+                target=target, phase="hata", message="Önceki kurulum yarıda kaldı (Purrdesk kapanmış). Tekrar dene.")
 
     def status(self) -> p.SetupStatus:
         tools = []

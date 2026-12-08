@@ -8,9 +8,9 @@
 
 Purrdesk is a local-first Windows app that runs Claude Code, Antigravity and Codex side by side in real terminals, keeps them alive when you close the window, and pulls you in only when an agent is waiting for you.
 
-[**Website**](https://latifkedi.github.io/purrdesk/) &nbsp;·&nbsp; [Türkçe](README.tr.md) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Privacy](#privacy-and-security) &nbsp;·&nbsp; [Contributing](CONTRIBUTING.md)
+[**Website**](https://latifkedi.github.io/purrdesk/) &nbsp;·&nbsp; [**Download v0.4.2-preview**](https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview) &nbsp;·&nbsp; [Türkçe](README.tr.md) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Privacy](#privacy-and-security) &nbsp;·&nbsp; [Contributing](CONTRIBUTING.md)
 
-![Status](https://img.shields.io/badge/status-early%20preview-ffd166?labelColor=120c18)
+![Release](https://img.shields.io/badge/preview-v0.4.2--preview-ffd166?labelColor=120c18)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-6cc7ff?logo=windows&logoColor=white&labelColor=120c18)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white&labelColor=120c18)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black&labelColor=120c18)
@@ -22,12 +22,11 @@ Purrdesk is a local-first Windows app that runs Claude Code, Antigravity and Cod
 
 <br>
 
-<!-- TODO-GIF: replace the hero image below with docs/assets/img/demo.gif (20-30 s: three agents on one desk, a permission card, the vault) once it is recorded. -->
-<a href="https://latifkedi.github.io/purrdesk/">
-  <img src="docs/assets/img/readme-hero.png" alt="Purrdesk home screen: an approval card for an agent that wants to run a command, usage rings, and three agent tiles with live terminal previews" width="900">
+<a href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview">
+  <img src="docs/assets/demo.gif" alt="Purrdesk live demo: home screen, agent workspace, focus approval card, second brain vault and features" width="900">
 </a>
 
-<sub>The source code (MIT) is in this repository. There is no public download yet: star or watch to hear about the first release.</sub>
+<sub><b>v0.4.2-preview</b> is available for Windows 10/11 (<a href="https://github.com/latifkedi/purrdesk/releases/download/v0.4.2-preview/Purrdesk-Setup-0.4.2.exe">download installer</a> · unsigned preview · MIT source).</sub>
 
 </div>
 
@@ -93,29 +92,40 @@ The window is a thin Tauri shell. All process, file and database work happens in
 
 Purrdesk runs the agent CLIs you already have, with your own subscriptions. Those agents talk to their own providers, just as they would in a normal terminal.
 
-## Install status
+## Screenshots
 
-There is no public download yet. Version **0.4.1** is an early preview shared with a few testers. The first public build will ship as a Windows installer and a portable package on the GitHub releases page, after the installer is signed.
+| Home & Focus | Agent Workspace | Features & Vault |
+|---|---|---|
+| <img src="docs/assets/purrdesk-home.png" alt="Purrdesk home screen" width="290"> | <img src="docs/assets/purrdesk-workspace.png" alt="Purrdesk agent workspace" width="290"> | <img src="docs/assets/purrdesk-features.png" alt="Purrdesk features and panels" width="290"> |
 
-To be clear about what this is: the preview installer is **unsigned**, so Windows SmartScreen may show a warning, and **automatic updates are switched off**. If you want to try Purrdesk today, [build it from source](#building-from-source).
+## Download (v0.4.2-preview)
 
-**Requirements (planned):** Windows 10 or 11, 64-bit, with WebView2. At least one agent CLI (Claude Code, Antigravity or Codex) if you want agents; a plain shell works without one.
+Purrdesk **v0.4.2-preview** is available as an early preview Windows installer on the [GitHub Releases page](https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview):
 
-## What is new in 0.4.1
+- **Installer:** [`Purrdesk-Setup-0.4.2.exe`](https://github.com/latifkedi/purrdesk/releases/download/v0.4.2-preview/Purrdesk-Setup-0.4.2.exe) (Windows 10/11 64-bit, 28.32 MB)
+- **SHA-256:**
+  ```text
+  5cf4f9958c6e7b33afe525a33f9370c57de3cd50916646a7cfb621fcd91a7e9a
+  ```
+- **Verify in PowerShell:**
+  ```powershell
+  (Get-FileHash .\Purrdesk-Setup-0.4.2.exe -Algorithm SHA256).Hash.ToLower()
+  ```
 
-Fixes from the first friends-and-testers preview:
+> **Unsigned preview notice:** This preview installer is **not code-signed**, so Windows SmartScreen may show a "Windows protected your PC" warning (click *More info → Run anyway* only after verifying the SHA-256 hash above). **Automatic updates are switched off** in preview builds; check the Releases page for new builds or [build from source](#building-from-source).
 
-- First-run setup: clearer installed status and layout.
-- Vault setup: proper password labels and inline validation.
-- Session restore: old terminals are brought back with clear, readable messages.
-- Side-panel task counter and the Up next cards no longer show stale items.
-- Ideas and inbox lists: two-line summaries, open for details, no duplicates.
-- Dialogs now sit on the top layer with an opaque backdrop.
-- English language support for the get-to-know-you prompt.
+**Requirements:** Windows 10 or 11, 64-bit, with WebView2. At least one agent CLI (Claude Code, Antigravity or Codex) if you want agents; a plain shell works without one. Python is bundled with the installer.
+
+## What is new in 0.4.2-preview
+
+- **Purrdesk branding & in-place upgrade:** Visible app name, installer (`Purrdesk-Setup-0.4.2.exe`), window title and tray updated to **Purrdesk**. Existing Masa installations are adopted in place without moving folders or breaking paths.
+- **Per-user deterministic port:** Each Windows user gets a conflict-free local daemon port automatically (runtime discovery via `data/runtime/daemon.json`).
+- **Usage limits fix:** Stale cached usage windows are no longer shown as current; fresh local limit readings take precedence.
+- **Field fixes & reliability:** Improved WebView2 error diagnostics and retry flow, cleaner first-run setup/onboarding recovery, and safer stale daemon detection.
 
 ## Building from source
 
-The source code of version **0.4.1** is in this repository. Purrdesk builds on Windows 10/11 with Python 3.14, Node.js 20 and stable Rust (MSVC). In short:
+The source code of version **0.4.2** is in this repository. Purrdesk builds on Windows 10/11 with Python 3.14, Node.js 20 and stable Rust (MSVC). In short:
 
 ```powershell
 python -m venv .venv

@@ -1,4 +1,4 @@
-"""Yönetim panosu: `Yönetim - devir.md` "Açık görevler" bölümü. Plan §4.7, biçim: docs/gelistirici/pano-bicimi.md.
+"""Yönetim panosu: `Yönetim - devir.md` "Açık görevler" bölümü. Plan §4.7, biçim: docs/pano-bicimi.md.
 
 Üç biçim okunur, her açık iş TEK görev olur (kısa başlık; ayrıntı `details` içine katlanır):
 1. Tablo satırı `| Tarih | Proje | Görev | Yol | Model | Durum | Sonuç |` (P26).

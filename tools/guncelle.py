@@ -60,7 +60,7 @@ def _hedef_denetle(hedef: Path) -> Path:
     if not (hedef / ka.ISARET_DOSYASI).is_file():
         # NSIS ilk kurulumda güncelleyiciyi çağırmaz (yalnız $UpdateMode == 1); mevcut kurulum her zaman işaretlidir
         raise gs.GuncellemeHatasi(
-            f"{ka.ISARET_DOSYASI} işaret dosyası yok; bu bir Masa kurulumu gibi görünmüyor: {hedef}"
+            f"{ka.ISARET_DOSYASI} işaret dosyası yok; bu bir Purrdesk kurulumu gibi görünmüyor: {hedef}"
         )
     return Path(os.path.abspath(hedef))
 

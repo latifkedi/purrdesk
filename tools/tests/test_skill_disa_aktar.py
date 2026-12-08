@@ -620,7 +620,7 @@ def test_sertlestir_3_kalan_terimler_kapsam(tmp_path, ad, veri):
 
 def test_sertlestir_3_base64_bilinen_sinir(tmp_path):
     d = tmp_path / "paket"
-    _yaz(d / "b.md", "UHJvamUgR2l6bGk=")  # 'Proje Gizli' base64: kapsam dışı (docs/gelistirici/YAYIN.md bilinen sınır)
+    _yaz(d / "b.md", "UHJvamUgR2l6bGk=")  # 'Proje Gizli' base64: kapsam dışı (docs/YAYIN.md bilinen sınır)
     assert sda.kalan_terimler(d, ["Proje Gizli"]) == {}
 
 

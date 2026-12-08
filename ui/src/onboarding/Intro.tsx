@@ -68,9 +68,9 @@ export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boo
   return createPortal(
     <div ref={rootRef} tabIndex={-1} className="intro" data-phase={shown} data-reduced={reduced} data-testid="intro"
       style={{ ["--intro-fade" as string]: `${timing.fadeMs}ms` }}
-      role="dialog" aria-modal="true" aria-label="Masa açılışı"
+      role="dialog" aria-modal="true" aria-label="Purrdesk açılışı"
       onClick={() => setPhase("out")}>
-      <p className="sr-only" role="status">{waiting ? "Masa başlatılıyor." : "Masa açılıyor."} Atlamak için Esc, boşluk ya da Enter tuşuna bas.</p>
+      <p className="sr-only" role="status">{waiting ? "Purrdesk başlatılıyor." : "Purrdesk açılıyor."} Atlamak için Esc, boşluk ya da Enter tuşuna bas.</p>
       <div className="intro-glow" aria-hidden="true" />
       <div className="intro-particles" aria-hidden="true">
         {PARTICLES.map((p, i) => (
@@ -80,7 +80,7 @@ export function Intro({ reduced, ready, onDone }: { reduced: boolean; ready: boo
       <div className="intro-center">
         <BrandMark animated={!reduced} />
         <span className="intro-line" aria-hidden="true" />
-        <p className="intro-note" data-show={waiting} aria-hidden={!waiting}>Masa başlatılıyor…</p>
+        <p className="intro-note" data-show={waiting} aria-hidden={!waiting}>Purrdesk başlatılıyor…</p>
       </div>
       <p className="intro-skip" aria-hidden="true">Atlamak için tıkla ya da Esc</p>
     </div>,

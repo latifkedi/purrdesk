@@ -351,3 +351,136 @@ def test_preuninstall_python_izole_ve_argv_dogru(tmp_path: Path):
     assert r.returncode == 0, r.stderr
     d = json.loads(cikti.read_text(encoding="utf-8"))
     assert d == {"argv": ["--hedef", "C:/Masa Kur", "--sessiz"], "kaynak": "site", "ad": "__main__"}
+
+
+# ---------------------------------------------------------------- 0.4.2 Masa -> Purrdesk ad geçişi
+ADGECIS_SABLON = r"""
+Unicode true
+!include MUI2.nsh
+!include FileFunc.nsh
+!include LogicLib.nsh
+!define VERSION "0.4.2"
+Var UpdateMode
+Var DeleteAppDataCheckboxState
+!define PURRDESK_TAURI_VARSAYILAN "{tauri}"
+!define PURRDESK_KAYIT "{kayit_yeni}"
+!define MASA_ESKI_KAYIT "{kayit_eski}"
+!define MASA_ESKI_KLASOR "{eski}"
+!define PURRDESK_YENI_KLASOR "{yeni}"
+!include "{hooks}"
+Name "purrdesk-adgecis-sinama"
+OutFile "{cikti}"
+RequestExecutionLevel user
+InstallDir "${{PURRDESK_TAURI_VARSAYILAN}}"
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+Section Install
+  SetOutPath $INSTDIR
+  !insertmacro NSIS_HOOK_PREINSTALL
+  ReadEnvStr $0 MASA_SINAMA_IZ
+  FileOpen $1 $0 w
+  FileWriteUTF16LE $1 "$INSTDIR"
+  FileClose $1
+  {post}
+SectionEnd
+"""
+
+
+@pytest.fixture()
+def adgecis(tmp_path: Path):
+    import uuid
+    import winreg
+
+    kok = rf"Software\PurrdeskSinama-{uuid.uuid4().hex}"
+    y = {"tauri": tmp_path / "LocalAppData" / "Purrdesk", "eski": tmp_path / "Ev İş" / "Masa",
+         "yeni": tmp_path / "Ev İş" / "Purrdesk", "kayit_yeni": kok + r"\Purrdesk\Purrdesk",
+         "kayit_eski": kok + r"\Masa\Masa", "kok": kok, "tmp": tmp_path}
+
+    def derle(post: str = "") -> Path:
+        nsi = tmp_path / "adgecis.nsi"
+        exe = nsi.with_suffix(".exe")
+        nsi.write_text(ADGECIS_SABLON.format(hooks=HOOKS, cikti=exe, post=post, **{k: y[k] for k in (
+            "tauri", "eski", "yeni", "kayit_yeni", "kayit_eski")}), encoding="utf-8-sig")
+        r = subprocess.run([str(MAKENSIS), "/V2", str(nsi)], capture_output=True, text=True, errors="replace",
+                           creationflags=GIZLI, timeout=120)
+        assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-2000:]
+        return exe
+
+    def kayit(anahtar: str, deger: str) -> None:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, y[anahtar]) as h:
+            winreg.SetValueEx(h, "", 0, winreg.REG_SZ, deger)
+
+    def kos(exe: Path) -> tuple[int, str]:
+        iz = tmp_path / "iz.txt"
+        iz.unlink(missing_ok=True)
+        r = subprocess.run(f'"{exe}" /S', env=dict(os.environ, MASA_SINAMA_IZ=str(iz)), creationflags=GIZLI,
+                           timeout=120)
+        return r.returncode, (_iz(iz) if iz.exists() else "")
+
+    y.update(derle=derle, kayit=kayit, kos=kos)
+    try:
+        yield y
+    finally:
+        import contextlib
+
+        for alt in (r"\Purrdesk\Purrdesk", r"\Purrdesk", r"\Masa\Masa", r"\Masa", ""):
+            with contextlib.suppress(FileNotFoundError):
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, kok + alt)
+
+
+def test_adgecis_kurulu_masa_yerinde_benimsenir_degilse_yeni_klasor(adgecis):
+    y = adgecis
+    exe = y["derle"]()
+    # 1) kayıt yok, eski klasör yok: yeni kurulum %USERPROFILE%\Purrdesk
+    assert y["kos"](exe) == (0, str(y["yeni"]))
+    # 2) eski zip kurulumu (kayıtsız, masa.toml): yerinde benimsenir
+    y["eski"].mkdir(parents=True)
+    (y["eski"] / "masa.toml").write_text("", encoding="utf-8")
+    assert y["kos"](exe) == (0, str(y["eski"]))
+    # 3) özel yerdeki Masa kurulumu (kayıtta): klasör taşınmaz, orada yükseltilir
+    ozel = y["tmp"] / "D sürücüsü" / "Araçlar" / "Masa"
+    ozel.mkdir(parents=True)
+    (ozel / ".masa-kurulum").write_text("masa 0.4.1\n", encoding="utf-8")
+    (ozel / "data").mkdir()
+    y["kayit"]("kayit_eski", str(ozel))
+    assert y["kos"](exe) == (0, str(ozel))
+    assert (ozel / "data").is_dir() and (ozel / ".masa-kurulum").is_file()
+    # 4) kayıt bayat (klasör silinmiş): eski zip klasörüne düşer
+    y["kayit"]("kayit_eski", str(y["tmp"] / "yok" / "Masa"))
+    assert y["kos"](exe) == (0, str(y["eski"]))
+    # 5) Purrdesk kaydı varsa makro karışmaz (şablonun RestorePreviousInstallLocation'ı geçerli)
+    y["kayit"]("kayit_yeni", str(y["yeni"]))
+    assert y["kos"](exe)[1] == str(y["tauri"])
+
+
+def test_adgecis_postinstall_ad_gecisi_cagirir_sonra_kurulum_adim(adgecis):
+    """POSTINSTALL ad_gecisi.py'yi kurulum_adim'dan ÖNCE, izole Python ve NSIS yollarıyla çağırır; hatası ölümcül değil."""
+    import sys
+
+    y = adgecis
+    hedef = y["eski"]
+    (hedef / "tools").mkdir(parents=True)
+    (hedef / ".masa-kurulum").write_text("masa 0.4.1\n", encoding="utf-8")
+    sira = y["tmp"] / "sira.txt"
+    kayit = ("import sys, pathlib\n"
+             f"p = pathlib.Path({str(sira)!r})\n"
+             "with p.open('a', encoding='utf-8') as f: f.write(pathlib.Path(sys.argv[0]).name + '|' + '|'.join(sys.argv[1:]) + chr(10))\n")
+    (hedef / "tools" / "ad_gecisi.py").write_text(kayit + "sys.exit(3)\n", encoding="utf-8")
+    (hedef / "tools" / "kurulum_adim.py").write_text(kayit + "sys.exit(0)\n", encoding="utf-8")
+    rt_bag = hedef / "runtime" / "python"
+    rt_bag.parent.mkdir()
+    mk = subprocess.run(["cmd", "/c", "mklink", "/J", str(rt_bag), sys.base_prefix],
+                        capture_output=True, text=True, errors="replace", creationflags=GIZLI)
+    assert mk.returncode == 0, mk.stdout + mk.stderr
+    try:
+        exe = y["derle"]("!insertmacro NSIS_HOOK_POSTINSTALL")
+        kod, yer = y["kos"](exe)
+        assert (kod, yer) == (0, str(hedef))  # ad_gecisi çıkış 3: kurulum sürer
+        satirlar = sira.read_text(encoding="utf-8").splitlines()
+        assert [s.split("|")[0] for s in satirlar] == ["ad_gecisi.py", "kurulum_adim.py"]
+        arg = satirlar[0].split("|")[1:]
+        assert arg[:2] == ["--hedef", str(hedef)]
+        assert arg[2] == "--masaustu" and arg[4] == "--programlar" and Path(arg[3]).is_dir() and Path(arg[5]).is_dir()
+    finally:
+        if rt_bag.exists():
+            os.rmdir(rt_bag)

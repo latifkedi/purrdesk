@@ -158,7 +158,7 @@ export function agentDisplayName(
   if (!agent.terminal_id) {
     const proj = agent.project_id ? projects?.get(agent.project_id) : undefined;
     const loc = proj?.name ?? folderBasename(proj?.folder) ?? (agent.project_id || null);
-    return loc ? `${loc} · Masa dışında açılmış oturum` : "Masa dışında açılmış oturum";
+    return loc ? `${loc} · Purrdesk dışında açılmış oturum` : "Purrdesk dışında açılmış oturum";
   }
 
   const t = terminals.get(agent.terminal_id);
@@ -191,7 +191,7 @@ export function projectDisplayName(
   toolOrProfile?: string | null,
 ): string {
   if (projectId) return projects.get(projectId)?.name ?? projectId;
-  return external ? "Masa dışı" : formatToolName(toolOrProfile ?? "claude");
+  return external ? "Purrdesk dışı" : formatToolName(toolOrProfile ?? "claude");
 }
 
 export function agentActionHint(
@@ -209,15 +209,15 @@ export function agentActionHint(
     const target = item.project_id ? "tıkla, proje sayfasını aç" : "açtığın dış pencereden kontrol et";
     switch (item.state) {
       case "your_turn":
-        return `Masa dışında açılmış oturum senden yanıt bekliyor; ${target} · ${idSuffix}`;
+        return `Purrdesk dışında açılmış oturum senden yanıt bekliyor; ${target} · ${idSuffix}`;
       case "permission":
-        return `Masa dışında açılmış oturum izin bekliyor; ${target} · ${idSuffix}`;
+        return `Purrdesk dışında açılmış oturum izin bekliyor; ${target} · ${idSuffix}`;
       case "error":
-        return `Masa dışında açılmış oturum hata verdi${item.error_reason ? ` (${item.error_reason})` : ""}; ${target} · ${idSuffix}`;
+        return `Purrdesk dışında açılmış oturum hata verdi${item.error_reason ? ` (${item.error_reason})` : ""}; ${target} · ${idSuffix}`;
       case "ended":
-        return `Masa dışında açılmış oturum tamamlandı · ${idSuffix}`;
+        return `Purrdesk dışında açılmış oturum tamamlandı · ${idSuffix}`;
       default:
-        return `Masa dışında açılmış oturum; ${target} · ${idSuffix}`;
+        return `Purrdesk dışında açılmış oturum; ${target} · ${idSuffix}`;
     }
   }
   switch (item.state) {
@@ -276,7 +276,7 @@ export function describeAgentRow(
   const name = agentDisplayName(item, terminals, projects, tabNames);
   // P28: Masa dışı Antigravity/Codex penceresi sağlayıcı rozetiyle (Claude dışı oturum "Masa dışı" diye karışmasın)
   const badge = external
-    ? (item.desktop ? "Desktop" : item.provider && item.provider !== "claude" ? formatToolName(item.provider) : "Masa dışı")
+    ? (item.desktop ? "Desktop" : item.provider && item.provider !== "claude" ? formatToolName(item.provider) : "Purrdesk dışı")
     : agentToolLabel(item, t);
   const startClock = formatStartClock(item.started_at ?? t?.started_at ?? fallbackStartTs);
   const tooltip = agentActionHint(item, external);

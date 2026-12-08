@@ -161,7 +161,7 @@ function EntryRow({ e, onChanged, r }: { e: KasaEntry; onChanged: () => void; r:
       </div>
       <div className="row">
         <button type="button" className="btn" disabled={r.busy}
-          title={e.approved ? undefined : "İlk kullanım: Masa onay penceresi açılır"}
+          title={e.approved ? undefined : "İlk kullanım: Purrdesk onay penceresi açılır"}
           onClick={() => (e.approved ? copy("password") : approveAndCopy())}>Şifreyi kopyala</button>
         {e.username && <button type="button" className="btn" data-variant="ghost" disabled={r.busy} onClick={() => copy("username")}>Kullanıcı adını kopyala</button>}
         {e.approved && (

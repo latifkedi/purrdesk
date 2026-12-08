@@ -5,11 +5,11 @@ eskiden bu sessizce gözden kaçıyordu (eski exe açılıyordu). Bu betik durum
 `release\\masa-yeni.exe` olarak yanına koyar.
 
   .venv\\Scripts\\python.exe tools\\derle.py [--atla-ui] [--hedef data\\paket-target]
-  .venv\\Scripts\\python.exe tools\\derle.py --kurulum [--atla-ui] [--skills-yok]   (K2: data\\paket\\Masa-Kurulum-<sürüm>.exe)
+  .venv\\Scripts\\python.exe tools\\derle.py --kurulum [--atla-ui] [--skills-yok]   (K2: data\\paket\\Purrdesk-Setup-<sürüm>.exe)
 
 --kurulum: önce sürüm artar (varsayılan patch, `--bump minor|major`, `--no-bump` ile kapanır; tools/surum.py, tek kaynak
 VERSION) ve "sürüm 0.2.0 → 0.2.1" yazılır; artış commit'lenmez (commit sizde), kirli ağaçta uyarı verilir. Kurulum adı
-Masa-Kurulum-<yeni sürüm>.exe. Gömülü Python + wheel (runtime_hazirla.py) ve uygulama dosyaları `data/kurulum-kaynak/` altında toplanır,
+Purrdesk-Setup-<yeni sürüm>.exe. Gömülü Python + wheel (runtime_hazirla.py) ve uygulama dosyaları `data/kurulum-kaynak/` altında toplanır,
 paketle.py'nin sır/ad taraması uygulanır, Tauri NSIS (currentUser) ile tek exe üretilir. Exe'ye kullanıcı yolu
 girmesin diye RUSTFLAGS --remap-path-prefix kullanılır; sonunda exe'lerde kişisel ad izi aranır (bulunursa hata).
 Çıkış: 0 exe hazır (güncel ya da yan kopya), 1 derleme/kopya/tarama başarısız.
@@ -38,6 +38,7 @@ KURULUM_ARACLARI: tuple[str, ...] = (
     "masa_statusline.py",
     "kurulum_adim.py",
     "kaldir.py",
+    "ad_gecisi.py",  # 0.4.2: Masa -> Purrdesk ad geçişi (NSIS_HOOK_POSTINSTALL çağırır; kaldir.py yardımcılarını kullanır)
     "skill_bagla.py",
     "talimat.py",
     "manifest.py",
@@ -280,7 +281,7 @@ def kurulum_derle(root: Path, hedef: Path, cikti: Path, skills_kaynak: Path | No
         print(f"[derle] HATA: Tauri NSIS derlemesi başarısız (çıkış {kod}). NSIS indirilemediyse ağı denetleyin "
               "(önbellek %LOCALAPPDATA%\\tauri\\NSIS).", file=sys.stderr)
         return 1
-    hedef_exe = cikti / f"Masa-Kurulum-{surum}.exe"
+    hedef_exe = cikti / f"Purrdesk-Setup-{surum}.exe"
     cikti.mkdir(parents=True, exist_ok=True)
     shutil.copy2(bulunan[-1], hedef_exe)
     kimlik = iz_kapisi.kimlik_yukle(root)
@@ -300,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Masa exe derlemesi")
     ap.add_argument("--atla-ui", action="store_true", help="ui derlemesini atla (ui\\dist hazırsa)")
     ap.add_argument("--hedef", type=Path, default=None, help="cargo hedef klasörü")
-    ap.add_argument("--kurulum", action="store_true", help="tek exe kurulum (NSIS): data\\paket\\Masa-Kurulum-<sürüm>.exe")
+    ap.add_argument("--kurulum", action="store_true", help="tek exe kurulum (NSIS): data\\paket\\Purrdesk-Setup-<sürüm>.exe")
     ap.add_argument("--skills-kaynak", type=Path, default=None, help="vault skills klasörü (U5; yoksa ortam/yapılandırmadan)")
     ap.add_argument("--no-bump", action="store_true", help="--kurulum: sürümü artırma (varsayılan: patch artır)")
     ap.add_argument("--bump", choices=["patch", "minor", "major"], default="patch", help="--kurulum: artırma türü (varsayılan patch)")
@@ -329,9 +330,9 @@ def main(argv: list[str] | None = None) -> int:
     durum, exe = yerlestir(hedef)
     if durum == "yan-kopya":
         print("\n" + "!" * 72)
-        print("[derle] UYARI: release\\masa.exe KİLİTLİ (Masa açık). Yeni derleme ESKİ exe'nin yerine konamadı.")
+        print("[derle] UYARI: release\\masa.exe KİLİTLİ (Purrdesk açık). Yeni derleme ESKİ exe'nin yerine konamadı.")
         print(f"[derle] Yeni exe: {exe}")
-        print("[derle] Masa'yı kapatıp yeniden derleyin ya da masa-yeni.exe'yi açın.")
+        print("[derle] Purrdesk'i kapatıp yeniden derleyin ya da masa-yeni.exe'yi açın.")
         print("!" * 72)
         return 0
     if durum == "guncel" and code == 0:

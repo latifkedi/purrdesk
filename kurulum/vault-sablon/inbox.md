@@ -12,4 +12,4 @@ guncelleme: "{{TARIH}}"
 
 ---
 
-- {{TARIH}} · Masa · Başlangıç vault iskeleti kuruldu.
+- {{TARIH}} · Purrdesk · Başlangıç vault iskeleti kuruldu.

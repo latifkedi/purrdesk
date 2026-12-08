@@ -39,7 +39,7 @@ class Daemon(uvicorn.Server):
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description="Masa daemon")
+    ap = argparse.ArgumentParser(description="Purrdesk daemon")
     ap.add_argument("--root", type=Path)
     ap.add_argument("--port", type=int)
     # Kabuk (masa.exe) başlattı: daemon kapanınca arayüz yeniden bağlanır ve kabuk yeniden başlatır (sihirbaz sonrası).
@@ -52,20 +52,20 @@ def main(argv: list[str]) -> int:
 
     # Tek örnek port değil veri klasörü kilidiyle: aynı PC'deki başka kullanıcının daemon'u "bizimki" sanılmaz.
     if not runtime.acquire_instance_lock(cfg.runtime_dir):
-        print("Masa daemon zaten çalışıyor (bu kurulumun veri klasörü).")
+        print("Purrdesk daemon zaten çalışıyor (bu kurulumun veri klasörü).")
         return 0
     # Kilit bizde: kalan daemon.json ya ölü daemon'undur ya da kilit kullanmayan eski sürüm (0.4.1) daemon'u hâlâ
     # yaşıyordur (güncelleyici durduramadıysa). İkincisinde aynı veri klasöründe iki daemon olmasın diye açılmayız.
     old = runtime.unlocked_daemon_alive(cfg.daemon_json)
     if old is not None:
-        print(f"HATA: eski bir Masa daemon süreci (pid {old}) bu veri klasöründe hâlâ çalışıyor. "
-              "Görev Yöneticisi'nden kapatıp Masa'yı yeniden açın.", file=sys.stderr)
+        print(f"HATA: eski bir Purrdesk daemon süreci (pid {old}) bu veri klasöründe hâlâ çalışıyor. "
+              "Görev Yöneticisi'nden kapatıp Purrdesk'i yeniden açın.", file=sys.stderr)
         return 3
     # /health'e sorulmaz (eski portu alan süreç eski pid'i taklit edebilir); bayat kayıt hemen silinir.
     try:
         stale = runtime.discard_stale_daemon_json(cfg.daemon_json)
     except OSError as e:
-        print(f"HATA: {e}. Masa'yı yeniden açın.", file=sys.stderr)
+        print(f"HATA: {e}. Purrdesk'i yeniden açın.", file=sys.stderr)
         return 1
     if cfg.port_fixed:
         candidates = [cfg.port]
@@ -81,7 +81,7 @@ def main(argv: list[str]) -> int:
             print(f"HATA: {cfg.host} üzerinde boş port bulunamadı ({len(candidates)} aday denendi). "
                   "masa.local.toml [daemon] port ile başka bir port verin.", file=sys.stderr)
         elif runtime.is_masa(cfg.host, cfg.port):
-            print(f"HATA: {cfg.host}:{cfg.port} başka bir Masa daemon'u (başka kullanıcı ya da kurulum) "
+            print(f"HATA: {cfg.host}:{cfg.port} başka bir Purrdesk daemon'u (başka kullanıcı ya da kurulum) "
                   "tarafından kullanılıyor.", file=sys.stderr)
         else:
             print(f"HATA: {cfg.host}:{cfg.port} başka bir program tarafından kullanılıyor.", file=sys.stderr)

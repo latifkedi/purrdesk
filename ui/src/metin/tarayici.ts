@@ -10,13 +10,13 @@ export const WEBVIEW2_INDIRME_URL = "https://developer.microsoft.com/microsoft-e
 
 const TR: Record<TarayiciNeden, string> = {
   "webview2-eski":
-    "Dahili tarayıcı açılamadı: bilgisayardaki Microsoft Edge WebView2 Runtime eski. Windows Update'i çalıştır ya da aşağıdaki düğmeyle WebView2 Runtime'ın güncel sürümünü (Evergreen) indirip kur, sonra Masa'yı yeniden başlat.",
+    "Dahili tarayıcı açılamadı: bilgisayardaki Microsoft Edge WebView2 Runtime eski. Windows Update'i çalıştır ya da aşağıdaki düğmeyle WebView2 Runtime'ın güncel sürümünü (Evergreen) indirip kur, sonra Purrdesk'i yeniden başlat.",
   "webview2-yok":
-    "Dahili tarayıcı açılamadı: Microsoft Edge WebView2 Runtime bulunamadı ya da bozuk. Onarmak için: Ayarlar > Uygulamalar > Yüklü uygulamalar > Microsoft Edge WebView2 Runtime > Değiştir > Onar. Listede yoksa aşağıdaki düğmeyle indirip kur, sonra Masa'yı yeniden başlat.",
+    "Dahili tarayıcı açılamadı: Microsoft Edge WebView2 Runtime bulunamadı ya da bozuk. Onarmak için: Ayarlar > Uygulamalar > Yüklü uygulamalar > Microsoft Edge WebView2 Runtime > Değiştir > Onar. Listede yoksa aşağıdaki düğmeyle indirip kur, sonra Purrdesk'i yeniden başlat.",
   "zaman-asimi":
     "Tarayıcı zamanında açılamadı. İlk açılışta tarayıcı profili hazırlanırken (yavaş disk ya da antivirüs taraması) bu olabilir. Biraz bekleyip \"Tekrar dene\"ye bas.",
   kanca:
-    "Tarayıcının güvenlik ayarları kurulamadığı için sekme güvenlik amacıyla açılmadı. \"Tekrar dene\"ye bas; sürerse Masa'yı yeniden başlat.",
+    "Tarayıcının güvenlik ayarları kurulamadığı için sekme güvenlik amacıyla açılmadı. \"Tekrar dene\"ye bas; sürerse Purrdesk'i yeniden başlat.",
 };
 
 const EN: Record<TarayiciNeden, string> = {

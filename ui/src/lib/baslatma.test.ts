@@ -73,7 +73,7 @@ describe("daemon başlatma hatası", () => {
       startError: { reason: "Daemon açılırken kapandı (çıkış kodu 1).", logPath: "C:/a b/daemon-start.log", tail: ["Traceback", "<script>x</script>"] },
     });
     const html = renderToStaticMarkup(createElement(OfflineScreen));
-    expect(html).toContain("Masa başlatılamadı");
+    expect(html).toContain("Purrdesk başlatılamadı");
     expect(html).toContain("Daemon açılırken kapandı (çıkış kodu 1).");
     expect(html).toContain("Traceback\n&lt;script&gt;x&lt;/script&gt;"); // metin olarak basılır
     expect(html).toContain("C:/a b/daemon-start.log");

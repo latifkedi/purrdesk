@@ -244,7 +244,7 @@ export async function openExternalUrl(url: string): Promise<boolean> {
 /** W2-E madde 20: Obsidian'da vault'u (ve isteğe bağlı notu) açar. Hata iletisi (kurulu değil dahil) döner, başarıda null. */
 export async function openObsidian(vault: string, file?: string | null): Promise<string | null> {
   const t = tauri();
-  if (!t) return "Obsidian bağlantısı yalnız Masa uygulamasında açılır.";
+  if (!t) return "Obsidian bağlantısı yalnız Purrdesk uygulamasında açılır.";
   try {
     await t.invoke("open_obsidian", { vault, file: file ?? null });
     return null;

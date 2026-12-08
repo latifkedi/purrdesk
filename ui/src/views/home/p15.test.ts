@@ -69,22 +69,22 @@ describe("P15 h: dikkat ve etkin ajan etiketleri", () => {
     ["portfolyo", mkProject("portfolyo", "Portfolyo")],
   ]);
 
-  it("dış oturumu 'Masa dışında açılmış oturum' olarak adlandırır ve kimliği yalnız ipucuna koyar", () => {
+  it("dış oturumu 'Purrdesk dışında açılmış oturum' olarak adlandırır ve kimliği yalnız ipucuna koyar", () => {
     const extNoProj = mkAgent("4af03599-abcd", { terminal_id: null, project_id: null, confidence: "external", state: "your_turn" });
     const extWithProj = mkAgent("99887766-ef01", { terminal_id: null, project_id: "masa", confidence: "external", state: "permission" });
     const terms = new Map<string, Terminal>();
 
     const name1 = agentDisplayName(extNoProj, terms, projects);
     const name2 = agentDisplayName(extWithProj, terms, projects);
-    expect(name1).toBe("Masa dışında açılmış oturum");
+    expect(name1).toBe("Purrdesk dışında açılmış oturum");
     expect(name1).not.toContain("4af035");
-    expect(name2).toBe("Masa · Masa dışında açılmış oturum");
+    expect(name2).toBe("Masa · Purrdesk dışında açılmış oturum");
     expect(name2).not.toContain("998877");
 
-    expect(projectDisplayName(null, projects, true)).toBe("Masa dışı");
+    expect(projectDisplayName(null, projects, true)).toBe("Purrdesk dışı");
 
     const hint = agentActionHint(extNoProj, true);
-    expect(hint).toContain("Masa dışında açılmış oturum");
+    expect(hint).toContain("Purrdesk dışında açılmış oturum");
     expect(hint).toContain("Oturum kimliği: 4af03599-abcd");
   });
 

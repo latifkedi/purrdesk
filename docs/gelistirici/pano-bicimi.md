@@ -11,7 +11,7 @@ Her iş bir madde; durum köşeli parantezde, sonra ` · ` ile ayrılmış proje
 - [çalışıyor] Masa · açık görevler + sürüm + açık tema · 24.11 08:10
   - yazıcı: executor opus · dal paket/kucuk-isler-a
   - denetçi: sırada
-- [Ada bekliyor] Ornek Oyun · Play Console reklam testi · 23.11 17:45
+- [Ada bekliyor] BEM Logic · Play Console reklam testi · 23.11 17:45
 - [bitti] Masa · kurulu veri kökü düzeltmesi · 24.11
 ```
 

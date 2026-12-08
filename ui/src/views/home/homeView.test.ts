@@ -54,7 +54,7 @@ describe("v0.3 Home B yardımcıları ve UsageRing", () => {
   });
 
   it("liveSentence, homeCounts ve todayTimeline boş/karma girdide tutarlıdır", () => {
-    expect(liveSentence({ waiting: 0, working: 0 })).toContain("Masa sakin");
+    expect(liveSentence({ waiting: 0, working: 0 })).toContain("Purrdesk sakin");
     expect(liveSentence({ waiting: 1, working: 2 })).toBe("Bir ajan seni bekliyor, iki ajan işinde");
     expect(liveSentence({ waiting: 0, working: 12 })).toBe("12 ajan çalışıyor, sıra sende değil");
     expect(homeCounts([], [])).toEqual({ waiting: 0, working: 0 });

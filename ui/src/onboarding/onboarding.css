@@ -22,7 +22,7 @@
 .brand-letter { display: inline-block; opacity: 1; }
 .brand-mark[data-animated="true"] .brand-letter {
   opacity: 0; transform: translateY(0.28em);
-  animation: intro-letter 780ms var(--ease-emph) calc(300ms + var(--i) * 130ms) forwards;
+  animation: intro-letter 780ms var(--ease-emph) calc(300ms + var(--i) * 70ms) forwards;
 }
 
 .intro-line {

@@ -64,7 +64,7 @@ export function Sidebar() {
       <div className="side-top" data-tauri-drag-region>
         {/* Marka düğme değil: sürükleme bölgesi kalır, "Ana ekran"/"Masa" adlı düğmelerle karışmaz (e2e adları). */}
         <div className="side-brand" data-tauri-drag-region>
-          <BrandMark /><span className="side-brand-name" data-tauri-drag-region>Masa</span>
+          <BrandMark /><span className="side-brand-name" data-tauri-drag-region>Purrdesk</span>
         </div>
         <button type="button" className="icon-btn side-collapse" onClick={toggleRail}
           aria-label={mode === "rail" ? TR.kabuk.paneliGenislet : TR.kabuk.paneliDaralt}

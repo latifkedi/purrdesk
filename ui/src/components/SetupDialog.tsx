@@ -72,7 +72,7 @@ export function SetupDialog() {
                   <span className="launch-name">{cfg.restart_needed ? "Klasör ayarı kaydedildi" : vaultMissing(status) ? "Vault klasörü bulunamadı" : "Kod klasörü bulunamadı"}</span>
                   <span className="meta">
                     {cfg.restart_needed
-                      ? "Değişiklik Masa yeniden açılınca geçerli olur: sistem tepsisindeki Masa simgesinden çık, sonra yeniden aç."
+                      ? "Değişiklik Purrdesk yeniden açılınca geçerli olur: sistem tepsisindeki Purrdesk simgesinden çık, sonra yeniden aç."
                       : vaultMissing(status)
                         ? `Proje ve notlar bu yüzden görünmüyor (aranan: ${cfg.vault_root}). Vault klasörünün tam yolunu yaz.`
                         : `Kod klasörü görünmüyor (aranan: ${cfg.code_root}). Kod klasörünün tam yolunu yaz.`}
@@ -104,7 +104,7 @@ export function SetupDialog() {
               </span>
             )}
             <span className="meta">
-              Masa, Claude Code ve Antigravity ile çalışır. Seçtiklerin resmi kurulum betikleriyle, pencere açmadan kurulur.
+              Purrdesk, Claude Code ve Antigravity ile çalışır. Seçtiklerin resmi kurulum betikleriyle, pencere açmadan kurulur.
               Sen onaylamadan hiçbir şey indirilmez.
             </span>
             {(status?.tools ?? []).map((t) => {

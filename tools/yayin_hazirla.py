@@ -120,9 +120,9 @@ _YASAKLI_DOSYA_DESENLERI: tuple[str, ...] = (
 )
 
 PUBLIC_CLAUDE_MD = """\
-# Masa
+# Purrdesk
 
-Masa, yerel masaüstü ajan komuta masasıdır: terminallerde yapay zekâ ajanlarını çalıştırır, bilgi deposu (vault) ve git çalışma ağaçlarının durumunu tek pencerede gösterir.
+Purrdesk, yerel masaüstü ajan komuta masasıdır: terminallerde yapay zekâ ajanlarını çalıştırır, bilgi deposu (vault) ve git çalışma ağaçlarının durumunu tek pencerede gösterir.
 
 ## Mimari (özet)
 - `shell/` Tauri 2 kabuğu (pencere, tepsi, tek örnek, daemon başlatma, güncelleyici). İş mantığı yok.

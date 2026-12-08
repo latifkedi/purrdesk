@@ -55,7 +55,7 @@ def _file_lock(inbox: Path):
         os.close(fd)
 
 
-def append_inbox(inbox: Path, text: str, source: str = "Masa", today: date | None = None) -> str:
+def append_inbox(inbox: Path, text: str, source: str = "Purrdesk", today: date | None = None) -> str:
     """Yalnız sona ekler; dosyanın satır sonu biçimini korur. Eklenen satırı döner."""
     text = _clean(text)
     if not text:

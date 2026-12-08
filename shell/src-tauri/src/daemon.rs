@@ -285,7 +285,7 @@ fn daemon_komutu(e: &Env) -> Command {
 fn spawn_daemon(e: &Env) -> Result<Child, StartError> {
     if !e.python.is_file() {
         return Err(StartError::plain(format!(
-            "Python ortamı bulunamadı: {}. Masa-Kurulum'u yeniden çalıştır (onarım) ya da MASA_PYTHONW ile yolu belirt.",
+            "Python ortamı bulunamadı: {}. Purrdesk kurulumunu yeniden çalıştır (onarım) ya da MASA_PYTHONW ile yolu belirt.",
             e.python.display()
         )));
     }
@@ -321,11 +321,11 @@ fn exit_reason(code: Option<i32>, tail: &[String]) -> String {
     let has = |s: &str| tail.iter().any(|l| l.contains(s));
     let code = code.map_or("bilinmiyor".to_string(), |c| c.to_string());
     if code == "3" {
-        "Eski bir Masa süreci hâlâ çalışıyor (önceki sürümün daemon'u). Görev Yöneticisi'nden Masa'ya ait python süreçlerini kapatıp Masa'yı yeniden aç.".to_string()
+        "Eski bir Purrdesk süreci hâlâ çalışıyor (önceki sürümün daemon'u). Görev Yöneticisi'nden Purrdesk'e ait python süreçlerini kapatıp Purrdesk'i yeniden aç.".to_string()
     } else if code == "2" {
         "Daemon için boş port bulunamadı: denenen portların hepsi başka programlarda. masa.local.toml içinde [daemon] port ile boş bir port verip yeniden dene.".to_string()
     } else if has("ModuleNotFoundError") || has("ImportError") {
-        format!("Daemon açılamadı: Python paketi eksik ya da .venv bozuk (Masa-Kurulum'u yeniden çalıştır: onarım). Çıkış kodu {code}.")
+        format!("Daemon açılamadı: Python paketi eksik ya da .venv bozuk (Purrdesk kurulumunu yeniden çalıştır: onarım). Çıkış kodu {code}.")
     } else if has("TOMLDecodeError") {
         format!("Daemon açılamadı: ayar dosyası (masa.toml / masa.local.toml) okunamadı. Çıkış kodu {code}.")
     } else {
@@ -582,7 +582,7 @@ mod tests {
         assert!(exit_reason(Some(1), &imp).contains("Python paketi eksik"));
         assert!(exit_reason(Some(1), &["tomllib.TOMLDecodeError: x".into()]).contains("ayar dosyası"));
         assert_eq!(exit_reason(None, &[]), "Daemon açılırken kapandı (çıkış kodu bilinmiyor).");
-        assert!(exit_reason(Some(3), &[]).contains("Eski bir Masa süreci"));
+        assert!(exit_reason(Some(3), &[]).contains("Eski bir Purrdesk süreci"));
     }
 
     #[test]

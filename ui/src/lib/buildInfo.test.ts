@@ -22,7 +22,7 @@ describe("derleme bilgisi", () => {
   });
   it("kopyalanan metin daemon bağlantı yokken de anlamlı", () => {
     const b = { version: "0.1.0", commit: "abc1234", date: UNKNOWN };
-    expect(versionText(b, null)).toBe("Masa 0.1.0 (abc1234) · derleme bilinmiyor · daemon bağlantı yok");
+    expect(versionText(b, null)).toBe("Purrdesk 0.1.0 (abc1234) · derleme bilinmiyor · daemon bağlantı yok");
     expect(versionText(b, { daemon: "0.1.0", protocol: 1 })).toContain("daemon 0.1.0 · protokol 1");
   });
 });

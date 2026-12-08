@@ -1,4 +1,4 @@
-# Günlük Bakış (P14b → F3-1): piyasa (4 kalem) + 3 haber başlığı. Sözleşme: docs/gelistirici/paneller.md
+# Günlük Bakış (P14b → F3-1): piyasa (4 kalem) + 3 haber başlığı. Sözleşme: docs/paneller.md
 name = "gunluk-bakis"
 title = "Günlük bakış"
 interval_s = 1800

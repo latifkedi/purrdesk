@@ -212,7 +212,7 @@ def test_kilitsiz_eski_daemon_yasarken_yeni_daemon_acilmaz_kaydi_silmez(tmp_path
         proc = d.spawn()
         out, err = proc.communicate(timeout=60)
         assert proc.returncode == 3, (out, err)
-        assert "eski bir Masa daemon" in err and str(eski.pid) in err
+        assert "eski bir Purrdesk daemon" in err and str(eski.pid) in err
         assert json.loads(d.json_path.read_text("utf-8"))["pid"] == eski.pid, "eski kayıt silinmedi"
     finally:
         _oldur(eski)
@@ -415,7 +415,7 @@ def test_sabit_port_baska_masada_net_hata(tmp_path, autos, make_daemon):
     (root / "masa.toml").write_text('[paths]\ndata_dir = "data"\n', encoding="utf-8")
     proc = subprocess.run([sys.executable, "-m", "masa_daemon", "--root", str(root), "--port", str(other.port)],
                           cwd=DAEMON_SRC, capture_output=True, text=True, encoding="utf-8", timeout=30)
-    assert proc.returncode == 2 and "başka bir Masa daemon" in proc.stderr
+    assert proc.returncode == 2 and "başka bir Purrdesk daemon" in proc.stderr
 
 
 # --- hook ve durum satırı: kilit boşsa bayat kayda istek yok ---

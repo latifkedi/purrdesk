@@ -301,7 +301,7 @@ def test_ozyineleme_hedef_vault_icinde(ev):
 
 
 def test_hedef_masa_deposunda_reddedilir(ev):
-    with pytest.raises(tasi.TasiHatasi, match="Masa deposu"):
+    with pytest.raises(tasi.TasiHatasi, match="Purrdesk deposu"):
         tasi.plan({"ev": str(ev["ev"]), "vault": str(ev["vault"])}, REPO / "data" / "kurulum-kaynak")
 
 

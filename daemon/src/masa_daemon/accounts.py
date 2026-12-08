@@ -553,7 +553,7 @@ def _find(root: Path, blocks: list[_Block], parsed: dict[str, Any], acc_id: str)
 
         repo = cfgmod._read(root / "masa.toml").get("accounts")
         if isinstance(repo, list) and any(isinstance(a, dict) and a.get("id") == acc_id for a in repo):
-            raise ValueError("bu hesap masa.toml'da (depoda) tanımlı; Masa yalnız masa.local.toml'daki hesapları değiştirir")
+            raise ValueError("bu hesap masa.toml'da (depoda) tanımlı; Purrdesk yalnız masa.local.toml'daki hesapları değiştirir")
     raise AccountNotFound(f"hesap yok: {acc_id!r}")
 
 

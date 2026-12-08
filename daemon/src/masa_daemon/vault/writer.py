@@ -222,7 +222,7 @@ def _os_lock(fh) -> None:
             return
         except OSError:
             if time.monotonic() > deadline:
-                raise WriteRefused("busy", "dosya kilidi alınamadı (başka bir Masa yazıyor)") from None
+                raise WriteRefused("busy", "dosya kilidi alınamadı (başka bir Purrdesk yazıyor)") from None
             time.sleep(0.05)
 
 

@@ -108,7 +108,7 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">Açılışta otomatik geri yükle</span>
-            <span className="meta">Masa açılınca son terminal düzenini sormadan geri yükler (Claude oturumları kaldığı konuşmadan).</span>
+            <span className="meta">Purrdesk açılınca son terminal düzenini sormadan geri yükler (Claude oturumları kaldığı konuşmadan).</span>
           </div>
           <Segmented label="Açılışta otomatik geri yükle" value={settings[RESTORE_AUTO_KEY] === true ? "acik" : "kapali"}
             options={[{ id: "kapali", label: "Kapalı" }, { id: "acik", label: "Açık" }]}
@@ -156,7 +156,7 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">Rehber</span>
-            <span className="meta">Masa'nın ana bölümlerini adım adım gösteren kısa turu yeniden başlatır; açılış tanıtımını yeniden oynatır.</span>
+            <span className="meta">Purrdesk'in ana bölümlerini adım adım gösteren kısa turu yeniden başlatır; açılış tanıtımını yeniden oynatır.</span>
           </div>
           <div className="row">
             <Button onClick={requestTourStart}>Rehberi yeniden başlat</Button>

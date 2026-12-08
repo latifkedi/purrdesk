@@ -19,7 +19,7 @@ const BLOCKING: ReadonlySet<TermState> = new Set(["unauthorized", "not_found", "
 const MESSAGE: Partial<Record<TermState, string>> = {
   connecting: "Bağlanıyor…",
   offline: "Bağlantı koptu · yeniden bağlanıyor",
-  unauthorized: "Terminale bağlanılamadı: yetki reddedildi (token geçersiz). Masa'yı yeniden başlat.",
+  unauthorized: "Terminale bağlanılamadı: yetki reddedildi (token geçersiz). Purrdesk'i yeniden başlat.",
   not_found: "Bu terminal daemon'da yok (daemon yeniden başlamış olabilir). Sekmeyi kapatıp yenisini aç.",
   failed: "Terminale bağlanılamadı",
 };

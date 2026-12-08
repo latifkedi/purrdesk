@@ -99,7 +99,7 @@ export function createNotificationController(deps: {
         const notice: DesktopNotice = {
           sessionId: c.session_id,
           state: c.state,
-          title: `Masa · ${proj}`,
+          title: `Purrdesk · ${proj}`,
           body: label,
           terminalId: c.terminal_id ?? null,
           projectId: c.project_id ?? null,

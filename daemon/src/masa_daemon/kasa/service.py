@@ -279,7 +279,7 @@ class KasaService:
         """Denetim 1 K1: kabuktan (kullanıcı hareketiyle) alınmış tek kullanımlık onay belirteci."""
         if not self.grants.consume(action, target, grant):
             raise ControlError("confirm_required",
-                               "bu işlem Masa penceresinde kullanıcı onayı ister (ajan ya da betik yapamaz)")
+                               "bu işlem Purrdesk penceresinde kullanıcı onayı ister (ajan ya da betik yapamaz)")
 
     def _require_unlocked(self) -> bytearray:
         self._expire_if_idle()

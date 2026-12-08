@@ -29,10 +29,15 @@ import tomllib
 from pathlib import Path
 from typing import Callable
 
-import psutil
+try:
+    import psutil
+except ImportError:  # ad_gecisi.py gömülü Python'da (.venv'siz) yalnız lnk_hedefi/_norm için yükler
+    psutil = None  # type: ignore[assignment]
 
 ISARET = ".masa-kurulum"
 GOREV_ADI = "Masa_DailyBrief"
+# 0.4.2: kısayol adı Purrdesk; eski Masa.lnk (zip kurulumu ya da yarım ad geçişi) de bu kurulumu gösteriyorsa silinir.
+KISAYOL_ADLARI = ("Purrdesk.lnk", "Masa.lnk")
 MCP_ADI = "masa"
 CREATE_NO_WINDOW = 0x08000000
 MOVEFILE_DELAY_UNTIL_REBOOT = 4
@@ -156,7 +161,7 @@ def guvenlik(hedef: Path) -> None:
     if _bag_mi(hedef):
         raise Reddedildi(f"hedef bir junction/symlink: {hedef}")
     if not (hedef / ISARET).is_file():
-        raise Reddedildi(f"{ISARET} işaret dosyası yok; bu bir Masa kurulumu gibi görünmüyor: {hedef}")
+        raise Reddedildi(f"{ISARET} işaret dosyası yok; bu bir Purrdesk kurulumu gibi görünmüyor: {hedef}")
     if (hedef / ".git").exists():
         raise Reddedildi(f"hedefte .git var (geliştirme deposu): {hedef}")
     sabit = {"sürücü kökü": Path(os.path.abspath(hedef).split(os.sep)[0] + os.sep)}
@@ -262,7 +267,7 @@ def _yol_gibi(arg: str) -> bool:
 def adim_surecler(c: Baglam) -> None:
     sureclar = surecleri_bul(c.hedef)
     if not sureclar:
-        c.eylem("süreç: çalışan Masa süreci yok")
+        c.eylem("süreç: çalışan Purrdesk süreci yok")
         return
     for p in sureclar:
         try:
@@ -355,7 +360,7 @@ def adim_talimatlar(c: Baglam) -> None:
         if s.durum in ("kaldirildi", "silindi") or (s.durum == "kuru" and s.ayrinti in ("kaldirildi", "silindi")):
             c.eylem(f"talimat bloğu kaldır ({s.ayrinti if s.durum == 'kuru' else s.durum}): {s.yol}")
         elif s.durum == "degistirilmis":
-            c.uyar(f"{s.yol}: Masa bloğu elle değiştirilmiş, kaldırılmadı ({s.ayrinti})")
+            c.uyar(f"{s.yol}: Purrdesk bloğu elle değiştirilmiş, kaldırılmadı ({s.ayrinti})")
         elif s.durum == "hata":
             c.uyar(f"{s.yol}: talimat bloğu kaldırılamadı: {s.ayrinti}")
 
@@ -373,7 +378,7 @@ def adim_yalitim(c: Baglam) -> None:
         sys.modules[spec.name] = mod  # type: ignore[union-attr]
         spec.loader.exec_module(mod)  # type: ignore[union-attr]
     except (OSError, SyntaxError, ImportError, AttributeError) as exc:
-        c.uyar(f"yalıtım aracı yüklenemedi; ~/.claude*/settings.json içindeki Masa deny kuralları elle silinmeli: {exc}")
+        c.uyar(f"yalıtım aracı yüklenemedi; ~/.claude*/settings.json içindeki Purrdesk deny kuralları elle silinmeli: {exc}")
         return
     for s in mod.hedefler(_ev(), tuple(c.hesaplar)):
         try:
@@ -517,7 +522,7 @@ def adim_skills(c: Baglam) -> None:
     for y in silinen:
         c.eylem(f"skill bağı kaldır: {y}")
     if not silinen:
-        c.eylem("skill bağı: Masa'ya ait bağ yok")
+        c.eylem("skill bağı: Purrdesk'e ait bağ yok")
 
 
 # ---------------------------------------------------------------- kısayollar
@@ -571,7 +576,8 @@ def lnk_hedefi(yol: Path) -> str | None:
 def adim_kisayol(c: Baglam) -> None:
     ev = _ev()
     appdata = Path(os.environ.get("APPDATA") or ev / "AppData" / "Roaming")
-    for lnk in (ev / "Desktop" / "Masa.lnk", appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Masa.lnk"):
+    klasorler = (ev / "Desktop", appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs")
+    for lnk in (k / ad for k in klasorler for ad in KISAYOL_ADLARI):
         if lnk.is_file():
             hedefi = lnk_hedefi(lnk)
             if not hedefi or not _metin_hedefte_mi(hedefi, c.hedef):
@@ -679,10 +685,10 @@ def _venv_sil(c: Baglam) -> None:
     if not os.path.lexists(venv):
         return
     if _bag_mi(venv) or not venv.is_dir() or not (venv / "pyvenv.cfg").is_file():
-        c.eylem(f"korunuyor (Masa'nın oluşturduğu .venv değil: pyvenv.cfg yok ya da bağ): {venv}")
+        c.eylem(f"korunuyor (Purrdesk'in oluşturduğu .venv değil: pyvenv.cfg yok ya da bağ): {venv}")
         return
     if not _masa_venv_mi(venv, c.hedef):
-        c.uyar(f"korunuyor (kullanıcının kendi .venv'i: Masa işareti yok, home gömülü runtime'a bağlı değil): {venv}")
+        c.uyar(f"korunuyor (kullanıcının kendi .venv'i: Purrdesk işareti yok, home gömülü runtime'a bağlı değil): {venv}")
         return
     c.eylem(f"sil (.venv): {venv}")
     if not c.kuru:

@@ -24,7 +24,7 @@ export const PAID_WARNING = "Bu anahtar ücretli; kullanım faturana yansır.";
 
 /** Sınırlama (arayüzde açıkça yazılır): Masa sağlayıcının fatura/kullanım API'sini okumaz. */
 export const USAGE_LIMITATION =
-  "Kullanım yalnız Masa üzerinden bildirilen çağrılardan yerel olarak sayılır; anahtarı başka yerde kullanırsan " +
+  "Kullanım yalnız Purrdesk üzerinden bildirilen çağrılardan yerel olarak sayılır; anahtarı başka yerde kullanırsan " +
   "(tarayıcı, başka uygulama, sağlayıcı paneli) buraya yansımaz. Gerçek faturan için sağlayıcının panelini kontrol et. " +
   "Fiyatı tabloda olmayan modelde maliyet \"bilinmiyor\" yazılır ve bütçeye katılmaz (tools/api_fiyat.toml).";
 

@@ -92,7 +92,7 @@ describe("masaüstü bildirim denetleyicisi", () => {
     ctrl.evaluate({ agents: [agent("s1", "running")], attention: [], projects, settings: { notifications: true } });
     ctrl.evaluate({ agents: [agent("s1", "permission", 1, { project_id: "p1", terminal_id: "t1" })], attention: [], projects, settings: { notifications: true } });
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ sessionId: "s1", state: "permission", terminalId: "t1", title: "Masa · Masa" });
+    expect(sent[0]).toMatchObject({ sessionId: "s1", state: "permission", terminalId: "t1", title: "Purrdesk · Masa" });
 
     clock += 15_000;
     ctrl.evaluate({ agents: [agent("s1", "running")], attention: [], projects, settings: { notifications: true } });

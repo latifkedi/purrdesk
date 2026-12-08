@@ -1,4 +1,4 @@
-// F3-1: toplayıcı panelleri (data/panels/<ad>.json) için saf yardımcılar. Sözleşme: docs/gelistirici/paneller.md.
+// F3-1: toplayıcı panelleri (data/panels/<ad>.json) için saf yardımcılar. Sözleşme: docs/paneller.md.
 import type { DailyBrief, DataPanel } from "./protocol.gen";
 
 export const DAILY_BRIEF_PANEL = "gunluk-bakis";

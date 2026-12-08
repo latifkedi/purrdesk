@@ -733,6 +733,10 @@ def test_k1_kabuk_exe_dogrulamasi(tmp_path):
 
     assert shell_exe_ok(str(exe), root, read_product=masa)
     assert shell_exe_ok(str(exe.with_name("masa-yeni.exe")), root, read_product=masa)
+    # 0.4.2: yeni ürün adı Purrdesk kabul; benzer ama farklı adlar reddedilir
+    assert shell_exe_ok(str(exe), root, read_product=lambda _p: "Purrdesk")
+    for sahte in ("purrdesk", "Purrdesk ", "Purrdesk2", "", None):
+        assert not shell_exe_ok(str(exe), root, read_product=lambda _p, s=sahte: s), sahte
     assert not shell_exe_ok(str(exe), root, read_product=lambda _p: "Microsoft Windows Operating System")  # kopya powershell
     assert not shell_exe_ok(str(exe.with_name("powershell.exe")), root, read_product=masa)
     assert not shell_exe_ok(str(tmp_path / "masa.exe"), root, read_product=masa)  # kök dışı
@@ -753,7 +757,7 @@ def test_k1_kabuk_exe_dogrulamasi(tmp_path):
     dev.write_bytes(b"MZ")
     assert shell_exe_ok(str(dev), root, read_product=masa)
     if sys.platform == "win32":
-        assert product_name(sys.executable) != "Masa"
+        assert product_name(sys.executable) not in ("Masa", "Purrdesk")
         assert not shell_exe_ok(sys.executable, Path(sys.executable).parents[2])
 
 

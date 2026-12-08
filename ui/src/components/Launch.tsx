@@ -74,7 +74,7 @@ export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null;
 
 /** Kısa ipucu: "Codex kurulu değil" vb.; uzun açıklama title'da kalır. */
 function unavailableShort(profile: AgentProfile): string {
-  return profile === "codex" ? "Codex kurulu değil · kurup Masa'yı yeniden başlat" : "Komut bulunamadı";
+  return profile === "codex" ? "Codex kurulu değil · kurup Purrdesk'i yeniden başlat" : "Komut bulunamadı";
 }
 
 /** Hesap menüsü satırı: ad, e-posta, giriş/dolu durumu. */

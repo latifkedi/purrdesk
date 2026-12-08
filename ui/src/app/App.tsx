@@ -48,7 +48,7 @@ export class ViewBoundary extends Component<
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[Masa] ${this.props.label ?? "Görünüm"} hatası:`, error, info.componentStack);
+    console.error(`[Purrdesk] ${this.props.label ?? "Görünüm"} hatası:`, error, info.componentStack);
   }
   componentDidUpdate(prev: { resetKey: string }) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
@@ -79,7 +79,7 @@ export class DialogBoundary extends Component<
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[Masa] Diyalog hatası (${this.props.label}):`, error, info.componentStack);
+    console.error(`[Purrdesk] Diyalog hatası (${this.props.label}):`, error, info.componentStack);
   }
   private dismiss = () => {
     this.setState({ failed: false });

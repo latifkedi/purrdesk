@@ -21,7 +21,7 @@ const LONG_CHARS = 600;
 const LONG_LINES = 8;
 // "İşleniyor" Masa'nın kendi işi: mor accent (kehribar yalnız "sıra sende" demek, P25 §1.4). Nabız yok.
 const STATUS_TONE: Record<NoteStatus, Tone> = { acik: "green", isleniyor: "accent", bitti: "gray", arsiv: "gray" };
-const SOURCE_LABEL: Record<Note["source"], string> = { masa: "Masa", cli: "ajan", telegram: "Telegram" };
+const SOURCE_LABEL: Record<Note["source"], string> = { masa: "Purrdesk", cli: "ajan", telegram: "Telegram" };
 
 interface PendingDetach {
   key: string;

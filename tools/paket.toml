@@ -20,6 +20,7 @@ desenler = [
   "tools/masa_statusline.py",
   "tools/kurulum_adim.py",
   "tools/kaldir.py",
+  "tools/ad_gecisi.py",  # 0.4.2 Masa -> Purrdesk ad geçişi
   "tools/skill_bagla.py",
   "tools/talimat.py",
   "tools/manifest.py",

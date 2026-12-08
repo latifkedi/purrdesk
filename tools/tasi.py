@@ -237,7 +237,7 @@ def _yarimlari_temizle(hedef: Path) -> list[str]:
 def plan(secim: dict, hedef: Path, *, parca_mb: int | None = None, icerik_tara: bool = True) -> dict:
     hedef = Path(os.path.abspath(hedef))
     if tt.icinde(hedef, ROOT):
-        raise TasiHatasi("hedef Masa deposunun/kurulumunun içinde olamaz (kişisel veri setup paketine sızmasın)")
+        raise TasiHatasi("hedef Purrdesk deposunun/kurulumunun içinde olamaz (kişisel veri setup paketine sızmasın)")
     kokler = _gerekli(secim)
     if not kokler:
         raise TasiHatasi("hiçbir şey seçilmedi")
@@ -412,14 +412,14 @@ def paketle(secim: dict, hedef: Path, parola: str | None, *, parca_mb: int | Non
 
 def _benioku(m: dict) -> str:
     return (
-        "Masa taşınabilir paketi\n\n"
-        "1) kurulum\\ içindeki Masa-Kurulum exe'sini çalıştırın (internet gerekmez; Python ve paketler gömülü).\n"
+        "Purrdesk taşınabilir paketi\n\n"
+        "1) kurulum\\ içindeki Purrdesk-Setup exe'sini çalıştırın (internet gerekmez; Python ve paketler gömülü).\n"
         "   WebView2: Windows 11'de yüklüdür. Windows 10'da yoksa kurulum\\ içine çevrimdışı WebView2 kurucusu\n"
         "   (MicrosoftEdgeWebView2RuntimeInstallerX64.exe) koyun; geri yükleme --kur ile onu da çalıştırır.\n"
-        "2) Geri yükleme (önce --kuru ile deneyin; <Masa> kurulum klasörü, <paket> bu klasör):\n"
-        "   <Masa>\\.venv\\Scripts\\python.exe <Masa>\\tools\\tasi.py geri-yukle <paket> --kuru\n"
-        "   <Masa>\\.venv\\Scripts\\python.exe <Masa>\\tools\\tasi.py geri-yukle <paket>\n"
-        "   (arac\\tasi.py de aynı komutla çalışır; talimat/skill yolları kurulu Masa'dan güncellenir.)\n"
+        "2) Geri yükleme (önce --kuru ile deneyin; <Purrdesk> kurulum klasörü, <paket> bu klasör):\n"
+        "   <Purrdesk>\\.venv\\Scripts\\python.exe <Purrdesk>\\tools\\tasi.py geri-yukle <paket> --kuru\n"
+        "   <Purrdesk>\\.venv\\Scripts\\python.exe <Purrdesk>\\tools\\tasi.py geri-yukle <paket>\n"
+        "   (arac\\tasi.py de aynı komutla çalışır; talimat/skill yolları kurulu Purrdesk'ten güncellenir.)\n"
         "   Yollar yeni kullanıcı klasörüne göre güncellenir, junction'lar yeniden kurulur.\n"
         f"Şifresiz dosya: {m['acik']['dosya']} · şifreli dosya: {m['gizli']['dosya']} · "
         f"Credential Manager kaydı (yalnız ad, şifreli kısımda): {m['gizli']['credential_sayisi']}\n"

@@ -105,7 +105,7 @@ describe("v0.3 fikir süzme ve Türkçe arama", () => {
 });
 
 describe("v0.3 IdeasPage ve IdeasSummary görünümü", () => {
-  it("birleşik listede kaynak rozeti, kategori, salt-okunur Masa'ya al düğmesi ve HTML kaçışı görünür", () => {
+  it("birleşik listede kaynak rozeti, kategori, salt-okunur Purrdesk'e al düğmesi ve HTML kaçışı görünür", () => {
     syncIdeas({ ideas: sampleIdeas, loaded: true, error: "" });
     const html = renderToStaticMarkup(createElement(IdeasPage));
     expect(html).toContain("İstanbul rota planlayıcı");
@@ -113,7 +113,7 @@ describe("v0.3 IdeasPage ve IdeasSummary görünümü", () => {
     expect(html).toContain("Donanım");
     expect(html).toContain("Gelen kutusu");
     expect(html).toContain("Vault");
-    expect(html).toContain("Masa&#x27;ya al");
+    expect(html).toContain("Purrdesk&#x27;e al");
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
 

@@ -18,7 +18,7 @@ export function Panels() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Paneller</h1>
-          <p className="meta">Hava, piyasa ve haberler ile Masa'nın durum panelleri</p>
+          <p className="meta">Hava, piyasa ve haberler ile Purrdesk'in durum panelleri</p>
         </div>
       </div>
       <section className="panel-grid" aria-label="Paneller">

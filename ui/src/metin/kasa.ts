@@ -5,7 +5,7 @@ type Lang = "tr" | "en";
 
 const TR: Record<KasaGirdiNeden, (kod: string) => string> = {
   kanca: (kod) =>
-    `Kasa girdi koruması kurulamadı${kod ? ` (Windows hata kodu ${kod})` : ""}. Windows, Masa'nın fare/klavye denetimine izin vermedi; çoğunlukla antivirüs ya da kurumsal güvenlik yazılımı (EDR) engeller. Güvenlik için hassas kasa işlemleri kapalı: güvenlik yazılımında Masa'ya izin ver, sonra Masa'yı yeniden başlat.`,
+    `Kasa girdi koruması kurulamadı${kod ? ` (Windows hata kodu ${kod})` : ""}. Windows, Purrdesk'in fare/klavye denetimine izin vermedi; çoğunlukla antivirüs ya da kurumsal güvenlik yazılımı (EDR) engeller. Güvenlik için hassas kasa işlemleri kapalı: güvenlik yazılımında Purrdesk'e izin ver, sonra Purrdesk'i yeniden başlat.`,
   enjekte: () =>
     "Son tıklama ya da tuş otomatik (enjekte) girdi olarak geldi: ekran klavyesi, makro, uzaktan kumanda aracı ya da bir ajan olabilir. Güvenlik için kabul edilmez; işlemi fiziksel fare ya da klavyeyle yeniden yap.",
   rdp: () =>

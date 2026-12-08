@@ -1,4 +1,4 @@
-"""F3-1: toplayıcı panelleri, daemon tarafı (docs/gelistirici/paneller.md).
+"""F3-1: toplayıcı panelleri, daemon tarafı (docs/paneller.md).
 
 Daemon `masa-collectors` sürecini başlatır ve yönetir (ölürse artan beklemeyle yeniden başlatır; daemon ölürse süreç
 ebeveyn izlemesiyle kendini kapatır) ve yalnız `data/panels/*.json` dosyalarını yoklar (K16).

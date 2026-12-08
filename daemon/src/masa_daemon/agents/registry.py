@@ -56,6 +56,17 @@ def _resolve_claude() -> str | None:
     cwd = os.path.normcase(os.path.abspath(os.getcwd()))
     dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep)
             if d and d != os.curdir and os.path.normcase(os.path.abspath(d)) != cwd]
+    if not dirs:
+        return None
+    if os.name == "nt":
+        exts = [e for e in os.environ.get("PATHEXT", ".EXE;.CMD;.BAT").split(os.pathsep) if e]
+        for d in dirs:
+            for ext in exts:
+                cand = os.path.join(d, f"claude{ext}")
+                if os.path.isfile(cand) and os.access(cand, os.X_OK):
+                    if os.path.normcase(os.path.dirname(os.path.abspath(cand))) != cwd:
+                        return cand
+        return None
     exe = shutil.which("claude", path=os.pathsep.join(dirs))
     if exe and os.path.normcase(os.path.dirname(os.path.abspath(exe))) == cwd:
         return None

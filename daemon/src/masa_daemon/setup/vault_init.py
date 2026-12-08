@@ -51,7 +51,7 @@ _FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS = 0x00400000
 _ONEDRIVE_ENV_VARS = ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
 ONEDRIVE_WARNING = (
     "Seçilen klasör OneDrive eşitlemesi altında görünüyor. Bulut eşitlemesi not çakışmalarına yol açabilir; "
-    "yerel bir klasör seçmen önerilir (Masa veritabanı yerel klasörde kalır)."
+    "yerel bir klasör seçmen önerilir (Purrdesk veritabanı yerel klasörde kalır)."
 )
 
 

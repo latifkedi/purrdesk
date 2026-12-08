@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"API hesabı eklendi: {acc_id} ({args.provider}); anahtar Credential Manager'da, toml'da yok.")
         for w in warns:
             print(f"Uyarı: {w}")
-        print("İlk kullanımdan önce Masa > Ayarlar > Hesaplar'dan ücretli kullanım onayı ver.")
+        print("İlk kullanımdan önce Purrdesk > Ayarlar > Hesaplar'dan ücretli kullanım onayı ver.")
         return 0
     if args.subcmd == "ekle":
         try:

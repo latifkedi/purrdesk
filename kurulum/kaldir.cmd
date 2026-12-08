@@ -11,7 +11,7 @@ if exist "%MASA_DIR%\.git" (
     exit /b 2
 )
 if not exist "%MASA_DIR%\masa.toml" (
-    echo HATA: !MASA_DIR! bir Masa kurulumu gibi gorunmuyor ^(masa.toml yok^); kaldirma reddedildi.
+    echo HATA: !MASA_DIR! bir Purrdesk kurulumu gibi gorunmuyor ^(masa.toml yok^); kaldirma reddedildi.
     pause
     exit /b 2
 )
@@ -28,13 +28,13 @@ if not exist "%MASA_DIR%\.masa-kurulum" (
     )
 )
 if not exist "%MASA_DIR%\.masa-kurulum" (
-    echo HATA: !MASA_DIR! tam bir Masa kurulumu degil ^(masa.exe / tools\masa_hook.py yok, isaret dosyasi yok^); kaldirma reddedildi.
+    echo HATA: !MASA_DIR! tam bir Purrdesk kurulumu degil ^(masa.exe / tools\masa_hook.py yok, isaret dosyasi yok^); kaldirma reddedildi.
     pause
     exit /b 2
 )
 cd /d "%TEMP%" 2>nul
 echo Hedef klasor: %MASA_DIR%  ^(vault ve kod klasorlerine dokunulmaz^)
-set /p "ONAY=Masa kaldirilsin mi? [e/H]: "
+set /p "ONAY=Purrdesk kaldirilsin mi? [e/H]: "
 if /i not "!ONAY!"=="e" exit /b 0
 set "VERI="
 set /p "DATA_ONAY=Veritabani ve gunlukler ^(data^) de silinsin mi? [e/H]: "

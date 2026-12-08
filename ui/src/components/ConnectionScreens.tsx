@@ -16,9 +16,9 @@ export function ConnectingScreen({ starting = false }: { starting?: boolean }) {
   }, [starting]);
   return (
     <div className="fullpage boot" role="status" aria-busy="true">
-      <span className="boot-brand" aria-hidden="true">Masa</span>
+      <span className="boot-brand" aria-hidden="true">Purrdesk</span>
       <div className="boot-text">
-        <p>{starting ? "Masa başlatılıyor…" : "Bağlanıyor"}</p>
+        <p>{starting ? "Purrdesk başlatılıyor…" : "Bağlanıyor"}</p>
         {/* P25 §4: bağlantı beklerken tek ortam hareketi; ekran kalkınca (bağlanınca) döngü de biter */}
         <span className="boot-line" data-testid="boot-line" />
       </div>
@@ -36,13 +36,13 @@ export function OfflineScreen() {
   return (
     <div className="fullpage" role="alert">
       <Dot tone="red" />
-      <h1 className="page-title">{unauthorized ? "Kimlik doğrulanamadı" : failed ? "Masa başlatılamadı" : "Daemon çalışmıyor"}</h1>
+      <h1 className="page-title">{unauthorized ? "Kimlik doğrulanamadı" : failed ? "Purrdesk başlatılamadı" : "Daemon çalışmıyor"}</h1>
       <p className="start-reason">
         {unauthorized
-          ? "Daemon token'ı kabul etmedi. Masa yeniden başlatılınca düzelir."
+          ? "Daemon token'ı kabul etmedi. Purrdesk yeniden başlatılınca düzelir."
           : failed
             ? startError.reason
-            : "Masa'nın arka plan servisine ulaşılamıyor. Otomatik olarak yeniden deniyorum."}
+            : "Purrdesk'in arka plan servisine ulaşılamıyor. Otomatik olarak yeniden deniyorum."}
       </p>
       {failed && startError.tail.length > 0 && (
         <pre className="start-tail" aria-label="Hata çıktısının son satırları">{startError.tail.join("\n")}</pre>
@@ -63,7 +63,7 @@ export function MismatchScreen() {
     <div className="fullpage" role="alert">
       <Dot tone="red" />
       <h1 className="page-title">Sürüm uyuşmuyor</h1>
-      <p>Arayüz protokol {PROTOCOL_VERSION} bekliyor. {detail && `Daemon: ${detail}.`} Masa'yı güncelleyip yeniden başlat.</p>
+      <p>Arayüz protokol {PROTOCOL_VERSION} bekliyor. {detail && `Daemon: ${detail}.`} Purrdesk'i güncelleyip yeniden başlat.</p>
       <Button variant="primary" onClick={() => client.retryNow()}>Tekrar dene</Button>
     </div>
   );

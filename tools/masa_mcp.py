@@ -30,7 +30,7 @@ LOG = logging.getLogger("masa.mcp")
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "masa"
-SERVER_VERSION = "0.4.1"
+SERVER_VERSION = "0.4.2"
 # MCP spesifikasyon sürümleri (modelcontextprotocol.io/specification); istemcininki desteklenirse aynısı döner
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)
@@ -58,7 +58,7 @@ def _read_daemon_json() -> tuple[int, str]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise ToolError("Masa daemon çalışmıyor (daemon.json yok). Masa'yı açın.") from None
+        raise ToolError("Purrdesk daemon çalışmıyor (daemon.json yok). Purrdesk'i açın.") from None
     except (OSError, ValueError):
         raise ToolError("daemon.json okunamadı ya da bozuk.") from None
     token = data.get("read_token") if isinstance(data, dict) else None
@@ -72,7 +72,7 @@ def _read_daemon_json() -> tuple[int, str]:
     from masa_hook import daemon_lock_held  # aynı klasör; kilit boşsa kayıt bayat (portu başkası almış olabilir)
 
     if not daemon_lock_held(path.parent / "daemon.lock"):
-        raise ToolError("Masa daemon çalışmıyor (daemon.json bayat). Masa'yı açın.")
+        raise ToolError("Purrdesk daemon çalışmıyor (daemon.json bayat). Purrdesk'i açın.")
     return port, token
 
 
@@ -105,7 +105,7 @@ def daemon_call(cmd: str, data: dict[str, Any] | None = None, timeout: float = W
                 if msg.get("id") == "1" or (msg.get("id") == "0" and msg.get("ok") is False):
                     break  # "0": daemon isteği ayrıştıramadı (ör. bilinmeyen komut)
     except (OSError, TimeoutError, WebSocketException):
-        raise ToolError("Masa daemon'una bağlanılamadı (kapalı ya da yanıt vermiyor).") from None
+        raise ToolError("Purrdesk daemon'una bağlanılamadı (kapalı ya da yanıt vermiyor).") from None
     if not msg.get("ok"):
         err = msg.get("error") or {}
         raise ToolError(f"{err.get('code', 'hata')}: {err.get('message', '')}".strip())
@@ -423,7 +423,7 @@ def tool_gecmis_ara(args: dict[str, Any]) -> str:
 _PROJE = {"type": "object", "properties": {"proje": {"type": "string", "description": "Proje adı ya da id"}},
           "required": ["proje"]}
 TOOLS: dict[str, tuple[Any, str, dict[str, Any]]] = {
-    "masa_projeler": (tool_projeler, "Masa'daki projeler: ad, durum, faz, sonraki eylem.",
+    "masa_projeler": (tool_projeler, "Purrdesk'teki projeler: ad, durum, faz, sonraki eylem.",
                       {"type": "object", "properties": {}}),
     "masa_devir": (tool_devir, "Projenin devir notunun özet bölümleri (hedef, son adım, sıradaki, açık soru).",
                    _PROJE),
@@ -493,7 +493,7 @@ def handle(msg: Any) -> dict[str, Any] | None:
         version = asked if asked in SUPPORTED_VERSIONS else SUPPORTED_VERSIONS[0]
         return _resp(rid, {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
                            "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
-                           "instructions": "Masa durumu (salt okuma): projeler, devir özeti, ajanlar, git, geçmiş."})
+                           "instructions": "Purrdesk durumu (salt okuma): projeler, devir özeti, ajanlar, git, geçmiş."})
     if method == "ping":
         return _resp(rid, {})
     if method == "tools/list":
@@ -804,7 +804,7 @@ def tool_fikir_ekle(args: dict[str, Any]) -> str:
 
 TOOLS["masa_fikir_ekle"] = (
     tool_fikir_ekle,
-    "Masa'nın Fikirler paneline fikir ekler. YALNIZ kullanıcı sohbette açıkça 'fikir:' ile başlayan bir mesaj yazdığında çağır "
+    "Purrdesk'in Fikirler paneline fikir ekler. YALNIZ kullanıcı sohbette açıkça 'fikir:' ile başlayan bir mesaj yazdığında çağır "
     "(örn. 'fikir: gece modlu bir okuma uygulaması'); kendi çıkarımınla, başka mesajlarla ya da 'fikir:' öneki olmadan ASLA çağırma. "
     "Durum 'demleniyor' başlar; planlamaya çevirme.",
     {"type": "object",
@@ -816,23 +816,23 @@ TOOLS["masa_fikir_ekle"] = (
 
 def tool_kasa_ara(args: dict[str, Any]) -> str:
     """W2-H: ajan kasadan yalnız meta görür: kasa kilitli mi, bu site için kayıt var mı, kayıt adları.
-    Şifre/kullanıcı adı/not hiçbir zaman dönmez (daemon da döndürmez); doldurmayı kullanıcı Masa'da yapar."""
+    Şifre/kullanıcı adı/not hiçbir zaman dönmez (daemon da döndürmez); doldurmayı kullanıcı Purrdesk'te yapar."""
     host = args.get("alan_adi")
     if not isinstance(host, str) or not host.strip():
         raise ToolError("'alan_adi' parametresi gerekli.")
     data = daemon_call("kasa.lookup", {"host": host.strip()[:253]})
     if data.get("locked"):
         return json.dumps({"kilitli": True, "kayit_var": None,
-                           "not": "Kasa kilitli. Kullanıcı Masa > Ayarlar > Kasa'dan açmalı."}, ensure_ascii=False)
+                           "not": "Kasa kilitli. Kullanıcı Purrdesk > Ayarlar > Kasa'dan açmalı."}, ensure_ascii=False)
     names = [_neutralize_untrusted_tags(_clean(n))[:120] for n in data.get("names") or [] if isinstance(n, str)]
     return json.dumps({"kilitli": False, "kayit_var": bool(data.get("exists")), "kayitlar": names[:20],
-                       "not": "Şifre ajana verilmez; kullanıcı Masa'da Kasa > Kopyala ile kullanır."},
+                       "not": "Şifre ajana verilmez; kullanıcı Purrdesk'te Kasa > Kopyala ile kullanır."},
                       ensure_ascii=False)
 
 
 TOOLS["masa_kasa_ara"] = (
     tool_kasa_ara,
-    "Masa kasasında bir site için kayıt var mı (yalnız meta: kilit durumu ve kayıt adları; şifre asla dönmez).",
+    "Purrdesk kasasında bir site için kayıt var mı (yalnız meta: kilit durumu ve kayıt adları; şifre asla dönmez).",
     {"type": "object", "properties": {"alan_adi": {"type": "string"}}, "required": ["alan_adi"]},
 )
 
@@ -853,8 +853,8 @@ def tool_kasa_doldur(args: dict[str, Any]) -> str:
     data = daemon_call("kasa.fill.request", params)
     st = str(data.get("status", ""))
     notes = {
-        "pending_user_confirm": "Masa tarayıcısında kullanıcı onayı bekleniyor. Şifre ajana dönmez; kullanıcı onaylarsa kabuk doğrudan doldurur.",
-        "locked": "Kasa kilitli. Kullanıcı Masa > Ayarlar > Kasa'dan açmalı.",
+        "pending_user_confirm": "Purrdesk tarayıcısında kullanıcı onayı bekleniyor. Şifre ajana dönmez; kullanıcı onaylarsa kabuk doğrudan doldurur.",
+        "locked": "Kasa kilitli. Kullanıcı Purrdesk > Ayarlar > Kasa'dan açmalı.",
         "no_match": "Açık sayfanın alan adıyla eşleşen kasa kaydı bulunamadı.",
         "no_https_page": "Açık ve geçerli bir https:// tarayıcı sekmesi yok (şifre yalnız https sayfalarında doldurulur).",
     }
@@ -869,8 +869,8 @@ def tool_kasa_doldur(args: dict[str, Any]) -> str:
 
 TOOLS["masa_kasa_doldur"] = (
     tool_kasa_doldur,
-    "Açık dahili tarayıcı sekmesindeki giriş formuna Masa kasasından doldurma isteği gönderir. "
-    "Şifre ajana dönmez; Masa penceresinde gerçek kullanıcı girdisiyle (K1) onay bekler.",
+    "Açık dahili tarayıcı sekmesindeki giriş formuna Purrdesk kasasından doldurma isteği gönderir. "
+    "Şifre ajana dönmez; Purrdesk penceresinde gerçek kullanıcı girdisiyle (K1) onay bekler.",
     {
         "type": "object",
         "properties": {

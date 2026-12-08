@@ -62,7 +62,7 @@ pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     )?;
     TrayIconBuilder::new()
         .icon(app.default_window_icon().ok_or("simge yok")?.clone())
-        .tooltip("Masa")
+        .tooltip("Purrdesk")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {

@@ -294,13 +294,13 @@ def test_inbox_yalniz_sona_ekler_ve_satir_sonunu_korur(tmp_path):
     f.write_bytes(eski)
     line = append_inbox(f, "yeni\nfikir   burada", today=date(2026, 11, 12))
     data = f.read_bytes()
-    assert line == "- 2026-11-12 · Masa · yeni fikir burada"
+    assert line == "- 2026-11-12 · Purrdesk · yeni fikir burada"
     assert data.startswith(eski) and data[len(eski):] == ("\n" + line + "\n").encode("utf-8")
 
     crlf = tmp_path / "crlf.md"
     crlf.write_bytes("# i\r\n- a\r\n".encode("utf-8"))
     append_inbox(crlf, "b", today=date(2026, 11, 12))
-    assert crlf.read_bytes() == "# i\r\n- a\r\n- 2026-11-12 · Masa · b\r\n".encode("utf-8")
+    assert crlf.read_bytes() == "# i\r\n- a\r\n- 2026-11-12 · Purrdesk · b\r\n".encode("utf-8")
     assert b"\n" not in crlf.read_bytes().replace(b"\r\n", b"")  # çıplak LF karışmaz
 
     with pytest.raises(ValueError):
@@ -352,7 +352,7 @@ def test_ws_snapshot_komutlar_ve_olay(ws_app, vault):
             assert _call(ws, "inbox.append", {"text": "ws ile gelen not"}, rid="4") == {
                 "v": 1, "id": "4", "ok": True, "data": {}}
             after = (vault / "inbox.md").read_bytes()
-            assert after.startswith(before) and after[len(before):].decode().rstrip("\r\n").endswith("· Masa · ws ile gelen not")
+            assert after.startswith(before) and after[len(before):].decode().rstrip("\r\n").endswith("· Purrdesk · ws ile gelen not")
             bad = _call(ws, "inbox.append", {"text": "   "}, rid="5")
             assert bad["error"]["code"] == "bad_request"
 
@@ -558,7 +558,7 @@ def test_inbox_cok_surecli_4x150_kayipsiz(tmp_path):
     assert all(pr.returncode == 0 for pr in procs)
     lines = f.read_bytes().decode("utf-8").splitlines()
     assert lines[0] == "# inbox" and len(lines) == 601
-    assert all(re.fullmatch(r"- \d{4}-\d\d-\d\d · Masa · w\d n\d+", x) for x in lines[1:])
+    assert all(re.fullmatch(r"- \d{4}-\d\d-\d\d · Purrdesk · w\d n\d+", x) for x in lines[1:])
     assert len(set(lines[1:])) == 600
 
 
@@ -566,7 +566,7 @@ def test_inbox_denetim_karakterleri_atilir(tmp_path):
     f = tmp_path / "inbox.md"
     f.write_bytes(b"")
     line = append_inbox(f, "a\x00b\x07c\u202ed\u202ae\u2066f\u2069g\x7fh\u200ei\u061cj tamam", today=date(2026, 11, 12))
-    assert line == "- 2026-11-12 · Masa · abcdefghij tamam"
+    assert line == "- 2026-11-12 · Purrdesk · abcdefghij tamam"
     assert f.read_bytes() == (line + "\n").encode("utf-8")
     with pytest.raises(ValueError):
         append_inbox(f, "\x00\u202e \x07")
@@ -718,14 +718,14 @@ def test_inbox_append_kilitliyken_olay_dongusu_donmaz_ve_anlamli_hata(vault, hub
     assert err.code in p.ErrorCode.__args__ and "meşgul" in err.message
     assert f.read_bytes() == b"# inbox\n"  # veri kaybı/yarım satır yok
     asyncio.run(pl.inbox_append(p.InboxAppendParams(text="sonra")))  # kilit kalkınca çalışır
-    assert f.read_bytes().decode().splitlines()[-1].endswith("· Masa · sonra")
+    assert f.read_bytes().decode().splitlines()[-1].endswith("· Purrdesk · sonra")
 
 
 def test_inbox_bicim_karakterleri_atilir_zwj_zwnj_kalir(tmp_path):
     f = tmp_path / "inbox.md"
     f.write_bytes(b"")
     line = append_inbox(f, "a​b﻿c⁠d󠁁e󠁿f­g‌h‍i", today=date(2026, 11, 12))
-    assert line == "- 2026-11-12 · Masa · abcdefg‌h‍i"
+    assert line == "- 2026-11-12 · Purrdesk · abcdefg‌h‍i"
 
 
 def test_gorev_kimligi_ham_proje_hucresinden_bagimsiz():

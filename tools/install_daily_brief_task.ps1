@@ -27,13 +27,13 @@ param (
 $ErrorActionPreference = "Stop"
 
 if ($Uninstall) {
-    Write-Host "[Masa] '$TaskName' zamanlanmış görevi kaldırılıyor..." -ForegroundColor Yellow
+    Write-Host "[Purrdesk] '$TaskName' zamanlanmış görevi kaldırılıyor..." -ForegroundColor Yellow
     $existing = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     if ($existing) {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
-        Write-Host "[Masa] Görev başarıyla kaldırıldı." -ForegroundColor Green
+        Write-Host "[Purrdesk] Görev başarıyla kaldırıldı." -ForegroundColor Green
     } else {
-        Write-Host "[Masa] Kaldırılacak görev bulunamadı." -ForegroundColor Gray
+        Write-Host "[Purrdesk] Kaldırılacak görev bulunamadı." -ForegroundColor Gray
     }
     exit 0
 }
@@ -68,7 +68,7 @@ if (-not $PythonExe) {
     exit 1
 }
 
-Write-Host "[Masa] Görev yapılandırılıyor:" -ForegroundColor Cyan
+Write-Host "[Purrdesk] Görev yapılandırılıyor:" -ForegroundColor Cyan
 Write-Host "  Görev Adı:   $TaskName"
 Write-Host "  Aralık:      $IntervalMinutes dakika"
 Write-Host "  Python:      $PythonExe"
@@ -84,6 +84,6 @@ $Trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval $Ti
 # Ayarlar: Pilde çalışmaya izin ver, gecikmişse hemen çalıştır
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
 
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "Masa Günlük Bakış veri toplayıcı (30 dk periyot)" -Force | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "Purrdesk Günlük Bakış veri toplayıcı (30 dk periyot)" -Force | Out-Null
 
-Write-Host "[Masa] '$TaskName' görevi başarıyla kaydedildi." -ForegroundColor Green
+Write-Host "[Purrdesk] '$TaskName' görevi başarıyla kaydedildi." -ForegroundColor Green

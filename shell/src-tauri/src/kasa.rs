@@ -104,9 +104,9 @@ pub(crate) fn block_message(b: &InputBlock) -> String {
         InputBlock::Hook(code) => {
             let kod = if *code == 0 { String::new() } else { format!(" (Windows hata kodu 0x{code:08X})") };
             format!(
-                "[kasa-girdi:kanca] Kasa girdi koruması kurulamadı{kod}: Windows, Masa'nın fare/klavye denetimine izin \
+                "[kasa-girdi:kanca] Kasa girdi koruması kurulamadı{kod}: Windows, Purrdesk'in fare/klavye denetimine izin \
                  vermedi. Çoğunlukla antivirüs ya da kurumsal güvenlik yazılımı (EDR) engeller. Güvenlik için hassas kasa \
-                 işlemleri kapalı; güvenlik yazılımında Masa'ya izin verip Masa'yı yeniden başlatın."
+                 işlemleri kapalı; güvenlik yazılımında Purrdesk'e izin verip Purrdesk'i yeniden başlatın."
             )
         }
         InputBlock::Injected => "[kasa-girdi:enjekte] Son tıklama ya da tuş otomatik (enjekte) girdi olarak geldi: ekran \
@@ -297,7 +297,7 @@ pub(crate) fn dialog_text(action: &str, label: &str) -> Result<Option<String>, S
         "unlock_remembered" => Some(format!("Kasa bu PC'de hatırlanan kilitle parolasız açılsın mı?{foot}")),
         "settings" => Some(format!("Kasa ayarları değişsin mi?\n\n{label}{foot}")),
         "delete" => Some(format!("\"{label}\" kaydı kasadan kalıcı olarak silinsin mi?{foot}")),
-        "setup" => Some(format!("Bu bilgisayarda yeni bir Masa kasası kurulsun mu?{foot}")),
+        "setup" => Some(format!("Bu bilgisayarda yeni bir Purrdesk kasası kurulsun mu?{foot}")),
         _ => return Err("bilinmeyen kasa eylemi".into()),
     })
 }
@@ -322,7 +322,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn confirm(owner: *mut c_void, text: &str) -> bool {
-    let (t, c) = (wide(text), wide("Masa kasası"));
+    let (t, c) = (wide(text), wide("Purrdesk kasası"));
     // SAFETY: metinler NUL sonlu ve çağrı boyunca yaşıyor; owner geçerli bir pencere ya da null.
     unsafe {
         MessageBoxW(owner, t.as_ptr(), c.as_ptr(), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST)
@@ -348,7 +348,7 @@ fn ensure_daemon_pipe(f: &std::fs::File, expected: Option<u32>) -> Result<(), St
         (Some(got), Some(want)) if got == want => Ok(()),
         _ => {
             log("kasa onay borusu bağlı daemon sürecine ait değil; istek gönderilmedi");
-            Err("daemon onay kanalı doğrulanamadı; Masa'yı yeniden başlatmayı deneyin".into())
+            Err("daemon onay kanalı doğrulanamadı; Purrdesk'i yeniden başlatmayı deneyin".into())
         }
     }
 }
@@ -381,7 +381,7 @@ fn request_fill(port: u16, entry_id: &str, page_url: &str) -> Result<FillSecret,
             }
         }
     }
-    Err(format!("daemon onay kanalına ulaşılamadı ({last}); Masa'yı yeniden başlatmayı deneyin"))
+    Err(format!("daemon onay kanalına ulaşılamadı ({last}); Purrdesk'i yeniden başlatmayı deneyin"))
 }
 
 /// H2: her doldurmada yerel onay penceresi + gerçek girdi doğrulaması (K1) + borudan doğrudan sır teslimi.
@@ -395,9 +395,9 @@ pub(crate) fn confirm_and_fetch_fill(
 ) -> Result<Option<FillSecret>, String> {
     let w = main_window(app).ok_or("ana pencere yok")?;
     if !(w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
-        return Err("Masa penceresi önde değil; işlemi pencereden yeniden başlatın".into());
+        return Err("Purrdesk penceresi önde değil; işlemi pencereden yeniden başlatın".into());
     }
-    let port = current_port().ok_or("daemon bağlı değil; Masa'yı yeniden başlatmayı deneyin")?;
+    let port = current_port().ok_or("daemon bağlı değil; Purrdesk'i yeniden başlatmayı deneyin")?;
     let owner = w.hwnd().map(|h| h.0 as usize).unwrap_or(0);
     let text = dialog_fill_text(page_host, entry_host, label);
     if !confirm(owner as *mut c_void, &text) {
@@ -429,7 +429,7 @@ fn request_grant(port: u16, action: &str, target: &str) -> Result<String, String
             }
         }
     }
-    Err(format!("daemon onay kanalına ulaşılamadı ({last}); Masa'yı yeniden başlatmayı deneyin"))
+    Err(format!("daemon onay kanalına ulaşılamadı ({last}); Purrdesk'i yeniden başlatmayı deneyin"))
 }
 
 /// Arayüz: kasa hassas komutundan önce çağırır. Dönen: belirteç; kullanıcı iptal ettiyse `None`.
@@ -447,18 +447,18 @@ pub(crate) async fn kasa_onay(
     }
     let text = dialog_text(&action, &clean_label(&label))?;
     let w = main_window(&app).ok_or("ana pencere yok")?;
-    let port = current_port().ok_or("daemon bağlı değil; Masa'yı yeniden başlatmayı deneyin")?;
+    let port = current_port().ok_or("daemon bağlı değil; Purrdesk'i yeniden başlatmayı deneyin")?;
     if is_silent(&action) {
         // O4 list: yalnız kendi ana penceremiz görünürken (simge durumundayken arka planda dizin istenmez)
         if !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(true) {
-            return Err("Masa penceresi görünür değil".into());
+            return Err("Purrdesk penceresi görünür değil".into());
         }
         return tauri::async_runtime::spawn_blocking(move || request_grant(port, &action, &target).map(Some))
             .await
             .map_err(|e| e.to_string())?;
     }
     if !(w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
-        return Err("Masa penceresi önde değil; işlemi pencereden yeniden başlatın".into());
+        return Err("Purrdesk penceresi önde değil; işlemi pencereden yeniden başlatın".into());
     }
     let owner = w.hwnd().map(|h| h.0 as usize).unwrap_or(0);
     if text.is_none() {

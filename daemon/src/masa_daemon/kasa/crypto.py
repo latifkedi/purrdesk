@@ -147,7 +147,7 @@ def parse(raw: bytes) -> Envelope:
     except (UnicodeDecodeError, ValueError):
         raise KasaFormatError("kasa dosyası okunamadı (kesik ya da bozuk)") from None
     if not isinstance(obj, dict) or obj.get("format") != FORMAT:
-        raise KasaFormatError("Masa kasa dosyası değil")
+        raise KasaFormatError("Purrdesk kasa dosyası değil")
     version = obj.get("version")
     if type(version) is not int or version != VERSION:  # denetim 1 D5: true == 1 kabul edilmesin
         raise KasaFormatError("kasa sürümü desteklenmiyor")

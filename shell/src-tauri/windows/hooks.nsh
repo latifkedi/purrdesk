@@ -1,18 +1,46 @@
-; Masa kurulum kancaları (K2). Tauri NSIS şablonu bu dosyayı !include eder.
+; Purrdesk (eski adı Masa) kurulum kancaları (K2). Tauri NSIS şablonu bu dosyayı !include eder.
 ; Hiçbir adım konsol penceresi açmaz: nsExec süreçleri gizli başlatır.
 ; Yollar (boşluk, İ/ş gibi karakterler) komut satırına tırnakla, PowerShell'e ortam değişkeniyle geçer.
 
-; Varsayılan kurulum klasörü %USERPROFILE%\Masa (Tauri'ninki %LOCALAPPDATA%\Masa).
+; Varsayılan kurulum klasörü %USERPROFILE%\Purrdesk (Tauri'ninki %LOCALAPPDATA%\Purrdesk).
 ; Neden: Claude Desktop gibi MSIX paketli uygulamaların başlattığı hook'lar AppData altına yeni dosya
-; yazınca Windows bunu pakete özel bir klasöre sanallaştırır; Masa data\ altındaki yazıları göremez.
-; Eski zip kurulumu da %USERPROFILE%\Masa'daydı: aynı yere kurunca masa.local.toml ve data korunarak benimsenir.
-; Yalnız önceki kurulum kaydı yoksa ve klasör Tauri varsayılanındaysa değiştirilir (kullanıcı seçimi ezilmez).
+; yazınca Windows bunu pakete özel bir klasöre sanallaştırır; Purrdesk data\ altındaki yazıları göremez.
+; 0.4.2 ad geçişi (Masa -> Purrdesk): kurulu bir Masa varsa (HKCU Software\Masa\Masa ya da %USERPROFILE%\Masa)
+; YERİNDE yükseltilir: klasör taşınmaz, böylece data, kasa, ayarlar, .venv, hook/statusline yolları, görev
+; zamanlayıcı ve kullanıcının yeniden adlandırdığı/sabitlediği kısayollar (hedefi masa.exe) aynen çalışır.
+; Eski görünür kayıtlar (Uninstall\Masa, Software\Masa\Masa, Masa.lnk) NSIS_HOOK_POSTINSTALL'da tools\ad_gecisi.py ile temizlenir.
+; Yalnız Purrdesk kaydı yoksa ve klasör Tauri varsayılanındaysa değiştirilir (kullanıcı seçimi ezilmez).
 ; Kayıt anahtarı şablondaki MANUPRODUCTKEY ("Software\${MANUFACTURER}\${PRODUCTNAME}") ile aynı olmalı.
+; Tanımlar sınamada (tools/tests/test_hooks_nsis.py) geçici yollarla ezilebilir.
+!ifndef PURRDESK_TAURI_VARSAYILAN
+  !define PURRDESK_TAURI_VARSAYILAN "$LOCALAPPDATA\Purrdesk"
+!endif
+!ifndef PURRDESK_KAYIT
+  !define PURRDESK_KAYIT "Software\Purrdesk\Purrdesk"
+!endif
+!ifndef MASA_ESKI_KAYIT
+  !define MASA_ESKI_KAYIT "Software\Masa\Masa"
+!endif
+!ifndef MASA_ESKI_KLASOR
+  !define MASA_ESKI_KLASOR "$PROFILE\Masa"
+!endif
+!ifndef PURRDESK_YENI_KLASOR
+  !define PURRDESK_YENI_KLASOR "$PROFILE\Purrdesk"
+!endif
 !macro MASA_KLASOR_VARSAYILANI
-  ${If} $INSTDIR == "$LOCALAPPDATA\Masa"
-    ReadRegStr $R9 HKCU "Software\Masa\Masa" ""
+  ${If} $INSTDIR == "${PURRDESK_TAURI_VARSAYILAN}"
+    ReadRegStr $R9 HKCU "${PURRDESK_KAYIT}" ""
     ${If} $R9 == ""
-      StrCpy $INSTDIR "$PROFILE\Masa"
+      ReadRegStr $R9 HKCU "${MASA_ESKI_KAYIT}" ""
+      ${If} $R9 != ""
+      ${AndIf} ${FileExists} "$R9\.masa-kurulum"
+        StrCpy $INSTDIR $R9
+      ${ElseIf} ${FileExists} "${MASA_ESKI_KLASOR}\.masa-kurulum"
+      ${OrIf} ${FileExists} "${MASA_ESKI_KLASOR}\masa.toml"
+        StrCpy $INSTDIR "${MASA_ESKI_KLASOR}"
+      ${Else}
+        StrCpy $INSTDIR "${PURRDESK_YENI_KLASOR}"
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 !macroend
@@ -70,7 +98,7 @@ Function MasaKlasorDenetle
   ${OrIf} $R0 == $PROGRAMFILES
   ${OrIf} $R0 == $PROGRAMFILES64
   ${OrIf} $R0 == $WINDIR
-    StrCpy $MasaNeden "Bu klasör kurulum için ayrılamaz; içinde ayrı bir 'Masa' klasörü seçin."
+    StrCpy $MasaNeden "Bu klasör kurulum için ayrılamaz; içinde ayrı bir 'Purrdesk' klasörü seçin."
   ${Else}
     StrLen $R1 "$WINDIR\"
     StrCpy $R1 $R0 $R1
@@ -86,7 +114,7 @@ Function MasaKlasorDenetle
       ${DoWhile} $R2 != ""
         ${If} $R2 != "."
         ${AndIf} $R2 != ".."
-          StrCpy $MasaNeden "Klasör boş değil ve Masa'ya ait değil; boş ya da yeni bir klasör seçin."
+          StrCpy $MasaNeden "Klasör boş değil ve Purrdesk'e ait değil; boş ya da yeni bir klasör seçin."
           ${Break}
         ${EndIf}
         FindNext $R1 $R2
@@ -156,12 +184,12 @@ FunctionEnd
   ; /D ile gelen ya da sihirbazda denetimi atlatan yol: hiçbir dosya yazılmadan ve süreç durdurulmadan reddedilir.
   Call MasaKlasorDenetle
   ${If} $MasaNeden != ""
-    DetailPrint "Masa: kurulum klasörü reddedildi: $INSTDIR"
-    MessageBox MB_ICONSTOP|MB_OK "Masa bu klasöre kurulamaz:$\r$\n$MasaYol$\r$\n$MasaNeden" /SD IDOK
+    DetailPrint "Purrdesk: kurulum klasörü reddedildi: $INSTDIR"
+    MessageBox MB_ICONSTOP|MB_OK "Purrdesk bu klasöre kurulamaz:$\r$\n$MasaYol$\r$\n$MasaNeden" /SD IDOK
     SetErrorLevel 4
     Abort
   ${EndIf}
-  DetailPrint "Masa: açık Masa süreçleri kapatılıyor..."
+  DetailPrint "Purrdesk: açık Purrdesk (Masa) süreçleri kapatılıyor..."
   !insertmacro MASA_SURECLERI_DURDUR
   ; U2: güncelleme kipinde yeni dosyalar çıkarılmadan önce SQLite yedeği al, eski manifesti sakla, kullanıcı
   ; değişikliklerini yedekle. Betik YENİ paketten gelir ($PLUGINSDIR; derle.py MASA_HAZIRLA_DIR tanımlar), böylece
@@ -195,27 +223,27 @@ FunctionEnd
   ; korunur) yeniden kurmak yönlendirilir.
   ${If} $UpdateMode == 1
   ${AndIf} $R6 == ""
-    DetailPrint "Masa: güncelleme durduruldu: kurulumda Python bulunamadı (runtime\python ve .venv yok)"
-    MessageBox MB_ICONSTOP|MB_OK "Masa güncellemesi durduruldu: mevcut kurulumda Python bulunamadı, yedek alınamıyor.$\r$\nVerinizi korumak için hiçbir dosya değiştirilmedi.$\r$\nÇözüm: Masa'yı Kaldır (veri silme seçeneğini işaretlemeyin) ve yeni sürümü yeniden kurun." /SD IDOK
+    DetailPrint "Purrdesk: güncelleme durduruldu: kurulumda Python bulunamadı (runtime\python ve .venv yok)"
+    MessageBox MB_ICONSTOP|MB_OK "Purrdesk güncellemesi durduruldu: mevcut kurulumda Python bulunamadı, yedek alınamıyor.$\r$\nVerinizi korumak için hiçbir dosya değiştirilmedi.$\r$\nÇözüm: Purrdesk'i Kaldır (veri silme seçeneğini işaretlemeyin) ve yeni sürümü yeniden kurun." /SD IDOK
     SetErrorLevel 7
     Abort
   ${EndIf}
   ${If} $UpdateMode == 1
   ${AndIf} $R7 == ""
-    DetailPrint "Masa: güncelleme durduruldu: hazırlık betiği bulunamadı"
-    MessageBox MB_ICONSTOP|MB_OK "Masa güncellemesi durduruldu: güncelleme hazırlık betiği bulunamadı, yedek alınamıyor.$\r$\nHiçbir dosya değiştirilmedi." /SD IDOK
+    DetailPrint "Purrdesk: güncelleme durduruldu: hazırlık betiği bulunamadı"
+    MessageBox MB_ICONSTOP|MB_OK "Purrdesk güncellemesi durduruldu: güncelleme hazırlık betiği bulunamadı, yedek alınamıyor.$\r$\nHiçbir dosya değiştirilmedi." /SD IDOK
     SetErrorLevel 7
     Abort
   ${EndIf}
   ${If} $UpdateMode == 1
   ${AndIf} $R6 != ""
   ${AndIf} $R7 != ""
-    DetailPrint "Masa: güncelleme öncesi yedek ve manifest kaydı alınıyor..."
+    DetailPrint "Purrdesk: güncelleme öncesi yedek ve manifest kaydı alınıyor..."
     nsExec::ExecToLog '"$R6" -I -X utf8 "$R7" --hedef "$INSTDIR" --hazirla --zorla --surum "${VERSION}"'
     Pop $0
     ${If} $0 != 0
-      DetailPrint "Masa: güncelleme hazırlığı tamamlanamadı (çıkış $0)"
-      MessageBox MB_ICONEXCLAMATION|MB_OK "Masa güncelleme öncesi hazırlık tamamlanamadı (çıkış $0).$\r$\nAyrıntı: $INSTDIR\data\kurulum\guncelleme.json" /SD IDOK
+      DetailPrint "Purrdesk: güncelleme hazırlığı tamamlanamadı (çıkış $0)"
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Purrdesk güncelleme öncesi hazırlık tamamlanamadı (çıkış $0).$\r$\nAyrıntı: $INSTDIR\data\kurulum\guncelleme.json" /SD IDOK
       SetErrorLevel 6
       Abort
     ${EndIf}
@@ -231,28 +259,39 @@ FunctionEnd
     ${If} ${FileExists} "$INSTDIR\tools\guncelle.py"
     ${AndIf} ${FileExists} "$INSTDIR\runtime\python\python.exe"
     ${AndIf} ${FileExists} "$INSTDIR\manifest.json"
-      DetailPrint "Masa: korumalı güncelleme tamamlanıyor..."
+      DetailPrint "Purrdesk: korumalı güncelleme tamamlanıyor..."
       nsExec::ExecToLog '"$INSTDIR\runtime\python\python.exe" -I -X utf8 "$INSTDIR\tools\guncelle.py" --hedef "$INSTDIR" --yerinde --surum "${VERSION}" --zorla'
       Pop $0
       ${If} $0 != 0
-        DetailPrint "Masa: güncelleme tamamlanamadı (çıkış $0)"
-        MessageBox MB_ICONEXCLAMATION|MB_OK "Masa güncellemesi tamamlanamadı (çıkış $0).$\r$\nKurulumu tekrar çalıştırın (onarım kipi kaldığı yerden sürer).$\r$\nAyrıntı: $INSTDIR\data\kurulum\guncelleme.json" /SD IDOK
+        DetailPrint "Purrdesk: güncelleme tamamlanamadı (çıkış $0)"
+        MessageBox MB_ICONEXCLAMATION|MB_OK "Purrdesk güncellemesi tamamlanamadı (çıkış $0).$\r$\nKurulumu tekrar çalıştırın (onarım kipi kaldığı yerden sürer).$\r$\nAyrıntı: $INSTDIR\data\kurulum\guncelleme.json" /SD IDOK
         SetErrorLevel 6
         Abort
       ${EndIf}
     ${EndIf}
   ${EndIf}
-  DetailPrint "Masa: Python ortamı hazırlanıyor (bir dakika sürebilir)..."
+  ; 0.4.2 ad geçişi: bu klasörü gösteren eski Masa kaydı (Uygulamalar listesi, kurulum yolu) ve Masa.lnk kısayolları
+  ; temizlenir; iki uygulama görünmez. Yeni kayıt ve Purrdesk.lnk şablon tarafından bu kancadan önce yazıldı; Python
+  ; adımı yarıda kalsa da eski girdi kalmaz. İdempotent; ayrı bir Masa kurulumunun kayıtlarına dokunmaz. Hata ölümcül değil.
+  ${If} ${FileExists} "$INSTDIR\tools\ad_gecisi.py"
+    DetailPrint "Purrdesk: eski Masa kayıtları ve kısayolları temizleniyor..."
+    nsExec::ExecToLog '"$INSTDIR\runtime\python\python.exe" -I -X utf8 "$INSTDIR\tools\ad_gecisi.py" --hedef "$INSTDIR" --masaustu "$DESKTOP" --programlar "$SMPROGRAMS"'
+    Pop $0
+    ${If} $0 != 0
+      DetailPrint "Purrdesk: eski Masa kayıtlarının temizliği tam bitmedi (çıkış $0); Uygulamalar listesinde eski Masa girdisi kalmışsa kurulumu tekrar çalıştırın."
+    ${EndIf}
+  ${EndIf}
+  DetailPrint "Purrdesk: Python ortamı hazırlanıyor (bir dakika sürebilir)..."
   nsExec::ExecToLog '"$INSTDIR\runtime\python\python.exe" -I -X utf8 "$INSTDIR\tools\kurulum_adim.py" kur --hedef "$INSTDIR" --surum "${VERSION}"'
   Pop $0
   ${If} $0 != 0
-    DetailPrint "Masa: kurulum adımı tamamlanamadı (çıkış $0)"
+    DetailPrint "Purrdesk: kurulum adımı tamamlanamadı (çıkış $0)"
     ${If} $0 == 3
-      StrCpy $1 "Bu klasörde başka bir Masa kurulumu sürüyor; o bitince kurulumu tekrar çalıştırın."
+      StrCpy $1 "Bu klasörde başka bir Purrdesk kurulumu sürüyor; o bitince kurulumu tekrar çalıştırın."
     ${Else}
-      StrCpy $1 "Kurulum dosyasını (Masa-Kurulum) tekrar çalıştırın; kaldığı yerden devam eder."
+      StrCpy $1 "Kurulum dosyasını (Purrdesk-Setup) tekrar çalıştırın; kaldığı yerden devam eder."
     ${EndIf}
-    MessageBox MB_ICONEXCLAMATION|MB_OK "Masa'nın Python ortamı hazırlanamadı (çıkış $0).$\r$\n$1$\r$\nAyrıntı (adım günlüğü): $INSTDIR\data\kurulum\durum.json" /SD IDOK
+    MessageBox MB_ICONEXCLAMATION|MB_OK "Purrdesk'in Python ortamı hazırlanamadı (çıkış $0).$\r$\n$1$\r$\nAyrıntı (adım günlüğü): $INSTDIR\data\kurulum\durum.json" /SD IDOK
     SetErrorLevel 5
     Abort
   ${EndIf}
@@ -275,15 +314,15 @@ FunctionEnd
     ${EndIf}
     ; -I: kullanıcının hiçbir PYTHON* değişkeni (PYTHONPATH/HOME/STARTUP/WARNINGS...), kullanıcı site'ı ve çalışma klasörü
     ; (gölge modül) etkilemez; .venv site-packages yalnız argümanla sys.path'e eklenir (dış PYTHONPATH birleştirilmez).
-    DetailPrint "Masa: hook, kısayol ve çalışma ortamı temizleniyor..."
+    DetailPrint "Purrdesk: hook, kısayol ve çalışma ortamı temizleniyor..."
     nsExec::ExecToLog `"$2" -I -X utf8 -c "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_path(sys.argv.pop(1), run_name='__main__')" "$INSTDIR\.venv\Lib\site-packages" "$INSTDIR\tools\kaldir.py" --hedef "$INSTDIR" --sessiz $1`
     Pop $0
     ; 0 tamam, 3 uyarılı tamam (kilitli dosya yeniden başlatmada silinir), 2 güvenlik kilidi reddi, 1 hata
     ${If} $0 == 2
-      MessageBox MB_ICONEXCLAMATION|MB_OK "Masa kaldırıcı bu klasörü güvenli bulmadı; ayarlar ve hook'lar olduğu gibi bırakıldı." /SD IDOK
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Purrdesk kaldırıcı bu klasörü güvenli bulmadı; ayarlar ve hook'lar olduğu gibi bırakıldı." /SD IDOK
     ${ElseIf} $0 != 0
     ${AndIf} $0 != 3
-      MessageBox MB_ICONEXCLAMATION|MB_OK "Masa temizliği tam bitmedi (çıkış $0). Kalan dosyalar elle silinebilir." /SD IDOK
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Purrdesk temizliği tam bitmedi (çıkış $0). Kalan dosyalar elle silinebilir." /SD IDOK
     ${EndIf}
   ${Else}
     !insertmacro MASA_SURECLERI_DURDUR

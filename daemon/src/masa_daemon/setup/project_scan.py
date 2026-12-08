@@ -260,7 +260,7 @@ def create_project_cards(
                     "---\n\n"
                     f"# {card_name} - devir\n\n"
                     "- **Aktif Hedef:** İlk çalışma hedefini belirle.\n"
-                    "- **Son Yapılan Adım:** Masa kurulum sihirbazıyla proje kartı açıldı.\n"
+                    "- **Son Yapılan Adım:** Purrdesk kurulum sihirbazıyla proje kartı açıldı.\n"
                     "- **Sıradaki Adım:** Projeyi terminalde açıp ilk adımı başlat.\n"
                     "- **Açık Soru:** Yok.\n"
                 ),
@@ -289,7 +289,7 @@ def create_project_cards(
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "---\n\n"
                     f"# {card_name} - kararlar\n\n"
-                    f"- **{day}:** Proje kartı Masa kurulum sihirbazıyla oluşturuldu.\n"
+                    f"- **{day}:** Proje kartı Purrdesk kurulum sihirbazıyla oluşturuldu.\n"
                 ),
             ),
             (
@@ -301,7 +301,7 @@ def create_project_cards(
                     f"guncelleme: {_quote_yaml(day)}\n"
                     "---\n\n"
                     f"# {card_name} - oturumlar\n\n"
-                    f"- **{day} · Masa:** Proje kartı açıldı.\n"
+                    f"- **{day} · Purrdesk:** Proje kartı açıldı.\n"
                 ),
             ),
         ]

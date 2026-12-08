@@ -89,7 +89,7 @@ def validate_new(provider: str, base_url: str | None, budget: float | None) -> t
         raise ValueError("adres kullanıcı bilgisi, sorgu ya da parça içeremez")
     warns: list[str] = []
     if _local_host(parts.hostname):
-        warns.append("Adres yerel ağa gidiyor. SSRF koruması nedeniyle Masa bu adrese bağlantı denemesi yapmaz "
+        warns.append("Adres yerel ağa gidiyor. SSRF koruması nedeniyle Purrdesk bu adrese bağlantı denemesi yapmaz "
                      "ve anahtarı yerel ağa göndermez; hesap yine kaydedildi.")
     elif parts.scheme == "http":
         warns.append("Adres şifresiz http: anahtar ağda açık gider. https kullanman önerilir.")

@@ -99,12 +99,12 @@
 <!-- HERO -->
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-copy">
-    <p class="eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span> Erken önizleme v0.4.1 · Windows 10 ve 11</p>
+    <p class="eyebrow" data-reveal><span class="pulse" aria-hidden="true"></span> Erken önizleme v0.4.2-preview · Windows 10 ve 11</p>
     <h1 id="hero-title" class="display" data-reveal style="--i:1">Üç ajan çalışıyor.<br><span class="hl-wait">Biri seni bekliyor.</span></h1>
     <p class="lede" data-reveal style="--i:2">Purrdesk, <b>Claude Code</b>, <b>Antigravity</b> ve <b>Codex</b>’i yan yana çalıştıran yerel bir masa. Seni bekleyen ajanı öne çıkarır, hepsine aynı ikinci beyni verir.</p>
     <div class="cta-row" data-reveal style="--i:3">
-      <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>GitHub’da yıldızla</a>
-      <a class="btn btn-ghost" href="#desk">Masaya bak <svg class="ic"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-primary" href="#download"><svg class="ic"><use href="#i-box"/></svg>v0.4.2-preview indir</a>
+      <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>GitHub’da yıldızla</a>
     </div>
   </div>
 
@@ -600,11 +600,39 @@
       <details><summary>Obsidian gerekli mi?</summary><p>Hayır. Vault, bir klasördeki düz Markdown dosyalarıdır. Obsidian kullanıyorsan aynı klasörü güzelce açar, o kadar.</p></details>
       <details><summary>Yalnız Windows mu?</summary><p>Şimdilik evet: Windows 10 ve 11 (64 bit, WebView2 ile). Diğer platformlar sonra gelebilir.</p></details>
       <details><summary>Ücretsiz mi? Kaynak kodu nerede?</summary><p>Purrdesk erken önizlemede. Kaynak kod GitHub deposunda MIT lisansıyla yayımlandı; Purrdesk adı ve logosu ticari markadır. Kendin derleyebilirsin; ilk herkese açık sürümden haberdar olmak için depoyu yıldızla ya da izle.</p></details>
-      <details><summary>Ne zaman indirebilirim?</summary><p>Henüz herkese açık değil. 0.4.1 sürümü birkaç denemeciyle paylaşılan erken bir önizleme. Herkese açık sürümler GitHub’daki sürümler sayfasında çıkacak. Şimdiki önizleme kurulumu imzasız; Windows SmartScreen uyarı verebilir. Otomatik güncelleme şimdilik kapalı.</p></details>
+      <details><summary>Ne zaman indirebilirim?</summary><p><strong>v0.4.2-preview</strong> sürümünü hemen <a href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview" rel="noopener">GitHub Sürümler sayfasından</a> indirebilirsin. Bu önizleme kurulumu imzasızdır (Windows SmartScreen uyarı verebilir) ve otomatik güncelleme şimdilik kapalıdır.</p></details>
           <details><summary>İçe aktardığım veri nereye gidiyor?</summary><p>Hiçbir yere. İçe aktarıcılar bilgisayarında çalışır. Özgün dışa aktarım vault’un dışındaki bir klasörde kalır; vault’a yalnız ondan çıkan notlar yazılır. (v0.4 ile geldi.)</p></details>
       <details><summary>Tanışma sorularını atlayabilir miyim?</summary><p>Evet. Her soru atlanabilir, ara verip sonra devam edebilirsin ya da hepsini reddedip fikrini değiştirirsen Ayarlar’dan yeniden açabilirsin. Kurulum sırasında asla çıkmaz. (v0.4 ile geldi.)</p></details>
       <details><summary>Python kurmam gerekir mi?</summary><p>Hayır. Kurulum kendi Python’unu getirir. (v0.4 ile geldi.)</p></details>
       <details><summary>Cevaplarım bir yapay zekâ servisine gidiyor mu?</summary><p>Hassas cevaplar gitmez: ajanların açamadığı ve dış yapay zekâ servislerinin hiç almadığı özel bir klasörde saklanır. Purrdesk’te telemetri yok.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- PREVIEW -->
+<section class="sec" id="preview" aria-labelledby="preview-title">
+  <div class="wrap center">
+    <p class="kicker" data-reveal><span class="k-dot" style="--c:var(--teal)"></span>Canlı önizleme · v0.4.2-preview</p>
+    <h2 id="preview-title" class="h2" data-reveal style="--i:1">Gerçek ekran görüntüleri, gerçek masa.</h2>
+    <p class="body narrow" data-reveal style="--i:2">Doğrudan Windows’taki Purrdesk 0.4.2 sürümünden kaydedildi: ana ekran, ajan çalışma alanı, paneller ve yerel vault.</p>
+  </div>
+  <div class="wrap preview-media" data-reveal style="--i:3">
+    <div class="preview-demo layer-2">
+      <img src="../assets/demo.gif" alt="Purrdesk 0.4.2 animasyonlu tur: ana ekran, ajan çalışma alanı, paneller ve vault" loading="lazy" decoding="async">
+    </div>
+    <div class="preview-shots">
+      <figure class="preview-shot layer-1">
+        <img src="../assets/purrdesk-home.png" alt="Purrdesk ana ekranı" loading="lazy" decoding="async">
+        <figcaption>Ana ekran ve odak görünümü</figcaption>
+      </figure>
+      <figure class="preview-shot layer-1">
+        <img src="../assets/purrdesk-workspace.png" alt="Purrdesk ajan çalışma alanı" loading="lazy" decoding="async">
+        <figcaption>Kalıcı ajan çalışma alanı</figcaption>
+      </figure>
+      <figure class="preview-shot layer-1">
+        <img src="../assets/purrdesk-features.png" alt="Purrdesk özellikler ve paneller" loading="lazy" decoding="async">
+        <figcaption>Paneller, skill’ler ve ikinci beyin</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -615,12 +643,17 @@
     <div class="dl layer-3" data-reveal>
       <img class="dl-cat" src="../assets/img/logo-white.png" width="528" height="528" alt="" loading="lazy" decoding="async">
       <div class="dl-copy">
-        <p class="kicker"><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Yakında</p>
-        <h2 id="dl-title" class="h2">Yakında Windows’ta.</h2>
-        <p class="body">İlk herkese açık sürüm yolda. 0.4.1 birkaç denemeciyle erken önizlemede; kurulumu imzasız (Windows SmartScreen uyarabilir) ve güncelleyici şimdilik kapalı. Depoyu yıldızla ya da izle; çıktığı an haberin olsun.</p>
+        <p class="kicker"><span class="k-dot dia-k" style="--c:var(--citrine)"></span>Erken önizleme · v0.4.2-preview</p>
+        <h2 id="dl-title" class="h2">Windows için indir.</h2>
+        <p class="body">Purrdesk <strong>v0.4.2-preview</strong> Windows 10 ve 11 (64 bit, 28,32 MB) için yayında. Purrdesk görünür adı, Masa’dan yerinde yükseltme, kullanıcı başına deterministik port ve kullanım limiti düzeltmelerini içerir.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk" rel="noopener"><svg class="ic"><use href="#i-star"/></svg>GitHub’da yıldızla</a>
-          <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk/subscription" rel="noopener"><svg class="ic"><use href="#i-bell"/></svg>Sürümleri izle</a>
+          <a class="btn btn-primary" href="https://github.com/latifkedi/purrdesk/releases/download/v0.4.2-preview/Purrdesk-Setup-0.4.2.exe" rel="noopener"><svg class="ic"><use href="#i-box"/></svg>Purrdesk-Setup-0.4.2.exe indir</a>
+          <a class="btn btn-ghost" href="https://github.com/latifkedi/purrdesk/releases/tag/v0.4.2-preview" rel="noopener"><svg class="ic"><use href="#i-gh"/></svg>Sürüm notları</a>
+        </div>
+        <div class="dl-meta">
+          <span><strong>SHA-256</strong></span>
+          <code class="dl-sha">5cf4f9958c6e7b33afe525a33f9370c57de3cd50916646a7cfb621fcd91a7e9a</code>
+          <p class="dl-warn">İmzasız önizleme kurulumu: Windows SmartScreen çalıştırmadan önce uyarı verebilir. Önizleme sürümlerinde otomatik güncelleme kapalıdır.</p>
         </div>
       </div>
     </div>

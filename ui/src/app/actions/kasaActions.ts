@@ -23,7 +23,7 @@ interface TauriWindow { __TAURI_INTERNALS__?: { invoke(cmd: string, args?: unkno
 /** Kabuktan onay belirteci (Rust `kasa_onay`). Belirteç saklanmaz, yalnız tek isteğe eklenir. */
 export async function kasaGrant(action: KasaGrantAction, target: string, label: string): Promise<string> {
   const t = (globalThis as unknown as TauriWindow).__TAURI_INTERNALS__;  // tarayıcıda globalThis === window
-  if (!t) throw new ControlError("confirm_required", "Bu işlem yalnız Masa uygulamasında (kullanıcı onayıyla) yapılabilir.");
+  if (!t) throw new ControlError("confirm_required", "Bu işlem yalnız Purrdesk uygulamasında (kullanıcı onayıyla) yapılabilir.");
   let g: unknown;
   try {
     g = await t.invoke("kasa_onay", { action, target, label });
@@ -105,7 +105,7 @@ export async function kasaFillBrowserPage(
 ): Promise<BrowserFillResult> {
   const res = await invokeBrowser("browser_kasa_fill", { pageId, entryId, entryHost, label });
   if (!res) {
-    throw new ControlError("confirm_required", "Şifre doldurma yalnız Masa masaüstü uygulamasında çalışır.");
+    throw new ControlError("confirm_required", "Şifre doldurma yalnız Purrdesk masaüstü uygulamasında çalışır.");
   }
   return res;
 }

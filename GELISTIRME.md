@@ -1,10 +1,12 @@
-# Masa
+# Purrdesk
 
-Masa, yapay zekâ ajanlarını (Claude Code, Antigravity, Codex) kalıcı terminallerde çalıştıran, kişisel bilgi deposu (vault) ile git çalışma ağaçlarının durumunu tek pencerede gösteren yerel masaüstü komuta masasıdır.
+Purrdesk, yapay zekâ ajanlarını (Claude Code, Antigravity, Codex) kalıcı terminallerde çalıştıran, kişisel bilgi deposu (vault) ile git çalışma ağaçlarının durumunu tek pencerede gösteren yerel masaüstü komuta masasıdır.
 
-## Masa Nedir?
+> 0.4.2'den itibaren uygulamanın adı **Purrdesk** (eski adı Masa). İç tanımlayıcılar (`masa.exe`, `masa_daemon`, `masa.toml`, `MASA_*` değişkenleri, `masa_hook`/`masa_mcp`) şimdilik aynı kalır; kurulu Masa, Purrdesk kurulumuyla aynı klasörde yükseltilir.
 
-- **Kabuk (`shell/`):** Tauri 2 tabanlı hafif masaüstü kabuğu. Pencere yaşam döngüsü, sistem tepsisi, tek örnek kilidi, masaüstü bildirimleri ve arka uç sürecini (`masa_daemon`) bulma/başlatma görevlerini üstlenir; iş mantığı barındırmaz (bkz. `docs/gelistirici/kabuk-komutlari.md`).
+## Purrdesk Nedir?
+
+- **Kabuk (`shell/`):** Tauri 2 tabanlı hafif masaüstü kabuğu. Pencere yaşam döngüsü, sistem tepsisi, tek örnek kilidi, masaüstü bildirimleri ve arka uç sürecini (`masa_daemon`) bulma/başlatma görevlerini üstlenir; iş mantığı barındırmaz (bkz. `docs/kabuk-komutlari.md`).
 - **Arka Uç (`daemon/`):** Python 3.14, FastAPI, `uvicorn` ve `pywinpty` üzerinde çalışan bağımsız yerel sunucu (`127.0.0.1`, kullanıcı başına otomatik port; gerçek port `data/runtime/daemon.json`). Pencere kapansa bile terminalleri ve ajan oturumlarını canlı tutar; kontrol mesajları için JSON WebSocket, her terminal için ikili WebSocket sunar.
 - **Arayüz (`ui/`):** React 19, TypeScript, Vite ve `xterm.js` ile yazılmış arayüz. Yalnızca yerel WebSocket üzerinden daemon ile konuşur.
 - **Protokol (`protocol/`):** Daemon'daki Pydantic modellerinden otomatik üretilen JSON Schema ve TypeScript tipleri.
@@ -77,15 +79,15 @@ $env:PYTHONPATH = "<DEPO_YOLU>\daemon\src"
 
 ## Hook Kurulumu (Claude Code)
 
-Masa, Claude Code oturumlarının durumunu (`running`, `tool`, `permission`, `your_turn` vb.) terminal çıktısından tahmin etmek yerine `tools/masa_hook.py` köprüsüyle kanıtlı olarak izler. Ayrıntılar `docs/gelistirici/hook-kurulum.md` belgesindedir.
+Purrdesk, Claude Code oturumlarının durumunu (`running`, `tool`, `permission`, `your_turn` vb.) terminal çıktısından tahmin etmek yerine `tools/masa_hook.py` köprüsüyle kanıtlı olarak izler. Ayrıntılar `docs/hook-kurulum.md` belgesindedir.
 
-- **Kurulum:** Mevcut `~/.claude/settings.json` dosyasının zaman damgalı yedeğini (`settings.json.masa.<tarih>.bak`) alır ve mevcut hook'lara dokunmadan yalnız Masa hook kayıtlarını ekler:
+- **Kurulum:** Mevcut `~/.claude/settings.json` dosyasının zaman damgalı yedeğini (`settings.json.masa.<tarih>.bak`) alır ve mevcut hook'lara dokunmadan yalnız Purrdesk hook kayıtlarını ekler:
 
   ```powershell
   .\.venv\Scripts\python.exe <DEPO_YOLU>\tools\masa_hook.py --install
   ```
 
-- **Kaldırma:** Yalnızca Masa'ya ait hook girdilerini kaldırır (öncesinde yine `.bak` yedeği alır):
+- **Kaldırma:** Yalnızca Purrdesk'e ait hook girdilerini kaldırır (öncesinde yine `.bak` yedeği alır):
 
   ```powershell
   .\.venv\Scripts\python.exe <DEPO_YOLU>\tools\masa_hook.py --uninstall
@@ -93,7 +95,7 @@ Masa, Claude Code oturumlarının durumunu (`running`, `tool`, `permission`, `yo
 
 ## Günlük Bakış Zamanlanmış Görevi
 
-Ana ekrandaki **Günlük Bakış** kartı (`data/runtime/daily-brief.json`), Masa daemon'u dış ağa çıkmadan ayrı bir toplayıcı betik (`tools/daily_brief.py`) tarafından güncellenir.
+Ana ekrandaki **Günlük Bakış** kartı (`data/runtime/daily-brief.json`), Purrdesk daemon'u dış ağa çıkmadan ayrı bir toplayıcı betik (`tools/daily_brief.py`) tarafından güncellenir.
 
 > **Önemli:** Zamanlanmış görev **kendiliğinden kurulmaz**; yalnızca kullanıcı istediğinde elle kurulur.
 
@@ -143,14 +145,12 @@ cargo test
 
 - **Daemon portu:** Port sabit değildir; her Windows kullanıcısına ve kuruluma 38400-39399 aralığında kendi portu otomatik verilir (aynı PC'de iki kullanıcı çakışmaz). Gerçek port `data/runtime/daemon.json` içindedir. `masa.local.toml` içindeki `[daemon] port` yalnız tercihtir; doluysa otomatik porta geçilir.
 - **Boş port bulunamadı (`Daemon için boş port bulunamadı`):**
-  Denenen bütün adaylar başka programlarda. `masa.local.toml` içinde `[daemon] port` ile boş bir port verip Masa'yı yeniden başlatın.
+  Denenen bütün adaylar başka programlarda. `masa.local.toml` içinde `[daemon] port` ile boş bir port verip Purrdesk'i yeniden başlatın.
 - **Takılı kalmış eski daemon:**
-  Aynı kurulumda tek daemon çalışır (`data/runtime/daemon.lock`). Eski bir `pythonw.exe` / `python.exe` (`masa_daemon`) süreci yanıt vermiyorsa Görev Yöneticisi'nden veya PowerShell'den (`Stop-Process`) sonlandırıp Masa'yı tekrar açın.
+  Aynı kurulumda tek daemon çalışır (`data/runtime/daemon.lock`). Eski bir `pythonw.exe` / `python.exe` (`masa_daemon`) süreci yanıt vermiyorsa Görev Yöneticisi'nden veya PowerShell'den (`Stop-Process`) sonlandırıp Purrdesk'i tekrar açın.
 - **"Daemon çalışmıyor" ekranı:**
   Kabuk daemon'u 5 saniye içinde başlatamadıysa veya bağlantı koptuysa arayüzde bu ekran görünür:
   - `.venv\Scripts\pythonw.exe` dosyasının var olduğundan ve `masa_daemon` paketinin `.venv` içine kurulu olduğundan emin olun.
   - Ekrandaki **Yeniden Dene** düğmesiyle bağlantıyı tazeleyin veya **Günlüğü aç** düğmesiyle hata kaydını inceleyin.
 - **Günlük klasörü (`data/logs`):**
   Kabuk ve daemon çalışma günlükleri `<DEPO_YOLU>\data\logs\` altında tutulur (`shell.log` vb.). Güvenlik kuralı gereği oturum token'ları, prompt metinleri ve terminal içerikleri günlüklere asla yazılmaz.
-
-- E2E ekran görüntüleri (`ui/e2e/__screenshots__/`) depoya girmez; spec koşusunda yeniden üretilir (karşılaştırma tabanı değil, yalnız çıktıdır).

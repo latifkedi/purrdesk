@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Masa",
-  "version": "0.4.1",
+  "productName": "Purrdesk",
+  "version": "0.4.2",
   "identifier": "local.masa.app",
   "build": {
     "frontendDist": "../../ui/dist",
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Masa",
+        "title": "Purrdesk",
         "width": 1280,
         "height": 760,
         "minWidth": 640,
@@ -35,8 +35,8 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
-    "publisher": "Masa",
-    "shortDescription": "Masa ajan masası",
+    "publisher": "Purrdesk",
+    "shortDescription": "Purrdesk yerel ajan masası",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

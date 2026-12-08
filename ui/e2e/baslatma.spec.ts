@@ -138,7 +138,7 @@ test("P24: daemon başlamazsa neden, stderr kuyruğu, günlük yolu ve Tekrar de
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/");
   const alert = page.getByRole("alert");
-  await expect(alert.getByRole("heading", { name: "Masa başlatılamadı" })).toBeVisible();
+  await expect(alert.getByRole("heading", { name: "Purrdesk başlatılamadı" })).toBeVisible();
   await expect(alert).toContainText("Python paketi eksik");
   await expect(alert).toContainText("No module named 'uvicorn'");
   await expect(alert).toContainText("kullanici");

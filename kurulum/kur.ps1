@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Masa kurulum sihirbazı (Windows 10/11, yönetici yetkisi gerektirmez).
+    Purrdesk kurulum sihirbazı (Windows 10/11, yönetici yetkisi gerektirmez).
 #>
 param(
     [switch]$YukleSadece
@@ -214,7 +214,7 @@ function Install-VenvAndDeps {
     Write-Host "Sistemde Python 3.14 bulunamadı." -ForegroundColor Yellow
     $onay = Read-EvetHayir -Soru "Resmî 'uv' aracı kullanıcı klasörüne indirilip Python 3.14 + .venv kurulsun mu?" -VarsayilanEvet $true
     if (-not $onay) {
-        throw "Python 3.14 olmadan Masa daemon'u çalışamaz. Python 3.14 kurup kurulumu yeniden başlatın."
+        throw "Python 3.14 olmadan Purrdesk daemon'u çalışamaz. Python 3.14 kurup kurulumu yeniden başlatın."
     }
 
     $uvExe = Find-Uv
@@ -272,8 +272,8 @@ function New-MasaShortcuts {
 
     $shell = New-Object -ComObject WScript.Shell
     $hedefler = @(
-        (Join-Path ([Environment]::GetFolderPath("Desktop")) "Masa.lnk"),
-        (Join-Path ([Environment]::GetFolderPath("Programs")) "Masa.lnk")
+        (Join-Path ([Environment]::GetFolderPath("Desktop")) "Purrdesk.lnk"),
+        (Join-Path ([Environment]::GetFolderPath("Programs")) "Purrdesk.lnk")
     )
     foreach ($lnkYol in $hedefler) {
         $lnkDir = Split-Path -Parent $lnkYol
@@ -283,7 +283,7 @@ function New-MasaShortcuts {
         $lnk = $shell.CreateShortcut($lnkYol)
         $lnk.TargetPath = $exeYol
         $lnk.WorkingDirectory = $HedefKlasor
-        $lnk.Description = "Masa - Yerel Ajan ve Proje Komuta Masası"
+        $lnk.Description = "Purrdesk - Yerel Ajan ve Proje Komuta Masası"
         $lnk.Save()
     }
 }
@@ -293,17 +293,20 @@ function Start-MasaKurulum {
     $paketKok = Split-Path -Parent $scriptDir
 
     Write-Host "=================================================" -ForegroundColor Cyan
-    Write-Host "  Masa Kurulum Sihirbazı" -ForegroundColor Cyan
+    Write-Host "  Purrdesk Kurulum Sihirbazı" -ForegroundColor Cyan
     Write-Host "=================================================" -ForegroundColor Cyan
     Write-Host "  Windows SmartScreen uyarırsa: 'Ek bilgi' -> 'Yine de çalıştır'." -ForegroundColor Yellow
     Write-Host ""
 
     # 1. Kurulum klasörü
-    $varsayilanKurulum = Join-Path $env:USERPROFILE "Masa"
+    # 0.4.2 öncesi zip kurulumu (%USERPROFILE%\Masa) varsa onu benimse (veri ve ayar yerinde kalır); yoksa yeni ad.
+    $eskiKurulum = Join-Path $env:USERPROFILE "Masa"
+    if (Test-Path (Join-Path $eskiKurulum "masa.toml")) { $varsayilanKurulum = $eskiKurulum }
+    else { $varsayilanKurulum = Join-Path $env:USERPROFILE "Purrdesk" }
     while ($true) {
-        $hedefKlasor = Read-Yol -Soru "1) Masa hangi klasöre kurulsun?" -Varsayilan $varsayilanKurulum
+        $hedefKlasor = Read-Yol -Soru "1) Purrdesk hangi klasöre kurulsun?" -Varsayilan $varsayilanKurulum
         if ($env:LOCALAPPDATA -and $hedefKlasor.StartsWith($env:LOCALAPPDATA, [System.StringComparison]::OrdinalIgnoreCase)) {
-            Write-Host "Uyarı: %LOCALAPPDATA% altında MSIX sanallaştırma sorunu yaşanabilir. Lütfen %USERPROFILE%\Masa gibi bir klasör seçin." -ForegroundColor Yellow
+            Write-Host "Uyarı: %LOCALAPPDATA% altında MSIX sanallaştırma sorunu yaşanabilir. Lütfen %USERPROFILE%\Purrdesk gibi bir klasör seçin." -ForegroundColor Yellow
             continue
         }
         break
@@ -346,7 +349,7 @@ function Start-MasaKurulum {
         $projelerDir = Join-Path $vaultKlasoru "projeler"
         if (-not (Test-Path $projelerDir)) {
             Write-Host "   Bilgi: Vault içinde 'projeler' klasörü yok." -ForegroundColor Yellow
-            if (Read-EvetHayir -Soru "   Masa'nın okuyabilmesi için 'projeler' klasörü oluşturulsun mu?" -VarsayilanEvet $true) {
+            if (Read-EvetHayir -Soru "   Purrdesk'in okuyabilmesi için 'projeler' klasörü oluşturulsun mu?" -VarsayilanEvet $true) {
                 New-Item -ItemType Directory -Path $projelerDir -Force | Out-Null
             }
         }
@@ -371,7 +374,7 @@ function Start-MasaKurulum {
     $claudeVar = (Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:USERPROFILE ".claude"))
     if ($claudeVar) {
         Write-Host "5) Claude Code algılandı." -ForegroundColor Cyan
-        $hookOnay = Read-EvetHayir -Soru "   Masa'nın aktif ajan durumunu gösterebilmesi için Claude Code hook köprüsü (~/.claude/settings.json) kurulsun mu? (Mevcut ayarların yedeği alınır)" -VarsayilanEvet $false
+        $hookOnay = Read-EvetHayir -Soru "   Purrdesk'in aktif ajan durumunu gösterebilmesi için Claude Code hook köprüsü (~/.claude/settings.json) kurulsun mu? (Mevcut ayarların yedeği alınır)" -VarsayilanEvet $false
         if ($hookOnay) {
             $venvPy = Join-Path $hedefKlasor ".venv\Scripts\python.exe"
             $hookPy = Join-Path $hedefKlasor "tools\masa_hook.py"
@@ -380,7 +383,7 @@ function Start-MasaKurulum {
                 if ($LASTEXITCODE -eq 0) {
                     Write-Host "   Claude Code hook köprüsü kuruldu." -ForegroundColor Green
                 } else {
-                    Write-Host "   Uyarı: Hook kurulumu tamamlanamadı, Masa yine de çalışır." -ForegroundColor Yellow
+                    Write-Host "   Uyarı: Hook kurulumu tamamlanamadı, Purrdesk yine de çalışır." -ForegroundColor Yellow
                 }
             }
         }
@@ -395,7 +398,7 @@ function Start-MasaKurulum {
     Write-Host "=================================================" -ForegroundColor Green
     Write-Host "  Kurulum tamamlandı!" -ForegroundColor Green
     Write-Host "  Konum: $hedefKlasor" -ForegroundColor Green
-    Write-Host "  Başlatmak için Masaüstü'ndeki 'Masa' kısayolunu aç." -ForegroundColor Green
+    Write-Host "  Başlatmak için Masaüstü'ndeki 'Purrdesk' kısayolunu aç." -ForegroundColor Green
     Write-Host "  Kaldırmak için: $(Join-Path $hedefKlasor 'kaldir.cmd')" -ForegroundColor Green
     Write-Host "=================================================" -ForegroundColor Green
 }

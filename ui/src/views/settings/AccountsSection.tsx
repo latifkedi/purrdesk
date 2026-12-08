@@ -89,7 +89,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
       )}
       {mode === "confirm" ? (
         <div className="row" role="group" aria-label={`${acc.label} silme onayı`}>
-          <span className="meta">Yalnız Masa kaydı silinir; dizin ve açık terminaller yerinde kalır.</span>
+          <span className="meta">Yalnız Purrdesk kaydı silinir; dizin ve açık terminaller yerinde kalır.</span>
           <button type="button" className="btn" data-variant="ghost" disabled={busy} onClick={() => setMode("idle")}>
             Vazgeç
           </button>

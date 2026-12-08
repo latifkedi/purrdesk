@@ -194,7 +194,7 @@ def baslik_oku(giris: BinaryIO) -> tuple[dict, bytes]:
     """(başlık sözlüğü, AAD). Parola gerektirmez."""
     on = _tam_oku(giris, 12)
     if len(on) < 12 or on[:8] != MAGIC:
-        raise BicimHatasi("Masa şifreli arşivi değil")
+        raise BicimHatasi("Purrdesk şifreli arşivi değil")
     (uz,) = struct.unpack(">I", on[8:])
     if not 2 <= uz <= _BASLIK_SINIR:
         raise BicimHatasi("başlık boyutu geçersiz")

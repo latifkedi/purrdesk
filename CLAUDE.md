@@ -1,13 +1,13 @@
-# Masa
+# Purrdesk
 
-Masa, yerel masaüstü ajan komuta masasıdır: terminallerde yapay zekâ ajanlarını çalıştırır, bilgi deposu (vault) ve git çalışma ağaçlarının durumunu tek pencerede gösterir.
+Purrdesk, yerel masaüstü ajan komuta masasıdır: terminallerde yapay zekâ ajanlarını çalıştırır, bilgi deposu (vault) ve git çalışma ağaçlarının durumunu tek pencerede gösterir.
 
 ## Mimari (özet)
 - `shell/` Tauri 2 kabuğu (pencere, tepsi, tek örnek, daemon başlatma, güncelleyici). İş mantığı yok.
 - `daemon/` Python 3.14 (FastAPI, uvicorn, pywinpty); 127.0.0.1 üzerinde kullanıcı başına otomatik port (gerçek port `data/runtime/daemon.json`), JSON kontrol soketi + terminal başına ikili soket.
 - `ui/` React 19 + TypeScript + Vite; yalnız yerel WebSocket konuşur.
 - `protocol/` daemon'daki Pydantic modellerinden üretilen JSON Schema ve fixture'lar (`tools/gen_protocol.py`).
-- `migrations/` SQLite şemaları · `tools/` yardımcı betikler · `docs/` web sitesi, `docs/gelistirici/` geliştirici belgeleri.
+- `migrations/` SQLite şemaları · `tools/` yardımcı betikler · `docs/` belgeler.
 - `data/` (git dışı): `masa.db`, `runtime/`, `logs/`.
 
 ## Ayar

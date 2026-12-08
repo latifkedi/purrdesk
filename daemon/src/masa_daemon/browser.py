@@ -1211,7 +1211,7 @@ class BrowserService:
                     raise BrowserError("forbidden_path", "ajan tarayıcı izni işlem sırasında kapatıldı")
                 rem = deadline - time.monotonic()
                 if rem <= 0:
-                    raise BrowserError("bad_request", "tarayıcı işlemi zaman aşımına uğradı (Masa penceresi açık mı?)")
+                    raise BrowserError("bad_request", "tarayıcı işlemi zaman aşımına uğradı (Purrdesk penceresi açık mı?)")
                 done, _ = await asyncio.wait({fut}, timeout=min(0.15, rem))
                 if fut in done:
                     reply = fut.result()

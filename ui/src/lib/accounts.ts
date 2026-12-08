@@ -59,8 +59,8 @@ export function loginProfileFor(tool: AccountTool, profiles: readonly ProfileSum
  */
 export function profileUnavailable(profiles: readonly ProfileSummary[], profile: string): string | null {
   const p = profiles.find((x) => x.name === profile);
-  if (p?.available === false) return `${p.label || profile} komutu bulunamadı (PATH). Kurup Masa'yı yeniden başlat.`;
-  if (!p && profile === "codex") return "Codex profili tanımlı değil; Masa'yı güncelleyip yeniden başlat.";
+  if (p?.available === false) return `${p.label || profile} komutu bulunamadı (PATH). Kurup Purrdesk'i yeniden başlat.`;
+  if (!p && profile === "codex") return "Codex profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.";
   return null;
 }
 

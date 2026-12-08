@@ -246,6 +246,8 @@ def test_temizlik_hook_statusline_mcp_ve_dokunulmazlar(ortam, monkeypatch):
     lnk = o["ev"] / "Desktop" / "Masa.lnk"
     lnk.parent.mkdir(parents=True)
     lnk.write_bytes(_lnk_bytes(str(o["kok"] / "masa.exe")))
+    yeni_lnk = lnk.with_name("Purrdesk.lnk")  # 0.4.2: yeni ad da aynı kuralla silinir
+    yeni_lnk.write_bytes(_lnk_bytes(str(o["kok"] / "masa.exe"), unicode=True))
     baska = o["ev"] / "Start" / "Masa.lnk"  # geliştirici kurulumu: başka yeri gösterir
     baska.parent.mkdir()
     gelistirici = r"D:\Gelistirici\code\masa\masa.exe"
@@ -267,7 +269,7 @@ def test_temizlik_hook_statusline_mcp_ve_dokunulmazlar(ortam, monkeypatch):
     mcp = json.loads(cj.read_text(encoding="utf-8"))
     assert list(mcp["mcpServers"]) == ["baska", "masa-baska-kurulum"] and mcp["numStartups"] == 3
     assert mcp["projects"]["p"]["mcpServers"] == {}
-    assert not lnk.exists() and baska.exists() and baska2.exists()  # yalnız hedefi gösteren kısayol silinir
+    assert not lnk.exists() and not yeni_lnk.exists() and baska.exists() and baska2.exists()  # yalnız hedefi gösteren kısayol silinir
     assert ["schtasks", "/Delete", "/TN", "Masa_DailyBrief", "/F"] in o["cagrilar"]
     # silinenler
     for ad in ("data", "runtime", "tools", "daemon", "masa.toml", "masa.local.toml", ".masa-kurulum"):

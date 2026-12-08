@@ -1,4 +1,4 @@
-"""Panel sözleşmesi: `panels/<ad>/panel.toml` + `collect.py` + `schema.json` (docs/gelistirici/paneller.md)."""
+"""Panel sözleşmesi: `panels/<ad>/panel.toml` + `collect.py` + `schema.json` (docs/paneller.md)."""
 
 import json
 import os

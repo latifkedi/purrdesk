@@ -8,7 +8,7 @@ tek kullanımlık bir **onay belirteci** ister. Belirteci yalnız Masa kabuğu (
 
 - Daemon `\\\\.\\pipe\\masa-kasa-onay-<port>` adlı isimli boruyu açar (ilk örnek, uzak istemci reddi).
 - Bağlanan sürecin PID'i (`GetNamedPipeClientProcessId`) → exe yolu: Masa kökündeki bilinen konumlarda (kök, derleme çıktıları) `masa.exe`/`masa-yeni.exe`
-  olmalı ve exe'nin sürüm bilgisinde ürün adı "Masa" yazmalı. Değilse bağlantı hiçbir şey okunmadan kesilir
+  olmalı ve exe'nin sürüm bilgisinde ürün adı "Purrdesk" (0.4.2 öncesi "Masa") yazmalı. Değilse bağlantı hiçbir şey okunmadan kesilir
   (ajan boruyu tutup kabuğu kilitleyemez).
 - Kabuk belirteci yalnız kendi penceresinde kullanıcı hareketinden sonra ister: onay/silme/ayar/kurulum/hatırlanan
   kilit için yerel Windows onay penceresi (varsayılan düğme İptal), kopyalama için ana pencere odakta olmalı.
@@ -46,7 +46,8 @@ _ENTRY_ID_RE = re.compile(r"^[0-9a-f]{1,64}$")
 # ekleyemesin). list sessizdir (diyalog yok, kabuk yalnız kendi ana penceresinden ister).
 ACTIONS = frozenset({"approve", "copy", "unlock_remembered", "settings", "delete", "setup", "list", "import"})
 SHELL_EXE_NAMES = frozenset({"masa.exe", "masa-yeni.exe"})
-SHELL_PRODUCT = "Masa"
+# 0.4.2 ad değişimi: ürün adı Purrdesk; yarım kalmış yükseltmede eski "Masa" kabuğu da kabul edilir (yol denetimi aynı).
+SHELL_PRODUCTS = frozenset({"Purrdesk", "Masa"})
 ALLOWED_EXE_DIRS = frozenset({
     (),  # kurulum kökü: <kök>\masa.exe
     ("shell", "src-tauri", "target", "release"), ("shell", "src-tauri", "target", "debug"),
@@ -137,9 +138,9 @@ def product_name(exe: str) -> str | None:
 
 
 def shell_exe_ok(exe: str | None, root: Path, *, names: frozenset[str] = SHELL_EXE_NAMES,
-                 product: str | None = SHELL_PRODUCT,
+                 products: frozenset[str] | None = SHELL_PRODUCTS,
                  read_product: Callable[[str], str | None] = product_name) -> bool:
-    """Bağlanan süreç Masa kabuğu mu: kök altında, adı masa.exe/masa-yeni.exe, ürün adı 'Masa'."""
+    """Bağlanan süreç Masa kabuğu mu: kök altında, adı masa.exe/masa-yeni.exe, ürün adı Purrdesk (ya da eski Masa)."""
     if not exe:
         return False
     try:
@@ -157,7 +158,7 @@ def shell_exe_ok(exe: str | None, root: Path, *, names: frozenset[str] = SHELL_E
     rel = tuple(p for p in os.path.dirname(rc[len(bc.rstrip("\\/")) + 1:]).casefold().split(os.sep) if p)
     if rel not in ALLOWED_EXE_DIRS:
         return False
-    return product is None or read_product(str(real)) == product
+    return products is None or read_product(str(real)) in products
 
 
 # ---------------------------------------------------------------- isimli boru sunucusu

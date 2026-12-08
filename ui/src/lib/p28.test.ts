@@ -14,9 +14,9 @@ describe("P28 Antigravity satırı", () => {
     expect(r.badge).toBe("Antigravity");
     expect(r.external).toBe(true);
   });
-  it("Masa dışı Claude oturumu eskisi gibi 'Masa dışı'", () => {
+  it("Masa dışı Claude oturumu eskisi gibi 'Purrdesk dışı'", () => {
     const r = describeAgentRow({ session_id: "s1", state: "running", provider: "claude" }, new Map(), none);
-    expect(r.badge).toBe("Masa dışı");
+    expect(r.badge).toBe("Purrdesk dışı");
   });
   it("Masa terminalindeki agy aynı durum dilini kullanır", () => {
     const terms = new Map([["t1", term()]]);

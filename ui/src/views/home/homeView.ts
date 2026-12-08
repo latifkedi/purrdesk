@@ -30,7 +30,7 @@ export function liveSentence(c: HomeCounts): string {
     return `${head}, ${sayi(c.working, false)} ajan işinde`;
   }
   if (c.working > 0) return `${sayi(c.working, true)} ajan çalışıyor, sıra sende değil`;
-  return "Masa sakin; yeni bir iş başlatmaya hazır";
+  return "Purrdesk sakin; yeni bir iş başlatmaya hazır";
 }
 
 /** Etkinlik olayını kısa Türkçe ifadeye çevirir (araç adı varsa eklenir). Prompt metni hiç yoktur (AGENTS.md). */
