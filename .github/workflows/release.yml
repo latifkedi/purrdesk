@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Windows runner konsolu cp1252: Turkce karakterli ciktilar UnicodeEncodeError vermesin
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -75,7 +80,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONPATH = "$PWD\daemon\src"
-          .\.venv\Scripts\python.exe -m pytest tools/tests/test_yayin_hazirla.py tools/tests/test_iz_kapisi.py daemon/tests/test_protocol_contract.py -q
+          .\.venv\Scripts\python.exe -m pytest tools/tests/test_yayin_hazirla.py tools/tests/test_iz_kapisi.py tools/tests/test_cikti_kodlama.py daemon/tests/test_protocol_contract.py -q
 
       - name: UI typecheck, lint and unit tests
         working-directory: ui

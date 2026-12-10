@@ -163,7 +163,19 @@ def ata(yeni: str, root: Path = ROOT) -> list[str]:
     return sorted({h[0] for h in HEDEFLER} | {"VERSION"})
 
 
+def _utf8_stdio() -> None:
+    """Windows CI (cp1252/cp1254) konsolunda Türkçe karakterler UnicodeEncodeError vermesin."""
+    for akis in (sys.stdout, sys.stderr):
+        ayar = getattr(akis, "reconfigure", None)
+        if ayar is not None:
+            try:
+                ayar(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_stdio()
     ap = argparse.ArgumentParser(description="Masa sürüm aracı (tek kaynak: VERSION)")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--check", action="store_true", help="tüm kopyalar VERSION ile aynı mı")

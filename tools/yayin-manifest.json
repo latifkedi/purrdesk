@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.2.3",
-  "tag": "v0.2.3",
-  "channel": "stable",
-  "denendi": false,
-  "deneme_tarihi": "",
-  "notlar": ""
+  "version": "0.4.2",
+  "tag": "v0.4.2",
+  "channel": "preview",
+  "denendi": true,
+  "deneme_tarihi": "2026-12-10",
+  "notlar": "0.4.2 preview: kurulum elle denendi (v0.4.2-preview yayini); CI manifest uyumu"
 }
