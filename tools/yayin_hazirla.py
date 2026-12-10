@@ -570,7 +570,19 @@ def public_agac_uret(
 
 # ---------------------------------------------------------------- CLI
 
+def _utf8_stdio() -> None:
+    """Windows CI (cp1252/cp1254) konsolunda Türkçe karakterler UnicodeEncodeError vermesin."""
+    for akis in (sys.stdout, sys.stderr):
+        ayar = getattr(akis, "reconfigure", None)
+        if ayar is not None:
+            try:
+                ayar(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_stdio()
     ap = argparse.ArgumentParser(description="Masa herkese açık (public) yayın hazırlık aracı")
     ap.add_argument("--root", type=Path, default=ROOT_DIR, help="depo kökü")
     ap.add_argument("--manifest", type=Path, default=None, help="yayın manifesti yolu (varsayılan tools/yayin-manifest.json)")
