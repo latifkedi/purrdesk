@@ -3,7 +3,7 @@
   "version": "0.4.2",
   "tag": "v0.4.2",
   "channel": "preview",
-  "denendi": true,
-  "deneme_tarihi": "2026-12-10",
-  "notlar": "0.4.2 preview: kurulum elle denendi (v0.4.2-preview yayini); CI manifest uyumu"
+  "denendi": false,
+  "deneme_tarihi": "",
+  "notlar": "0.4.2 preview: Setup henuz elle denenmedi; Cebrail deneyince --denendi-isaretle ile true yapilir"
 }
