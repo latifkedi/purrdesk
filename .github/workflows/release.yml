@@ -35,10 +35,10 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: ui/package-lock.json
 
@@ -79,7 +79,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONPATH = "$PWD\daemon\src"
-          .\.venv\Scripts\python.exe -m pytest tools/tests/test_gelistirme_bagimliliklari.py tools/tests/test_yayin_hazirla.py tools/tests/test_iz_kapisi.py tools/tests/test_cikti_kodlama.py daemon/tests/test_protocol_contract.py -q
+          .\.venv\Scripts\python.exe -m pytest tools/tests/test_gelistirme_bagimliliklari.py tools/tests/test_yayin_hazirla.py tools/tests/test_iz_kapisi.py tools/tests/test_cikti_kodlama.py tools/tests/test_release_node_surumu.py daemon/tests/test_protocol_contract.py -q
 
       - name: UI typecheck, lint and unit tests
         working-directory: ui
@@ -115,10 +115,10 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: ui/package-lock.json
 
