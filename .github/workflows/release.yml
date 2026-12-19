@@ -100,14 +100,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify signing secret is configured
+      # İmza anahtarı yoksa iş düşmez: tools/derle.py gibi imzasız önizleme üretir (güncelleme yapıtı ve
+      # latest.json yok, taslak sürüm notu "imzasız" der). Anahtar eklenince imzalı yol kendiliğinden açılır.
+      - name: Check signing secret (unsigned preview when missing)
+        id: imza
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
-            Write-Error "TAURI_SIGNING_PRIVATE_KEY secret is missing. Configure it in GitHub repository secrets before tagging a release."
-            exit 1
+            Write-Output "::warning title=Unsigned preview::TAURI_SIGNING_PRIVATE_KEY secret is missing; building an unsigned installer without updater artifacts."
+            "imzali=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            New-Item -ItemType Directory -Force -Path data | Out-Null
+            '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath data/tauri-imzasiz.json -Encoding utf8NoBOM
+          } else {
+            "imzali=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
 
       - name: Set up Python 3.14
@@ -158,7 +165,8 @@ jobs:
           (root / 'data' / 'tauri-release-overlay.json').write_text(json.dumps(overlay, indent=2), encoding='utf-8')
           "@
 
-      - name: Build Tauri NSIS installer and draft GitHub Release
+      - name: Build signed Tauri NSIS installer and draft GitHub Release
+        if: steps.imza.outputs.imzali == 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -174,6 +182,22 @@ jobs:
           prerelease: ${{ needs.gate.outputs.channel == 'preview' }}
           includeUpdaterJson: true
           args: --bundles nsis --config ../../data/tauri-release-overlay.json
+
+      - name: Build unsigned Tauri NSIS installer and draft GitHub Release
+        if: steps.imza.outputs.imzali != 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/masa -C link-arg=/PDBALTPATH:%_PDB%"
+        with:
+          projectPath: shell/src-tauri
+          tagName: ${{ needs.gate.outputs.tag }}
+          releaseName: "Purrdesk ${{ needs.gate.outputs.tag }} (unsigned)"
+          releaseBody: "Purrdesk ${{ needs.gate.outputs.tag }} (${{ needs.gate.outputs.channel }}). Unsigned preview: no auto-update files. Verify checksums in SHA256SUMS.txt before publishing."
+          releaseDraft: true
+          prerelease: ${{ needs.gate.outputs.channel == 'preview' }}
+          includeUpdaterJson: false
+          args: --bundles nsis --config ../../data/tauri-release-overlay.json --config ../../data/tauri-imzasiz.json
 
       - name: Generate SHA256SUMS
         shell: pwsh
