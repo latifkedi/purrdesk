@@ -146,3 +146,46 @@ def test_kaldir_manifest_yoksa_eski_guvenli_davranisa_duser(kurulum_ortam):
     assert (kok / "data/masa.db").read_bytes() == b"SQLITE"
     assert (kok / "kullanici_notu.txt").read_text(encoding="utf-8") == "buna dokunma\n"
     assert (kurulum_ortam["vault"] / "not.md").read_text(encoding="utf-8") == "dokunma"
+
+
+def test_kaldir_eski_surumden_kalan_panels_artigini_temizler(tmp_path: Path, monkeypatch):
+    """0.6.2'den önce kurulup yükseltilen kurulumda `panels/` yalnız __pycache__ ile kalır; kaldırma onu da silmeli."""
+    ev = tmp_path / "ev"
+    ev.mkdir()
+    for k in ("USERPROFILE", "HOME"):
+        monkeypatch.setenv(k, str(ev))
+    monkeypatch.setenv("APPDATA", str(ev / "AppData"))
+    monkeypatch.setattr(kaldir, "_calistir", lambda cmd, **_: subprocess.CompletedProcess(cmd, 1, "", ""))
+    monkeypatch.setattr(kaldir, "surecleri_bul", lambda _h: [])
+
+    kok = tmp_path / "Masa"
+    _yaz(kok, "masa.toml", "[paths]\n")
+    _yaz(kok, "daemon/src/uygulama.py", "print(1)\n")
+    m = mf.manifest_uret(kok, surum="0.6.4")
+    mf.manifest_yaz(kok / mf.MANIFEST_DOSYASI, m)
+    assert "panels" in m["managed_directories"]
+    _yaz(kok, ".masa-kurulum", "masa 0.6.4\n")
+    _yaz(kok, "panels/__pycache__/haber.cpython-314.pyc", b"\x00pyc")
+
+    assert kaldir.calistir(kok, sessiz=True, veri_sil=False) == 0
+    assert not (kok / "panels").exists()
+
+
+def test_kaldir_panels_icindeki_kullanici_dosyasina_dokunmaz(tmp_path: Path, monkeypatch):
+    ev = tmp_path / "ev"
+    ev.mkdir()
+    for k in ("USERPROFILE", "HOME"):
+        monkeypatch.setenv(k, str(ev))
+    monkeypatch.setenv("APPDATA", str(ev / "AppData"))
+    monkeypatch.setattr(kaldir, "_calistir", lambda cmd, **_: subprocess.CompletedProcess(cmd, 1, "", ""))
+    monkeypatch.setattr(kaldir, "surecleri_bul", lambda _h: [])
+
+    kok = tmp_path / "Masa"
+    _yaz(kok, "masa.toml", "[paths]\n")
+    m = mf.manifest_uret(kok, surum="0.6.4")
+    mf.manifest_yaz(kok / mf.MANIFEST_DOSYASI, m)
+    _yaz(kok, ".masa-kurulum", "masa 0.6.4\n")
+    _yaz(kok, "panels/benim_panelim.py", "# kullanıcının\n")
+
+    assert kaldir.calistir(kok, sessiz=True, veri_sil=False) == 0
+    assert (kok / "panels/benim_panelim.py").read_text(encoding="utf-8") == "# kullanıcının\n"

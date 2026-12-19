@@ -31,6 +31,9 @@ VARSAYILAN_YONETILEN: tuple[str, ...] = (
     "daemon",
     "migrations",
     "protocol",
+    # 0.7.0-A'da paneller paketten çıktı (561eca6) ama eski kurulumlarda klasör (ve __pycache__) kalıyor.
+    # Burada kalması yalnız "boşsa sil / türevini sil" demek: güncelleme ve kaldırma artığı temizler.
+    "panels",
     "tools",
     "runtime",
     "wheels",
