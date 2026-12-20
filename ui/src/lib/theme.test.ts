@@ -68,7 +68,7 @@ describe("tema seçimi", () => {
       return cmd.endsWith("set_theme") ? Promise.reject(new Error("izin yok")) : Promise.resolve(null);
     };
     Object.assign(d.window, { __TAURI_INTERNALS__: { invoke } });
-    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => (d.root.dataset.theme === "light" ? " #f6f5f8" : "#0e0b14") }));
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => (d.root.dataset.theme === "light" ? " #f5f5f5" : "#070707") }));
     d.root.dataset.theme = "light"; // tema.js
     applyTheme("light");
     applyTheme("light"); // ikinci kez çağrı yok
@@ -76,9 +76,9 @@ describe("tema seçimi", () => {
     await Promise.resolve();
     expect(calls).toEqual([
       ["plugin:window|set_theme", { label: "main", value: "light" }],
-      ["plugin:window|set_background_color", { label: "main", value: [246, 245, 248, 255] }],
+      ["plugin:window|set_background_color", { label: "main", value: [245, 245, 245, 255] }],
       ["plugin:window|set_theme", { label: "main", value: "dark" }],
-      ["plugin:window|set_background_color", { label: "main", value: [14, 11, 20, 255] }],
+      ["plugin:window|set_background_color", { label: "main", value: [7, 7, 7, 255] }],
     ]);
     expect(hexToRgba("var(--x)")).toBeNull();
   });
@@ -109,10 +109,10 @@ describe("açılış betiği (public/tema.js) ilk boyamadan önce temayı koyar"
     expect(html.indexOf('<script src="/tema.js"></script>')).toBeGreaterThan(-1);
     expect(html.indexOf("/tema.js")).toBeLessThan(html.indexOf("/src/main.tsx"));
     const tokens = readFileSync(new URL("../design/tokens.css", import.meta.url), "utf8");
-    expect(tokens).toMatch(/--bg: #0e0b14;/);
-    // ilk boyama zemini açık temanın --bg token'ıyla aynı (v0.3: saf beyaz yerine yumuşak lavanta)
+    expect(tokens).toMatch(/--bg: #070707;/);
+    // ilk boyama zemini açık temanın --bg token'ıyla aynı (v3 "Mürekkep": nötr kâğıt beyazı)
     const lightBg = /:root\[data-theme="light"\]\s*\{[^}]*--bg: (#[0-9a-f]{6});/.exec(tokens)?.[1];
-    expect(lightBg).toBe("#ebe7f1");
+    expect(lightBg).toBe("#f5f5f5");
     expect(html).toContain(`html[data-theme="light"] body{background:${lightBg}}`);
     expect(src).toContain(THEME_LOCAL_KEY);
   });

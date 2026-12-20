@@ -1,4 +1,4 @@
-// P25 token denetimi: koyu mor palet, iki seviyeli sınır, hareket kuralları, pencere zemini.
+// Token denetimi (v3 "Mürekkep"): nötr siyah-beyaz palet, mor/mavi yok, iki seviyeli sınır, hareket kuralları, pencere zemini.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -28,16 +28,38 @@ const hue = (h: string) => {
   return { r, g, b };
 };
 
-describe("P25 palet", () => {
-  it("zemin katmanları v0.3 değerlerinde ve mor eğilimli (mavi > yeşil)", () => {
-    expect(hex("bg")).toBe("#0e0b14");
-    expect(hex("bg-side")).toBe("#120d1a");
-    expect(hex("surface")).toBe("#181221");
-    expect(hex("raised")).toBe("#221a2e");
-    expect(hex("overlay")).toBe("#2a2139");
-    for (const n of ["bg", "bg-side", "surface", "raised", "overlay"]) {
-      const { g, b } = hue(hex(n));
-      expect(b, n).toBeGreaterThan(g);
+// Nötr: kanallar arası fark en çok 2 (gri rampada renk eğilimi yok).
+const neutral = (h: string) => {
+  const { r, g, b } = hue(h);
+  return Math.max(r, g, b) - Math.min(r, g, b) <= 2;
+};
+// Mor/mavi: mavi kanal hem kırmızıyı hem yeşili belirgin aşıyorsa (yapay zekâ ürünlerinde sık görülen renk ailesi).
+const blueish = (h: string) => {
+  const { r, g, b } = hue(h);
+  return b - Math.max(r, g) > 24;
+};
+
+describe("v3 Mürekkep palet", () => {
+  it("zemin katmanları nötr gri rampada ve koyudan açığa sıralı", () => {
+    expect(hex("bg")).toBe("#070707");
+    const ramp = ["bg-side", "bg", "surface", "raised", "overlay"].map(hex);
+    for (const h of ramp) expect(neutral(h), h).toBe(true);
+    for (let i = 1; i < ramp.length; i++) expect(luminance(ramp[i]), ramp[i]).toBeGreaterThanOrEqual(luminance(ramp[i - 1]));
+  });
+
+  it("açık tema da nötr: kâğıt beyazı yüzeyler", () => {
+    const light = tokens.slice(tokens.indexOf(':root[data-theme="light"]'));
+    for (const n of ["bg", "bg-side", "surface", "raised", "overlay", "text", "text-2", "text-3"]) {
+      const m = light.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})\\s*;`));
+      expect(m, n).not.toBeNull();
+      expect(neutral(m![1].toLowerCase()), n).toBe(true);
+    }
+  });
+
+  it("tanımlı hiçbir renk token'ı mor/mavi değil (terminal ANSI paleti hariç: program çıktısının anlamı)", () => {
+    for (const m of tokens.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+      if (m[1].startsWith("ansi-")) continue;
+      expect(blueish(m[2].toLowerCase()), m[1]).toBe(false);
     }
   });
 
@@ -49,15 +71,13 @@ describe("P25 palet", () => {
     expect(luminance(hex("line-strong"))).toBeGreaterThan(luminance(hex("line")));
   });
 
-  it("vurgu mor: yeşil dolgu kalmadı, birincil düğme yazısı 4.5:1", () => {
-    for (const n of ["accent", "accent-hover", "accent-text"]) {
-      const { r, g, b } = hue(hex(n));
-      expect(b, n).toBeGreaterThan(g);
-      expect(r, n).toBeGreaterThan(g);
-    }
+  it("vurgu ters mürekkep: nötr dolgu, birincil düğme yazısı 4.5:1, degrade/parıltı yok", () => {
+    for (const n of ["accent", "accent-hover", "accent-text", "on-accent"]) expect(neutral(hex(n)), n).toBe(true);
     expect(contrast(hex("on-accent"), hex("accent"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(hex("on-accent"), hex("accent-hover"))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(hex("accent-text"), hex("surface"))).toBeGreaterThanOrEqual(4.5);
+    expect(tokens).toMatch(/--shadow-accent:\s*none;/);
+    expect(tokens).toMatch(/--bg-paint:\s*var\(--bg\);/);
   });
 
   it("dikkat kehribar ve eski --dot-violet adı ona bağlı (alias)", () => {
@@ -91,7 +111,7 @@ describe("P25 palet", () => {
     expect(read("base.css")).toMatch(/html\s*\{[^}]*font-size:\s*calc\(16px \* var\(--ui-scale\)\)/);
   });
 
-  it("v0.3 canlı vurgular: turkuaz çalışıyor, sitrin dikkat, gül kişisel katman; hepsi yüzeyde 4.5:1", () => {
+  it("anlam renkleri: yeşil çalışıyor, kehribar dikkat, kum kişisel katman; hepsi yüzeyde 4.5:1", () => {
     for (const n of ["ok-text", "attn", "rose", "danger-text", "accent-text"]) {
       expect(contrast(hex(n), hex("surface")), n).toBeGreaterThanOrEqual(4.5);
       expect(contrast(hex(n), hex("raised")), n).toBeGreaterThanOrEqual(4.5);
@@ -107,7 +127,7 @@ describe("P25 palet", () => {
   });
 });
 
-describe("P25 pencere zemini", () => {
+describe("pencere zemini", () => {
   it("tauri.conf.json backgroundColor = --bg", () => {
     const conf = JSON.parse(readFileSync(new URL("../../../shell/src-tauri/tauri.conf.json", import.meta.url), "utf8")) as {
       app: { windows: { backgroundColor?: string }[] };
@@ -225,10 +245,10 @@ describe("etkin gezinme öğesi ve yumuşak açık tema (paket D)", () => {
       expect(contrast(get("text-strong"), get("nav-active-bg")), `${theme} metin`).toBeGreaterThanOrEqual(4.5);
     }
   });
-  it("açık tema zemini saf beyaz değil ve fazla parlak değil", () => {
+  it("açık tema zemini kâğıt beyazı ama saf #ffffff değil (v3: beyaz ağırlıklı, parlamasız)", () => {
     for (const g of ["bg", "bg-side", "surface", "raised", "overlay", "terminal-bg"]) {
       expect(light(g), g).not.toBe("#ffffff");
-      expect(luminance(light(g)), g).toBeLessThan(0.94); // saf beyaz 1.0; eski açık yüzey #ffffff
+      expect(luminance(light(g)), g).toBeLessThan(0.985); // saf beyaz 1.0
     }
     expect(luminance(light("surface"))).toBeGreaterThan(luminance(light("bg")));
   });
