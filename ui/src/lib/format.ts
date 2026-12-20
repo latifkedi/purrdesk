@@ -1,7 +1,7 @@
 // Kısa, düz Türkçe süre ve durum metinleri (plan §6.3 "Dil").
 import type { AgentState } from "./protocol.gen";
 
-/** "violet" tarihsel ad: dikkat (kehribar). "accent": Masa'nın kendi işi (mor, nabızsız). */
+/** "violet" tarihsel ad: dikkat (kehribar). "accent": Masa'nın kendi işi (dolu mürekkep, nabızsız). */
 export type Tone = "gray" | "green" | "violet" | "red" | "accent";
 /** P24: durum noktası renk dışında şekille de ayrışır (renk körlüğü): izin baklava, sıra sende üçgen, hata kare. */
 export type Shape = "circle" | "diamond" | "triangle" | "square";

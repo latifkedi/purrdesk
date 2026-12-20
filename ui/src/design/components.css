@@ -4,9 +4,11 @@
 .dot[data-tone="violet"], .dot[data-state="needs-you"] { background: var(--dot-violet); }
 .dot[data-tone="unread"], .dot[data-state="unread"] { background: var(--dot-unread); }
 .dot[data-tone="red"], .dot[data-state="error"] { background: var(--dot-red); }
-/* Masa'nın kendi işi (ör. not işleniyor): mor accent daire, nabız yok; kehribar dikkat tonuyla karışmaz. */
+/* Masa'nın kendi işi (ör. not işleniyor): dolu mürekkep daire, nabız yok; kehribar dikkat tonuyla karışmaz. */
 .dot[data-tone="accent"] { background: var(--accent-text); }
-/* P24 + v2 4-durum ayrımı: çalışıyor (turkuaz daire), sıra sende/izin (sitrin baklava), okunmamış (mavi daire), hata (kırmızı kare). */
+/* P24 + v2 4-durum ayrımı: çalışıyor (yeşil daire), sıra sende/izin (kehribar baklava), okunmamış (içi boş halka), hata (kırmızı kare).
+   v3: okunmamış renkle değil şekille ayrışır (dolu mürekkep daireyle karışmasın diye halka). */
+.dot[data-tone="unread"], .dot[data-state="unread"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dot-unread); }
 .dot[data-tone="red"]:not([data-shape]), .dot[data-state="error"]:not([data-shape]), .dot[data-shape="square"] { border-radius: var(--dot-square-r); }
 .dot[data-tone="violet"]:not([data-shape]), .dot[data-state="needs-you"]:not([data-shape]), .dot[data-shape="diamond"] {
   width: var(--dot-size-attn); height: var(--dot-size-attn); border-radius: var(--dot-square-r); transform: rotate(45deg);

@@ -52,7 +52,7 @@
 .view-pad > :nth-child(5) { --ci: 4; }
 .view-pad > :nth-child(n + 6) { --ci: 5; }
 
-/* ---------- Durum noktası: çalışan ajan için yumuşak hale (yalnız turkuaz, tek sefer genişler) ---------- */
+/* ---------- Durum noktası: çalışan ajan için yumuşak hale (yalnız yeşil, tek sefer genişler) ---------- */
 .dot[data-tone="green"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-green) 18%, transparent); }
 
 /* ---------- Kaydırma çubuğu: ince, katmanla uyumlu ---------- */

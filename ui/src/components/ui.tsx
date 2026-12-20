@@ -8,7 +8,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react
 import type { Shape, Tone } from "../lib/format";
 import { workerParts } from "../lib/projects";
 
-/** Durum noktası; `shape` verilmezse CSS tondan şekil seçer (kırmızı kare, mor baklava, diğerleri daire). */
+/** Durum noktası; `shape` verilmezse CSS tondan şekil seçer (kırmızı kare, kehribar baklava, diğerleri daire). */
 export function Dot({ tone = "gray", pulse = false, label, shape }: { tone?: Tone; pulse?: boolean; label?: string; shape?: Shape }) {
   return <span className="dot" data-tone={tone} data-pulse={pulse} data-shape={shape} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }

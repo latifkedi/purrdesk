@@ -105,7 +105,7 @@ export function todayTimeline(items: readonly ActivityItem[], now: number, cap =
   return out.slice(0, cap);
 }
 
-/** Halka göstergesi için yüzde → 0..1 (null: ölçüm yok); düzey rengi seçer (≥90 kırmızı, ≥70 sitrin). */
+/** Halka göstergesi için yüzde → 0..1 (null: ölçüm yok); düzey rengi seçer (≥90 kırmızı, ≥70 kehribar). */
 export function ringValue(pct: number | null | undefined): { frac: number | null; level: "low" | "mid" | "high" | "none" } {
   if (pct == null || !Number.isFinite(pct)) return { frac: null, level: "none" };
   const v = Math.max(0, Math.min(100, pct));

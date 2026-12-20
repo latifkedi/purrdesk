@@ -130,7 +130,7 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
         <span className="meta mono agent-age">{ago(ts, now)}</span>
       </button>
       {a && <NextAccountButton terminal={term} agent={a} />}
-      {/* P25 §6: dikkat satırında tek birincil eylem (mor); satırın kendisi de aynı yere gider */}
+      {/* P25 §6: dikkat satırında tek birincil eylem (kehribar); satırın kendisi de aynı yere gider */}
       {r.attention && (
         <button type="button" className="btn attn-go" data-variant="primary" onClick={open}
           aria-label={`${r.row.name}: terminale git`}>Terminale git</button>
