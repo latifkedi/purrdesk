@@ -32,6 +32,8 @@
   --bg-paint: var(--bg);
   --desk-dot: rgb(255 255 255 / 0.075);
   --desk-step: 22px;
+  /* Maske dolgusu (yalnız alfa kullanılır; görünen renk değildir). */
+  --mask-solid: #000000;
   /* Cam katman (yalnız üst katmanlar): nötr, renk eğilimsiz. */
   --glass: rgb(14 14 14 / 0.78);
   --glass-strong: rgb(22 22 22 / 0.92);

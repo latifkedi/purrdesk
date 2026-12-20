@@ -555,22 +555,19 @@
 
 /* --- P25b: dikkat görünümü, ana ekran ışığı, terminal çerçevesi, açılış ekranı --- */
 
-/* Ana ekran başlığı bir kademe küçük; arkasında statik, geniş mor ışık (yalnız ana ekranda, kaydırınca sabit kalır:
-   ışık kaydırılan .view kutusunun zemininde, içerikte değil). */
+/* Ana ekran başlığı ekranın tek büyük yazısı. v3: arkadaki renkli ışık kalktı; ana ekran zemini "masa yüzeyi"
+   (murekkep.css .home-pad::before nokta ızgarası) taşır. */
 .page-title-home { font-size: var(--fs-page-home); line-height: var(--lh-page-home); }
-.view:has(> .home-pad) {
-  background: radial-gradient(70% 48% at 18% 0%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 72%), var(--bg);
-}
+.view:has(> .home-pad) { background: var(--bg); }
 
 /* Dikkat satırı (P25 §6, P26 tek listesine uyarlandı): sıranın sende olduğu ajan ekranda tek yüksek sesli şey.
    Yükselti zemin + sol üstten kehribar ışık (%10) + kehribar %40 kenar, 18 px başlık, sağda tek mor birincil düğme.
    Belirişi 320 ms vurgulu eğri (8 px + 0.98 ölçek), en fazla 6 satır kademeli. Hata (kırmızı) kehribar almaz. */
 .agent-row[data-attn] {
   flex-wrap: wrap; row-gap: var(--sp-2); padding: var(--sp-2) var(--sp-3);
-  background:
-    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--attn) 10%, transparent), transparent 60%),
-    var(--raised);
+  background: var(--attn-soft);
   border: var(--hairline) solid color-mix(in srgb, var(--attn) 40%, transparent);
+  box-shadow: inset var(--nav-bar-w) 0 0 var(--attn);
   border-radius: var(--radius-card);
   animation: attn-in var(--dur-emphasis) var(--ease-emph) both;
   animation-delay: calc(min(var(--i, 0), var(--stagger-max) - 1) * var(--stagger));

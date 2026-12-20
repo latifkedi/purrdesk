@@ -37,18 +37,12 @@
 .home-hero {
   position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: start; gap: var(--sp-2); min-width: 0;
   padding: var(--sp-6) var(--sp-6) var(--sp-5);
-  background:
-    radial-gradient(640px 300px at 92% -8%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
-    radial-gradient(420px 240px at -6% 110%, color-mix(in srgb, var(--rose) 7%, transparent), transparent 70%),
-    var(--surface);
-  border: var(--hairline) solid var(--edge); border-radius: var(--radius-focus); box-shadow: var(--shadow-2);
+  background: var(--surface);
+  border: var(--hairline) solid var(--edge); border-radius: var(--radius-focus); box-shadow: var(--shadow-1);
 }
-.home-hero[data-attn="true"] {
-  background:
-    radial-gradient(640px 300px at 92% -8%, color-mix(in srgb, var(--attn) 16%, transparent), transparent 70%),
-    radial-gradient(420px 240px at -6% 110%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-    var(--surface);
-}
+/* v3: renkli ışık yok. Kahramanın tek süsü masa yüzeyi ızgarası (murekkep.css); biri beklerken yalnız üst kenar
+   kehribar kıl çizgi alır. */
+.home-hero[data-attn="true"] { border-top-color: color-mix(in srgb, var(--attn) 55%, transparent); }
 .hero-date { margin: 0; color: var(--text-2); font-size: var(--fs-body); }
 .home-hero .page-title-home { max-width: 24ch; text-wrap: balance; }
 
@@ -100,8 +94,8 @@
 @keyframes ring-in { from { stroke-dashoffset: var(--ring-len); } to { stroke-dashoffset: var(--ring-off); } }
 :root[data-reduce-motion="true"] .ring-arc { animation: none; }
 @media (prefers-reduced-motion: reduce) { .ring-arc { animation: none; } }
-.ring-five { stroke: var(--accent-text); }
-.ring-week { stroke: var(--accent); }
+.ring-five { stroke: var(--text-strong); }
+.ring-week { stroke: var(--text-3); }
 .ring-arc[data-level="mid"] { stroke: var(--attn); }
 .ring-arc[data-level="high"] { stroke: var(--dot-red); }
 .usage-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
@@ -110,8 +104,8 @@
 .usage-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); width: 100%; font-size: var(--fs-small); color: var(--text-2); }
 .usage-legend li { display: flex; align-items: center; gap: var(--sp-2); }
 .usage-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.usage-legend .lg-five { background: var(--accent-text); }
-.usage-legend .lg-week { background: var(--accent); }
+.usage-legend .lg-five { background: var(--text-strong); }
+.usage-legend .lg-week { background: var(--text-3); }
 .usage-legend b { margin-left: auto; color: var(--text-strong); font-weight: var(--fw-semibold); }
 .usage-go { justify-self: stretch; }
 

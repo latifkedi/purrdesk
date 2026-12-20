@@ -314,3 +314,21 @@ describe("Purrdesk Tasarım v2 (Orca temeli ve WCAG AA)", () => {
     expect(comp).toMatch(/\.overlay\s*\{[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
   });
 });
+
+describe("v3 imza katmanı (murekkep.css)", () => {
+  const css = read("murekkep.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  it("yalnız token kullanır: sabit renk, rgb ve degrade dolgu yok", () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\brgb\(/i);
+    expect(css).not.toMatch(/background:\s*linear-gradient/i);
+  });
+  it("her animasyonun hareketi azalt karşılığı var", () => {
+    expect(css).toMatch(/:root\[data-reduce-motion="true"\] \.home-hero \.focus-card/);
+    expect(css).toMatch(/:root\[data-reduce-motion="true"\] \.boot-brand > span/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+  });
+  it("gezinme göstergesi yalnız transform ile kayar", () => {
+    expect(css).toMatch(/\.side-nav-ind\s*\{[^}]*transform: translateY\(var\(--ind-y/);
+    expect(css).not.toMatch(/transition:[^;]*\b(top|left|width|height)\b/);
+  });
+});

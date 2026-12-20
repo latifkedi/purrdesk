@@ -1,5 +1,6 @@
 // Ana yerleşim (v0.3 "Katman"): yüzen sol panel (tam / yalnız ikon / gizli) ve üst çubuk (sürükleme alanı, geri,
 // ekmek kırıntısı, limit, palet). Panel durumu side/sideMode.ts'te (localStorage), Ctrl+B ile gizlenir/gösterilir.
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Clock, FolderKanban, House, LayoutGrid, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import logoDark from "../assets/logo-beyaz.png";
@@ -40,6 +41,32 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   );
 }
 
+/** v3: etkin sayfanın dolgusu ve çizgisi sayfalar arasında kayar. Ölçüm DOM'dan; ilk çizimde ve panel genişliği
+ *  değişince animasyonsuz yerleşir (data-instant), yalnız sayfa değişiminde kayar. */
+function NavIndicator({ active }: { active: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ y: number; h: number; on: boolean; instant: boolean }>({ y: 0, h: 0, on: false, instant: true });
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    const nav = ref.current?.parentElement;
+    if (!nav) return;
+    const place = (instant: boolean) => {
+      const cur = nav.querySelector<HTMLElement>(':scope > .side-btn[aria-current="page"]');
+      setPos(cur ? { y: cur.offsetTop, h: cur.offsetHeight, on: true, instant } : (p) => ({ ...p, on: false, instant }));
+    };
+    place(first.current);
+    first.current = false;
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => place(true));
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [active]);
+  return (
+    <span ref={ref} className="side-nav-ind" aria-hidden="true" data-on={pos.on} data-instant={pos.instant || undefined}
+      style={{ "--ind-y": `${pos.y}px`, "--ind-h": `${pos.h}px` } as React.CSSProperties} />
+  );
+}
+
 export function Sidebar() {
   const view = useStore((s) => s.view);
   const go = useStore((s) => s.go);
@@ -75,7 +102,7 @@ export function Sidebar() {
       </div>
       <div className="side-scroll">
         <SideNewButton />
-        <div className="side-nav">{NAV.map((n) => item(n.id, n.label, n.icon))}</div>
+        <div className="side-nav"><NavIndicator active={view} />{NAV.map((n) => item(n.id, n.label, n.icon))}</div>
         <SideSections />
       </div>
       <div className="side-foot">

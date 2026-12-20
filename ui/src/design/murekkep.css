@@ -1,0 +1,95 @@
+/* v3 "Mürekkep" imza katmanı (20.12.2026). Token dosyası paleti verir; bu dosya v3'e özgü üç şeyi ekler, başka bir
+   şeyi değiştirmez:
+   1. Masa yüzeyi: ana ekran zemininde ince nokta ızgarası (kesim matı). Ürünün adı "masa"; süsü de masanın kendisi.
+   2. Kayan gezinme göstergesi: etkin sayfanın dolgusu ve beyaz çizgisi sayfalar arasında kayar (Shell.tsx NavIndicator).
+   3. Imleç ışığı: kartların üstünde imleci izleyen nötr, çok hafif aydınlık (lib/spotlight.ts --mx/--my yazar).
+   Kurallar: yalnız token; renk yalnız anlamda; hareket yalnız transform/opacity ve hareketi azalt ayarına uyar. */
+
+/* ---------- 1. Masa yüzeyi ---------- */
+.home-pad { position: relative; isolation: isolate; }
+.home-pad::before {
+  content: ""; position: absolute; inset: calc(var(--sp-5) * -1) calc(var(--sp-5) * -1) auto; height: 520px; z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(circle at center, var(--desk-dot) 1px, transparent 1.5px);
+  background-size: var(--desk-step) var(--desk-step);
+  -webkit-mask-image: linear-gradient(180deg, var(--mask-solid) 0%, transparent 100%);
+  mask-image: linear-gradient(180deg, var(--mask-solid) 0%, transparent 100%);
+}
+/* Kahraman kartı yüzeyin üstünde düz kâğıt gibi durur: kendi içinde de ızgara sağ üstte söner. */
+.home-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle at center, var(--desk-dot) 1px, transparent 1.5px);
+  background-size: var(--desk-step) var(--desk-step);
+  -webkit-mask-image: radial-gradient(90% 120% at 100% 0%, var(--mask-solid) 0%, transparent 62%);
+  mask-image: radial-gradient(90% 120% at 100% 0%, var(--mask-solid) 0%, transparent 62%);
+}
+
+/* Kahraman tipografisi: tarih küçük ve sakin, canlı cümle ekranın tek büyük yazısı. */
+.home-hero .hero-date { color: var(--text-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.home-hero .page-title-home { font-weight: var(--fw-display); letter-spacing: var(--tracking-display); color: var(--text-strong); }
+
+/* Okuma göstergeleri: sayı büyük ve eşit genişlikte, aralarında kıl çizgi (cihaz paneli gibi, kart içinde kart yok). */
+.home-hero .hero-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: var(--sp-5);
+  border-top: var(--hairline) solid var(--edge);
+}
+.home-hero .hero-stats > div {
+  display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-4) var(--sp-4) 0 0;
+}
+.home-hero .hero-stats > div + div { padding-left: var(--sp-4); border-left: var(--hairline) solid var(--edge); }
+.home-hero .hero-stats dt { order: 2; color: var(--text-3); font-size: var(--fs-meta); }
+.home-hero .hero-stats dd { order: 1; font-size: var(--fs-stat); line-height: var(--lh-stat); letter-spacing: var(--tracking-display); }
+@media (max-width: 760px) {
+  .home-hero .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-hero .hero-stats > div:nth-child(3) { padding-left: 0; border-left: 0; }
+}
+
+/* Dikkat kartı: ekranın tek sıcak anı. Mürekkep silmesi gibi soldan açılır (clip-path), sol kenarda kehribar çizgi. */
+.home-hero .focus-card {
+  position: relative; background: var(--attn-soft);
+  box-shadow: inset var(--nav-bar-w) 0 0 var(--attn), var(--shadow-attn);
+  animation: ink-wipe var(--dur-card) var(--ease-glide) both;
+}
+.home-hero .focus-card[data-tone="red"] { background: var(--raised); box-shadow: inset var(--nav-bar-w) 0 0 var(--danger-text); }
+@keyframes ink-wipe {
+  from { opacity: 0; clip-path: inset(0 100% 0 0 round var(--radius-card)); }
+  to { opacity: 1; clip-path: inset(0 0 0 0 round var(--radius-card)); }
+}
+:root[data-reduce-motion="true"] .home-hero .focus-card { animation: fade-in var(--dur-view) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .home-hero .focus-card { animation: fade-in var(--dur-view) var(--ease-out) both; } }
+
+/* ---------- 2. Kayan gezinme göstergesi ---------- */
+.side-nav { position: relative; }
+.side-nav > .side-btn { z-index: 1; }
+.side-nav-ind {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 0; pointer-events: none;
+  border-radius: var(--radius-control); background: var(--nav-active-bg); border: var(--hairline) solid var(--edge);
+  opacity: 0; transform: translateY(var(--ind-y, 0px)); height: var(--ind-h, var(--nav-h));
+  transition: transform var(--dur-page) var(--ease-glide), opacity var(--dur-hover) var(--ease);
+}
+.side-nav-ind::after {
+  content: ""; position: absolute; left: 0; top: var(--sp-2); bottom: var(--sp-2); width: var(--nav-bar-w);
+  border-radius: var(--nav-bar-w); background: var(--nav-active-bar);
+}
+.side-nav-ind[data-on="true"] { opacity: 1; }
+/* Gösterge varken düğmenin kendi etkin dolgusu ve çizgisi gizlenir (çift çizim yok); gösterge yoksa eski kural geçerli. */
+.side-nav:has(> .side-nav-ind[data-on="true"]) > .side-btn[aria-current="page"]::before,
+.side-nav:has(> .side-nav-ind[data-on="true"]) > .side-btn[aria-current="page"]::after { opacity: 0; }
+.side-nav-ind[data-instant="true"] { transition: none; }
+
+/* ---------- 3. İmleç ışığı ---------- */
+.box:hover, .card:hover, .launch-box:hover, .usage-card:hover, .strip-slot:hover {
+  background-image: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--hover-wash), transparent 62%);
+}
+:root[data-reduce-motion="true"] .box:hover, :root[data-reduce-motion="true"] .card:hover,
+:root[data-reduce-motion="true"] .launch-box:hover, :root[data-reduce-motion="true"] .usage-card:hover,
+:root[data-reduce-motion="true"] .strip-slot:hover { background-image: none; }
+
+/* ---------- Açılış bekleme ekranı: harfler alttan yükselir, altında tek kıl çizgi ---------- */
+.boot-brand { display: inline-flex; overflow: hidden; padding-bottom: 0.06em; animation: none; font-weight: var(--fw-display); letter-spacing: var(--tracking-display); }
+.boot-brand > span { display: inline-block; animation: boot-letter 760ms var(--ease-glide) calc(var(--i, 0) * 45ms) both; }
+@keyframes boot-letter { from { opacity: 0; transform: translateY(0.9em); } to { opacity: 1; transform: none; } }
+:root[data-reduce-motion="true"] .boot-brand > span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .boot-brand > span { animation: none; } }
+.boot-line { height: 1px; }
+.boot-line::after { background: var(--text-strong); }

@@ -16,7 +16,9 @@ export function ConnectingScreen({ starting = false }: { starting?: boolean }) {
   }, [starting]);
   return (
     <div className="fullpage boot" role="status" aria-busy="true">
-      <span className="boot-brand" aria-hidden="true">Purrdesk</span>
+      <span className="boot-brand" aria-hidden="true">
+        {Array.from("Purrdesk", (ch, i) => <span key={i} style={{ "--i": i } as React.CSSProperties}>{ch}</span>)}
+      </span>
       <div className="boot-text">
         <p>{starting ? "Purrdesk başlatılıyor…" : "Bağlanıyor"}</p>
         {/* P25 §4: bağlantı beklerken tek ortam hareketi; ekran kalkınca (bağlanınca) döngü de biter */}

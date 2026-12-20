@@ -8,11 +8,18 @@
 }
 .intro[data-phase="out"] { opacity: 0; transition: opacity var(--intro-fade, 450ms) var(--ease-in); pointer-events: none; }
 
+/* v3: renkli parıltı yerine "masa yüzeyi": nokta ızgarası ortadan dışa açılır (maske büyür), sonra sabit kalır.
+   Sonsuz nefes döngüsü yok; tek düzenlenmiş an. */
 .intro-glow {
-  position: absolute; left: 50%; top: 50%; width: 70vmin; height: 70vmin; margin: -35vmin 0 0 -35vmin; border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 42%, transparent) 0%, color-mix(in srgb, var(--accent) 12%, transparent) 42%, transparent 70%);
-  opacity: 0; animation: intro-glow-in 1400ms var(--ease-out) 150ms forwards, intro-breathe 3200ms ease-in-out 1550ms infinite;
+  position: absolute; inset: 0;
+  background-image: radial-gradient(circle at center, var(--desk-dot) 1px, transparent 1.5px);
+  background-size: var(--desk-step) var(--desk-step); background-position: center;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, var(--mask-solid) 0, transparent var(--intro-r, 0%));
+  mask-image: radial-gradient(circle at 50% 50%, var(--mask-solid) 0, transparent var(--intro-r, 0%));
+  opacity: 0; animation: intro-desk 1600ms var(--ease-glide) 120ms forwards;
 }
+@property --intro-r { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@keyframes intro-desk { from { opacity: 0; --intro-r: 0%; } to { opacity: 1; --intro-r: 62%; } }
 .intro-center { position: relative; display: grid; justify-items: center; gap: var(--sp-4); }
 
 .brand-mark {
@@ -20,13 +27,14 @@
   font-size: clamp(56px, 11vmin, 112px); line-height: 1; color: var(--text-strong);
 }
 .brand-letter { display: inline-block; opacity: 1; }
+.intro .brand-mark { overflow: hidden; padding-bottom: 0.08em; }
 .brand-mark[data-animated="true"] .brand-letter {
-  opacity: 0; transform: translateY(0.28em);
-  animation: intro-letter 780ms var(--ease-emph) calc(300ms + var(--i) * 70ms) forwards;
+  opacity: 0; transform: translateY(0.9em);
+  animation: intro-letter 900ms var(--ease-glide) calc(260ms + var(--i) * 55ms) forwards;
 }
 
 .intro-line {
-  display: block; width: min(220px, 52vw); height: 2px; border-radius: 2px; background: var(--accent-text);
+  display: block; width: min(220px, 52vw); height: 1px; border-radius: 1px; background: var(--text-strong);
   transform: scaleX(0); opacity: 0.9; animation: intro-line 900ms var(--ease-std) 1000ms forwards;
 }
 .intro-note { margin: 0; color: var(--text-2); font-size: var(--fs-meta); opacity: 0; transition: opacity 240ms var(--ease-out); }
@@ -37,33 +45,24 @@
 }
 
 .intro-particles { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-.intro-particles i {
-  position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%;
-  background: var(--accent-text); opacity: 0; animation: intro-rise 2200ms var(--ease-out) var(--d) forwards;
-}
+/* v3: yükselen parlak parçacıklar kaldırıldı (süs, bilgi taşımıyor). */
+.intro-particles { display: none; }
 
 @keyframes intro-letter { to { opacity: 1; transform: translateY(0); } }
 @keyframes intro-line { to { transform: scaleX(1); } }
-@keyframes intro-glow-in { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
-@keyframes intro-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.72; transform: scale(1.06); } }
 @keyframes intro-fade-in { to { opacity: 1; } }
-@keyframes intro-rise {
-  0% { opacity: 0; transform: translateY(0); }
-  25% { opacity: 0.85; }
-  100% { opacity: 0; transform: translateY(-18vmin); }
-}
 
 /* Azaltılmış hareket: tek kare (sözcük işareti + çizgi sabit), yalnız kısa solma. */
 .intro[data-reduced="true"] *, .intro[data-reduced="true"] { animation: none !important; }
 .intro[data-reduced="true"] .brand-letter { opacity: 1; transform: none; }
 .intro[data-reduced="true"] .intro-line { transform: none; }
-.intro[data-reduced="true"] .intro-glow { opacity: 0.8; }
+.intro[data-reduced="true"] .intro-glow { opacity: 1; --intro-r: 62%; }
 .intro[data-reduced="true"] .intro-particles, .intro[data-reduced="true"] .intro-skip { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .intro *, .intro { animation: none !important; }
   .intro .brand-letter { opacity: 1 !important; transform: none !important; }
   .intro .intro-line { transform: none !important; }
-  .intro .intro-glow { opacity: 0.8 !important; }
+  .intro .intro-glow { opacity: 1 !important; --intro-r: 62%; }
   .intro .intro-particles, .intro .intro-skip { display: none; }
 }
 
