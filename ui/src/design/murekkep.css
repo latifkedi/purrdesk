@@ -183,3 +183,10 @@
 :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(8) { --ri: 7; }
 :root[data-reduce-motion="true"] :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation-name: fade-in; }
 @media (prefers-reduced-motion: reduce) { :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation-name: fade-in; } }
+
+/* ---------- Yan panel bölümleri: açılıp kapanırken içerik kayar, ok döner (components/side/SideSections.tsx) ---------- */
+.side-sec-chev { display: inline-grid; place-items: center; transition: rotate var(--dur-view) var(--ease-glide); }
+.side-sec-head[aria-expanded="true"] .side-sec-chev { rotate: 90deg; }
+.side-sec-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur-page) var(--ease-glide), opacity var(--dur-view) var(--ease); }
+.side-sec-fold[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.side-sec-fold > .side-sec-body { min-height: 0; overflow: hidden; }

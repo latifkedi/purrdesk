@@ -1,6 +1,6 @@
 // W2-E madde 3: yan panelin orta bölümü. Veri store'da hazır (yeni daemon komutu yok); bölümler daraltılabilir.
 // Dar pencerede (≤960 px) yalnız ikonlu kısayollar kalır (.side-sec gizlenir). Metinler yalnız React metin düğümü.
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { agentDisplayName, isFinishedAgent, readTabNames, sortAgents } from "../../lib/agents";
@@ -37,9 +37,12 @@ function SideSection({ id, title, children }: { id: string; title: string; child
   return (
     <section className="side-sec" aria-label={title}>
       <button type="button" className="side-sec-head" aria-expanded={!closed} onClick={toggle}>
-        <Icon as={closed ? ChevronRight : ChevronDown} size={14} />{title}
+        <span className="side-sec-chev" aria-hidden="true"><Icon as={ChevronRight} size={14} /></span>{title}
       </button>
-      {!closed && <div className="side-sec-body">{children}</div>}
+      {/* v3: içerik kapanınca sökülmez; ızgara satırı 0fr ↔ 1fr kayar (pürüzsüz açılır/kapanır), kapalıyken odaklanamaz. */}
+      <div className="side-sec-fold" data-open={!closed} inert={closed || undefined}>
+        <div className="side-sec-body">{children}</div>
+      </div>
     </section>
   );
 }
