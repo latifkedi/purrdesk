@@ -18,6 +18,7 @@ import {
 } from "../../lib/updater";
 import type { UpdateCheckResult, UpdaterChannel } from "../../lib/updater";
 import { TR } from "../../metin/tr";
+import { t } from "../../lib/dil";
 
 /** Önce daemon + terminalleri kapatır, ardından Tauri kabuğundan çıkar (daemon erişilemezse yine çıkar). */
 export async function confirmQuitApplication(): Promise<void> {
@@ -37,16 +38,16 @@ export function VersionRowView({ daemon }: { daemon: { daemon: string; protocol:
   return (
     <div className="setting-row">
       <div className="setting-copy">
-        <span className="launch-name">Sürüm</span>
+        <span className="launch-name">{t("Sürüm", "Version")}</span>
         <dl className="version-list">
           <dt>Uygulama</dt><dd className="mono">{BUILD.version}</dd>
           <dt>Commit</dt><dd className="mono">{BUILD.commit}</dd>
           <dt>Derleme</dt><dd className="mono">{formatBuildDate(BUILD.date)}</dd>
-          <dt>Daemon</dt><dd className="mono">{daemon ? `${daemon.daemon} · protokol ${daemon.protocol}` : "bağlantı yok"}</dd>
+          <dt>Daemon</dt><dd className="mono">{daemon ? `${daemon.daemon} · protokol ${daemon.protocol}` : t("bağlantı yok", "not connected")}</dd>
         </dl>
       </div>
       <button type="button" className="btn" onClick={() => void onCopy()} aria-label={`Sürüm bilgisini kopyala: ${text}`}>
-        {copied === "ok" ? "Kopyalandı" : copied === "fail" ? "Kopyalanamadı" : "Kopyala"}
+        {copied === "ok" ? t("Kopyalandı", "Copied") : copied === "fail" ? t("Kopyalanamadı", "Could not copy") : "Kopyala"}
       </button>
     </div>
   );
@@ -119,7 +120,7 @@ export function AppLogsSection() {
     try {
       await openLogs();
     } catch (e) {
-      setLogError((e as Error).message || "Günlük klasörü açılamadı");
+      setLogError((e as Error).message || t("Günlük klasörü açılamadı", "Could not open the log folder"));
     }
   };
 
@@ -133,8 +134,8 @@ export function AppLogsSection() {
   };
 
   return (
-    <section className="box" aria-label="Uygulama ve günlükler">
-      <h2 className="section-label">Uygulama ve günlükler</h2>
+    <section className="box" aria-label={t("Uygulama ve günlükler", "App and logs")}>
+      <h2 className="section-label">{t("Uygulama ve günlükler", "App and logs")}</h2>
       <VersionRow />
       <div className="setting-row">
         <div className="setting-copy">
@@ -182,8 +183,8 @@ export function AppLogsSection() {
 
       <div className="setting-row">
         <div className="setting-copy">
-          <span className="launch-name">Günlük klasörü</span>
-          <span className="meta">{tauri ? "Daemon ve kabuk günlüklerini Gezginde aç." : "Yalnız masaüstü (Tauri) kabuğunda etkin."}</span>
+          <span className="launch-name">{t("Günlük klasörü", "Log folder")}</span>
+          <span className="meta">{tauri ? t("Daemon ve kabuk günlüklerini Gezginde aç.", "Open the daemon and shell logs in Explorer.") : t("Yalnız masaüstü (Tauri) kabuğunda etkin.", "Only active in the desktop (Tauri) shell.")}</span>
         </div>
         <button type="button" className="btn" disabled={!tauri} onClick={() => void onOpenLogs()}>
           Günlük klasörünü aç
@@ -193,7 +194,7 @@ export function AppLogsSection() {
 
       <div className="setting-row">
         <div className="setting-copy">
-          <span className="launch-name">Çıkış ve terminal temizliği</span>
+          <span className="launch-name">{t("Çıkış ve terminal temizliği", "Quit and terminal cleanup")}</span>
           <span className="meta">Açık {terminalCount} terminali ve daemon sürecini güvenli şekilde kapatır.</span>
         </div>
         {!confirmQuit ? (
@@ -206,7 +207,7 @@ export function AppLogsSection() {
               Vazgeç
             </button>
             <button type="button" className="btn" data-variant="danger" disabled={quitting} onClick={() => void onConfirmQuit()}>
-              {quitting ? "Kapatılıyor…" : "Evet, kapat"}
+              {quitting ? t("Kapatılıyor…", "Closing…") : "Evet, kapat"}
             </button>
           </div>
         )}

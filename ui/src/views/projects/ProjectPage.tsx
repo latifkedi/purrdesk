@@ -26,6 +26,7 @@ import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { TerminalView } from "../../terminal/TerminalView";
 import { KEEP_ALIVE } from "../terminals/Terminals";
 import { PinControl } from "./Projects";
+import { t } from "../../lib/dil";
 
 const LONG_HANDOFF_CHARS = 280;
 
@@ -61,7 +62,7 @@ function BoxBody({ children, long = false, label }: { children: ReactNode; long?
         <div>
           <button type="button" className="btn" data-variant="ghost" aria-expanded={expanded}
             onClick={() => setExpanded((e) => !e)}>
-            {expanded ? "Daralt" : "Tamamını gör"}
+            {expanded ? "Daralt" : t("Tamamını gör", "See all")}
           </button>
         </div>
       )}
@@ -78,35 +79,35 @@ function HandoffBox({
   const [nextDraft, setNextDraft] = useState<string | null>(null);
   const now = useNow();
   const fields: [string, string][] = handoff ? [
-    ["Aktif hedef", handoff.active_goal ?? ""],
-    ["Son adım", handoff.last_step ?? ""],
-    ["Sıradaki adım", handoff.next_step ?? ""],
-    ["Açık soru", handoff.open_question ?? ""],
+    [t("Aktif hedef", "Active goal"), handoff.active_goal ?? ""],
+    [t("Son adım", "Last step"), handoff.last_step ?? ""],
+    [t("Sıradaki adım", "Next step"), handoff.next_step ?? ""],
+    [t("Açık soru", "Open question"), handoff.open_question ?? ""],
   ].filter(([, v]) => v.trim().length > 0) as [string, string][] : [];
   const raw = handoff?.raw?.trim() ?? "";
   const totalLen = fields.reduce((acc, [, v]) => acc + v.length, 0) + (fields.length === 0 ? raw.length : 0);
   const isLong = totalLen > LONG_HANDOFF_CHARS;
 
   return (
-    <section className="box" aria-label="Devir özeti">
+    <section className="box" aria-label={t("Devir özeti", "Handoff summary")}>
       <div className="row">
-        <h2 className="section-label">Devir özeti</h2>
+        <h2 className="section-label">{t("Devir özeti", "Handoff summary")}</h2>
         {project.updated && <span className="meta faint">{project.updated}</span>}
       </div>
 
       {loading && !handoff && (
-        <div className="skeleton" aria-busy="true" aria-label="Devir yükleniyor"><i /><i /><i /></div>
+        <div className="skeleton" aria-busy="true" aria-label={t("Devir yükleniyor", "Loading handoff")}><i /><i /><i /></div>
       )}
 
       {!loading && error && !handoff && (
         <div className="stack" role="alert">
           <span className="meta error-text">{error}</span>
-          <div><button type="button" className="btn" onClick={onRetry}>Yeniden dene</button></div>
+          <div><button type="button" className="btn" onClick={onRetry}>{t("Yeniden dene", "Try again")}</button></div>
         </div>
       )}
 
       {(!loading || handoff) && (fields.length > 0 || raw) && (
-        <BoxBody long={isLong} label="Devir özeti (kaydırılabilir)">
+        <BoxBody long={isLong} label={t("Devir özeti (kaydırılabilir)", "Handoff summary (scrollable)")}>
         {fields.length > 0 ? (
         <dl className="kv">
           {fields.map(([k, v]) => (
@@ -114,7 +115,7 @@ function HandoffBox({
               <dt>{k}</dt>
               <dd>
                 <p className="long-text">{v}</p>
-                {k === "Sıradaki adım" && nextDraft === null && (
+                {k === t("Sıradaki adım", "Next step") && nextDraft === null && (
                   <button type="button" className="btn vw-inline" data-variant="ghost" onClick={() => setNextDraft(v)}>
                     {TR.yazma.duzenle}
                   </button>
@@ -128,7 +129,7 @@ function HandoffBox({
         )}
         </BoxBody>
       )}
-      {(!loading || handoff) && fields.length === 0 && !raw && !error && <span className="faint">Devir notu yok</span>}
+      {(!loading || handoff) && fields.length === 0 && !raw && !error && <span className="faint">{t("Devir notu yok", "No handoff note")}</span>}
 
       {nextDraft !== null && (
         <div className="stack vw-edit">
@@ -145,7 +146,7 @@ function HandoffBox({
 
       {project.workers.length > 0 && (
         <div className="proj-workers">
-          <span className="section-label">Şu an çalışan</span>
+          <span className="section-label">{t("Şu an çalışan", "Working now")}</span>
           {project.workers.map((w) => (
             <span key={w.text} className="worker-line" data-stale={workerStale(w, now)} title={w.text}>
               <Dot tone={workerStale(w, now) ? "gray" : "green"} />
@@ -168,16 +169,16 @@ function HandoffBox({
 
 function GitBox({ projectId, git }: { projectId: string; git: GitStatus | null | undefined }) {
   return (
-    <section className="box" aria-label="Git durumu">
-      <h2 className="section-label">Git durumu</h2>
+    <section className="box" aria-label={t("Git durumu", "Git status")}>
+      <h2 className="section-label">{t("Git durumu", "Git status")}</h2>
       {!git ? (
-        <span className="faint">Git bilgisi yok</span>
+        <span className="faint">{t("Git bilgisi yok", "No git info")}</span>
       ) : (
         <>
           <dl className="kv">
-            <dt>Dal</dt><dd className="mono">{git.detached ? "ayrık HEAD" : (git.branch ?? "?")}</dd>
+            <dt>Dal</dt><dd className="mono">{git.detached ? t("ayrık HEAD", "detached HEAD") : (git.branch ?? "?")}</dd>
             <dt>İleri / geri</dt><dd>{git.ahead} / {git.behind}</dd>
-            <dt>Değişen dosya</dt><dd>{git.changed}</dd>
+            <dt>{t("Değişen dosya", "Changed files")}</dt><dd>{git.changed}</dd>
           </dl>
           <WorktreeSection key={projectId} projectId={projectId} git={git} />
         </>
@@ -189,12 +190,12 @@ function GitBox({ projectId, git }: { projectId: string; git: GitStatus | null |
 function DecisionsBox({ decisions }: { decisions: string[] }) {
   const recent = decisions.slice(-5);
   return (
-    <section className="box" aria-label="Son kararlar">
-      <h2 className="section-label">Son kararlar</h2>
+    <section className="box" aria-label={t("Son kararlar", "Recent decisions")}>
+      <h2 className="section-label">{t("Son kararlar", "Recent decisions")}</h2>
       {recent.length === 0 ? (
-        <span className="faint">Karar kaydı yok</span>
+        <span className="faint">{t("Karar kaydı yok", "No decisions recorded")}</span>
       ) : (
-        <BoxBody label="Son kararlar (kaydırılabilir)">
+        <BoxBody label={t("Son kararlar (kaydırılabilir)", "Recent decisions (scrollable)")}>
           <ul className="dec-list">
             {recent.map((d, idx) => (
               <li key={`${idx}-${d.slice(0, 24)}`} className="dec-item meta">{d}</li>
@@ -253,16 +254,16 @@ function ProjectTerminals({
   if (!current) {
     if (!hasFolder) {
       return (
-        <section className="proj-term" aria-label="Proje terminalleri">
+        <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
           <div className="proj-term-head">
             <span className="section-label">Terminaller</span>
-            <span className="meta faint">Açık terminal yok</span>
+            <span className="meta faint">{t("Açık terminal yok", "No open terminals")}</span>
           </div>
-          <div className="proj-term-empty" role="region" aria-label="Proje klasörü tanımlı değil">
+          <div className="proj-term-empty" role="region" aria-label={t("Proje klasörü tanımlı değil", "No project folder set")}>
             <div className="stack" data-testid="proje-klasor-yok">
               <EmptyState
-                title="Bu proje kartında klasör tanımlı değil"
-                hint="Bu projede terminal açmak için proje kartının üst bilgisine (frontmatter) klasör ekle veya şef terminalini kullan."
+                title={t("Bu proje kartında klasör tanımlı değil", "This project card has no folder")}
+                hint={t("Bu projede terminal açmak için proje kartının üst bilgisine (frontmatter) klasör ekle veya şef terminalini kullan.", "To open a terminal in this project, add a folder to the project card's front matter or use the chief terminal.")}
               />
               <div>
                 <button
@@ -280,12 +281,12 @@ function ProjectTerminals({
       );
     }
     return (
-      <section className="proj-term" aria-label="Proje terminalleri">
+      <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
         <div className="proj-term-head">
           <span className="section-label">Terminaller</span>
-          <span className="meta faint">Açık terminal yok</span>
+          <span className="meta faint">{t("Açık terminal yok", "No open terminals")}</span>
         </div>
-        <div className="proj-term-empty" role="region" aria-label="Bu projede ajan aç">
+        <div className="proj-term-empty" role="region" aria-label={t("Bu projede ajan aç", "Open an agent in this project")}>
           <LaunchPanel fixed={target} stay onOpened={(t) => onSelect(t.id)} />
         </div>
       </section>
@@ -293,9 +294,9 @@ function ProjectTerminals({
   }
 
   return (
-    <section className="proj-term" aria-label="Proje terminalleri">
+    <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
       <div className="proj-term-head">
-        <div className="tabs" role="tablist" aria-label="Proje terminal sekmeleri">
+        <div className="tabs" role="tablist" aria-label={t("Proje terminal sekmeleri", "Project terminal tabs")}>
           {terminals.map((t) => {
             const dot = terminalAgentDot(t, agents);
             const fullTitle = (!t.hidden && t.title_full) ? t.title_full : t.title;
@@ -317,7 +318,7 @@ function ProjectTerminals({
             );
           })}
         </div>
-        <div className="pane-tools" role="region" aria-label="Bu projede ajan aç">
+        <div className="pane-tools" role="region" aria-label={t("Bu projede ajan aç", "Open an agent in this project")}>
           {hasFolder && AGENTS.map((a) => (
             <LaunchButton key={a.profile} agent={a} target={target} launcher={launcher} variant="chip"
               onOpened={(t) => onSelect(t.id)} />
@@ -368,7 +369,7 @@ export function ProjectPage() {
       })
       .catch((e: Error) => {
         if (cancelled) return;
-        setFetchState({ id, error: e.message || "Proje ayrıntısı alınamadı", done: true });
+        setFetchState({ id, error: e.message || t("Proje ayrıntısı alınamadı", "Could not load project details"), done: true });
       });
     return () => { cancelled = true; };
   }, [id, retryKey]);
@@ -382,7 +383,7 @@ export function ProjectPage() {
   };
 
   if (!project) {
-    return <div className="view-pad"><EmptyState title="Proje bulunamadı" hint="Proje listesinden yeniden seç." /></div>;
+    return <div className="view-pad"><EmptyState title={t("Proje bulunamadı", "Project not found")} hint={t("Proje listesinden yeniden seç.", "Pick it again from the project list.")} /></div>;
   }
 
   const description = project.description?.trim() ?? "";
@@ -398,15 +399,15 @@ export function ProjectPage() {
         <div className="proj-title-wrap">
           <h1 className="page-title" title={project.name}>{project.name}</h1>
           <p className="meta">
-            {[project.phase, project.status].filter(Boolean).join(" · ") || "Durum yok"}
+            {[project.phase, project.status].filter(Boolean).join(" · ") || t("Durum yok", "No status")}
             {project.next_action ? ` · ${project.next_action}` : ""}
           </p>
           {description
             ? <p className="proj-desc" data-testid="proje-aciklama">{description}</p>
-            : <p className="proj-desc faint" data-testid="proje-aciklama-yok">Açıklama yok</p>}
+            : <p className="proj-desc faint" data-testid="proje-aciklama-yok">{t("Açıklama yok", "No description")}</p>}
         </div>
         <div className="proj-head-actions">
-          <div className="tabs proj-tabs" role="tablist" aria-label="Proje görünümü">
+          <div className="tabs proj-tabs" role="tablist" aria-label={t("Proje görünümü", "Project view")}>
             <button type="button" role="tab" className="tab" aria-selected={tab === "work"} onClick={() => setTab("work")}>
               Çalışma alanı
             </button>
@@ -415,11 +416,11 @@ export function ProjectPage() {
             </button>
           </div>
           <button type="button" className="btn" onClick={() => set({ asideOpen: !asideOpen })}
-            aria-pressed={asideOpen} aria-label={asideOpen ? "Yan sütunu gizle" : "Yan sütunu göster"}>
-            {asideOpen ? "Yan sütunu gizle" : "Yan sütunu göster"}
+            aria-pressed={asideOpen} aria-label={asideOpen ? t("Yan sütunu gizle", "Hide sidebar") : t("Yan sütunu göster", "Show sidebar")}>
+            {asideOpen ? t("Yan sütunu gizle", "Hide sidebar") : t("Yan sütunu göster", "Show sidebar")}
             <span className="kbd">Ctrl+B</span>
           </button>
-          <ObsidianButton note={projectNote(project)} label="Obsidian'da aç" />
+          <ObsidianButton note={projectNote(project)} label={t("Obsidian'da aç", "Open in Obsidian")} />
           <PinControl project={project} />
         </div>
       </div>
@@ -427,7 +428,7 @@ export function ProjectPage() {
       {tab === "history" && <div className="proj-history"><HistoryList projectId={project.id} /></div>}
       <div className="proj-workspace" data-aside={asideOpen} hidden={tab === "history"}>
         {asideOpen && (
-          <aside className="proj-aside" aria-label="Proje bağlamı">
+          <aside className="proj-aside" aria-label={t("Proje bağlamı", "Project context")}>
             <HandoffBox project={project} handoff={detail?.handoff} loading={loading}
               error={loadError} onRetry={onRetry} />
             <GitBox projectId={project.id} git={detail?.git} />

@@ -9,6 +9,7 @@ import { AGENT_LABEL, ago, isClosedTaskStatus, taskProjectName } from "../../lib
 import { workerStale } from "../../lib/projects";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
+import { t as L } from "../../lib/dil";
 
 export function Chiefs() {
   const projects = useStore((s) => s.projects);
@@ -42,29 +43,29 @@ export function Chiefs() {
     <div className="view-pad">
       <div className="page-head">
         <div>
-          <h1 className="page-title">Şefler</h1>
-          <p className="meta">Yönetim kartındaki şef satırları, şef terminalleri ve görev panosu.</p>
+          <h1 className="page-title">{L("Şefler", "Chiefs")}</h1>
+          <p className="meta">{L("Yönetim kartındaki şef satırları, şef terminalleri ve görev panosu.", "Chief lines from the management card, chief terminals and the task board.")}</p>
         </div>
       </div>
 
-      <section className="launch-box" aria-label="Şef oturumu başlat">
+      <section className="launch-box" aria-label={L("Şef oturumu başlat", "Start chief session")}>
         <LaunchPanel fixed={{ kind: "chief" }} row />
       </section>
 
       <div className="cols">
-        <section className="box" aria-label="Şef terminalleri">
+        <section className="box" aria-label={L("Şef terminalleri", "Chief terminals")}>
           <div className="group-head">
-            <h2 className="section-label">Şef terminalleri</h2>
+            <h2 className="section-label">{L("Şef terminalleri", "Chief terminals")}</h2>
             <span className="meta faint">{chiefTerminals.length}</span>
           </div>
           {chiefTerminals.length === 0 ? (
-            <EmptyState title="Açık şef terminali yok" hint="Yukarıdan şef olarak terminal açabilirsin." />
+            <EmptyState title={L("Açık şef terminali yok", "No open chief terminals")} hint={L("Yukarıdan şef olarak terminal açabilirsin.", "You can open a terminal as chief from above.")} />
           ) : (
             <ul className="chief-list">
               {chiefTerminals.map((t) => {
                 const dot = terminalAgentDot(t, agents);
                 const bound = agentByTerminal.get(t.id);
-                const label = bound ? (AGENT_LABEL[bound.state]?.text ?? "Bilinmiyor") : (t.status === "exited" ? "Çıktı" : "Açık");
+                const label = bound ? (AGENT_LABEL[bound.state]?.text ?? "Bilinmiyor") : (t.status === "exited" ? L("Çıktı", "Output") : L("Açık", "On"));
                 const startedMs = normalizeTsMs(t.started_at);
                 const bloated = t.status === "running" && startedMs > 0 && now - startedMs > openThresholdMs;
                 return (
@@ -78,7 +79,7 @@ export function Chiefs() {
                       <span className="chief-title">{t.title}</span>
                       <span className="meta">{label}</span>
                       <span className="meta mono">{startedMs > 0 ? ago(startedMs, now) : "?"}</span>
-                      {bloated && <span className="stale-tag">bağlam şişiyor olabilir</span>}
+                      {bloated && <span className="stale-tag">{L("bağlam şişiyor olabilir", "context may be getting large")}</span>}
                     </button>
                   </li>
                 );
@@ -87,15 +88,15 @@ export function Chiefs() {
           )}
         </section>
 
-        <section className="box" aria-label="Yönetim çalışanları">
+        <section className="box" aria-label={L("Yönetim çalışanları", "Management workers")}>
           <div className="group-head">
-            <h2 className="section-label">Yönetim kartı · Şu an çalışan</h2>
+            <h2 className="section-label">{L("Yönetim kartı · Şu an çalışan", "Management card · working now")}</h2>
             <span className="meta faint">{chiefProject?.workers.length ?? 0}</span>
           </div>
           {!chiefProject || chiefProject.workers.length === 0 ? (
             <EmptyState
-              title="Kayıtlı şef satırı yok"
-              hint={chiefProject ? "Yönetim kartında aktif çalışan görünmüyor." : "Yönetim kartı bulunamadı."}
+              title={L("Kayıtlı şef satırı yok", "No chief lines saved")}
+              hint={chiefProject ? L("Yönetim kartında aktif çalışan görünmüyor.", "No active worker on the management card.") : L("Yönetim kartı bulunamadı.", "Management card not found.")}
             />
           ) : (
             <div className="proj-workers" role="list">
@@ -105,7 +106,7 @@ export function Chiefs() {
                   <div key={w.text} role="listitem" className="worker-line" data-stale={stale} title={w.text}>
                     <Dot tone={stale ? "gray" : "green"} />
                     <WorkerText text={w.text} now={now} />
-                    {stale && <span className="stale-tag">bağlam şişiyor olabilir</span>}
+                    {stale && <span className="stale-tag">{L("bağlam şişiyor olabilir", "context may be getting large")}</span>}
                   </div>
                 );
               })}
@@ -114,9 +115,9 @@ export function Chiefs() {
         </section>
       </div>
 
-      <section className="box" aria-label="Görev panosu">
+      <section className="box" aria-label={L("Görev panosu", "Task board")}>
         <div className="group-head">
-          <h2 className="section-label">Görev panosu</h2>
+          <h2 className="section-label">{L("Görev panosu", "Task board")}</h2>
           <span className="meta faint">{shownTasks.length - oldCount} açık{oldCount > 0 ? ` · ${oldCount} eski` : ""}</span>
         </div>
         <TaskBoard tasks={shownTasks} now={now}
@@ -125,7 +126,7 @@ export function Chiefs() {
             if (target) go("project", { projectId: target.id });
             else go("panel", { panelId: "tasks" });
           }}
-          empty={<EmptyState title="Açık görev yok" hint="Yönetim - devir.md 'Açık görevler' bölümüne görev eklenince burada görünür." />} />
+          empty={<EmptyState title={L("Açık görev yok", "No open tasks")} hint="Yönetim - devir.md 'Açık görevler' bölümüne görev eklenince burada görünür." />} />
 
       </section>
     </div>
