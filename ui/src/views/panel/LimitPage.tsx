@@ -15,11 +15,12 @@ import { TR } from "../../metin/tr";
 import { kotaCopy } from "../../metin/kota";
 import { useYerelKullanim } from "../../lib/kotaSeridi";
 import { Meter } from "../home/Home";
+import { t } from "../../lib/dil";
 
 const SOURCE_TEXT = {
-  accounts: "Hesap başı ölçüm (Claude durum satırı ya da hesabın kullanım önbelleği)",
+  accounts: t("Hesap başı ölçüm (Claude durum satırı ya da hesabın kullanım önbelleği)", "Per-account measurement (Claude status line or the account's usage cache)"),
   file: "Vault ölçümü (.runtime/limit.json, tek hesap)",
-  none: "Ölçüm yok",
+  none: t("Ölçüm yok", "No measurement"),
 } as const;
 
 function agoText(ms: number | null | undefined, now: number): string {
@@ -32,7 +33,7 @@ function Figure({ label, cell, pct, reset }: { label: string; cell: QuotaCell; p
       <span className="meta">{label}</span>
       <span className="limit-figure-value"><QuotaValue cell={cell} /></span>
       <Meter value={pct} />
-      <span className="meta faint">{reset ? `Sıfırlanma ${reset}` : "Sıfırlanma saati yok"}</span>
+      <span className="meta faint">{reset ? `Sıfırlanma ${reset}` : t("Sıfırlanma saati yok", "No reset time")}</span>
     </div>
   );
 }
@@ -76,19 +77,19 @@ export function LimitPage() {
 
       <section className="group" aria-label="Claude">
         <SectionHead title="Claude"
-          note={sum.source === "none" ? "Ölçüm yok" : `${sum.who ? `${sum.who} · ` : ""}ölçüm ${sum.time}${sum.measuredAt != null ? ` (${agoText(sum.measuredAt, now)})` : ""}`} />
+          note={sum.source === "none" ? t("Ölçüm yok", "No measurement") : `${sum.who ? `${sum.who} · ` : ""}ölçüm ${sum.time}${sum.measuredAt != null ? ` (${agoText(sum.measuredAt, now)})` : ""}`} />
         {sum.source === "none" ? (
           <div className="box empty-box">
-            <p className="empty-title">Henüz limit ölçümü yok</p>
+            <p className="empty-title">{t("Henüz limit ölçümü yok", "No limit measurement yet")}</p>
             <p className="meta">Bir Claude oturumu açıldığında durum satırı yüzdeleri buraya yollar. Vault'taki
               .runtime/limit.json da okunur; ikisi de yoksa değer uydurulmaz.</p>
           </div>
         ) : (
           <>
             <div className="box limit-figures" data-stale={sum.stale}>
-              <Figure label="Beş saatlik" cell={sum.five} pct={sum.fivePct}
+              <Figure label={t("Beş saatlik", "5-hour")} cell={sum.five} pct={sum.fivePct}
                 reset={clockText(main?.usage?.five_hour_resets_at, now) || undefined} />
-              <Figure label="Haftalık" cell={sum.week} pct={sum.weekPct}
+              <Figure label={t("Haftalık", "Weekly")} cell={sum.week} pct={sum.weekPct}
                 reset={clockText(main?.usage?.weekly_resets_at, now) || undefined} />
             </div>
             <span className="meta faint">
@@ -115,16 +116,16 @@ export function LimitPage() {
         <SectionHead title="Antigravity (Gemini)" note={agy.length > 0 ? `${agy.length} hesap` : undefined} />
         <div className="box limit-kv">
           <div className="limit-kv-row">
-            <span className="meta">Kota durumu</span>
+            <span className="meta">{t("Kota durumu", "Quota status")}</span>
             <b className={agyInfo.tone === "bad" ? "error-text" : agyInfo.tone === "ok" ? "mono" : "quota-unknown"}
               data-testid="agy-durum">{agyInfo.headline}</b>
           </div>
           <div className="limit-kv-row">
-            <span className="meta">Kullanım yüzdesi</span>
+            <span className="meta">{t("Kullanım yüzdesi", "Usage percent")}</span>
             <QuotaValue cell={{ text: TR.kota.bilinmiyor, label: null, unknown: true }} title={TR.kota.agyYuzdeYok} />
           </div>
           <div className="limit-kv-row">
-            <span className="meta">Son kota hatası</span>
+            <span className="meta">{t("Son kota hatası", "Last quota error")}</span>
             <b className={agyErr == null ? "quota-unknown" : "mono"}>
               {agyErr == null ? "kayıt yok" : `${lastErrorText(agyErr)} (${agoText(agyErr, now)})`}
             </b>
@@ -139,7 +140,7 @@ export function LimitPage() {
         <SectionHead title={TR.kota.opencodeBaslik} note={opencode.length > 0 ? `${opencode.length} hesap` : undefined} />
         <div className="box limit-kv" data-testid="opencode-limit">
           <div className="limit-kv-row">
-            <span className="meta">Kullanım yüzdesi</span>
+            <span className="meta">{t("Kullanım yüzdesi", "Usage percent")}</span>
             <QuotaValue cell={{ text: TR.kota.bilinmiyor, label: null, unknown: true }} title={TR.kota.opencodeYuzdeYok} />
           </div>
           <p className="meta faint limit-note">
@@ -149,27 +150,27 @@ export function LimitPage() {
         </div>
       </section>
 
-      <section className="group" aria-label="Ücretsiz API havuzu">
+      <section className="group" aria-label={t("Ücretsiz API havuzu", "Free API pool")}>
         <SectionHead title={TR.kota.havuzBaslik} note={pool?.label ?? undefined} />
         <div className="box limit-kv">
           <div className="limit-kv-row">
-            <span className="meta">Kullanım</span>
+            <span className="meta">{t("Kullanım", "Usage")}</span>
             <QuotaValue cell={poolCell(pool)} />
           </div>
           {pool && <Meter value={pool.pct} />}
           <div className="limit-kv-row">
-            <span className="meta">Ölçüm</span>
+            <span className="meta">{t("Ölçüm", "Measurement")}</span>
             <span className={pool?.measured_at == null ? "quota-unknown" : "mono"}>
               {pool == null ? "bilinmiyor" : pool.measured_at == null ? "zaman bilinmiyor" : `${clockText(pool.measured_at, now)} (${agoText(pool.measured_at, now)})`}
             </span>
           </div>
           <p className="meta faint limit-note" data-testid="havuz-durum">{quota?.pool_status ? poolStatusText(quota.pool_status, now)
-            : pool ? "Yerel havuz dosyasından okunuyor."
-              : quota?.pool_configured ? "Havuz kaynağı tanımlı ama dosya yok, okunamadı ya da erişilemeyen klasörde."
-                : "Kaynak tanımlı değil. Havuzun kullanımını yazan yerel bir JSON dosyası bağlanınca burada görünür."}
+            : pool ? t("Yerel havuz dosyasından okunuyor.", "Read from the local pool file.")
+              : quota?.pool_configured ? t("Havuz kaynağı tanımlı ama dosya yok, okunamadı ya da erişilemeyen klasörde.", "A pool source is set, but the file is missing, unreadable or in a folder that cannot be reached.")
+                : t("Kaynak tanımlı değil. Havuzun kullanımını yazan yerel bir JSON dosyası bağlanınca burada görünür.", "No source set. It shows up here once a local JSON file with the pool's usage is connected.")}
           </p>
           <details className="limit-details">
-            <summary>Yapılandırma ayrıntısı</summary>
+            <summary>{t("Yapılandırma ayrıntısı", "Configuration details")}</summary>
             <p className="mono">
               masa.local.toml [quota] pool_file (JSON dosyası) ya da pool_url (yalnız http://127.0.0.1:port/yol) · beklenen alanlar:
               {" {used_pct, updated, label}"} (kapalı klasörler hariç)
@@ -178,11 +179,11 @@ export function LimitPage() {
         </div>
       </section>
 
-      <section className="group" aria-label="API anahtarları">
-        <SectionHead title="Kendi API anahtarların" note={api.length > 0 ? `${api.length} hesap` : undefined} />
+      <section className="group" aria-label={t("API anahtarları", "API keys")}>
+        <SectionHead title={t("Kendi API anahtarların", "Your own API keys")} note={api.length > 0 ? `${api.length} hesap` : undefined} />
         {api.length === 0 ? (
           <div className="box empty-box">
-            <p className="empty-title">API anahtarı eklenmemiş</p>
+            <p className="empty-title">{t("API anahtarı eklenmemiş", "No API key added")}</p>
             <p className="meta">Ayarlar &gt; Hesaplar bölümünden kendi LLM anahtarını ekleyebilirsin.</p>
           </div>
         ) : (

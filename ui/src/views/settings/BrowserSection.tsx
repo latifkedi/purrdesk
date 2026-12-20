@@ -9,6 +9,7 @@ import { normalizeAddressInput } from "../../browser/url";
 import { Input } from "../../components/ui";
 import { useStore } from "../../lib/store";
 import { TR } from "../../metin/tr";
+import { t } from "../../lib/dil";
 
 export function BrowserSection() {
   const settings = useStore((s) => s.settings);
@@ -35,7 +36,7 @@ export function BrowserSection() {
       setHomepageDraft(norm.url);
       setNote(TR.tarayici.anaSayfaKaydedildi);
     } catch (e) {
-      setError((e as Error).message || "Ayar kaydedilemedi.");
+      setError((e as Error).message || t("Ayar kaydedilemedi.", "Could not save the setting."));
     } finally {
       setBusy(false);
     }
@@ -51,7 +52,7 @@ export function BrowserSection() {
       }
       await setSetting(key, next);
     } catch (e) {
-      setError((e as Error).message || "Ayar kaydedilemedi.");
+      setError((e as Error).message || t("Ayar kaydedilemedi.", "Could not save the setting."));
     } finally {
       setBusy(false);
     }
@@ -114,7 +115,7 @@ export function BrowserSection() {
             disabled={busy}
             onChange={(e) => void toggleSetting(BROWSER_SHARE_AUTO_OFF_KEY, e.target.checked)}
           />
-          <span>{autoOffOnNav ? "Açık" : "Kapalı"}</span>
+          <span>{autoOffOnNav ? t("Açık", "On") : t("Kapalı", "Off")}</span>
         </label>
       </div>
 
@@ -131,7 +132,7 @@ export function BrowserSection() {
             disabled={busy}
             onChange={(e) => void toggleSetting(BROWSER_AGENT_CONTROL_KEY, e.target.checked)}
           />
-          <span>{agentControl ? "Açık" : "Kapalı"}</span>
+          <span>{agentControl ? t("Açık", "On") : t("Kapalı", "Off")}</span>
         </label>
       </div>
 

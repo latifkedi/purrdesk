@@ -10,6 +10,7 @@ import {
 } from "../../lib/components";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
+import { t } from "../../lib/dil";
 
 type Cmd = "component.start" | "component.stop" | "component.restart";
 
@@ -25,7 +26,7 @@ export function ComponentCard() {
     try {
       await fn();
     } catch (e) {
-      setError((e as Error).message || "İşlem başarısız");
+      setError((e as Error).message || t("İşlem başarısız", "Action failed"));
     } finally {
       setBusy(false);
     }
@@ -33,12 +34,12 @@ export function ComponentCard() {
   const act = (cmd: Cmd, name: string) => void run(() => client.request(cmd, { name }));
 
   return (
-    <section className="group" aria-label="Sistem bileşenleri">
+    <section className="group" aria-label={t("Sistem bileşenleri", "System components")}>
       <div className="group-head">
-        <h2 className="section-title">Sistem Bileşenleri</h2>
+        <h2 className="section-title">{t("Sistem Bileşenleri", "System components")}</h2>
         {hasLiveComponent(components) && (
           <button type="button" className="btn" data-variant="danger" disabled={busy}
-            title="Yalnız bileşen süreçlerini öldürür; terminallere dokunmaz"
+            title={t("Yalnız bileşen süreçlerini öldürür; terminallere dokunmaz", "Only stops component processes; terminals are not touched")}
             onClick={() => void run(() => client.request("component.emergency_stop", {}))}>
             <Icon as={OctagonX} /> Acil Durdur (Bileşenler)
           </button>
@@ -47,7 +48,7 @@ export function ComponentCard() {
       {components.length === 0 ? (
         <p className="meta faint">Tanımlı bileşen yok (masa.local.toml içinde [components.&lt;ad&gt;]).</p>
       ) : (
-        <ul className="comp-list" aria-label="Bileşen listesi">
+        <ul className="comp-list" aria-label={t("Bileşen listesi", "Component list")}>
           {components.map((c) => {
             const l = COMPONENT_STATUS[c.status];
             const name = c.label || c.name;
@@ -65,13 +66,13 @@ export function ComponentCard() {
                 </span>
                 <span className="comp-actions">
                   {canStartComponent(c) && (
-                    <Button disabled={busy} aria-label={`${name} başlat`} onClick={() => act("component.start", c.name)}>Başlat</Button>
+                    <Button disabled={busy} aria-label={`${name} başlat`} onClick={() => act("component.start", c.name)}>{t("Başlat", "Start")}</Button>
                   )}
                   {canStopComponent(c) && (
                     <Button variant="ghost" disabled={busy} aria-label={`${name} durdur`} onClick={() => act("component.stop", c.name)}>Durdur</Button>
                   )}
                   {c.enabled && (
-                    <Button variant="ghost" disabled={busy} aria-label={`${name} yeniden başlat`} onClick={() => act("component.restart", c.name)}>Yeniden başlat</Button>
+                    <Button variant="ghost" disabled={busy} aria-label={`${name} yeniden başlat`} onClick={() => act("component.restart", c.name)}>{t("Yeniden başlat", "Restart")}</Button>
                   )}
                 </span>
               </li>

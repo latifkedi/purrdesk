@@ -16,6 +16,7 @@ import {
   sablonRolIpucu, sablonRolPlanGerektirir, sablonRolYok, sablonUygunProfiller, type SablonRol,
 } from "../metin/sablon";
 import { Button, Dialog, Icon, restoreDialogFocus } from "./ui";
+import { t as L } from "../lib/dil";
 
 interface TplState { items: LaunchTemplate[]; loaded: boolean; failed: boolean }
 
@@ -33,7 +34,7 @@ export function loadTemplates(force = false): Promise<void> {
   return inflight;
 }
 
-const WHERE_LABEL: Record<LaunchTemplate["where"], string> = { project: "Seçili projede", chief: "Şef klasöründe" };
+const WHERE_LABEL: Record<LaunchTemplate["where"], string> = { project: L("Seçili projede", "In the selected project"), chief: L("Şef klasöründe", "In the chief folder") };
 
 /** Şablonun açılacağı hesap: seçili → varsayılan → ilk; girişi yoksa engel mesajı (şablon düğmesi ve palet ortak). */
 export function templateAccountFor(
@@ -86,7 +87,7 @@ export function TemplateManagerBody({
       useTemplateStore.setState({ items: (await fn()).items });
       return true;
     } catch (e) {
-      setError((e as Error).message || "İşlem başarısız");
+      setError((e as Error).message || L("İşlem başarısız", "Action failed"));
       return false;
     } finally {
       setBusy(false);
@@ -102,7 +103,7 @@ export function TemplateManagerBody({
 
   return (
     <div ref={bodyRef} className="dialog-body stack">
-      <ul className="tpl-list" aria-label="Şablon listesi">
+      <ul className="tpl-list" aria-label={L("Şablon listesi", "Template list")}>
         {items.map((t) => (
           <li key={t.id} className="tpl-item">
             <span className="tpl-info">
@@ -125,7 +126,7 @@ export function TemplateManagerBody({
         ))}
         {items.length === 0 && (
           <li className="tpl-empty">
-            <strong className="tpl-empty-title">Henüz başlatma şablonu yok</strong>
+            <strong className="tpl-empty-title">{L("Henüz başlatma şablonu yok", "No launch templates yet")}</strong>
             <span className="meta">
               Şablonlar, seçtiğin ajan profili ve isteğe bağlı ilk mesajla tek tıkla terminal açmanı sağlar. Aşağıdaki formdan kendi şablonunu ekleyebilirsin.
             </span>
@@ -137,19 +138,19 @@ export function TemplateManagerBody({
           </li>
         )}
       </ul>
-      <form className="tpl-form stack" onSubmit={(e) => { e.preventDefault(); void add(); }} aria-label="Yeni şablon">
-        <span className="section-label">Yeni şablon</span>
-        <input ref={labelRef} className="input" aria-label="Şablon adı" placeholder="Şablon adı (ör. Hızlı inceleme)" maxLength={60} value={label}
+      <form className="tpl-form stack" onSubmit={(e) => { e.preventDefault(); void add(); }} aria-label={L("Yeni şablon", "New template")}>
+        <span className="section-label">{L("Yeni şablon", "New template")}</span>
+        <input ref={labelRef} className="input" aria-label={L("Şablon adı", "Template name")} placeholder={L("Şablon adı (ör. Hızlı inceleme)", "Template name (e.g. Quick review)")} maxLength={60} value={label}
           onChange={(e) => setLabel(e.target.value)} />
         <div className="row tpl-selects">
-          <select className="select" aria-label="Şablon profili" value={chosen?.name ?? ""} onChange={(e) => setProfile(e.target.value)}>
+          <select className="select" aria-label={L("Şablon profili", "Template profile")} value={chosen?.name ?? ""} onChange={(e) => setProfile(e.target.value)}>
             {compatible.map((p) => <option key={p.name} value={p.name}>{p.label}</option>)}
           </select>
-          <select className="select" aria-label="Şablon yeri" value={where} onChange={(e) => setWhere(e.target.value as LaunchTemplate["where"])}>
+          <select className="select" aria-label={L("Şablon yeri", "Template location")} value={where} onChange={(e) => setWhere(e.target.value as LaunchTemplate["where"])}>
             <option value="project">{WHERE_LABEL.project}</option>
             <option value="chief">{WHERE_LABEL.chief}</option>
           </select>
-          <select className="select" aria-label="Şablon rolü" value={role}
+          <select className="select" aria-label={L("Şablon rolü", "Template role")} value={role}
             onChange={(e) => setRole(e.target.value as SablonRol | "")}>
             <option value="">{sablonRolYok(lang)}</option>
             {SABLON_ROLLER.map((r) => (
@@ -159,8 +160,8 @@ export function TemplateManagerBody({
         </div>
         {role && <span className="meta faint tpl-role-hint">{sablonRolIpucu(role, lang)}</span>}
         {roleBlocked && <span className="meta error-text" role="status">{sablonPlanProfiliYok(lang)}</span>}
-        <textarea className="input tpl-text" aria-label="İlk mesaj" rows={3} maxLength={1500} disabled={!canPrompt}
-          placeholder={canPrompt ? "İlk mesaj (tek satır). Yer tutucular: {proje} {klasor} {yonetim}" : "Bu profil ilk mesajı desteklemiyor"}
+        <textarea className="input tpl-text" aria-label={L("İlk mesaj", "First message")} rows={3} maxLength={1500} disabled={!canPrompt}
+          placeholder={canPrompt ? "İlk mesaj (tek satır). Yer tutucular: {proje} {klasor} {yonetim}" : L("Bu profil ilk mesajı desteklemiyor", "This profile does not support a first message")}
           value={canPrompt ? prompt : ""} onChange={(e) => setPrompt(e.target.value)} />
         {error && <span className="meta error-text" role="alert">{error}</span>}
         <div className="row tpl-actions">
@@ -176,7 +177,7 @@ function TemplateManager({ open, onClose }: { open: boolean; onClose(): void }) 
   const items = useTemplateStore((s) => s.items);
   const profiles = useStore((s) => s.profiles);
   return (
-    <Dialog open={open} onClose={onClose} title="Başlatma şablonları" className="tpl-dialog">
+    <Dialog open={open} onClose={onClose} title={L("Başlatma şablonları", "Launch templates")} className="tpl-dialog">
       <TemplateManagerBody items={items} profiles={profiles} onClose={onClose} />
     </Dialog>
   );
@@ -213,14 +214,14 @@ export function TemplateChips({
       const opened = await launchTemplate(tpl, target, { stay, accountId: accId });
       onOpened?.(opened);
     } catch (e) {
-      setError((e as Error).message || "Şablon açılamadı");
+      setError((e as Error).message || L("Şablon açılamadı", "Could not open template"));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <div className="tpl-row" data-compact={compact} role="group" aria-label="Başlatma şablonları">
+    <div className="tpl-row" data-compact={compact} role="group" aria-label={L("Başlatma şablonları", "Launch templates")}>
       {heading && <span className="section-label tpl-heading">{heading}</span>}
       {list.map((t) => {
         const blocked = sablonProfilEngeli(t.profile, profiles, lang, t.role);
@@ -234,12 +235,12 @@ export function TemplateChips({
                 {sablonRolEtiket(t.role, lang)}
               </span>
             )}
-            {busy === t.id ? "Açılıyor" : t.label}
+            {busy === t.id ? L("Açılıyor", "Opening") : t.label}
           </button>
         );
       })}
       {canManage && (
-        <button type="button" className="btn" data-variant="ghost" aria-label="Şablonları düzenle" title="Şablonları düzenle"
+        <button type="button" className="btn" data-variant="ghost" aria-label={L("Şablonları düzenle", "Edit templates")} title={L("Şablonları düzenle", "Edit templates")}
           onClick={() => setManage(true)}>
           <Icon as={Plus} size={14} />Şablonlar
         </button>

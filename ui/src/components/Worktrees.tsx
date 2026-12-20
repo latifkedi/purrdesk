@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { removeHint, wtFlags, wtMeta, wtTitle } from "../lib/worktrees";
 import { Button, Dialog } from "./ui";
+import { t } from "../lib/dil";
 
 type Load = { phase: "loading" } | { phase: "failed" } | { phase: "ready"; data: WorktreeList };
 
@@ -20,7 +21,7 @@ function PlainList({ projectId, git }: { projectId: string; git: GitStatus }) {
     try {
       await openTerminal("claude", { kind: "project", projectId }, { stay: true, worktreeId });
     } catch (e) {
-      setError((e as Error).message || "Worktree terminali açılamadı");
+      setError((e as Error).message || t("Worktree terminali açılamadı", "Could not open the worktree terminal"));
     } finally {
       setBusy(null);
     }
@@ -35,7 +36,7 @@ function PlainList({ projectId, git }: { projectId: string; git: GitStatus }) {
             <span className="wt-info mono meta" title={`${w.branch ?? "ayrık"} · ${w.path}`}>{w.branch ?? "ayrık"} · {w.path}</span>
             <button type="button" className="btn" disabled={busy !== null} onClick={() => void open(w.id)}
               aria-label={`${w.branch ?? w.id} için terminal aç`}>
-              {busy === w.id ? "Açılıyor" : "Aç"}
+              {busy === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
             </button>
           </li>
         ))}
@@ -49,7 +50,7 @@ function ConfirmRemove({ w, busy, error, onCancel, onConfirm }: {
   w: WorktreeInfo; busy: boolean; error: string; onCancel(): void; onConfirm(): void;
 }) {
   return (
-    <Dialog open onClose={busy ? () => undefined : onCancel} title="Worktree'yi sil">
+    <Dialog open onClose={busy ? () => undefined : onCancel} title={t("Worktree'yi sil", "Remove worktree")}>
       <div className="dialog-body stack">
         <p style={{ margin: 0 }}>
           <b className="mono">{wtTitle(w)}</b> worktree'si silinecek. Dal ana dala birleşmiş, klasör temiz ve kilitsiz;
@@ -61,7 +62,7 @@ function ConfirmRemove({ w, busy, error, onCancel, onConfirm }: {
         {error && <span className="meta error-text" role="alert">{error}</span>}
       </div>
       <div className="dialog-actions">
-        <Button variant="ghost" disabled={busy} onClick={onCancel}>Vazgeç</Button>
+        <Button variant="ghost" disabled={busy} onClick={onCancel}>{t("Vazgeç", "Cancel")}</Button>
         <button type="button" className="btn" data-variant="danger" disabled={busy} onClick={onConfirm}>{busy ? "Siliniyor" : "Sil"}</button>
       </div>
     </Dialog>
@@ -107,7 +108,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
     try {
       await openTerminal("claude", { kind: "project", projectId }, { stay: true, worktreeId: w.id });
     } catch (e) {
-      setError((e as Error).message || "Worktree terminali açılamadı");
+      setError((e as Error).message || t("Worktree terminali açılamadı", "Could not open the worktree terminal"));
     } finally {
       setBusyOpen(null);
     }
@@ -133,7 +134,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
     <div className="stack wt-section" aria-label="Worktree'ler" role="group">
       <div className="wt-bar">
         <span className="section-label">Worktree'ler ({items.length}{truncated ? "+" : ""})</span>
-        <button type="button" className="btn" data-variant="ghost" onClick={reload} aria-label="Worktree listesini yenile">Yenile</button>
+        <button type="button" className="btn" data-variant="ghost" onClick={reload} aria-label={t("Worktree listesini yenile", "Refresh the worktree list")}>Yenile</button>
       </div>
       <ul className="wt-list wt-rich">
         {items.map((w) => {
@@ -145,7 +146,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
                 <span className="wt-actions">
                   <button type="button" className="btn" disabled={busyOpen !== null || w.missing}
                     aria-label={`${title} için terminal aç`} onClick={() => void open(w)}>
-                    {busyOpen === w.id ? "Açılıyor" : "Aç"}
+                    {busyOpen === w.id ? t("Açılıyor", "Opening") : t("Aç", "Open")}
                   </button>
                   {!w.is_main && (
                     <button type="button" className="btn" data-variant="ghost" disabled={!w.removable}
@@ -160,7 +161,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
               <span className="wt-flags">
                 {wtFlags(w).map((f) => <span key={f.id} className="wt-flag" data-tone={f.tone}>{f.text}</span>)}
                 {w.terminals.map((id) => (
-                  <button key={id} type="button" className="wt-flag wt-term" data-tone="info" title="Bu terminale git"
+                  <button key={id} type="button" className="wt-flag wt-term" data-tone="info" title={t("Bu terminale git", "Go to this terminal")}
                     onClick={() => useStore.getState().set({ terminalId: id })}>
                     {titles.get(id) ?? id}
                   </button>
@@ -171,7 +172,7 @@ export function WorktreeSection({ projectId, git }: { projectId: string; git: Gi
           );
         })}
       </ul>
-      {truncated && <span className="meta faint">Liste kesildi: ilk 100 worktree gösteriliyor.</span>}
+      {truncated && <span className="meta faint">{t("Liste kesildi: ilk 100 worktree gösteriliyor.", "List cut: showing the first 100 worktrees.")}</span>}
       {notice && <span className="meta wt-notice" role="status">{notice}</span>}
       {error && <span className="meta error-text" role="alert">{error}</span>}
       {confirm && (

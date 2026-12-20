@@ -10,6 +10,7 @@ import { useStore } from "../lib/store";
 import { type GecmisLang, type HistoryProviderFilter, gecmisCopy, providerFilterOptions, providerLabel } from "../metin/gecmis";
 import { SessionSummaryCard } from "./SessionSummaryCard";
 import { Dialog, EmptyState } from "./ui";
+import { t } from "../lib/dil";
 
 export function Snippet({ parts }: { parts: HistorySnip[] }) {
   return (
@@ -62,7 +63,7 @@ export function HistoryDialog() {
   const seq = useStore((s) => s.historySeq);
   const close = () => useStore.getState().set({ historySession: null, historySeq: null });
   return (
-    <Dialog open={sid !== null} onClose={close} title="Oturum geçmişi" className="hist-dialog">
+    <Dialog open={sid !== null} onClose={close} title={t("Oturum geçmişi", "Session history")} className="hist-dialog">
       {sid && <HistoryDetail key={sid} sid={sid} targetSeq={seq} />}
     </Dialog>
   );
@@ -82,7 +83,7 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
         setDetail(d);
         if (d.session?.summary) setSummary(d.session.summary);
       })
-      .catch((e: Error) => { if (!cancelled) setError(e.message || "Oturum okunamadı"); });
+      .catch((e: Error) => { if (!cancelled) setError(e.message || t("Oturum okunamadı", "Could not read the session")); });
     client.request("session.summary.get", { id: sid })
       .then((r) => { if (!cancelled && r && r.summary) setSummary(r.summary); })
       .catch(() => undefined); // özet ikincil alan: oturum görünümünü engellemez
@@ -99,14 +100,14 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
     try {
       await continueHistory(sid);
     } catch (e) {
-      setError((e as Error).message || "Oturum sürdürülemedi");
+      setError((e as Error).message || t("Oturum sürdürülemedi", "Could not resume the session"));
       setBusy(false);
     }
   };
   if (!detail) {
     return error
       ? <p className="meta error-text" role="alert">{error}</p>
-      : <div className="skeleton" aria-busy="true" aria-label="Oturum yükleniyor"><i /><i /><i /></div>;
+      : <div className="skeleton" aria-busy="true" aria-label={t("Oturum yükleniyor", "Loading session")}><i /><i /><i /></div>;
   }
   const s = detail.session;
   const canContinue = s.provider === "claude";
@@ -122,7 +123,7 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
         </div>
         <button type="button" className="btn" data-variant="primary" autoFocus disabled={busy || !canContinue}
           title={canContinue ? undefined : gecmisCopy().devamEdilemez} onClick={() => void onContinue()}>
-          {busy ? "Açılıyor" : "Devam et"}
+          {busy ? t("Açılıyor", "Opening") : t("Devam et", "Continue")}
         </button>
       </div>
       {error && <p className="meta error-text" role="alert">{error}</p>}
@@ -167,7 +168,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
         setState({ loading: false, more: r.more, indexing: r.indexing, error: "" });
       })
       .catch((e: Error) => {
-        if (!cancelled) setState({ loading: false, more: false, indexing: false, error: e.message || "Geçmiş okunamadı" });
+        if (!cancelled) setState({ loading: false, more: false, indexing: false, error: e.message || t("Geçmiş okunamadı", "Could not read history") });
       });
     return () => { cancelled = true; };
   }, [projectId, offset, provider]);
@@ -186,15 +187,15 @@ export function HistoryList({ projectId }: { projectId: string }) {
   };
 
   return (
-    <section className="box hist-list" aria-label="Oturum geçmişi">
+    <section className="box hist-list" aria-label={t("Oturum geçmişi", "Session history")}>
       <div className="row hist-head">
-        <h2 className="section-label">Geçmiş oturumlar</h2>
+        <h2 className="section-label">{t("Geçmiş oturumlar", "Past sessions")}</h2>
         {state.indexing && <span className="meta faint">dizinleniyor…</span>}
       </div>
       <ProviderFilter value={provider} onChange={changeProvider} />
       {state.error && <p className="meta error-text" role="alert">{state.error}</p>}
       {!state.loading && !state.error && items.length === 0 && (
-        <EmptyState title="Bu projede doğrudan açılmış oturum yok"
+        <EmptyState title={t("Bu projede doğrudan açılmış oturum yok", "No sessions opened directly in this project")}
           hint="Geçmiş, oturumun açıldığı klasöre göre projeye bağlanır. İşler şef masasından yürütülmüş olabilir; o oturumlar şefin kendi projesinde görünür." />
       )}
       <ul className="hist-sessions">
@@ -216,9 +217,9 @@ export function HistoryList({ projectId }: { projectId: string }) {
           </li>
         ))}
       </ul>
-      {state.loading && <div className="skeleton" aria-busy="true" aria-label="Geçmiş yükleniyor"><i /><i /></div>}
+      {state.loading && <div className="skeleton" aria-busy="true" aria-label={t("Geçmiş yükleniyor", "Loading history")}><i /><i /></div>}
       {state.more && !state.loading && (
-        <div><button type="button" className="btn" data-variant="ghost" onClick={more}>Daha fazla</button></div>
+        <div><button type="button" className="btn" data-variant="ghost" onClick={more}>{t("Daha fazla", "More")}</button></div>
       )}
     </section>
   );
