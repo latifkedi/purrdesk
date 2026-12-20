@@ -1,4 +1,5 @@
 // Komut paleti: bulanık komut araması + 0.6.0 #14 küresel arama (tur/oturum/şablon/dosya/alan).
+import { SlideMarker } from "./SlideMarker";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { launchTemplate, openBrowserPage, openTerminal } from "../app/actions";
 import { client } from "../app/connection";
@@ -273,6 +274,7 @@ function PaletteBody() {
         </div>
       )}
       <div ref={listRef} id="palette-list" className="palette-list" role="listbox" aria-label="Komutlar">
+        <SlideMarker selector='.palette-item[aria-selected="true"]' active={active} className="palette-marker" />
         {shown.map((c, i) => (
           <Fragment key={c.id}>
             {showGlobal && i === 0 && firstCommand > 0 && (

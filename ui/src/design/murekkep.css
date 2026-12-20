@@ -154,3 +154,32 @@
 .term-bar .pane-tools .btn:hover:not(:disabled) { color: var(--text-strong); }
 .term-bar .pane-tools .btn:disabled { opacity: 0.35; }
 .term-bar .pane-tools .btn:active:not(:disabled) { scale: 0.94; }
+
+/* ---------- Kayan işaret (components/SlideMarker.tsx): komut paletinde etkin satırın dolgusu satırlar arasında kayar ---------- */
+.palette-list { position: relative; }
+.palette-list > .palette-item, .palette-list > .palette-section { position: relative; z-index: 1; }
+.slide-marker {
+  position: absolute; left: var(--sp-1); right: var(--sp-1); top: 0; z-index: 0; pointer-events: none;
+  height: var(--ind-h, 0px); transform: translateY(var(--ind-y, 0px)); opacity: 0;
+  border-radius: var(--radius-control); background: var(--overlay-hover); box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  transition: transform var(--dur-view) var(--ease-glide), opacity var(--dur-hover) var(--ease);
+}
+.slide-marker[data-on="true"] { opacity: 1; }
+.slide-marker[data-instant="true"] { transition: none; }
+
+/* ---------- Liste satırları: sayfa açılınca ilk sekiz satır kademeli yerleşir (sonrası beklemesiz) ---------- */
+@keyframes row-in { from { opacity: 0; translate: 0 var(--view-shift); } to { opacity: 1; translate: 0 0; } }
+:is(.proj-row, .agent-row:not([data-attn]), .chief-row, .sohbet-row, .routine-item, .list > .item) {
+  animation: row-in var(--dur-card) var(--ease-glide) both;
+  animation-delay: calc(min(var(--ri, 8), 8) * var(--stagger));
+}
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(1) { --ri: 0; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(2) { --ri: 1; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(3) { --ri: 2; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(4) { --ri: 3; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(5) { --ri: 4; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(6) { --ri: 5; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(7) { --ri: 6; }
+:is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(8) { --ri: 7; }
+:root[data-reduce-motion="true"] :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation: fade-in var(--dur-view) var(--ease) both; animation-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) { :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation: fade-in var(--dur-view) var(--ease) both; animation-delay: 0ms; } }
