@@ -11,6 +11,7 @@ import { TR } from "../../metin/tr";
 import type { ThemePref } from "../../lib/theme";
 import { CONFIRM_CLOSE_KEY, isConfirmCloseEnabled } from "../../terminal/closeGuard";
 import { chooseLang, readLangPref, t } from "../../lib/dil";
+import { CHAT_VIEW_KEY, chatViewEnabled } from "../../terminal/chatView";
 import type { LangPref } from "../../lib/dil";
 
 /** `gorunum`: tema, yazı boyutu, hareket, cam; `genel`: bildirim, geri yükleme, geçiş, rehber. */
@@ -143,6 +144,15 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
           <Segmented label={TR.terminal.kapatOnayAyar} value={isConfirmCloseEnabled(settings) ? "acik" : "kapali"}
             options={[{ id: "acik", label: TR.terminal.ayarAcik }, { id: "kapali", label: TR.terminal.ayarKapali }]}
             onChange={(v) => updateBool(CONFIRM_CLOSE_KEY, v === "acik")} />
+        </div>
+        <div className="setting-row" data-testid="ayarlar-sohbet-gorunumu">
+          <div className="setting-copy">
+            <span className="launch-name">{t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}</span>
+            <span className="meta">{t("Açınca her terminal bölmesinde bir sohbet düğmesi çıkar: Claude ya da Codex oturumu, Claude Desktop gibi baloncuklarla gösterilir ve istem oradan yazılır. Eski terminal görünümü değişmez, tek tıkla geri dönülür.", "Adds a chat button to each terminal pane: a Claude or Codex session is shown as bubbles, like Claude Desktop, and you can type the prompt there. The classic terminal view stays as it is, one click away.")}</span>
+          </div>
+          <Segmented label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")} value={chatViewEnabled(settings) ? "acik" : "kapali"}
+            options={[{ id: "kapali", label: t("Kapalı", "Off") }, { id: "acik", label: t("Açık", "On") }]}
+            onChange={(v) => updateBool(CHAT_VIEW_KEY, v === "acik")} />
         </div>
         <div className="setting-row" data-testid="ayarlar-tanisma" role="group" aria-labelledby="ayarlar-tanisma-baslik">
           <div className="setting-copy">

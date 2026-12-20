@@ -310,3 +310,15 @@ useStore.subscribe((state, prev) => {
     if (!alive.has(id)) disposeTermInstance(id);
   }
 });
+
+/** Deneysel sohbet görünümü: metni terminale yazar ve gönderir. Çok satırlı metin köşeli yapıştırma (bracketed
+ *  paste) ile gider ki ajan satırları tek istem sayar. Terminal havuzda değilse ya da bağlı değilse false. */
+export function sendPromptToTerminal(id: string, text: string): boolean {
+  const inst = pool.get(id);
+  if (!inst || inst.state !== "online") return false;
+  const body = text.replace(/\r\n?/g, "\n").trim();
+  if (!body) return false;
+  inst.sock.write(body.includes("\n") ? `\x1b[200~${body}\x1b[201~` : body);
+  setTimeout(() => inst.sock.write("\r"), 30);
+  return true;
+}

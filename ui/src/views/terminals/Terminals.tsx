@@ -1,6 +1,6 @@
 // Ajanlar ve terminaller: sekme şeridi + gerçek xterm terminali; sekme başına 1-4 bölme. Görünmeyen sekmelerin
 // soketi kapatılır, en son kullanılan 2'si açık tutulur (plan §4.5); geri dönülen terminal daemon'un tamponundan gelir.
-import { Columns2, EyeOff, Globe, History, Rows2, Undo2, X } from "lucide-react";
+import { Columns2, EyeOff, Globe, History, MessageSquareText, Rows2, Undo2, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
@@ -36,6 +36,8 @@ import { TerminalView } from "../../terminal/TerminalView";
 import { PaneDivider } from "../../terminal/PaneDivider";
 import { gridTemplate, moveDivider, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 import { t as L } from "../../lib/dil";
+import { ChatPane } from "../../terminal/ChatPane";
+import { chatViewEnabled } from "../../terminal/chatView";
 
 /** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
 export const KEEP_ALIVE = 3;
@@ -48,6 +50,14 @@ export function Terminals() {
   const agents = useStore((s) => s.agents);
   const projects = useStore((s) => s.projects);
   const settings = useStore((s) => s.settings);
+  // Deneysel sohbet görünümü: yalnız Ayarlar'dan açıldıysa; hangi bölmelerin sohbette olduğu bu oturumda tutulur.
+  const chatOn = chatViewEnabled(settings);
+  const [chatPanes, setChatPanes] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleChat = (id: string, on: boolean) => setChatPanes((prev) => {
+    const next = new Set(prev);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  });
   const selected = useStore((s) => s.terminalId);
   const recentTabs = useStore((s) => s.recentTabs);
   const touchTab = useStore((s) => s.touchTab);
@@ -417,7 +427,13 @@ export function Terminals() {
                     <Fragment key={id}>{divider}
                     <div className="pane" data-focus={activePane === id} data-pane={id}
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
-                      <TerminalView id={id} visible={active} focused={activePane === id} panes={t.panes.length} ended={ended} />
+                      <TerminalView id={id} visible={active} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
+                      {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} onShowTerminal={() => toggleChat(id, false)} />}
+                      {chatOn && !chatPanes.has(id) && (
+                        <button type="button" className="pane-chat-toggle" aria-label={L("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
+                          title={L("Sohbet görünümü (deneysel)", "Chat view (experimental)")} onClick={() => toggleChat(id, true)}>
+                          <Icon as={MessageSquareText} size={12} /></button>
+                      )}
                       {t.panes.length > 1 && (
                         <button type="button" className="pane-close" aria-label={L("Bölmeyi kapat", "Close pane")} title={L("Bölmeyi kapat", "Close pane")}
                           onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
