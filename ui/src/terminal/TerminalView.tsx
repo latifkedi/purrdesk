@@ -11,17 +11,18 @@ import {
 } from "./termPool";
 import type { PooledTerm } from "./termPool";
 import type { TermState } from "./termSocket";
+import { t } from "../lib/dil";
 
 export { devTerms };
 export const RESIZE_DELAY_MS = 75;
 const BLOCKING: ReadonlySet<TermState> = new Set(["unauthorized", "not_found", "failed"]);
 
 const MESSAGE: Partial<Record<TermState, string>> = {
-  connecting: "Bağlanıyor…",
-  offline: "Bağlantı koptu · yeniden bağlanıyor",
-  unauthorized: "Terminale bağlanılamadı: yetki reddedildi (token geçersiz). Purrdesk'i yeniden başlat.",
-  not_found: "Bu terminal daemon'da yok (daemon yeniden başlamış olabilir). Sekmeyi kapatıp yenisini aç.",
-  failed: "Terminale bağlanılamadı",
+  connecting: t("Bağlanıyor…", "Connecting…"),
+  offline: t("Bağlantı koptu · yeniden bağlanıyor", "Connection lost · reconnecting"),
+  unauthorized: t("Terminale bağlanılamadı: yetki reddedildi (token geçersiz). Purrdesk'i yeniden başlat.", "Could not connect to the terminal: access denied (invalid token). Restart Purrdesk."),
+  not_found: t("Bu terminal daemon'da yok (daemon yeniden başlamış olabilir). Sekmeyi kapatıp yenisini aç.", "This terminal is not in the daemon (it may have restarted). Close the tab and open a new one."),
+  failed: t("Terminale bağlanılamadı", "Could not connect to the terminal"),
 };
 
 /** `ended`: kontrol soketinden gelen durum (terminal.exited); terminal soketi exit yollamadan önce de gösterilir. */

@@ -3,6 +3,7 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useRef } from "react";
 import type { SplitDir } from "./layout";
+import { t } from "../lib/dil";
 
 interface Props {
   index: number;
@@ -59,9 +60,9 @@ export function PaneDivider({ index, dir, count, share, onMove, onReset }: Props
   };
   return (
     <div className="split-divider pane-divider" data-dir={horizontal ? "cols" : "rows"} role="separator" tabIndex={0}
-      aria-orientation={horizontal ? "vertical" : "horizontal"} aria-label="Bölme boyutu"
+      aria-orientation={horizontal ? "vertical" : "horizontal"} aria-label={t("Bölme boyutu", "Pane size")}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((share / count) * 100)}
-      title="Sürükle: boyutlandır · çift tıkla: eşitle"
+      title={t("Sürükle: boyutlandır · çift tıkla: eşitle", "Drag: resize · double-click: equalize")}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={onReset} onKeyDown={key} />
   );
 }

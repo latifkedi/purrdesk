@@ -35,6 +35,7 @@ import { pruneTermPool } from "../../terminal/termPool";
 import { TerminalView } from "../../terminal/TerminalView";
 import { PaneDivider } from "../../terminal/PaneDivider";
 import { gridTemplate, moveDivider, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
+import { t as L } from "../../lib/dil";
 
 /** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
 export const KEEP_ALIVE = 3;
@@ -185,7 +186,7 @@ export function Terminals() {
   const split = (dir: SplitDir) => {
     if (!tab) return;
     setError("");
-    splitTab(tab.id, dir).catch((e: Error) => setError(e.message || "Terminal bölünemedi"));
+    splitTab(tab.id, dir).catch((e: Error) => setError(e.message || L("Terminal bölünemedi", "Could not split the terminal")));
   };
   const openPageSplit = () => {
     setError("");
@@ -257,7 +258,7 @@ export function Terminals() {
         const step = hit.id === "tab.next" ? 1 : -1;
         s.go("terminals", { terminalId: tabs[(at + step + tabs.length) % tabs.length].focus });
       } else if (hit?.id === "split") {
-        splitTab(cur.id, "cols").catch((err: Error) => setError(err.message || "Terminal bölünemedi"));
+        splitTab(cur.id, "cols").catch((err: Error) => setError(err.message || L("Terminal bölünemedi", "Could not split the terminal")));
       } else if (hit?.id === "pane.next" || hit?.id === "pane.prev") {
         commitLayout(cycleFocus(live, cur.id, hit.id === "pane.next" ? 1 : -1));
       } else return;
@@ -271,7 +272,7 @@ export function Terminals() {
     <div className="term-page">
       <div className="term-bar">
         {layout.tabs.length > 0 && (
-          <TabBar label="Açık terminaller" active={tab?.id ?? null}
+          <TabBar label={L("Açık terminaller", "Open terminals")} active={tab?.id ?? null}
             onSelect={(id) => {
               const t = layout.tabs.find((x) => x.id === id);
               if (!t) return;
@@ -319,15 +320,15 @@ export function Terminals() {
               };
             })} />
         )}
-        {layout.tabs.length === 0 && <span className="meta faint term-bar-empty">Açık terminal yok</span>}
+        {layout.tabs.length === 0 && <span className="meta faint term-bar-empty">{L("Açık terminal yok", "No open terminals")}</span>}
         <span className="term-bar-spacer" />
-        <div className="pane-tools" role="group" aria-label="Bölme ve tarayıcı">
+        <div className="pane-tools" role="group" aria-label={L("Bölme ve tarayıcı", "Split and browser")}>
           {tab && (
             <>
               <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("cols")}
-                title={`Yan yana böl (${comboOf("split")})`} aria-label="Yan yana böl"><Icon as={Columns2} size={14} /></button>
+                title={`Yan yana böl (${comboOf("split")})`} aria-label={L("Yan yana böl", "Split right")}><Icon as={Columns2} size={14} /></button>
               <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("rows")}
-                title="Alt alta böl" aria-label="Alt alta böl"><Icon as={Rows2} size={14} /></button>
+                title={L("Alt alta böl", "Split down")} aria-label={L("Alt alta böl", "Split down")}><Icon as={Rows2} size={14} /></button>
             </>
           )}
           <button type="button" className="btn browser-open-btn" data-variant="ghost" onClick={openPageSplit}
@@ -357,7 +358,7 @@ export function Terminals() {
       {pendingClose && (
         <div className="term-strip" role="status">
           <span><b>{pendingClose.label}</b> kapatılıyor…</span>
-          <Button variant="ghost" onClick={undoClose}><Icon as={Undo2} size={14} />Geri al</Button>
+          <Button variant="ghost" onClick={undoClose}><Icon as={Undo2} size={14} />{L("Geri al", "Undo")}</Button>
         </div>
       )}
       <RestoreCard />
@@ -368,7 +369,7 @@ export function Terminals() {
         </div>
       )}
 
-      <div className="term-region" role="region" aria-label="Terminal alanı" data-live={current || currentPage ? "true" : "false"}>
+      <div className="term-region" role="region" aria-label={L("Terminal alanı", "Terminal area")} data-live={current || currentPage ? "true" : "false"}>
         {tab ? (
           mounted.map((tabId) => {
             const t = layout.tabs.find((x) => x.id === tabId);
@@ -403,7 +404,7 @@ export function Terminals() {
                         onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                         <BrowserPane pageId={pid} visible={active} focused={activePane === id} />
                         {t.panes.length > 1 && (
-                          <button type="button" className="pane-close" aria-label="Bölmeyi kapat" title="Bölmeyi kapat"
+                          <button type="button" className="pane-close" aria-label={L("Bölmeyi kapat", "Close pane")} title={L("Bölmeyi kapat", "Close pane")}
                             onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
                         )}
                       </div>
@@ -418,7 +419,7 @@ export function Terminals() {
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                       <TerminalView id={id} visible={active} focused={activePane === id} panes={t.panes.length} ended={ended} />
                       {t.panes.length > 1 && (
-                        <button type="button" className="pane-close" aria-label="Bölmeyi kapat" title="Bölmeyi kapat"
+                        <button type="button" className="pane-close" aria-label={L("Bölmeyi kapat", "Close pane")} title={L("Bölmeyi kapat", "Close pane")}
                           onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
                       )}
                     </div>
@@ -430,7 +431,7 @@ export function Terminals() {
           })
         ) : (
           <div className="term-hold">
-            <h1 className="card-title">Henüz açık terminal yok</h1>
+            <h1 className="card-title">{L("Henüz açık terminal yok", "No open terminals yet")}</h1>
             <span className="meta">Bir ajan seç; terminal burada tam yükseklikte açılır. Sonra {comboOf("terminal.new")} ile yenisini ekle.</span>
             <LaunchPanel />
           </div>
@@ -453,11 +454,11 @@ export function Terminals() {
           </>
         ) : currentPage ? (
           <>
-            <span>Tarayıcı</span>
+            <span>{L("Tarayıcı", "Browser")}</span>
             {currentPage.incognito && <span>{TR.tarayici.kayitsizRozet}</span>}
             {!currentPage.incognito && currentPage.excluded && <span>{TR.tarayici.haricRozet}</span>}
             {currentPage.shared && <span>{TR.tarayici.paylasiliyor}</span>}
-            <span className="mono">{currentPage.url || "Boş sekme"}</span>
+            <span className="mono">{currentPage.url || L("Boş sekme", "Empty tab")}</span>
           </>
         ) : <span>{terminals.length} terminal{browserPages.length > 0 ? ` · ${browserPages.length} sayfa` : ""}</span>}
       </div>
@@ -491,7 +492,7 @@ export async function toggleTerminalHidden(id: string, nextHidden: boolean): Pro
   try {
     await setTerminalHidden(id, nextHidden);
   } catch (e) {
-    notifyActionError(e, nextHidden ? "Gizli oturum açılamadı" : "Gizli oturum kapatılamadı");
+    notifyActionError(e, nextHidden ? L("Gizli oturum açılamadı", "Could not open private session") : L("Gizli oturum kapatılamadı", "Could not close private session"));
   }
 }
 
@@ -514,7 +515,7 @@ export async function runCleanStart(id: string): Promise<void> {
   try {
     await cleanStart(id);
   } catch (e) {
-    notifyActionError(e, "Temiz oturum başlatılamadı");
+    notifyActionError(e, L("Temiz oturum başlatılamadı", "Could not start a clean session"));
   }
 }
 
@@ -531,7 +532,7 @@ function SealControls({ term }: { term: Terminal }) {
       <span className="seal-ctl" data-seal="done">
         <span>{SEAL_TEXT.done}</span>
         <button type="button" className="btn" data-variant="primary" disabled={busy}
-          onClick={() => { setBusy(true); void runCleanStart(term.id).finally(() => setBusy(false)); }}>Temiz başlat</button>
+          onClick={() => { setBusy(true); void runCleanStart(term.id).finally(() => setBusy(false)); }}>{L("Temiz başlat", "Clean start")}</button>
       </span>
     );
   }
@@ -540,7 +541,7 @@ function SealControls({ term }: { term: Terminal }) {
     return (
       <span className="seal-ctl" data-seal={seal}>
         <span>{SEAL_TEXT[seal]}</span>
-        <button type="button" className="btn" data-variant="ghost" onClick={() => void cancelSeal(term.id)}>Vazgeç</button>
+        <button type="button" className="btn" data-variant="ghost" onClick={() => void cancelSeal(term.id)}>{L("Vazgeç", "Cancel")}</button>
       </span>
     );
   }
@@ -548,8 +549,8 @@ function SealControls({ term }: { term: Terminal }) {
     <span className="seal-ctl" data-seal={seal ?? undefined}>
       {seal === "timeout" && <span>{SEAL_TEXT.timeout}</span>}
       <button type="button" className="btn" data-variant="ghost" disabled={busy}
-        title="Devir notunu yazdırır; ajan bitirince terminal kapanır"
-        onClick={() => { setBusy(true); void sealTerminal(term.id).finally(() => setBusy(false)); }}>Mühürle ve kapat</button>
+        title={L("Devir notunu yazdırır; ajan bitirince terminal kapanır", "Has the agent write a handoff note; the terminal closes when it finishes")}
+        onClick={() => { setBusy(true); void sealTerminal(term.id).finally(() => setBusy(false)); }}>{L("Mühürle ve kapat", "Seal and close")}</button>
     </span>
   );
 }

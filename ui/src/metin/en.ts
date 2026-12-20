@@ -1,5 +1,5 @@
 // v0.4 P3: English UI strings for the Onboarding (Tanışma) Wizard.
-import { TR } from "./tr";
+import { TR_METIN as TR } from "./tr";
 
 export interface TanismaCopy {
   readonly baslik: string;

@@ -15,19 +15,20 @@ import { SideNewButton } from "./Launch";
 import { LimitPill } from "./LimitPill";
 import { SideSections } from "./side/SideSections";
 import { useSideMode } from "./side/sideMode";
+import { t } from "../lib/dil";
 
 const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
-  { id: "home", label: "Ana ekran", icon: House },
-  { id: "terminals", label: "Ajanlar ve terminaller", icon: SquareTerminal },
-  { id: "projects", label: "Projeler", icon: FolderKanban },
-  { id: "chiefs", label: "Şefler", icon: Users },
-  { id: "sohbet", label: "Sohbet Geçmişi", icon: MessageSquareText },
-  { id: "routines", label: "Rutinler", icon: Clock },
+  { id: "home", label: t("Ana ekran", "Home"), icon: House },
+  { id: "terminals", label: t("Ajanlar ve terminaller", "Agents and terminals"), icon: SquareTerminal },
+  { id: "projects", label: t("Projeler", "Projects"), icon: FolderKanban },
+  { id: "chiefs", label: t("Şefler", "Chiefs"), icon: Users },
+  { id: "sohbet", label: t("Sohbet Geçmişi", "Chat history"), icon: MessageSquareText },
+  { id: "routines", label: t("Rutinler", "Routines"), icon: Clock },
 ];
 
 const VIEW_LABEL: Record<ViewId, string> = {
   ...Object.fromEntries(NAV.map((n) => [n.id, n.label])) as Record<ViewId, string>,
-  project: "Projeler", panel: "Ana ekran", panels: "Ana ekran", settings: "Ayarlar",
+  project: t("Projeler", "Projects"), panel: t("Ana ekran", "Home"), panels: t("Ana ekran", "Home"), settings: t("Ayarlar", "Settings"),
 };
 
 /** Marka: orijinal logo (koyu temada beyaz, açık temada siyah sürüm; yeniden çizim yok) + "Masa". */
@@ -87,7 +88,7 @@ export function Sidebar() {
     </button>
   );
   return (
-    <nav className="side" aria-label="Görünümler" data-tour="sidebar" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+    <nav className="side" aria-label={t("Görünümler", "Views")} data-tour="sidebar" aria-hidden={hidden || undefined} inert={hidden || undefined}>
       <div className="side-top" data-tauri-drag-region>
         {/* Marka düğme değil: sürükleme bölgesi kalır, "Ana ekran"/"Masa" adlı düğmelerle karışmaz (e2e adları). */}
         <div className="side-brand" data-tauri-drag-region>
@@ -105,12 +106,12 @@ export function Sidebar() {
         <SideSections />
       </div>
       <div className="side-foot">
-        {item("settings", "Ayarlar", Settings)}
+        {item("settings", t("Ayarlar", "Settings"), Settings)}
         <div className="side-status" role="status">
           <Dot tone={conn === "online" ? "green" : conn === "connecting" ? "gray" : "red"} pulse={conn === "connecting"} />
           {/* P26: kopma iletisi tek yerde (burada); üst çubuk ayrıca yazmaz */}
           <span className="side-label">
-            {conn === "online" ? "Daemon bağlı" : everOnline ? "Bağlantı koptu · yeniden bağlanıyor" : conn === "connecting" ? "Bağlanıyor" : "Daemon bağlı değil"}
+            {conn === "online" ? t("Daemon bağlı", "Daemon connected") : everOnline ? t("Bağlantı koptu · yeniden bağlanıyor", "Connection lost · reconnecting") : conn === "connecting" ? t("Bağlanıyor", "Connecting") : t("Daemon bağlı değil", "Daemon not connected")}
           </span>
         </div>
       </div>
@@ -139,7 +140,7 @@ export function TopBar() {
         <Icon as={PanelLeft} size={17} />
       </button>
       {view !== "home" && (
-        <Button variant="ghost" className="topbar-back" onClick={back} aria-label="Geri" title="Geri (Alt+←)"><Icon as={ArrowLeft} /></Button>
+        <Button variant="ghost" className="topbar-back" onClick={back} aria-label={t("Geri", "Back")} title={t("Geri (Alt+←)", "Back (Alt+←)")}><Icon as={ArrowLeft} /></Button>
       )}
       <span className="crumbs" data-tauri-drag-region>
         {/* Bulunulan sayfa üst çubukta da yazar: yan çubuk dar (yalnız ikon) olsa bile yer belli olur */}
@@ -147,12 +148,12 @@ export function TopBar() {
       </span>
       <span className="topbar-spacer" data-tauri-drag-region />
       {notice && (
-        <button type="button" className="btn" data-variant="ghost" role="alert" title="Kapatmak için tıkla"
+        <button type="button" className="btn" data-variant="ghost" role="alert" title={t("Kapatmak için tıkla", "Click to close")}
           onClick={() => set({ notice: "" })}><span className="error-text">{notice}</span></button>
       )}
       {lost && <span className="sr-only" role="status">Bağlantı koptu</span>}
       <LimitPill />
-      <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label="Komut paletini aç">
+      <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>
         <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">Ara ya da komut</span></span>
         <Kbd>{comboOf("palette")}</Kbd>
       </Button>

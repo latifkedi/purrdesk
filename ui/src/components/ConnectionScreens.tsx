@@ -6,6 +6,7 @@ import { PROTOCOL_VERSION } from "../lib/protocol.gen";
 import { STARTUP_SLOW_MS } from "../lib/startup";
 import { useStore } from "../lib/store";
 import { Button, Dot } from "./ui";
+import { t } from "../lib/dil";
 
 export function ConnectingScreen({ starting = false }: { starting?: boolean }) {
   const [slow, setSlow] = useState(false);
@@ -20,11 +21,11 @@ export function ConnectingScreen({ starting = false }: { starting?: boolean }) {
         {Array.from("Purrdesk", (ch, i) => <span key={i} style={{ "--i": i } as React.CSSProperties}>{ch}</span>)}
       </span>
       <div className="boot-text">
-        <p>{starting ? "Purrdesk başlatılıyor…" : "Bağlanıyor"}</p>
+        <p>{starting ? t("Purrdesk başlatılıyor…", "Purrdesk is starting…") : t("Bağlanıyor", "Connecting")}</p>
         {/* P25 §4: bağlantı beklerken tek ortam hareketi; ekran kalkınca (bağlanınca) döngü de biter */}
         <span className="boot-line" data-testid="boot-line" />
       </div>
-      {starting && slow && <p className="meta">İlk açılışta hazırlık biraz sürebilir.</p>}
+      {starting && slow && <p className="meta">{t("İlk açılışta hazırlık biraz sürebilir.", "The first start can take a little while.")}</p>}
     </div>
   );
 }
@@ -38,23 +39,23 @@ export function OfflineScreen() {
   return (
     <div className="fullpage" role="alert">
       <Dot tone="red" />
-      <h1 className="page-title">{unauthorized ? "Kimlik doğrulanamadı" : failed ? "Purrdesk başlatılamadı" : "Daemon çalışmıyor"}</h1>
+      <h1 className="page-title">{unauthorized ? t("Kimlik doğrulanamadı", "Authentication failed") : failed ? t("Purrdesk başlatılamadı", "Purrdesk could not start") : t("Daemon çalışmıyor", "Daemon is not running")}</h1>
       <p className="start-reason">
         {unauthorized
-          ? "Daemon token'ı kabul etmedi. Purrdesk yeniden başlatılınca düzelir."
+          ? t("Daemon token'ı kabul etmedi. Purrdesk yeniden başlatılınca düzelir.", "The daemon did not accept the token. Restarting Purrdesk fixes this.")
           : failed
             ? startError.reason
-            : "Purrdesk'in arka plan servisine ulaşılamıyor. Otomatik olarak yeniden deniyorum."}
+            : t("Purrdesk'in arka plan servisine ulaşılamıyor. Otomatik olarak yeniden deniyorum.", "Cannot reach Purrdesk's background service. Retrying automatically.")}
       </p>
       {failed && startError.tail.length > 0 && (
-        <pre className="start-tail" aria-label="Hata çıktısının son satırları">{startError.tail.join("\n")}</pre>
+        <pre className="start-tail" aria-label={t("Hata çıktısının son satırları", "Last lines of the error output")}>{startError.tail.join("\n")}</pre>
       )}
       {failed && startError.logPath && <p className="meta start-log">Günlük: <span className="mono">{startError.logPath}</span></p>}
       <div className="row">
-        <Button variant="primary" onClick={() => client.retryNow()}>Tekrar dene</Button>
-        <Button disabled={!insideTauri()} onClick={async () => setLogFailed(!(await openLogs()))}>Günlüğü aç</Button>
+        <Button variant="primary" onClick={() => client.retryNow()}>{t("Tekrar dene", "Try again")}</Button>
+        <Button disabled={!insideTauri()} onClick={async () => setLogFailed(!(await openLogs()))}>{t("Günlüğü aç", "Open log")}</Button>
       </div>
-      {logFailed && <p className="meta">Günlük açılamadı.</p>}
+      {logFailed && <p className="meta">{t("Günlük açılamadı.", "Could not open the log.")}</p>}
     </div>
   );
 }
@@ -64,9 +65,9 @@ export function MismatchScreen() {
   return (
     <div className="fullpage" role="alert">
       <Dot tone="red" />
-      <h1 className="page-title">Sürüm uyuşmuyor</h1>
+      <h1 className="page-title">{t("Sürüm uyuşmuyor", "Version mismatch")}</h1>
       <p>Arayüz protokol {PROTOCOL_VERSION} bekliyor. {detail && `Daemon: ${detail}.`} Purrdesk'i güncelleyip yeniden başlat.</p>
-      <Button variant="primary" onClick={() => client.retryNow()}>Tekrar dene</Button>
+      <Button variant="primary" onClick={() => client.retryNow()}>{t("Tekrar dene", "Try again")}</Button>
     </div>
   );
 }

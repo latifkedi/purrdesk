@@ -1,5 +1,10 @@
 // Arayüz metinleri (P30'dan itibaren yeni metinler burada toplanır).
-export const TR = {
+// v3: İngilizce karşılık metin/tr.en.ts'te; dışa açılan TR seçili arayüz diline göre ikisinden birini döndüren vekil.
+import { uiLang } from "../lib/dil";
+import { TR_EN } from "./tr.en";
+
+/** Ham Türkçe metinler (dil seçiminden bağımsız; ör. Tanışma sihirbazının kendi dil seçicisi bunu kullanır). */
+export const TR_METIN = {
   // v0.3 tasarım: kabuk (sol panel, üst çubuk), ana ekran ve ayarlar sekmeleri.
   kabuk: {
     paneliDaralt: "Sol paneli daralt",
@@ -59,6 +64,9 @@ export const TR = {
     tarayiciBos: "Tarayıcı ayarları bu sekmede toplanacak.",
     tarayiciBosIpucu: "Dahili tarayıcının geçmişi ve hariç tutulan alan adları şimdilik tarayıcı bölmesindeki geçmiş penceresinde.",
     guncellemeBos: "Sürüm bilgisi",
+    dil: "Dil",
+    dilAciklama: "Arayüz dili. Sistem, işletim sisteminin dilini izler. Değiştirince pencere yeniden yüklenir.",
+    dilSistem: "Sistem",
   },
   yazma: {
     baslik: {
@@ -432,4 +440,19 @@ export const TR = {
   },
 } as const;
 
-export type EditKind = keyof typeof TR.yazma.baslik;
+type Genis<T> = T extends string ? string
+  : T extends (...a: infer A) => infer R ? (...a: A) => Genis<R>
+  : T extends readonly (infer U)[] ? readonly Genis<U>[]
+  : { readonly [K in keyof T]: Genis<T[K]> };
+/** Metin nesnesinin şekli (dizgi değerleri genişletilmiş): İngilizce karşılık bu tipe uyar. */
+export type Metin = Genis<typeof TR_METIN>;
+
+/** Arayüz metinleri: seçili dile göre Türkçe ya da İngilizce (her erişimde okunur; dil değişince pencere yenilenir). */
+export const TR = new Proxy(TR_METIN, {
+  get(target, key, recv) {
+    const src = uiLang() === "en" ? (TR_EN as unknown as typeof TR_METIN) : target;
+    return Reflect.get(src, key, recv);
+  },
+}) as typeof TR_METIN;
+
+export type EditKind = keyof typeof TR_METIN.yazma.baslik;

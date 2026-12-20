@@ -1,4 +1,5 @@
 // 0.5.0 Ayarlar > Tanılama metinleri (TR + EN). Arayüzün tek dil ayarı yok: Windows dili Türkçe ise TR, değilse EN.
+import { readLangPref, resolveLang } from "../lib/dil";
 
 export interface TanilamaCopy {
   readonly baslik: string;
@@ -211,6 +212,8 @@ export const EN_TANILAMA: TanilamaCopy = {
 
 /** Windows/arayüz dili Türkçe ise TR, değilse EN (kasa.ts ile aynı kural). */
 export function tanilamaLang(): "tr" | "en" {
+  const pref = readLangPref();
+  if (pref) return resolveLang(pref);
   const nav = typeof navigator === "undefined" ? "" : navigator.language || "";
   if (!nav) return "tr";
   return nav.toLowerCase().startsWith("tr") ? "tr" : "en";

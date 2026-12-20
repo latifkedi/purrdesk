@@ -30,6 +30,7 @@ import { useShortcuts } from "./useShortcuts";
 import { AutoSwitchWatcher } from "./useAutoSwitch";
 import { ApiBudgetWatcher } from "../views/home/BudgetStrip";
 import { Onboarding } from "../onboarding/Onboarding";
+import { t } from "../lib/dil";
 
 const Chiefs = lazyWithRetry(() => import("../views/chiefs/Chiefs").then((m) => ({ default: m.Chiefs })));
 const Sohbet = lazyWithRetry(() => import("../views/sohbet/Sohbet").then((m) => ({ default: m.Sohbet })));
@@ -50,8 +51,8 @@ export class ViewBoundary extends Component<
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[Purrdesk] ${this.props.label ?? "Görünüm"} hatası:`, error, info.componentStack);
-    void reportUiError(error, { component: this.props.label ?? "Görünüm", stack: info.componentStack || undefined, kind: "boundary" });
+    console.error(`[Purrdesk] ${this.props.label ?? t("Görünüm", "View")} hatası:`, error, info.componentStack);
+    void reportUiError(error, { component: this.props.label ?? t("Görünüm", "View"), stack: info.componentStack || undefined, kind: "boundary" });
   }
   componentDidUpdate(prev: { resetKey: string }) {
     if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
@@ -61,14 +62,14 @@ export class ViewBoundary extends Component<
     if (this.props.compact) {
       return (
         <div className={`boundary-compact ${this.props.compact}`} role="alert">
-          <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>Hata · yeniden dene</button>
+          <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>{t("Hata · yeniden dene", "Error · try again")}</button>
         </div>
       );
     }
     return (
       <div className="view-pad" role="alert">
-        <EmptyState title="Bu görünüm açılamadı" hint="Beklenmeyen veri geldi. Başka bir görünüme geçip dönebilirsin." />
-        <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>Yeniden dene</button>
+        <EmptyState title={t("Bu görünüm açılamadı", "This view could not open")} hint={t("Beklenmeyen veri geldi. Başka bir görünüme geçip dönebilirsin.", "Unexpected data arrived. You can switch to another view and come back.")} />
+        <button type="button" className="btn" onClick={() => this.setState({ failed: false })}>{t("Yeniden dene", "Try again")}</button>
       </div>
     );
   }
@@ -94,10 +95,10 @@ export class DialogBoundary extends Component<
     return (
       <Dialog open onClose={this.dismiss} title={`${this.props.label} açılamadı`}>
         <div className="dialog-body stack" role="alert">
-          <span className="meta">Beklenmeyen bir hata oluştu. Pencereyi kapatıp çalışmaya devam edebilirsin.</span>
+          <span className="meta">{t("Beklenmeyen bir hata oluştu. Pencereyi kapatıp çalışmaya devam edebilirsin.", "Something unexpected went wrong. You can close the window and keep working.")}</span>
         </div>
         <div className="dialog-actions">
-          <Button variant="primary" onClick={this.dismiss}>Kapat</Button>
+          <Button variant="primary" onClick={this.dismiss}>{t("Kapat", "Close")}</Button>
         </div>
       </Dialog>
     );
@@ -107,7 +108,7 @@ export class DialogBoundary extends Component<
 function ViewFallback() {
   return (
     <div className="view-pad">
-      <div className="skeleton" aria-busy="true" aria-label="Görünüm yükleniyor"><i /><i /><i /></div>
+      <div className="skeleton" aria-busy="true" aria-label={t("Görünüm yükleniyor", "Loading view")}><i /><i /><i /></div>
     </div>
   );
 }
@@ -234,7 +235,7 @@ export function App() {
   else if (!everOnline && conn === "connecting") body = <ConnectingScreen />;
   else if (!everOnline) body = <OfflineScreen />;
   else if (!loaded) body = <ConnectingScreen />;
-  else body = <ViewBoundary resetKey={view} label="Görünüm"><View /></ViewBoundary>;
+  else body = <ViewBoundary resetKey={view} label={t("Görünüm", "View")}><View /></ViewBoundary>;
 
   const setUi = useStore.getState().set;
 
@@ -246,21 +247,21 @@ export function App() {
       <AutoRestoreWatcher />
       <FirstRunSetupWatcher />
       <Onboarding />
-      <ViewBoundary resetKey={view} compact="side" label="Yan çubuk"><Sidebar /></ViewBoundary>
+      <ViewBoundary resetKey={view} compact="side" label={t("Yan çubuk", "Sidebar")}><Sidebar /></ViewBoundary>
       <div className="main">
-        <ViewBoundary resetKey={view} compact="topbar" label="Üst çubuk"><TopBar /></ViewBoundary>
+        <ViewBoundary resetKey={view} compact="topbar" label={t("Üst çubuk", "Top bar")}><TopBar /></ViewBoundary>
         <main className="view" id="view">{body}</main>
       </div>
-      <DialogBoundary label="Komut paleti" onClose={() => setUi({ paletteOpen: false })}><Palette /></DialogBoundary>
-      <DialogBoundary label="Hızlı not" onClose={() => setUi({ noteOpen: false })}><NoteDialog /></DialogBoundary>
-      <DialogBoundary label="İlk kurulum" onClose={() => setUi({ setupOpen: false })}><SetupDialog /></DialogBoundary>
-      <DialogBoundary label="Tanışma Sihirbazı" onClose={() => setUi({ tanismaOpen: false, tanismaDismissWarningOpen: false })}><Suspense fallback={null}><TanismaDialog /></Suspense></DialogBoundary>
-      <DialogBoundary label="Veri İçe Aktarma" onClose={() => setUi({ importerOpen: false })}><Suspense fallback={null}><ImportGuideDialog /></Suspense></DialogBoundary>
-      <DialogBoundary label="Oturum geçmişi" onClose={() => setUi({ historySession: null, historySeq: null })}><HistoryDialog /></DialogBoundary>
-      <DialogBoundary label="Tarayıcı geçmişi" onClose={() => setUi({ browserHistoryOpen: false })}><BrowserHistoryDialog /></DialogBoundary>
-      <DialogBoundary label="Terminal kaydı" onClose={() => setUi({ termlogViewer: null })}><TermLogViewer /></DialogBoundary>
-      <DialogBoundary label="Ajan başlat" onClose={() => setUi({ launchOpen: false })}><LaunchDialog /></DialogBoundary>
-      <DialogBoundary label="Çıkış onayı" onClose={() => setUi({ quitConfirmOpen: false })}><QuitDialog /></DialogBoundary>
+      <DialogBoundary label={t("Komut paleti", "Command palette")} onClose={() => setUi({ paletteOpen: false })}><Palette /></DialogBoundary>
+      <DialogBoundary label={t("Hızlı not", "Quick note")} onClose={() => setUi({ noteOpen: false })}><NoteDialog /></DialogBoundary>
+      <DialogBoundary label={t("İlk kurulum", "First setup")} onClose={() => setUi({ setupOpen: false })}><SetupDialog /></DialogBoundary>
+      <DialogBoundary label={t("Tanışma Sihirbazı", "Welcome wizard")} onClose={() => setUi({ tanismaOpen: false, tanismaDismissWarningOpen: false })}><Suspense fallback={null}><TanismaDialog /></Suspense></DialogBoundary>
+      <DialogBoundary label={t("Veri İçe Aktarma", "Data import")} onClose={() => setUi({ importerOpen: false })}><Suspense fallback={null}><ImportGuideDialog /></Suspense></DialogBoundary>
+      <DialogBoundary label={t("Oturum geçmişi", "Session history")} onClose={() => setUi({ historySession: null, historySeq: null })}><HistoryDialog /></DialogBoundary>
+      <DialogBoundary label={t("Tarayıcı geçmişi", "Browser history")} onClose={() => setUi({ browserHistoryOpen: false })}><BrowserHistoryDialog /></DialogBoundary>
+      <DialogBoundary label={t("Terminal kaydı", "Terminal log")} onClose={() => setUi({ termlogViewer: null })}><TermLogViewer /></DialogBoundary>
+      <DialogBoundary label={t("Ajan başlat", "Start agent")} onClose={() => setUi({ launchOpen: false })}><LaunchDialog /></DialogBoundary>
+      <DialogBoundary label={t("Çıkış onayı", "Quit confirmation")} onClose={() => setUi({ quitConfirmOpen: false })}><QuitDialog /></DialogBoundary>
     </div>
   );
 }

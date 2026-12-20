@@ -7,6 +7,7 @@ import type { RestoreOffer } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { Button, Icon } from "./ui";
+import { t } from "../lib/dil";
 
 export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: number }) {
   const [busy, setBusy] = useState(false);
@@ -25,14 +26,14 @@ export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: n
     }
   };
   return (
-    <section className="restore-card" role="region" aria-label="Son düzeni geri yükle">
+    <section className="restore-card" role="region" aria-label={t("Son düzeni geri yükle", "Restore last layout")}>
       <div className="restore-main">
         <Icon as={History} size={16} />
         <div className="restore-copy">
           <span className="launch-name">Son düzen: {offer.items.length} terminal</span>
           <span className="meta">
             <span data-old={age.old || undefined} className="restore-age">{age.text}</span>
-            {offer.clean ? " · temiz kapanış" : " · beklenmedik kapanış sonrası son anlık görüntü"}
+            {offer.clean ? t(" · temiz kapanış", " · clean exit") : t(" · beklenmedik kapanış sonrası son anlık görüntü", " · last snapshot after an unexpected exit")}
             {flagged.length > 0 && (
               <> · <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
                 {flagLabel}</button></>
@@ -40,7 +41,7 @@ export function RestoreCardContent({ offer, now }: { offer: RestoreOffer; now: n
           </span>
         </div>
         <Button variant="primary" disabled={busy || n === 0} onClick={() => void run()}>
-          {busy ? "Açılıyor…" : `Son düzeni geri yükle (${n} terminal)`}
+          {busy ? t("Açılıyor…", "Opening…") : `Son düzeni geri yükle (${n} terminal)`}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={() => void dismissRestore()}>Yoksay</Button>
       </div>

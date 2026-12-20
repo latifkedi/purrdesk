@@ -22,6 +22,7 @@ import { activityText, lastActivityFor } from "./homeView";
 import { useStore } from "../../lib/store";
 import { ContextBadge } from "../../components/ContextBadge";
 import { useNow } from "../../lib/useNow";
+import { t } from "../../lib/dil";
 
 export interface StripRow {
   key: string;
@@ -110,7 +111,7 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
           <span className="agent-name">{r.row.name}</span>
           <span className="agent-id-sub">
             <span className="meta faint agent-role" data-external={r.row.external}>{r.row.badge}</span>
-            {r.row.startClock && <span className="meta mono faint agent-start" title="Başlangıç saati">{r.row.startClock}</span>}
+            {r.row.startClock && <span className="meta mono faint agent-start" title={t("Başlangıç saati", "Start time")}>{r.row.startClock}</span>}
             <AccountBadge label={accountLabel} />
           </span>
         </span>
@@ -133,7 +134,7 @@ function Row({ r, now, index = 0, activity }: { r: StripRow; now: number; index?
       {/* P25 §6: dikkat satırında tek birincil eylem (kehribar); satırın kendisi de aynı yere gider */}
       {r.attention && (
         <button type="button" className="btn attn-go" data-variant="primary" onClick={open}
-          aria-label={`${r.row.name}: terminale git`}>Terminale git</button>
+          aria-label={`${r.row.name}: terminale git`}>{t("Terminale git", "Go to terminal")}</button>
       )}
     </div>
   );
@@ -160,9 +161,9 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
 
   if (live.length === 0 && finished.length === 0) return null;
   return (
-    <div className="home-strips list-motion" aria-label="Durum şeritleri">
+    <div className="home-strips list-motion" aria-label={t("Durum şeritleri", "Status strips")}>
       {live.length > 0 && (
-        <div className="strip-slot strip-stack" role="region" aria-label="Ajan şeridi" data-attn={attnCount > 0}>
+        <div className="strip-slot strip-stack" role="region" aria-label={t("Ajan şeridi", "Agent strip")} data-attn={attnCount > 0}>
           <div className="strip-head">
             <span className="row">
               <Dot tone={attnCount > 0 ? live[0].row.tone : "green"} pulse={attnCount === 0}
@@ -179,13 +180,13 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
         </div>
       )}
       {finished.length > 0 && (
-        <div className="strip-finished list-motion" role="region" aria-label="Biten oturumlar">
+        <div className="strip-finished list-motion" role="region" aria-label={t("Biten oturumlar", "Finished sessions")}>
           <div className="row">
             <button type="button" className="btn" data-variant="ghost" aria-expanded={showFinished}
               onClick={() => setShowFinished((v) => !v)}>
               <Icon as={showFinished ? ChevronDown : ChevronRight} size={14} />Bitenler ({finished.length})
             </button>
-            <button type="button" className="btn" data-variant="ghost" title="Biten ve kesilen oturumları listeden kaldır"
+            <button type="button" className="btn" data-variant="ghost" title={t("Biten ve kesilen oturumları listeden kaldır", "Remove finished and stopped sessions from the list")}
               onClick={() => {
                 setHidden(new Set([...hidden, ...finished.map((r) => r.key)]));
                 setShowFinished(false);

@@ -7,6 +7,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import type { Shape, Tone } from "../lib/format";
 import { workerParts } from "../lib/projects";
+import { t as L } from "../lib/dil";
 
 /** Durum noktası; `shape` verilmezse CSS tondan şekil seçer (kırmızı kare, kehribar baklava, diğerleri daire). */
 export function Dot({ tone = "gray", pulse = false, label, shape }: { tone?: Tone; pulse?: boolean; label?: string; shape?: Shape }) {
@@ -63,7 +64,7 @@ function TabRenameInput({ initial, onFinish }: { initial: string; onFinish(save:
     onFinish(save, draft);
   };
   return (
-    <input className="tab tab-edit" aria-label="Sekme adı" value={draft} maxLength={80} autoFocus
+    <input className="tab tab-edit" aria-label={L("Sekme adı", "Tab name")} value={draft} maxLength={80} autoFocus
       onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
         if (e.key === "Enter") { e.preventDefault(); commit(true); }
@@ -160,7 +161,7 @@ export function TabBar({ tabs, active, onSelect, onClose, onRename, onContextMen
           <span key={t.id} className="tab-wrap" role="presentation" data-active={t.id === active}
             data-multi-selected={t.selected ? "true" : undefined}>
             {tab}
-            <button type="button" className="tab-close" aria-label={`${t.label} sekmesini kapat`} title="Kapat"
+            <button type="button" className="tab-close" aria-label={`${t.label} sekmesini kapat`} title={L("Kapat", "Close")}
               tabIndex={-1} onClick={() => onClose(t.id)}><Icon as={X} size={12} /></button>
           </span>
         );

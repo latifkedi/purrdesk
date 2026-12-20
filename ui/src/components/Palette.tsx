@@ -24,6 +24,7 @@ import { sablonPaletHint, sablonProfilEngeli, sablonRolEtiket, sablonSefKlasoru 
 import { ProviderBadge, Snippet } from "./History";
 import { loadTemplates, templateAccountFor, useTemplateStore } from "./Templates";
 import { Dialog, Kbd } from "./ui";
+import { t } from "../lib/dil";
 
 const PALETTE_CAP = 50;
 interface Command { id: string; label: string; hint?: string; disabled?: string; res?: SearchGlobalResult; run(): void }
@@ -33,7 +34,7 @@ const launch = (profile: AgentProfile, target: LaunchTarget) => {
   const s = useStore.getState();
   const stay = s.view === "project" && target.kind === "project" && target.projectId === s.projectId;
   void openTerminal(profile, target, { stay }).catch((e: Error) =>
-    useStore.getState().set({ notice: e.message || "Terminal açılamadı" }));
+    useStore.getState().set({ notice: e.message || t("Terminal açılamadı", "Could not open terminal") }));
 };
 
 function useCommands(): Command[] {
@@ -57,7 +58,7 @@ function useCommands(): Command[] {
     const lang = kasaLang();
     const launchTpl = (tpl: (typeof templateItems)[number], target: LaunchTarget, accountId: string | null) => {
       void launchTemplate(tpl, target, { accountId }).catch((e: Error) =>
-        useStore.getState().set({ notice: e.message || "Şablon açılamadı" }));
+        useStore.getState().set({ notice: e.message || t("Şablon açılamadı", "Could not open template") }));
     };
     const tplCmd = (tpl: (typeof templateItems)[number], target: LaunchTarget, whereText: string) => {
       const role = tpl.role ? `[${sablonRolEtiket(tpl.role, lang)}] ` : "";
@@ -73,16 +74,16 @@ function useCommands(): Command[] {
       };
     };
     const cmds: Command[] = [
-      { id: "v.home", label: "Ana ekran", run: () => go("home") },
-      { id: "v.terminals", label: "Ajanlar ve terminaller", run: () => go("terminals") },
-      { id: "v.projects", label: "Projeler", run: () => go("projects") },
+      { id: "v.home", label: t("Ana ekran", "Home"), run: () => go("home") },
+      { id: "v.terminals", label: t("Ajanlar ve terminaller", "Agents and terminals"), run: () => go("terminals") },
+      { id: "v.projects", label: t("Projeler", "Projects"), run: () => go("projects") },
       ...PANELS.filter((p) => p.route.view === "panel").map((p) => ({
         id: `panel.${p.id}`, label: `Panel · ${p.title}`, run: () => go("panel", { panelId: p.id }),
       })),
-      { id: "a.claude", label: "Claude başlat · şef olarak", run: () => launch("claude", { kind: "chief" }) },
-      { id: "a.agy", label: "Antigravity başlat · şef olarak", run: () => launch("agy", { kind: "chief" }) },
-      { id: "a.opencode", label: "OpenCode başlat · şef olarak", disabled: ocDisabled, run: () => launch("opencode", { kind: "chief" }) },
-      { id: "a.pwsh", label: "PowerShell başlat · şef olarak", run: () => launch("pwsh", { kind: "chief" }) },
+      { id: "a.claude", label: t("Claude başlat · şef olarak", "Start Claude · as chief"), run: () => launch("claude", { kind: "chief" }) },
+      { id: "a.agy", label: t("Antigravity başlat · şef olarak", "Start Antigravity · as chief"), run: () => launch("agy", { kind: "chief" }) },
+      { id: "a.opencode", label: t("OpenCode başlat · şef olarak", "Start OpenCode · as chief"), disabled: ocDisabled, run: () => launch("opencode", { kind: "chief" }) },
+      { id: "a.pwsh", label: t("PowerShell başlat · şef olarak", "Start PowerShell · as chief"), run: () => launch("pwsh", { kind: "chief" }) },
       ...(activeProject ? [
         ...([["claude", "Claude"], ["agy", "Antigravity"], ["opencode", "OpenCode"], ["pwsh", "PowerShell"]] as const).map(([profile, name]) => ({
           id: `ap.${profile}`, label: `${name} başlat · ${activeProject.name}`,
@@ -96,22 +97,22 @@ function useCommands(): Command[] {
         ...(activeProject ? templateItems.filter((t) => t.where === "project")
           .map((t) => tplCmd(t, { kind: "project", projectId: activeProject.id }, activeProject.name)) : []),
       ] : []),
-      { id: "v.chiefs", label: "Şefler", run: () => go("chiefs") },
-      { id: "v.sohbet", label: "Sohbet Geçmişi", run: () => go("sohbet") },
-      { id: "v.routines", label: "Rutinler", run: () => go("routines") },
-      { id: "v.settings", label: "Ayarlar", run: () => go("settings") },
-      { id: "note", label: "Hızlı not al (Vault inbox)", run: () => set({ paletteOpen: false, noteOpen: true }) },
-      { id: "handoff", label: "Devir notunu göster",
+      { id: "v.chiefs", label: t("Şefler", "Chiefs"), run: () => go("chiefs") },
+      { id: "v.sohbet", label: t("Sohbet Geçmişi", "Chat history"), run: () => go("sohbet") },
+      { id: "v.routines", label: t("Rutinler", "Routines"), run: () => go("routines") },
+      { id: "v.settings", label: t("Ayarlar", "Settings"), run: () => go("settings") },
+      { id: "note", label: t("Hızlı not al (Vault inbox)", "Quick note (vault inbox)"), run: () => set({ paletteOpen: false, noteOpen: true }) },
+      { id: "handoff", label: t("Devir notunu göster", "Show handoff note"),
         run: () => {
           set({ asideOpen: true });
           if (activeProject) go("project", { projectId: activeProject.id });
           else go("projects");
         } },
-      { id: "launch", label: "Ajan başlat…", hint: comboOf("terminal.new"), run: () => set({ paletteOpen: false, launchOpen: true }) },
-      { id: "browser.open", label: "Tarayıcı sekmesi aç", run: () => { openBrowserPage("", { newTab: true }); } },
-      { id: "browser.incognito", label: "Kayıtsız tarayıcı sekmesi aç", run: () => { openBrowserPage("", { incognito: true, newTab: true }); } },
-      { id: "browser.history", label: "Tarayıcı geçmişi", run: () => set({ paletteOpen: false, browserHistoryOpen: true }) },
-      { id: "aside", label: asideOpen ? "Yan sütunu gizle" : "Yan sütunu göster", hint: comboOf("aside"),
+      { id: "launch", label: t("Ajan başlat…", "Start agent…"), hint: comboOf("terminal.new"), run: () => set({ paletteOpen: false, launchOpen: true }) },
+      { id: "browser.open", label: t("Tarayıcı sekmesi aç", "Open browser tab"), run: () => { openBrowserPage("", { newTab: true }); } },
+      { id: "browser.incognito", label: t("Kayıtsız tarayıcı sekmesi aç", "Open private browser tab"), run: () => { openBrowserPage("", { incognito: true, newTab: true }); } },
+      { id: "browser.history", label: t("Tarayıcı geçmişi", "Browser history"), run: () => set({ paletteOpen: false, browserHistoryOpen: true }) },
+      { id: "aside", label: asideOpen ? t("Yan sütunu gizle", "Hide sidebar") : t("Yan sütunu göster", "Show sidebar"), hint: comboOf("aside"),
         run: () => set({ paletteOpen: false, asideOpen: !asideOpen }) },
     ];
     projects.forEach((p, i) =>
@@ -123,7 +124,7 @@ function useCommands(): Command[] {
     browserPages.forEach((p) =>
       cmds.push({
         id: `bp.${p.id}`,
-        label: `Sayfaya git · ${p.incognito ? "Kayıtsız sekme" : (p.title || p.url || "Tarayıcı")}`,
+        label: `Sayfaya git · ${p.incognito ? t("Kayıtsız sekme", "Private tab") : (p.title || p.url || t("Tarayıcı", "Browser"))}`,
         run: () => go("terminals", { terminalId: paneIdForPage(p.id) }),
       }));
     return cmds;
@@ -140,7 +141,7 @@ export function Palette() {
   }, [open]);
   const close = () => useStore.getState().set({ paletteOpen: false });
   return (
-    <Dialog open={open} onClose={close} title="Komut paleti" hideTitle className="palette">
+    <Dialog open={open} onClose={close} title={t("Komut paleti", "Command palette")} hideTitle className="palette">
       <PaletteBody />
     </Dialog>
   );
@@ -251,7 +252,7 @@ function PaletteBody() {
     <>
       <input
         className="input palette-input" role="combobox" aria-expanded="true" aria-controls="palette-list"
-        aria-activedescendant={activeId} aria-label="Komut ara"
+        aria-activedescendant={activeId} aria-label={t("Komut ara", "Search commands")}
         placeholder={copy.yerTutucu} value={query}
         onChange={(e) => {
           const next = e.target.value;

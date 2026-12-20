@@ -19,6 +19,7 @@ import { TR } from "../metin/tr";
 import { NextAccountButton } from "./AccountBadge";
 import { TemplateChips } from "./Templates";
 import { Dialog, Icon, Kbd, Segmented } from "./ui";
+import { t } from "../lib/dil";
 
 export interface AgentDef { profile: AgentProfile; label: string; icon: LucideIcon }
 
@@ -31,7 +32,7 @@ export const AGENTS: AgentDef[] = [
 ];
 
 export function targetLabel(target: LaunchTarget, name?: string): string {
-  return target.kind === "chief" ? "Şef olarak" : (name ?? "Projede");
+  return target.kind === "chief" ? t("Şef olarak", "As chief") : (name ?? "Projede");
 }
 
 function useTargetName(target: LaunchTarget) {
@@ -56,7 +57,7 @@ export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null;
     try {
       return await openTerminal(profile, target, { ...opts, accountId: accountId ?? null });
     } catch (e) {
-      setError((e as Error).message || "Terminal açılamadı");
+      setError((e as Error).message || t("Terminal açılamadı", "Could not open terminal"));
       return null;
     } finally {
       setBusy(null);
@@ -67,7 +68,7 @@ export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null;
     try {
       await loginAccount(acc.id, acc.tool);
     } catch (e) {
-      setError((e as Error).message || "Giriş terminali açılamadı");
+      setError((e as Error).message || t("Giriş terminali açılamadı", "Could not open the sign-in terminal"));
     }
   };
   return { launch, login, error, busy };
@@ -78,15 +79,15 @@ export function unavailableShort(profile: AgentProfile, profiles: readonly Profi
   const missing = !profiles.some((p) => p.name === profile);
   if (profile === "codex") {
     return missing
-      ? "Codex profili tanımlı değil · Purrdesk'i güncelle"
-      : "Codex kurulu değil · kurup Purrdesk'i yeniden başlat";
+      ? t("Codex profili tanımlı değil · Purrdesk'i güncelle", "No Codex profile defined · update Purrdesk")
+      : t("Codex kurulu değil · kurup Purrdesk'i yeniden başlat", "Codex is not installed · install it and restart Purrdesk");
   }
   if (profile === "opencode") {
     return missing
-      ? "OpenCode profili tanımlı değil · Purrdesk'i güncelle"
-      : "OpenCode kurulu değil · kurup Purrdesk'i yeniden başlat";
+      ? t("OpenCode profili tanımlı değil · Purrdesk'i güncelle", "No OpenCode profile defined · update Purrdesk")
+      : t("OpenCode kurulu değil · kurup Purrdesk'i yeniden başlat", "OpenCode is not installed · install it and restart Purrdesk");
   }
-  return "Komut bulunamadı";
+  return t("Komut bulunamadı", "Command not found");
 }
 
 /** Hesap menüsü satırı: ad, e-posta, giriş/dolu durumu. */
@@ -164,8 +165,8 @@ export function LaunchButton({
   const title = unavailable
     ?? (needsLogin ? `${chosenAcc?.label ?? "Hesap"}: giriş yapılmamış · tıkla, giriş terminali açılsın`
       : [agent.label, accountText, chosen?.email ?? "", where].filter(Boolean).join(" · "));
-  const metaText = busy ? "Açılıyor" : unavailable ? unavailableShort(agent.profile, profiles)
-    : needsLogin ? "Giriş gerekli" : [accountText, where].filter(Boolean).join(" · ");
+  const metaText = busy ? t("Açılıyor", "Opening") : unavailable ? unavailableShort(agent.profile, profiles)
+    : needsLogin ? t("Giriş gerekli", "Sign-in required") : [accountText, where].filter(Boolean).join(" · ");
 
   const main = variant === "card" ? (
     <button type="button" className="launch-btn" disabled={disabled} title={title} data-login={needsLogin || undefined}
@@ -180,7 +181,7 @@ export function LaunchButton({
     <button type="button" className="btn" disabled={disabled} title={title} data-login={needsLogin || undefined}
       onClick={() => void start(chosenId)}>
       <Icon as={agent.icon} size={14} />
-      {busy ? "Açılıyor" : agent.label}
+      {busy ? t("Açılıyor", "Opening") : agent.label}
       {!busy && needsLogin ? <span className="faint"> · giriş gerekli</span>
         : !busy && accountText ? <span className="faint"> · {accountText}</span> : null}
     </button>
@@ -212,9 +213,9 @@ function TargetSelect({ target }: { target: LaunchTarget }) {
   const projects = useStore((s) => s.projects);
   const set = useStore((s) => s.set);
   return (
-    <select className="select" aria-label="Başlatma hedefi" value={target.kind === "chief" ? "" : target.projectId}
+    <select className="select" aria-label={t("Başlatma hedefi", "Launch target")} value={target.kind === "chief" ? "" : target.projectId}
       onChange={(e) => set({ launchTarget: e.target.value ? { kind: "project", projectId: e.target.value } : { kind: "chief" } })}>
-      <option value="">Şef olarak</option>
+      <option value="">{t("Şef olarak", "As chief")}</option>
       {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
   );
@@ -255,10 +256,10 @@ export function LaunchPanel({
     <div className="launch" data-row={row}>
       {!fixed && (row ? <TargetSelect target={target} /> : (
         <div className="launch-target">
-          <Segmented label="Başlatma hedefi" value={target.kind}
-            options={[{ id: "chief", label: "Şef olarak" }, { id: "project", label: "Bir projede aç" }]} onChange={choose} />
+          <Segmented label={t("Başlatma hedefi", "Launch target")} value={target.kind}
+            options={[{ id: "chief", label: t("Şef olarak", "As chief") }, { id: "project", label: t("Bir projede aç", "Open in a project") }]} onChange={choose} />
           {target.kind === "project" && (
-            <select className="select" aria-label="Proje seç" value={target.projectId}
+            <select className="select" aria-label={t("Proje seç", "Choose project")} value={target.projectId}
               onChange={(e) => set({ launchTarget: { kind: "project", projectId: e.target.value } })}>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
@@ -375,10 +376,10 @@ export function NewMenu() {
         <Icon as={Plus} size={14} />Yeni<Icon as={ChevronDown} size={12} />
       </button>
       {open && (
-        <div className="new-pop" role="dialog" aria-label="Yeni terminal" onKeyDown={arrowNav}>
+        <div className="new-pop" role="dialog" aria-label={t("Yeni terminal", "New terminal")} onKeyDown={arrowNav}>
           <div className="new-section">
             <span className="section-label">Nereye · <b>{targetLabel(target, name)}</b></span>
-            <input className="input new-search" autoFocus aria-label="Hedef ara" placeholder="Şef ya da proje ara" value={query}
+            <input className="input new-search" autoFocus aria-label={t("Hedef ara", "Search targets")} placeholder={t("Şef ya da proje ara", "Search chiefs or projects")} value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && places[0]) { e.preventDefault(); pickPlace(places[0].id); } }} />
             <div className="new-places" role="radiogroup" aria-label="Hedefler">
@@ -389,7 +390,7 @@ export function NewMenu() {
                     onClick={() => pickPlace(pl.id)}>{pl.name}</button>
                 );
               })}
-              {places.length === 0 && <span className="meta faint">Eşleşen yok</span>}
+              {places.length === 0 && <span className="meta faint">{t("Eşleşen yok", "No matches")}</span>}
             </div>
           </div>
           <div className="new-section">
@@ -413,7 +414,7 @@ export function NewMenu() {
                     <button type="button" className="new-agent-main" disabled={launcher.busy !== null || unavailable !== null}
                       title={unavailable ?? undefined} onClick={() => void start(a, chosen)}>
                       <Icon as={a.icon} size={16} />
-                      <span>{launcher.busy === a.profile ? "Açılıyor…" : a.label}</span>
+                      <span>{launcher.busy === a.profile ? t("Açılıyor…", "Opening…") : a.label}</span>
                       <span className="meta faint">
                         {unavailable ? unavailableShort(a.profile, profiles)
                           : chosen?.logged_in === false ? `${chosen.label} · giriş gerekli`
@@ -453,9 +454,9 @@ export function NewMenu() {
 export function SideNewButton() {
   const set = useStore((s) => s.set);
   return (
-    <button type="button" className="side-btn side-new" data-tour="nav-new" title={`Yeni terminal (${comboOf("terminal.new")})`} aria-label="Yeni terminal"
+    <button type="button" className="side-btn side-new" data-tour="nav-new" title={`Yeni terminal (${comboOf("terminal.new")})`} aria-label={t("Yeni terminal", "New terminal")}
       onClick={() => set({ launchOpen: true })}>
-      <Icon as={Plus} size={18} /><span className="side-label">Yeni terminal</span>
+      <Icon as={Plus} size={18} /><span className="side-label">{t("Yeni terminal", "New terminal")}</span>
     </button>
   );
 }
@@ -476,7 +477,7 @@ export function LaunchDialog() {
   const show = open && (owner ?? (menuHandles ? "menu" : "dialog")) === "dialog";
   const inProject = view === "project" && projectId !== null;
   return (
-    <Dialog open={show} onClose={() => useStore.getState().set({ launchOpen: false })} title="Ajan başlat">
+    <Dialog open={show} onClose={() => useStore.getState().set({ launchOpen: false })} title={t("Ajan başlat", "Start agent")}>
       <div className="dialog-body">
         <LaunchPanel stay={inProject ? undefined : false} onOpened={() => useStore.getState().set({ launchOpen: false })} />
       </div>
