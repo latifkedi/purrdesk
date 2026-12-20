@@ -50,8 +50,10 @@ describe("P25b terminal kapsayıcısı (grep testi)", () => {
     expect(FORBIDDEN.test(" transition: box-shadow 1s;")).toBe(false);
   });
 
-  it("etkin bölme kenarı mor accent (yeşil/accent-text değil)", () => {
-    expect(css).toMatch(/\.pane\[data-focus="true"\]\s*\{\s*box-shadow: inset 0 0 0 var\(--stroke-accent\) var\(--accent\);/);
+  it("v3: etkin bölme üst kenarda mürekkep çizgisiyle, pasif bölme örtüyle ayrışır (çerçeve zıplaması yok)", () => {
+    expect(css).toMatch(/\.pane\[data-focus="true"\]::after\s*\{\s*transform: scaleX\(1\);/);
+    expect(css).toMatch(/\.pane:not\(\[data-focus="true"\]\)::before\s*\{\s*opacity: 0\.38;/);
+    expect(css).not.toMatch(/\.pane\[data-focus="true"\]\s*\{\s*box-shadow/);
   });
 });
 

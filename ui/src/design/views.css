@@ -148,19 +148,22 @@
 .mono { font-family: var(--font-mono); }
 
 /* Terminal bölmeleri: sekme başına 1-4 bölme, yan yana (cols) ya da alt alta (rows) */
-.pane-grid { display: grid; gap: var(--sp-1); min-width: 0; min-height: 0; background: var(--line); }
+/* v3: bölmeler arasında 4 px gri şerit yerine sürüklenebilir 1 px ayraç (terminal/PaneDivider.tsx, şablon satır içi). */
+.pane-grid { display: grid; gap: 0; min-width: 0; min-height: 0; background: var(--terminal-bg); }
 .pane-grid[hidden] { display: none; }
 .pane-grid[data-dir="cols"] { grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
 .pane-grid[data-dir="rows"] { grid-template-rows: repeat(var(--n, 1), minmax(0, 1fr)); grid-template-columns: minmax(0, 1fr); }
 .pane { position: relative; display: grid; min-width: 0; min-height: 0; background: var(--terminal-bg); padding-left: var(--sp-1); }
 .pane { transition: box-shadow var(--dur-hover) var(--ease-std); }
-/* P25 §6: etkin bölmenin kenarı mürekkep (accent) 1,5 px; pasif bölme yalnız ayraç (pane-grid boşluğu --line). Yalnız renk geçişi. */
-.pane-grid[data-split="true"] .pane[data-focus="true"] { box-shadow: inset 0 0 0 var(--stroke-accent) var(--accent); }
+/* v3: etkin bölme çerçeve almaz; üst kenarında mürekkep çizgi soldan açılır (murekkep.css), pasif bölmenin içeriği
+   hafifçe söner. Böylece bölme sınırları sabit kalır, odak değişimi zıplamaz. */
 .pane-close {
   position: absolute; top: var(--sp-1); right: var(--sp-1); z-index: 6; display: grid; place-items: center;
   width: var(--sp-5); height: var(--sp-5); background: var(--raised); border: var(--hairline) solid var(--line-strong);
   border-radius: var(--radius-control); color: var(--text-2); opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
 }
+.pane-close:hover { background: var(--overlay); color: var(--text-strong); }
 .pane:hover .pane-close, .pane[data-focus="true"] .pane-close, .pane-close:focus-visible { opacity: 1; }
 .pane-tools { display: flex; gap: var(--sp-1); }
 .tab-label { overflow: hidden; text-overflow: ellipsis; max-width: var(--tab-label-max); }

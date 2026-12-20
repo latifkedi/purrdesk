@@ -114,3 +114,43 @@
   transition: transform var(--dur-card) var(--ease-glide);
 }
 .roll-strip > span { height: 1em; line-height: 1; }
+
+/* ---------- Terminal bölmeleri (v3): sürüklenebilir ayraç, sakin odak, pürüzsüz giriş ---------- */
+.pane-divider { background: var(--meter-track); transition: background var(--dur-hover) var(--ease); outline: none; }
+.pane-divider:hover, .pane-divider:focus-visible { background: var(--text-3); }
+.pane-divider[data-dragging="true"] { background: var(--text-strong); }
+.pane-divider:focus-visible::after {
+  content: ""; position: absolute; inset: calc(var(--sp-1) * -1); border-radius: var(--radius-control); box-shadow: 0 0 0 2px var(--accent-text);
+}
+/* Sürüklerken bölmelerin içi (xterm, tarayıcı) imleci yutmaz; seçim olmaz. */
+.pane-grid[data-resizing="true"] { cursor: col-resize; user-select: none; }
+.pane-grid[data-dir="rows"][data-resizing="true"] { cursor: row-resize; }
+.pane-grid[data-resizing="true"] .pane { pointer-events: none; }
+
+/* Odak: üst kenarda soldan açılan çizgi; pasif bölme üstüne yarı saydam terminal zemini serilir (iTerm "pasif bölmeyi
+   karart" gibi). xterm kapsayıcısı ve ataları transform/animasyon almaz (p25b.test.ts): her efekt sözde öğede. */
+.pane-grid[data-split="true"] .pane::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--nav-bar-w); z-index: 5; pointer-events: none;
+  background: var(--text-strong); transform: scaleX(0); transform-origin: left;
+  transition: transform var(--dur-page) var(--ease-glide);
+}
+.pane-grid[data-split="true"] .pane[data-focus="true"]::after { transform: scaleX(1); }
+/* Örtü: yeni bölme ve sekme değişiminde zeminden açılır (perde kalkar), pasif bölmede %38'de durur. */
+.pane::before {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: var(--terminal-bg);
+  opacity: 0; transition: opacity var(--dur-view) var(--ease);
+  animation: pane-reveal var(--dur-page) var(--ease-glide);
+}
+.pane-grid[data-split="true"] .pane:not([data-focus="true"])::before { opacity: 0.38; }
+@keyframes pane-reveal { from { opacity: 1; } }
+:root[data-reduce-motion="true"] .pane::before { animation-duration: var(--dur-view); }
+
+/* Bölme ve tarayıcı düğmeleri tek bir araç grubu: aynı yükseklik, kıl çizgi çerçeve, etkin olmayan düğme sönük. */
+.term-bar .pane-tools {
+  align-items: center; gap: 2px; padding: 2px; border: var(--hairline) solid var(--edge); border-radius: var(--radius-control);
+  background: var(--hover-wash);
+}
+.term-bar .pane-tools .btn { height: calc(var(--control-h) - 6px); min-width: calc(var(--control-h) - 6px); border-radius: calc(var(--radius-control) - 2px); color: var(--text-2); }
+.term-bar .pane-tools .btn:hover:not(:disabled) { color: var(--text-strong); }
+.term-bar .pane-tools .btn:disabled { opacity: 0.35; }
+.term-bar .pane-tools .btn:active:not(:disabled) { scale: 0.94; }

@@ -1,7 +1,7 @@
 // Ajanlar ve terminaller: sekme şeridi + gerçek xterm terminali; sekme başına 1-4 bölme. Görünmeyen sekmelerin
 // soketi kapatılır, en son kullanılan 2'si açık tutulur (plan §4.5); geri dönülen terminal daemon'un tamponundan gelir.
 import { Columns2, EyeOff, Globe, History, Rows2, Undo2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
 import {
@@ -33,6 +33,8 @@ import type { TabMenuState } from "../../terminal/TabContextMenu";
 import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { pruneTermPool } from "../../terminal/termPool";
 import { TerminalView } from "../../terminal/TerminalView";
+import { PaneDivider } from "../../terminal/PaneDivider";
+import { gridTemplate, moveDivider, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 
 /** Görünür sekme + arka planda açık tutulan son kullanılan 2 sekme. */
 export const KEEP_ALIVE = 3;
@@ -58,6 +60,8 @@ export function Terminals() {
   const [selectedTabs, setSelectedTabs] = useState<string[]>([]);
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  // v3: sekme başına bölme oranları (sürüklenebilir ayraç); yerelde saklanır.
+  const [paneSizes, setPaneSizes] = useState<Record<string, number[]>>(readPaneSizes);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const aliveIds = useMemo(
     () => [...terminals.map((t) => t.id), ...browserPages.map((p) => paneIdForPage(p.id))],
@@ -372,12 +376,30 @@ export function Terminals() {
             const active = t.id === tab.id;
             return (
               <div key={t.id} className="pane-grid" hidden={!active} data-dir={t.dir} data-split={t.panes.length > 1}
-                style={{ "--n": t.panes.length } as CSSProperties}>
-                {t.panes.map((id) => {
+                style={{ "--n": t.panes.length, ...(t.panes.length > 1 ? {
+                  [t.dir === "rows" ? "gridTemplateRows" : "gridTemplateColumns"]: gridTemplate(normalizeSizes(paneSizes[t.id], t.panes.length)),
+                } : {}) } as CSSProperties}>
+                {t.panes.map((id, pi) => {
+                  const sizes = normalizeSizes(paneSizes[t.id], t.panes.length);
+                  const divider = pi > 0 ? (
+                    <PaneDivider index={pi - 1} dir={t.dir} count={t.panes.length} share={sizes[pi - 1]}
+                      onMove={(i, d) => setPaneSizes((all) => {
+                        const next = { ...all, [t.id]: moveDivider(normalizeSizes(all[t.id], t.panes.length), i, d) };
+                        writePaneSizes(next, layout.tabs.map((x) => x.id));
+                        return next;
+                      })}
+                      onReset={() => setPaneSizes((all) => {
+                        const next = { ...all };
+                        delete next[t.id];
+                        writePaneSizes(next, layout.tabs.map((x) => x.id));
+                        return next;
+                      })} />
+                  ) : null;
                   const pid = pageIdOf(id);
                   if (pid) {
                     return (
-                      <div key={id} className="pane pane-browser" data-focus={activePane === id} data-pane={id}
+                      <Fragment key={id}>{divider}
+                      <div className="pane pane-browser" data-focus={activePane === id} data-pane={id}
                         onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                         <BrowserPane pageId={pid} visible={active} focused={activePane === id} />
                         {t.panes.length > 1 && (
@@ -385,12 +407,14 @@ export function Terminals() {
                             onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
                         )}
                       </div>
+                      </Fragment>
                     );
                   }
                   const term = terminals.find((x) => x.id === id);
                   const ended = term?.status === "exited" ? { code: term.exit_code ?? null } : null;
                   return (
-                    <div key={id} className="pane" data-focus={activePane === id} data-pane={id}
+                    <Fragment key={id}>{divider}
+                    <div className="pane" data-focus={activePane === id} data-pane={id}
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                       <TerminalView id={id} visible={active} focused={activePane === id} panes={t.panes.length} ended={ended} />
                       {t.panes.length > 1 && (
@@ -398,6 +422,7 @@ export function Terminals() {
                           onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
                       )}
                     </div>
+                    </Fragment>
                   );
                 })}
               </div>
