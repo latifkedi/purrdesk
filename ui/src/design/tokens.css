@@ -1,5 +1,5 @@
 /* Tasarım token'ları: tek renk/ölçü kaynağı. Bileşenlerde sabit renk yok (p10.test.ts, tokens.test.ts denetler).
-   v3 "Mürekkep" (20.12.2026, Cebrail: "siyah veya beyaz yoğunlukta, mor/mavi gibi yapay zekâ renkleri olmasın"):
+   v3 "Mürekkep" (20.12.2026; istek: siyah veya beyaz ağırlıklı, mor/mavi gibi yapay zekâ renkleri olmasın):
    koyu tema mürekkep siyahı, açık tema kâğıt beyazı; yüzeyler tamamen nötr gri rampadan (renk eğilimi yok).
    Vurgu renk değil, ters çevrilmiş mürekkeptir: koyuda beyaz dolgu + siyah yazı, açıkta siyah dolgu + beyaz yazı.
    Renk yalnız anlam taşır ve az yerde durur: yeşil = çalışıyor, kehribar = sıra sende / izin (ekranın tek renkli anı),
