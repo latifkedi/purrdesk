@@ -4,6 +4,7 @@ import { ArrowRight, Gauge } from "lucide-react";
 import { useMemo } from "react";
 import { openAgentTarget } from "../../app/actions";
 import { Dot, Icon, Kbd } from "../../components/ui";
+import { RollNumber } from "../../components/RollNumber";
 import { describeAgentRow, normalizeTsMs, readTabNames, sortAttention } from "../../lib/agents";
 import { ago, formatPct, isClosedTaskStatus } from "../../lib/format";
 import { limitSummary } from "../../lib/limitView";
@@ -70,10 +71,10 @@ export function HomeHero({ activity }: { activity: readonly ActivityItem[] }) {
       </h1>
       <FocusCard activity={activity} now={now} />
       <dl className="hero-stats">
-        <div><dt>{TR.ana.calisanAjan}</dt><dd>{counts.working}</dd></div>
-        <div><dt>{TR.ana.acikTerminal}</dt><dd>{openTerms}</dd></div>
-        <div><dt>{TR.ana.proje}</dt><dd>{projects.length}</dd></div>
-        <div><dt>{TR.ana.acikGorev}</dt><dd>{openTaskCount}</dd></div>
+        <div><dt>{TR.ana.calisanAjan}</dt><dd><RollNumber value={counts.working} /></dd></div>
+        <div><dt>{TR.ana.acikTerminal}</dt><dd><RollNumber value={openTerms} /></dd></div>
+        <div><dt>{TR.ana.proje}</dt><dd><RollNumber value={projects.length} /></dd></div>
+        <div><dt>{TR.ana.acikGorev}</dt><dd><RollNumber value={openTaskCount} /></dd></div>
       </dl>
     </section>
   );

@@ -117,3 +117,12 @@ describe("açılış betiği (public/tema.js) ilk boyamadan önce temayı koyar"
     expect(src).toContain(THEME_LOCAL_KEY);
   });
 });
+
+describe("v3 mürekkep dökülmesi", () => {
+  it("daire yarıçapı en uzak köşeye ulaşır", async () => {
+    const { inkRadius } = await import("./theme");
+    expect(inkRadius(0, 0, 300, 400)).toBe(500);
+    expect(inkRadius(150, 200, 300, 400)).toBe(250);
+    expect(inkRadius(290, 10, 300, 400)).toBe(Math.ceil(Math.hypot(290, 390)));
+  });
+});

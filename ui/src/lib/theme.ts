@@ -112,10 +112,56 @@ export function applyTheme(theme: Theme): void {
   }
 }
 
+/** v3 "mürekkep dökülmesi": son tıklama noktası (temayı seçen düğme) yeni temanın dairesel açılışının merkezi. */
+let lastPointer: { x: number; y: number } | null = null;
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("pointerdown", (e) => { lastPointer = { x: e.clientX, y: e.clientY }; }, { passive: true, capture: true });
+}
+
+/** Dairenin her köşeyi örtmesi için gereken yarıçap (px). */
+export function inkRadius(x: number, y: number, w: number, h: number): number {
+  return Math.ceil(Math.hypot(Math.max(x, w - x), Math.max(y, h - y)));
+}
+
+export const THEME_INK_ATTR = "data-theme-ink";
+const INK_MS = 560;
+
+/** Kullanıcı temayı değiştirince yeni tema tıklanan noktadan daire olarak yayılır (View Transitions). Desteklenmiyorsa,
+ *  hareketi azalt açıksa ya da tema aynıysa doğrudan uygular. */
+function applyThemeWithInk(theme: Theme): void {
+  type VT = { ready: Promise<void>; finished: Promise<void> };
+  const doc = typeof document === "undefined" ? null : (document as Document & { startViewTransition?: (cb: () => void) => VT });
+  const root = doc?.documentElement;
+  const reduce = !root || root.dataset.reduceMotion === "true"
+    || (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (!doc || !root || !doc.startViewTransition || reduce || root.dataset.theme === theme) {
+    applyTheme(theme);
+    return;
+  }
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const { x, y } = lastPointer ?? { x: w / 2, y: h / 2 };
+  const r = inkRadius(x, y, w, h);
+  root.setAttribute(THEME_INK_ATTR, "");
+  try {
+    const vt = doc.startViewTransition(() => applyTheme(theme));
+    vt.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: INK_MS, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    }).catch(() => undefined);
+    vt.finished.finally(() => root.removeAttribute(THEME_INK_ATTR)).catch(() => undefined);
+  } catch {
+    root.removeAttribute(THEME_INK_ATTR);
+    applyTheme(theme);
+  }
+}
+
 /** Seçimi hemen uygular ve açılış için saklar (daemon ayarı ayrıca yazılır). */
 export function chooseTheme(pref: ThemePref): void {
   writeLocalTheme(pref);
-  applyTheme(resolveTheme(pref, mediaQuery()?.matches ?? false));
+  applyThemeWithInk(resolveTheme(pref, mediaQuery()?.matches ?? false));
 }
 
 /** App: daemon ayarı (yoksa yerel kopya) → tema; "Sistem"de işletim sistemi değişimini canlı izler. */
