@@ -181,5 +181,5 @@
 :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(6) { --ri: 5; }
 :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(7) { --ri: 6; }
 :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item):nth-child(8) { --ri: 7; }
-:root[data-reduce-motion="true"] :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation: fade-in var(--dur-view) var(--ease) both; animation-delay: 0ms; }
-@media (prefers-reduced-motion: reduce) { :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation: fade-in var(--dur-view) var(--ease) both; animation-delay: 0ms; } }
+:root[data-reduce-motion="true"] :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation-name: fade-in; }
+@media (prefers-reduced-motion: reduce) { :is(.proj-row, .agent-row, .chief-row, .sohbet-row, .routine-item, .item) { animation-name: fade-in; } }
