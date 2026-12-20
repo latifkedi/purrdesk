@@ -1,7 +1,7 @@
 // Ana yerleşim (v0.3 "Katman"): yüzen sol panel (tam / yalnız ikon / gizli) ve üst çubuk (sürükleme alanı, geri,
 // ekmek kırıntısı, limit, palet). Panel durumu side/sideMode.ts'te (localStorage), Ctrl+B ile gizlenir/gösterilir.
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Clock, FolderKanban, House, LayoutGrid, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
+import { ArrowLeft, Clock, FolderKanban, House, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import logoDark from "../assets/logo-beyaz.png";
 import logoLight from "../assets/logo-siyah.png";
@@ -20,7 +20,6 @@ const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
   { id: "home", label: "Ana ekran", icon: House },
   { id: "terminals", label: "Ajanlar ve terminaller", icon: SquareTerminal },
   { id: "projects", label: "Projeler", icon: FolderKanban },
-  { id: "panels", label: "Paneller", icon: LayoutGrid },
   { id: "chiefs", label: "Şefler", icon: Users },
   { id: "sohbet", label: "Sohbet Geçmişi", icon: MessageSquareText },
   { id: "routines", label: "Rutinler", icon: Clock },
@@ -28,7 +27,7 @@ const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
 
 const VIEW_LABEL: Record<ViewId, string> = {
   ...Object.fromEntries(NAV.map((n) => [n.id, n.label])) as Record<ViewId, string>,
-  project: "Projeler", panel: "Paneller", settings: "Ayarlar",
+  project: "Projeler", panel: "Ana ekran", panels: "Ana ekran", settings: "Ayarlar",
 };
 
 /** Marka: orijinal logo (koyu temada beyaz, açık temada siyah sürüm; yeniden çizim yok) + "Masa". */
@@ -76,7 +75,7 @@ export function Sidebar() {
   const mode = useSideMode((s) => s.mode);
   const toggleRail = useSideMode((s) => s.toggleRail);
   const hidden = mode === "hidden";
-  const current = (id: ViewId) => view === id || (id === "projects" && view === "project") || (id === "panels" && view === "panel");
+  const current = (id: ViewId) => view === id || (id === "projects" && view === "project") || (id === "home" && (view === "panel" || view === "panels"));
   const item = (id: ViewId, label: string, icon: LucideIcon) => (
     <button key={id} type="button" className="side-btn" data-tour={`nav-${id}`} title={label} aria-label={label}
       aria-current={current(id) ? "page" : undefined} onClick={() => go(id)} tabIndex={hidden ? -1 : undefined}
@@ -132,7 +131,7 @@ export function TopBar() {
   const toggleHidden = useSideMode((s) => s.toggleHidden);
   const lost = everOnline && conn !== "online";
   const trail = view === "project" ? project?.name : view === "panel" ? panelById(panelId)?.title : undefined;
-  const parent = view === "project" ? VIEW_LABEL.projects : view === "panel" ? VIEW_LABEL.panels : VIEW_LABEL[view];
+  const parent = view === "project" ? VIEW_LABEL.projects : view === "panel" ? VIEW_LABEL.home : VIEW_LABEL[view];
   return (
     <header className="topbar" data-tauri-drag-region>
       <button type="button" className="icon-btn topbar-side" onClick={toggleHidden} aria-pressed={!sideHidden}

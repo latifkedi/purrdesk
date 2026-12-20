@@ -20,11 +20,11 @@ export function routeToHash(r: Route): string {
     case "project": return r.projectId ? `#/proje/${encodeURIComponent(r.projectId)}` : "#/projeler";
     case "terminals": return r.terminalId ? `#/terminaller/${encodeURIComponent(r.terminalId)}` : "#/terminaller";
     case "panels": {
-      if (!r.panelId || !dataPageById(r.panelId)) return "#/paneller";
+      if (!r.panelId || !dataPageById(r.panelId)) return "#/";
       const base = `#/paneller/${encodeURIComponent(r.panelId)}`;
       return r.sub ? `${base}/${encodeURIComponent(r.sub)}` : base;
     }
-    case "panel": return r.panelId ? `#/panel/${encodeURIComponent(r.panelId)}` : "#/paneller";
+    case "panel": return r.panelId ? `#/panel/${encodeURIComponent(r.panelId)}` : "#/";
     case "chiefs": return "#/sefler";
     case "sohbet": return "#/sohbet";
     case "routines": return "#/rutinler";
@@ -41,13 +41,15 @@ export function hashToRoute(hash: string): Route {
       case "projeler": return { view: "projects" };
       case "proje": return arg ? { view: "project", projectId: seg(arg) } : { view: "projects" };
       case "terminaller": return { view: "terminals", terminalId: seg(arg) };
+      // v3: Paneller sayfası kalktı; eski bağlantılar ana ekrana, veri sayfası kaldıysa ona düşer.
       case "paneller": {
         const id = seg(arg);
-        return id && dataPageById(id) ? { view: "panels", panelId: id, sub: seg(arg2) } : { view: "panels" };
+        return id && dataPageById(id) ? { view: "panels", panelId: id, sub: seg(arg2) } : { view: "home" };
       }
       case "panel": {
         const id = seg(arg);
-        return id ? { view: "panel", panelId: id } : { view: "panels" };
+        if (id === "automation") return { view: "routines" };
+        return id && id !== "today" && id !== "inbox" ? { view: "panel", panelId: id } : { view: "home" };
       }
       case "sefler": return { view: "chiefs" };
       case "sohbet": return { view: "sohbet" };

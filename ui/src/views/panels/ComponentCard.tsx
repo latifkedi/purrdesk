@@ -1,4 +1,4 @@
-// "Sistem Bileşenleri" (#/paneller, U7): yan süreçler (ör. Asistan). Durum, port, Başlat/Durdur/Yeniden başlat.
+// "Sistem Bileşenleri" (Rutinler sayfasının altında; v3 öncesi #/paneller, U7): yan süreçler (ör. Asistan). Durum, port, Başlat/Durdur/Yeniden başlat.
 // "Acil Durdur (Bileşenler)" yalnız bileşen süreçlerini öldürür; terminallere ve ajanlara dokunmaz.
 // Ana ekranda yalnız çökme rozeti görünür (ComponentCrashBadge).
 import { OctagonX } from "lucide-react";
@@ -92,7 +92,7 @@ export function ComponentCrashBadge() {
   if (bad.length === 0) return null;
   const names = bad.map((c) => c.label || c.name).join(", ");
   return (
-    <button type="button" className="comp-badge" onClick={() => go("panels")}
+    <button type="button" className="comp-badge" onClick={() => go("routines")}
       aria-label={`Bileşen sorunu: ${names}. Paneller sayfasını aç`}>
       <Dot tone="red" shape="square" />
       <span>Bileşen çöktü: {names}</span>

@@ -1,5 +1,6 @@
 // 0.6.0 / #12: Rutinler görünümü — liste, oluştur/düzenle, aç/kapa, "Şimdi Çalıştır", son çalışma geçmişi ve çıktı özeti.
 // Tüm metinler React metin düğümü olarak basılır (HTML yorumlanmaz); çıktı özeti daemon tarafında maskelenir.
+import { ComponentCard } from "../panels/ComponentCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
@@ -456,6 +457,8 @@ export function Routines() {
           })}
         </ul>
       )}
+      {/* v3: Paneller sayfası kalktı; sistem bileşenleri (yan süreçler) otomasyonla birlikte burada. */}
+      <ComponentCard />
     </div>
   );
 }

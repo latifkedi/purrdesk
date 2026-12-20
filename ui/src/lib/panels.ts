@@ -1,8 +1,9 @@
-// Paneller sayfasındaki kısayol kartları: kimlik, başlık, hedef sayfa ve henüz bağlı olmayanlar için açıklama.
+// Durum sayfaları (ana ekrandan açılan görev panosu, limit, otomasyon). v3 (20.12.2026): ayrı "Paneller" sayfası
+// kalktı; uygulama yalnız kodlama/ajan işine odaklı. "Bugün" ve "Vault inbox" panelleri çıkarıldı (inbox notu kısayolla açılır).
 import type { Route } from "./route";
 
 export type PanelId =
-  | "agents" | "projects" | "tasks" | "today" | "inbox" | "automation" | "limit";
+  | "agents" | "projects" | "tasks" | "automation" | "limit";
 
 export interface PanelDef {
   id: PanelId;
@@ -18,9 +19,7 @@ export const PANELS: PanelDef[] = [
   { id: "projects", title: "Projeler", live: true, caption: "Aktif ve pasif projeler", route: { view: "projects" } },
   { id: "tasks", title: "Görev panosu", live: true, caption: "Ajanlara verilmiş açık işler", route: { view: "panel", panelId: "tasks" } },
   { id: "limit", title: "Limit durumu", live: true, caption: "Beş saatlik ve haftalık kullanım", route: { view: "panel", panelId: "limit" } },
-  { id: "today", title: "Bugün", live: false, caption: "Günün planı ve yaklaşan tarihler", route: { view: "panel", panelId: "today" } },
-  { id: "inbox", title: "Vault inbox", live: true, caption: "Vault inbox hızlı not ekleme", route: { view: "panel", panelId: "inbox" } },
-  { id: "automation", title: "Otomasyon sağlığı", live: true, caption: "Zamanlanmış rutinlerin son durumu", route: { view: "panel", panelId: "automation" } },
+  { id: "automation", title: "Otomasyon sağlığı", live: true, caption: "Zamanlanmış rutinlerin son durumu", route: { view: "routines" } },
 ];
 
 export const panelById = (id: string | null | undefined): PanelDef | undefined => PANELS.find((p) => p.id === id);

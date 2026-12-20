@@ -202,14 +202,14 @@ describe("Paket 3: SetupDialog restart_needed", () => {
 });
 
 describe("Paket 3: Vault inbox ve geliştirici ayrıntıları", () => {
-  it("NoteDialog Vault inbox başlığını taşır; #/panel/inbox canlı görünür (Henüz bağlı değil yok)", () => {
+  it("NoteDialog Vault inbox başlığını taşır; v3: inbox paneli kalktı, eski adres panel bulamaz ve iskelet çizmez", () => {
     syncStore({ noteOpen: true, panelId: "inbox" } as Partial<Store>);
     const dlg = renderToStaticMarkup(createElement(NoteDialog));
     expect(dlg).toContain("Hızlı not (Vault inbox)");
 
     const panel = renderToStaticMarkup(createElement(PanelPage));
     expect(panel).not.toContain("Henüz bağlı değil");
-    expect(panel).toContain("Vault inbox");
+    expect(panel).toContain("Panel bulunamadı");
   });
 
   it("LimitPage teknik alanları details içine alır; TopBar palette-trigger ve kısayol rozetini çizer", () => {

@@ -22,26 +22,30 @@ beforeEach(() => {
 });
 
 describe("yönlendirme", () => {
-  it("#/paneller ↔ panels; parametresiz #/panel Paneller'e döner", () => {
-    expect(routeToHash({ view: "panels" })).toBe("#/paneller");
-    expect(hashToRoute("#/paneller")).toEqual({ view: "panels" });
-    expect(hashToRoute("#/panel")).toEqual({ view: "panels" });
+  it("v3: Paneller sayfası yok; eski #/paneller ve parametresiz #/panel ana ekrana, kaldırılan paneller ana ekrana düşer", () => {
+    expect(routeToHash({ view: "panels" })).toBe("#/");
+    expect(hashToRoute("#/paneller")).toEqual({ view: "home" });
+    expect(hashToRoute("#/panel")).toEqual({ view: "home" });
+    expect(hashToRoute("#/panel/today")).toEqual({ view: "home" });
+    expect(hashToRoute("#/panel/inbox")).toEqual({ view: "home" });
+    expect(hashToRoute("#/panel/automation")).toEqual({ view: "routines" });
     expect(hashToRoute("#/panel/limit")).toEqual({ view: "panel", panelId: "limit" });
   });
 });
 
 describe("gezinme: bulunulan sayfa belli", () => {
-  it("tek panel sayfasında Paneller öğesi etkin; üst çubukta üst sayfa + başlık", () => {
+  it("durum sayfasında (limit) Ana ekran öğesi etkin; yan çubukta Paneller yok; üst çubukta üst sayfa + başlık", () => {
     syncStore({ view: "panel", panelId: "limit" } as Partial<Store>);
     const side = renderToStaticMarkup(createElement(Sidebar));
-    expect(side).toMatch(/aria-current="page"[^>]*>|title="Paneller" aria-label="Paneller" aria-current="page"/);
+    expect(side).not.toContain("Paneller");
+    expect(side).toMatch(/title="Ana ekran" aria-label="Ana ekran" aria-current="page"/);
     expect(side.match(/aria-current="page"/g)).toHaveLength(1);
     const top = renderToStaticMarkup(createElement(TopBar));
-    expect(top).toContain("Paneller");
+    expect(top).toContain("Ana ekran");
     expect(top).toContain("<b>Limit durumu</b>");
   });
   it("her görünümün üst çubukta adı var", () => {
-    for (const [view, label] of [["home", "Ana ekran"], ["settings", "Ayarlar"], ["panels", "Paneller"]] as const) {
+    for (const [view, label] of [["home", "Ana ekran"], ["settings", "Ayarlar"], ["routines", "Rutinler"]] as const) {
       syncStore({ view } as Partial<Store>);
       expect(renderToStaticMarkup(createElement(TopBar)), view).toContain(`<b>${label}</b>`);
     }

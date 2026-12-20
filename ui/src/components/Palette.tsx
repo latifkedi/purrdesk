@@ -95,7 +95,6 @@ function useCommands(): Command[] {
         ...(activeProject ? templateItems.filter((t) => t.where === "project")
           .map((t) => tplCmd(t, { kind: "project", projectId: activeProject.id }, activeProject.name)) : []),
       ] : []),
-      { id: "v.panels", label: "Paneller", run: () => go("panels") },
       { id: "v.chiefs", label: "Şefler", run: () => go("chiefs") },
       { id: "v.sohbet", label: "Sohbet Geçmişi", run: () => go("sohbet") },
       { id: "v.routines", label: "Rutinler", run: () => go("routines") },

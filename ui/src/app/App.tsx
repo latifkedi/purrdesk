@@ -35,7 +35,6 @@ const Chiefs = lazyWithRetry(() => import("../views/chiefs/Chiefs").then((m) => 
 const Sohbet = lazyWithRetry(() => import("../views/sohbet/Sohbet").then((m) => ({ default: m.Sohbet })));
 const Routines = lazyWithRetry(() => import("../views/routines/Routines").then((m) => ({ default: m.Routines })));
 const PanelPage = lazyWithRetry(() => import("../views/panel/PanelPage").then((m) => ({ default: m.PanelPage })));
-const Panels = lazyWithRetry(() => import("../views/panels/Panels").then((m) => ({ default: m.Panels })));
 const ProjectPage = lazyWithRetry(() => import("../views/projects/ProjectPage").then((m) => ({ default: m.ProjectPage })));
 const Projects = lazyWithRetry(() => import("../views/projects/Projects").then((m) => ({ default: m.Projects })));
 const Settings = lazyWithRetry(() => import("../views/settings/Settings").then((m) => ({ default: m.Settings })));
@@ -120,7 +119,8 @@ function View() {
     case "home": return <Home />;
     case "project": node = <ProjectPage />; break;
     case "projects": node = <Projects />; break;
-    case "panels": node = <Panels />; break;
+    // v3: Paneller sayfası kalktı; eski kayıtlı görünüm ana ekrana düşer.
+    case "panels": return <Home />;
     case "panel": node = <PanelPage />; break;
     case "terminals": node = <Terminals />; break;
     case "chiefs": node = <Chiefs />; break;

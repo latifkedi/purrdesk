@@ -2,7 +2,7 @@
 // 3 odaklı blok: (1) Senden Bekleyenler (HomeHero + NeedsYouSection) → (2) Etkin Ajanlar ve Projeler →
 // (3) Hızlı Başlat ve Kota Şeridi. Haber/Hava/Piyasa/DailyBrief/TodayIdeas/Notes burada bulunmaz.
 // Vault'tan gelen metin yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
-import { CalendarDays, ChevronDown, ChevronRight, FolderKanban, Gauge, Inbox, ListChecks, SquareTerminal, Workflow } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderKanban, Gauge, ListChecks, SquareTerminal, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LaunchPanel } from "../../components/Launch";
@@ -43,8 +43,7 @@ import { TaskBoard, splitTasks } from "../../components/TaskBoard";
 const HOME_TASK_CAP = 12;
 
 export const PANEL_ICON: Record<PanelId, LucideIcon> = {
-  agents: SquareTerminal, projects: FolderKanban, tasks: ListChecks, limit: Gauge, today: CalendarDays,
-  inbox: Inbox, automation: Workflow,
+  agents: SquareTerminal, projects: FolderKanban, tasks: ListChecks, limit: Gauge, automation: Workflow,
 };
 
 export const pct = formatPct;
@@ -146,15 +145,6 @@ function Summary({ id }: { id: PanelId }) {
         </>
       ) : <div className="panel-stat">Ölçüm yok</div>;
     }
-    case "inbox":
-      return (
-        <>
-          <div className="panel-stat">Vault inbox</div>
-          <div className="panel-list">
-            <span className="meta faint">Hızlı not eklemek için aç</span>
-          </div>
-        </>
-      );
     default:
       return null;
   }

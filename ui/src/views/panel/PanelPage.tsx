@@ -1,11 +1,10 @@
-// Panel sayfası: görev panosu, limit ve inbox gerçek veriden; diğerleri "henüz bağlı değil" iskeleti.
+// Durum sayfası: görev panosu ve limit (ana ekrandan açılır). v3: Bugün/Vault inbox panelleri ve iskelet kalktı.
 import { useState } from "react";
-import { Button, Icon } from "../../components/ui";
+import { Icon } from "../../components/ui";
 import { VaultWriteDialog } from "../../components/VaultWriteDialog";
 import { TR } from "../../metin/tr";
 import type { VaultEditParams } from "../../lib/protocol.gen";
 import { panelById } from "../../lib/panels";
-import type { PanelId } from "../../lib/panels";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { splitTasks, TaskBoard } from "../../components/TaskBoard";
@@ -49,36 +48,6 @@ function Tasks() {
   );
 }
 
-function InboxPanel() {
-  const set = useStore((s) => s.set);
-  return (
-    <div className="stack">
-      <section className="box" aria-label="Vault inbox hızlı not">
-        <div className="group-head">
-          <h2 className="section-label">Vault inbox</h2>
-        </div>
-        <p className="meta" style={{ margin: 0 }}>
-          Vault&apos;taki inbox notuna tek satırlık hızlı not veya görev ekler.
-        </p>
-        <div>
-          <Button variant="primary" onClick={() => set({ noteOpen: true })}>Vault inbox&apos;a not ekle</Button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function Pending({ id }: { id: PanelId }) {
-  const def = panelById(id)!;
-  return (
-    <div className="box">
-      <span className="pending-tag"><i />Henüz bağlı değil</span>
-      <p className="meta" style={{ margin: 0 }}>{def.caption}. Bu panel bir veri kaynağına bağlandığında burada görünecek.</p>
-      <div className="skeleton" aria-hidden="true"><i /><i /><i /></div>
-    </div>
-  );
-}
-
 export function PanelPage() {
   const panelId = useStore((s) => s.panelId);
   const def = panelById(panelId);
@@ -93,7 +62,7 @@ export function PanelPage() {
         </div>
         <Icon as={PANEL_ICON[def.id]} size={20} />
       </div>
-      {def.id === "tasks" ? <Tasks /> : def.id === "limit" ? <LimitPage /> : def.id === "inbox" ? <InboxPanel /> : <Pending id={def.id} />}
+      {def.id === "tasks" ? <Tasks /> : def.id === "limit" ? <LimitPage /> : null}
     </div>
   );
 }
