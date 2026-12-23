@@ -80,7 +80,12 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   test.setTimeout(150_000);
   await open(page, "#/ayarlar/genel");
   await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("switch", { name: /Sohbet görünümü/ }).or(page.getByRole("checkbox", { name: /Sohbet görünümü/ })).first().click({ timeout: 30_000 });
+  const sw = page.getByRole("switch", { name: /Sohbet görünümü/ }).or(page.getByRole("checkbox", { name: /Sohbet görünümü/ })).first();
+  await expect(async () => {
+    if (!(await sw.isChecked())) await sw.click();
+    await page.waitForTimeout(300);
+    expect(await sw.isChecked()).toBe(true);
+  }).toPass({ timeout: 30_000 });
   await page.evaluate(() => { location.hash = "#/proje/alfa"; });
   await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
   await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Claude/ }).first().click();
@@ -91,7 +96,9 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   await page.keyboard.press("Enter");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
   await expect(page.getByText("Sıra sende").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".pane-chat-toggle").first()).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Control+Shift+M");
+  await expect(chat(page)).toBeVisible({ timeout: 10_000 });
   await ask(page, "araç kullan\nikinci satır");
   await expect(chat(page).getByText("Yanıt: araç kullan")).toBeVisible({ timeout: 30_000 });
 });
