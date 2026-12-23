@@ -38,11 +38,12 @@ export function codeMissing(status: SetupStatus | null): boolean {
   return status?.config?.code_ok === false;
 }
 
-/** Otomatik açılış: vault yoksa her açılışta; kod klasörü yoksa o yol için "atla" denmediyse; araç eksikse kullanıcı daha önce kapatmadıysa. Kurulum sürüyorsa açılmaz. */
-export function shouldAutoOpen(status: SetupStatus | null, settings: Record<string, unknown>): boolean {
+/** Otomatik açılış: vault yoksa her açılışta; kod klasörü yoksa o yol için "atla" denmediyse; araç eksikse kullanıcı daha önce kapatmadıysa. Kurulum sürüyorsa açılmaz.
+ *  `working`: açık terminal var. Araç yoklaması yavaş makinede geç biter; çalışmaya başlamış kullanıcının önüne eksik araç penceresi çıkmaz. */
+export function shouldAutoOpen(status: SetupStatus | null, settings: Record<string, unknown>, working = false): boolean {
   if (status?.busy) return false;
   const codeSkipped = status?.config != null && settings[SETUP_CODE_SKIP_KEY] === status.config.code_root; // bu kod yolu için "atla" denmiş
-  return vaultMissing(status) || (codeMissing(status) && !codeSkipped) || (missingTools(status).length > 0 && settings[SETUP_DISMISSED_KEY] !== true);
+  return vaultMissing(status) || (codeMissing(status) && !codeSkipped) || (!working && missingTools(status).length > 0 && settings[SETUP_DISMISSED_KEY] !== true);
 }
 
 /** Dosyası yerinde: kurulu ya da `--version` yanıt vermedi (doğrulanamadı). Yeniden indirme önerilmez. */

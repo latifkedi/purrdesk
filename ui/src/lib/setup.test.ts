@@ -22,6 +22,7 @@ describe("ilk açılış kurulumu", () => {
   it("yalnız eksik varsa ve daha önce kapatılmadıysa kendiliğinden açılır", () => {
     expect(shouldAutoOpen(status("yok", "kurulu"), {})).toBe(true);
     expect(shouldAutoOpen(status("kurulu", "kurulu"), {})).toBe(false);
+    expect(shouldAutoOpen(status("yok", "kurulu"), {}, true)).toBe(false); // terminalde çalışan kullanıcının önüne çıkmaz
     expect(shouldAutoOpen(status("eski", "kurulu"), {})).toBe(false); // eski sürüm ekranı açmaz
     expect(shouldAutoOpen(status("yok", "yok"), { [SETUP_DISMISSED_KEY]: true })).toBe(false);
     expect(shouldAutoOpen(status("yok", "yok", { busy: "agy" }), {})).toBe(false);

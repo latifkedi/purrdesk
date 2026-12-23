@@ -11,6 +11,7 @@ Two ways a worktree merge could lose your work are closed, a slow tool check no 
 - Worktrees: exactly the commits you saw are merged, not ones an agent adds in between, and merging into the main folder says so when an agent is open there.
 - Worktrees: linking node_modules warns that `npm ci` in the worktree empties the main folder's copy. Links inside `target` or `node_modules` no longer leave the folder behind when a worktree is removed.
 - Startup: while tool versions were being checked, everything else waited (over ten seconds with a slow tool) and a setting changed meanwhile jumped back. Slow requests no longer hold up the others.
+- Setup: the window about missing tools no longer opens on its own over running terminals when the tool check finishes late.
 - Chat view: a prompt whose Enter did not go through, was cleared with Esc and sent again is no longer lost.
 - Browser: Windows paths written after a backtick, bracket or comma are also kept from being shared with an agent.
 - Titles: after `/clear` a tab and its history entry showed raw command tags; they are now named after your next prompt, and your own commands show as `/name arguments`.

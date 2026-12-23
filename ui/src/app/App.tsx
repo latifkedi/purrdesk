@@ -178,7 +178,7 @@ function FirstRunSetupWatcher(): null {
       // v0.4 P5: kurulum denetimi bitti; Tanışma otomatik açılışı bu bayraktan SONRA karar verir (Kurulum → Tanışma → Tur sırası).
       useStore.getState().set({
         setupReady: true,
-        ...(shouldAutoOpen(st, useStore.getState().settings) ? { setupOpen: true } : {}),
+        ...(shouldAutoOpen(st, useStore.getState().settings, useStore.getState().terminals.some((x) => x.status === "running")) ? { setupOpen: true } : {}),
       });
     });
   }, [loaded, snapshotSeq]);

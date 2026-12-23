@@ -89,6 +89,11 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   await open(page, "#/ayarlar/genel");
   await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
   // Araç sürümü sorgusu (15 sn kadar) sürerken ayar kaydedilir ve proje sayfası dolar; eskiden hepsi onu bekliyordu.
+  await page.evaluate(async () => {
+    const path = "/src/app/actions/sessionActions.ts";
+    const { setSetting } = await import(/* @vite-ignore */ path);
+    await setSetting("setup_dismissed", true); // geç gelen kurulum penceresi klavye adımlarını yutmasın
+  });
   const sw = page.getByRole("switch", { name: /Sohbet görünümü/ });
   await sw.click();
   await expect(sw).toBeChecked();
