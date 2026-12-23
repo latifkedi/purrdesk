@@ -90,7 +90,7 @@ def reader() -> None:
 
 
 def interrupted(seconds: float) -> bool:
-    """Bekler; o arada Esc gelirse True. Yazılan başka metin istem kutusunda birikir."""
+    """Bekler; o arada Esc gelirse True. O arada gönderilen istem gerçeği gibi sıraya girer."""
     global line
     until = time.monotonic() + seconds
     while (left := until - time.monotonic()) > 0:
@@ -100,7 +100,11 @@ def interrupted(seconds: float) -> bool:
             break
         if k == "\x1b":
             return True
-        if k not in ("\r", "\x03") and not k.startswith("\x1b"):
+        if k == "\r":
+            if line.strip():
+                waiting.append(line.strip())
+            line = ""
+        elif k != "\x03" and not k.startswith("\x1b"):
             line += k
     return False
 
@@ -164,6 +168,7 @@ if "--" in args:
 K.SetConsoleMode(IN, 0x0200)
 threading.Thread(target=reader, daemon=True).start()
 line = ""
+waiting: list[str] = []
 trust = STATUS.parent / "guven.txt"
 time.sleep(0.4)
 if not trust.exists():
@@ -178,7 +183,11 @@ try:
     if prompt:
         turn(prompt)
     while True:
-        k = keys.get()
+        if waiting:
+            line = waiting.pop(0)
+            k = "\r"
+        else:
+            k = keys.get()
         if k == "\x03":
             break
         if k == "\x1b\r":
