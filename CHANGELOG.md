@@ -11,6 +11,7 @@
 - Startup: while tool versions were being checked, everything else waited (over ten seconds with a slow tool) and a setting changed meanwhile jumped back. Slow requests no longer hold up the others.
 - Chat view: a prompt whose Enter did not go through, was cleared with Esc and sent again is no longer lost.
 - Browser: Windows paths written after a backtick, bracket or comma are also kept from being shared with an agent.
+- Titles: after `/clear` a tab and its history entry showed raw command tags; they are now named after your next prompt, and your own commands show as `/name arguments`.
 - Shortcuts: going back to a default key no longer silently drops the shortcut that now uses it. Ctrl+ı and Ctrl+i are separate keys. The global shortcut shows when it could not be registered, with a retry; Ctrl+Alt+Space was removed because AltGr+Space triggers it.
 
 ## 0.7.2 — 2026-12-22 (preview)

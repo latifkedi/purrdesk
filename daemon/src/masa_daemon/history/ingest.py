@@ -41,7 +41,11 @@ _CTRL_BIDI_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200e\u200f\u2
 CODEX_INJECTED_RE = re.compile(
     r"^\s*(?:<(?:user_instructions|environment_context|turn_aborted)\b"
     r"|# AGENTS\.md instructions for\b|<INSTRUCTIONS>)")
-_SYS_BLOCK_RE = re.compile(r"<(?:system-reminder|local-command-caveat)>.*?</(?:system-reminder|local-command-caveat)>", re.DOTALL)
+_SYS_BLOCK_RE = re.compile(r"<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr)>.*?</\1>", re.DOTALL)
+_CMD_NAME_RE = re.compile(r"<command-name>\s*(/?[^<\s]+)\s*</command-name>")
+_CMD_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
+_HOUSEKEEPING = frozenset({"/clear", "/compact", "/model", "/config", "/status", "/login", "/logout", "/resume", "/cost", "/context",
+                           "/usage", "/help", "/mcp", "/agents", "/permissions", "/plugin", "/effort", "/exit", "/doctor"})
 _PATH_TOKEN_RE = re.compile(
     r"(?<![\w])(?:"
     r"[A-Za-z]:[\\/][^\s\"'<>|]+"
@@ -120,6 +124,12 @@ def clean_title(raw: str | None, *, vault_name: str = "", max_len: int = TITLE_L
         return None
     text = clean(raw)
     text = _SYS_BLOCK_RE.sub(" ", text)
+    if cmd := _CMD_NAME_RE.search(text):  # "/" komutu dökümde etiketlerle yazılır
+        args = _CMD_ARGS_RE.search(text)
+        rest = args.group(1).strip() if args else ""
+        if not rest and cmd.group(1).lower() in _HOUSEKEEPING:
+            return None  # /clear ile açılan oturumun adı sonraki istemden gelir
+        text = f"{cmd.group(1)} {rest}"
     text = _ANSI_RE.sub("", text)
     text = text.replace("\r", " ").replace("\n", " ").replace("\t", " ")
     text = _CTRL_BIDI_RE.sub("", text)

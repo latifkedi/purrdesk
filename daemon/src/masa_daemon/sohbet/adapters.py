@@ -291,7 +291,7 @@ class ClaudeParser(Parser):
                     if content.strip():
                         idx = self.emit("user", "text", ts, text=content.strip())
                         if self.title is None and self.title_pri < 0 and len(self.messages) == 1:
-                            self._title(content[:MAX_TITLE], 0)
+                            self._title(content[:2000], 0)
                 elif isinstance(content, list):
                     for c in content:
                         if not isinstance(c, dict):

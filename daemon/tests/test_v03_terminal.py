@@ -68,6 +68,17 @@ def test_clean_title_ansi_satir_sonu_yol_ve_bos():
     assert clean_title(None, vault_name=VAULT) is None
 
 
+def test_clean_title_komut_etiketleri():
+    """/clear sonrası oturumun ilk satırı komut etiketidir: sekmede ve geçmişte ham etiket görünmesin."""
+    def satir(ad, arg=""):
+        return f"<command-name>{ad}</command-name>\n            <command-message>{ad[1:]}</command-message>\n            <command-args>{arg}</command-args>"
+    assert clean_title(satir("/clear"), vault_name=VAULT) is None
+    assert clean_title("<local-command-stdout>temizlendi</local-command-stdout>", vault_name=VAULT) is None
+    assert clean_title(satir("/yayin-notu", "0.7.3 için"), vault_name=VAULT) == "/yayin-notu 0.7.3 için"
+    assert clean_title(satir("/start-project-session"), vault_name=VAULT) == "/start-project-session"
+    assert clean_title("<command-name> etiketini açıkla", vault_name=VAULT) == "<command-name> etiketini açıkla"
+
+
 def test_clean_title_e4_ozel_sizdirmaz():
     assert clean_title("D:\\kasa\\test-vault\\ozel\\saglik.md", vault_name=VAULT) is None
     assert clean_title("ozel/gizli.md", vault_name=VAULT) is None
