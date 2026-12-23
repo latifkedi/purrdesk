@@ -166,23 +166,23 @@ test("izin sorusu sohbette belli olur; o sırada yazılan istem sıraya girer, o
   await ask(page, "izin iste");
   await expect(chat(page).getByRole("button", { name: "Sıraya ekle" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("İzin bekliyor").first()).toBeVisible({ timeout: 20_000 });
-  await ask(page, "izinden sonraki");
+  await ask(page, "onaydan sonraki");
   await page.waitForTimeout(1500);
   await page.keyboard.press("Control+Shift+M");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Do you want to proceed?");
-  expect(await screenText(page)).not.toContain("izinden sonraki");
+  expect(await screenText(page)).not.toContain("onaydan sonraki");
   await focusTerm(page);
   await page.keyboard.type("1");
   await page.keyboard.press("Control+Shift+M");
   await expect(chat(page).getByText("Yanıt: izin iste")).toBeVisible({ timeout: 30_000 });
-  await expect(chat(page).getByText("Yanıt: izinden sonraki")).toBeVisible({ timeout: 40_000 });
+  await expect(chat(page).getByText("Yanıt: onaydan sonraki")).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("İzin bekliyor")).toHaveCount(0);
 });
 
 test("alt ajan çalışırken sayısı görünür, bitince kalkar", async ({ page }) => {
   test.setTimeout(120_000);
   await open(page, "#/terminaller");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("izinden sonraki");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("onaydan sonraki");
   await focusTerm(page);
   await page.keyboard.type("alt ajan aç\r");
   await page.evaluate(() => { location.hash = "#/"; });
