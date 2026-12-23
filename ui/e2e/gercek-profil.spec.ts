@@ -43,6 +43,7 @@ test.beforeAll(async () => {
   writeFileSync(join(root, "vault", "AGENTS.md"), "# AGENTS.md\n");
   writeFileSync(join(root, "vault", "inbox.md"), "# Inbox\n");
   writeFileSync(join(card, "Alfa.md"), `---\ntype: proje\ndurum: aktif\nid: alfa\nklasör: ${repo}\nsensitivity: E0\n---\n# Alfa\n`);
+  for (const a of [["init", "-q", "-b", "main"], ["-c", "user.name=Sınama", "-c", "user.email=sinama@ornek.invalid", "commit", "-q", "--allow-empty", "-m", "ilk"]]) spawnSync("git", ["-C", repo, ...a]);
   copyFileSync(resolve("../masa.toml"), join(root, "masa.toml"));
   writeFileSync(join(root, "masa.local.toml"), '[paths]\nvault_root = "vault"\ncode_root = "code"\ndata_dir = "data"\n');
   // npm kurulumundaki gibi iki dosya: kabuk .ps1'i, daemon .cmd'yi çalıştırır.
@@ -80,8 +81,8 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   await open(page, "#/ayarlar/genel");
   await page.getByRole("switch", { name: /Sohbet görünümü/ }).or(page.getByRole("checkbox", { name: /Sohbet görünümü/ })).first().click({ timeout: 30_000 });
   await page.evaluate(() => { location.hash = "#/proje/alfa"; });
-  await page.getByRole("button", { name: "main için terminal aç" }).or(page.getByRole("group", { name: "Alfa" }).getByRole("button", { name: /Claude/ })).first().click({ timeout: 30_000 });
-  await page.getByRole("button", { name: /^Claude/ }).first().click();
+  await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
+  await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Claude/ }).first().click();
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Do you trust");
   await page.evaluate(() => { location.hash = "#/terminaller"; });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Do you trust");
