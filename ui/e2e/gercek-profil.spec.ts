@@ -203,7 +203,8 @@ test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden 
     const id = (saved.items ?? []).find((x: { label: string }) => x.label === "Sınama şablonu")?.id ?? saved.id;
     await client.request("template.launch", { template_id: id, project_id: "alfa" });
   });
-  await page.getByRole("tab", { name: /#2/ }).click({ timeout: 30_000 });
+  await expect(page.locator('.tabs [role="tab"]')).toHaveCount(2, { timeout: 30_000 });
+  await page.locator('.tabs [role="tab"]').last().click();
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Yanit ilk satır $HOME 'tek' çğış");
   expect(await screenText(page)).toContain("ikinci; satır -- son");
   const second = /HAZIR startup ([0-9a-f-]{36})/.exec(await screenText(page))![1];
