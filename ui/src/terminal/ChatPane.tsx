@@ -109,6 +109,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const [slashPick, setSlashPick] = useState(0);
   const histPos = useRef(-1);
   const sending = useRef(false);
+  const again = useRef(false); // gönderim sürerken Enter'a basıldı
+  const sendRef = useRef<() => void>(() => undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // loadNote: dökümün yüklenme durumu (her yoklamada yenilenir). note: kullanıcının yaptığı işin sonucu; yoklama silmez.
   const [loadNote, setLoadNote] = useState("");
@@ -269,12 +271,16 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       else setNote(t(`Kuyruk dolu (en çok ${QUEUE_LIMIT}).`, `The queue is full (at most ${QUEUE_LIMIT}).`));
       return;
     }
-    if (sending.current) return;
+    // Önceki istemin Enter'ı henüz yazılıyor: bu basış unutulmaz, o bitince kutudaki yeni metin gönderilir.
+    if (sending.current) { again.current = true; return; }
     sending.current = true;
     const text = draft;
     // Kutu yalnız Enter de yazılınca boşalır; o arada yazılan yeni metne dokunulmaz.
     void sendPromptToTerminal(terminalId, text).then((result) => {
       sending.current = false;
+      const more = again.current && result === "sent" && draftRef.current !== text;
+      again.current = false;
+      if (more) setTimeout(() => sendRef.current(), 0);
       if (result === "sent") {
         noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true;
         setDraftState((cur) => (cur === text ? "" : cur));
@@ -284,6 +290,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
     });
   };
+  useEffect(() => { sendRef.current = send; });
 
   return (
     <section ref={paneRef} className="chat-pane" data-chat-term={terminalId} aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
