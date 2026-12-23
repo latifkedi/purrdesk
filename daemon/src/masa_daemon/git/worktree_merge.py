@@ -166,10 +166,11 @@ def _merge_head(main: str) -> str:
 
 def _landed(main: str, tip: str) -> bool:
     """Birleştirme bitmiş, yalnız ardından koşan kanca (`post-merge`) mi asılı kalmış?"""
-    with contextlib.suppress(GitError):
-        now = _state(main)
+    with contextlib.suppress(GitError, OSError):
         wt._g(main, "merge-base", "--is-ancestor", tip, "HEAD")
-        return not now.busy
+        if _state(main).busy == ["MERGE_HEAD"] and _merge_head(main) == tip:
+            _git(main, "merge", "--quit", timeout=MERGE_TIMEOUT_S)  # git bu izi kancadan sonra silerdi; dosyalara dokunmaz
+        return not _state(main).busy
     return False
 
 
