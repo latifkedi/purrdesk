@@ -3,6 +3,14 @@
 ## Unreleased
 
 - Attention: a finished turn or an error you are looking at (its terminal is on screen, the window is in front and you are at the computer) no longer stays marked as waiting for you. Permission requests stay until you answer them.
+- Worktrees: if a merge could not finish (for example a Git hook hung), undoing it could delete files an agent had staged in the same folder meanwhile, or abort a merge you had started yourself. It is now undone only when nothing else is staged; otherwise nothing is touched and you are told.
+- Worktrees: a merge no longer silently overwrites files Git does not track, including ignored ones like `.env`. It stops and lists them.
+- Worktrees: exactly the commits you saw are merged, not ones an agent adds in between, and merging into the main folder says so when an agent is open there.
+- Worktrees: linking node_modules warns that `npm ci` in the worktree empties the main folder's copy. Links inside `target` or `node_modules` no longer leave the folder behind when a worktree is removed.
+- Startup: while tool versions were being checked, everything else waited (over ten seconds with a slow tool) and a setting changed meanwhile jumped back. Slow requests no longer hold up the others.
+- Chat view: a prompt whose Enter did not go through, was cleared with Esc and sent again is no longer lost.
+- Browser: Windows paths written after a backtick, bracket or comma are also kept from being shared with an agent.
+- Shortcuts: going back to a default key no longer silently drops the shortcut that now uses it. Ctrl+ı and Ctrl+i are separate keys. The global shortcut shows when it could not be registered, with a retry; Ctrl+Alt+Space was removed because AltGr+Space triggers it.
 
 ## 0.7.2 — 2026-12-22 (preview)
 
