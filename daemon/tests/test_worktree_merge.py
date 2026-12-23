@@ -229,6 +229,15 @@ def test_kanca_asili_kalirsa_ajanin_hazirladigi_is_silinmez(repo, dal, monkeypat
         assert r.reason == "timeout" and temiz(repo) and not (repo / "a.txt").exists()
 
 
+def test_birlesme_bitip_sonraki_kanca_asilirsa_bitti_sayilir(repo, dal, monkeypatch):
+    commit(repo, "ana.txt", msg="ana")
+    commit(dal, "a.txt", msg="a")
+    _kanca(repo, "post-merge", "sleep 30\n")
+    monkeypatch.setattr(wm, "MERGE_TIMEOUT_S", 3)
+    r = merge(repo)
+    assert (r.state, r.commits) == ("done", 1) and temiz(repo) and (repo / "a.txt").exists()
+
+
 def test_kullanici_o_arada_baska_birlestirme_baslattiysa_ona_dokunulmaz(repo, dal, monkeypatch):
     git(repo, "branch", "diger")
     commit(dal, "a.txt", msg="a")

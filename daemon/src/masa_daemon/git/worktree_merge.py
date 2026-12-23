@@ -164,6 +164,15 @@ def _merge_head(main: str) -> str:
         return f.read().strip()
 
 
+def _landed(main: str, tip: str) -> bool:
+    """Birleştirme bitmiş, yalnız ardından koşan kanca (`post-merge`) mi asılı kalmış?"""
+    with contextlib.suppress(GitError):
+        now = _state(main)
+        wt._g(main, "merge-base", "--is-ancestor", tip, "HEAD")
+        return not now.busy
+    return False
+
+
 def _roll_back(main: str, before: str, tip: str, timed_out: bool) -> bool:
     """Bizim başlattığımız birleştirmeyi geri alır. True: ana klasör başladığı commit'te ve temiz.
     Refused("main_busy"): o arada kullanıcı kendi birleştirmesini başlatmış, ona dokunulmadı."""
@@ -219,6 +228,8 @@ def merge_branch(main: str, main_branch: str, path: str | None, branch: str) -> 
         with contextlib.suppress(GitError):  # önizleme yapılamadıysa (eski git) çakışma ancak burada görülür
             out = wt._g(main, "diff", "--name-only", "--diff-filter=U", "-z")
             names = [n for n in out.split("\0") if n][:wv.MAX_CONFLICTS]
+        if isinstance(e, GitTimeout) and _landed(main, tip):
+            return MergeOut(commits, main_branch)
         clean = _roll_back(main, before.head, tip, isinstance(e, GitTimeout))
         if names and clean:
             raise Conflict(names) from e
