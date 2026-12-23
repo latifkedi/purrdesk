@@ -195,6 +195,25 @@ describe("termPool temizliği", () => {
     s.writes.length = 0;
     await expect(gonder("başka istem")).resolves.toBe("sent");
     expect(s.writes).toEqual(["başka istem", "\r"]);
+
+    // Esc ile silindi ama aynı metin eski bir mesajda duruyor: yalnız Enter yazmak istemi kaybederdi.
+    screen = ["● testleri çalıştır", "> "];
+    await kopar();
+    screen = ["● testleri çalıştır", "> testleri çalıştır"];
+    await expect(gonder("başka istem")).resolves.toBe("blocked");
+    s.writes.length = 0;
+    interruptTerminal("t5");
+    screen = ["● testleri çalıştır", "> "];
+    await expect(gonder("testleri çalıştır")).resolves.toBe("sent");
+    expect(s.writes).toEqual(["\x1b", "testleri çalıştır", "\r"]);
+
+    // Esc'e rağmen metin hâlâ duruyorsa ikinci kez yazılmaz.
+    await kopar();
+    screen = ["● testleri çalıştır", "> testleri çalıştır"];
+    typed("\x1b");
+    s.writes.length = 0;
+    await expect(gonder("testleri çalıştır")).resolves.toBe("sent");
+    expect(s.writes).toEqual(["\r"]);
     disposeTermInstance("t5");
     vi.useRealTimers();
   });

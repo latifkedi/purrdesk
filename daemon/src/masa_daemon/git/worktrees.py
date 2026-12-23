@@ -20,6 +20,7 @@ from .status import GitError, _worktree_id, parse_status
 MAX_ITEMS = 100  # üstü kesilir (truncated); 50+ worktree sorunsuz
 CONCURRENCY = 4  # aynı anda en çok bu kadar `git status`
 REMOVE_TIMEOUT_S = 60
+DEEP_WALK = 400_000  # bağımlılık/derleme klasörlerindeki ek tarama; aşılırsa bulunanla yetinilir (git bağlantının içine inmez)
 MAX_WALK = 200_000  # bağlantı taraması üst sınırı; aşılırsa silme reddedilir (güvenli taraf)
 _SKIP_DESCEND = frozenset({".git", "node_modules", ".venv", "target"})
 _HEX = frozenset("0123456789abcdef")
@@ -195,13 +196,16 @@ def blocked_reason(item: p.WorktreeInfo, all_items: list[p.WorktreeInfo], main_r
 # --- silme ---
 
 def find_links(root: str) -> list[str]:
-    """Klasörün altındaki junction/symlink yolları. Bağlantıların içine inmez; büyük/bağımsız klasörlere
-    (.git, node_modules, .venv, target) de inmez. Üst sınır aşılırsa OSError (silme reddedilir)."""
+    """Klasörün altındaki junction/symlink yolları. Bağlantıların içine inmez. Üst sınır aşılırsa OSError (silme
+    reddedilir). Büyük klasörler (.git, node_modules, .venv, target) en son, kendi sınırıyla taranır: içlerinde kalan
+    bağlantı yüzünden git klasörü geride bırakır, ama sınıra takılırsa silme yine de denenir."""
     found: list[str] = []
     stack = [root]
+    deep: list[str] = []
     seen = 0
-    while stack:
-        cur = stack.pop()
+    while stack or deep:
+        late = not stack
+        cur = (stack or deep).pop()
         try:
             with os.scandir(cur) as it:
                 entries = list(it)
@@ -209,12 +213,14 @@ def find_links(root: str) -> list[str]:
             continue
         for e in entries:
             seen += 1
-            if seen > MAX_WALK:
+            if late and seen > MAX_WALK + DEEP_WALK:
+                return found
+            if not late and seen > MAX_WALK:
                 raise OSError("klasör çok büyük: bağlantı taraması bitmedi")
             if e.is_junction() or e.is_symlink():
                 found.append(e.path)
-            elif e.is_dir(follow_symlinks=False) and e.name.lower() not in _SKIP_DESCEND:
-                stack.append(e.path)
+            elif e.is_dir(follow_symlinks=False):
+                (deep if late or e.name.lower() in _SKIP_DESCEND else stack).append(e.path)
     return found
 
 

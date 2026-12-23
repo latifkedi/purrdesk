@@ -57,6 +57,7 @@ describe("WorktreeCreateDialog", () => {
     expect(onCreated).toHaveBeenCalledWith("a", "w2", { linked: ["ui/node_modules"], skipped: [".venv"] });
     expect(linkNotes({ linked: ["ui/node_modules"], skipped: [".venv"] })).toEqual([
       "Bağlandı: ui/node_modules.",
+      "Burada npm ci çalıştırma: ana klasörün node_modules'ünü boşaltır.",
       "Bağlanmadı: .venv (ana klasörün koduna bağlı ya da bağlantı kurulamadı).",
     ]);
     expect(linkNotes({ linked: [], skipped: [] })).toEqual([]);

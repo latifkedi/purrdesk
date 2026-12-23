@@ -1,10 +1,10 @@
 // Ayarlar > Kısayollar: tablo + değiştirme. Tuş beklenirken olay yakalama aşamasında durdurulur, kısayol çalışmaz.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { setSetting } from "../../app/actions";
 import { Button, Kbd } from "../../components/ui";
 import { t } from "../../lib/dil";
 import { insideTauri } from "../../lib/daemon";
-import { applyGlobalHotkey, GLOBAL_HOTKEY_KEY, globalHotkey, GLOBAL_HOTKEYS, globalHotkeyText } from "../../lib/globalHotkey";
+import { applyGlobalHotkey, GLOBAL_HOTKEY_KEY, globalHotkey, globalHotkeyFailure, GLOBAL_HOTKEYS, globalHotkeyText, onGlobalHotkeyFailure } from "../../lib/globalHotkey";
 import { comboProblem, comboText, eventCombo, FIXED_SHORTCUTS, SHORTCUTS, SHORTCUTS_KEY, shortcuts } from "../../lib/shortcuts";
 import { useStore } from "../../lib/store";
 
@@ -16,6 +16,7 @@ function readRaw(value: unknown): Record<string, string> {
 /** Purrdesk arkadayken de çalışan tuş. Önce Windows'a kaydedilir; alınamazsa ayar değişmez. */
 function GlobalHotkeyRow({ onError }: { onError(text: string): void }) {
   const value = useStore((s) => globalHotkey(s.settings[GLOBAL_HOTKEY_KEY]));
+  const failure = useSyncExternalStore(onGlobalHotkeyFailure, globalHotkeyFailure);
   const [busy, setBusy] = useState(false);
   const choose = async (next: string) => {
     onError("");
@@ -34,6 +35,11 @@ function GlobalHotkeyRow({ onError }: { onError(text: string): void }) {
       <div className="setting-copy">
         <span className="launch-name">{t("Purrdesk'i öne getir (her yerden)", "Bring Purrdesk to the front (from anywhere)")}</span>
         <span className="meta faint">{t("Başka bir programdayken de çalışır. Purrdesk öndeyse simge durumuna küçültür.", "Works while you are in another program. If Purrdesk is already in front, it minimizes.")}</span>
+        {value && failure && (
+          <span className="meta error-text" role="status">{t("Şu an çalışmıyor.", "Not working right now.")} {failure}{" "}
+            <Button variant="ghost" disabled={busy} onClick={() => { setBusy(true); void applyGlobalHotkey(value).catch(() => undefined).finally(() => setBusy(false)); }}>{t("Yeniden dene", "Try again")}</Button>
+          </span>
+        )}
       </div>
       <select className="select" aria-label={t("Genel kısayol", "Global shortcut")} value={value} disabled={busy}
         onChange={(e) => void choose(e.target.value)}>
@@ -57,8 +63,12 @@ export function ShortcutsSection() {
   };
   const assign = (id: string, combo: string | null) => {
     const next = { ...readRaw(useStore.getState().settings[SHORTCUTS_KEY]) };
+    const own = SHORTCUTS.find((s) => s.id === id);
+    // Varsayılan tuş bu arada başka bir işe verildiyse sessizce geri alınmaz: önce orası değişmeli.
+    const taken = combo === null && own ? comboProblem(own.combo, id) ?? (own.also ? comboProblem(own.also, id) : null) : null;
+    if (taken) { setError(taken); return; }
     // Varsayılana dönen satır ayarda tutulmaz: ileride varsayılan değişirse kullanıcı da yenisini alır.
-    if (combo === null || combo === SHORTCUTS.find((s) => s.id === id)?.combo) delete next[id];
+    if (combo === null || combo === own?.combo) delete next[id];
     else next[id] = combo;
     save(next);
   };

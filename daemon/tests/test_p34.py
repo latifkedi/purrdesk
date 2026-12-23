@@ -250,6 +250,13 @@ def test_find_links_baglantiya_inmez_ve_sinir_asiminda_reddeder(tmp_path, monkey
     (kok / "a" / "b").mkdir(parents=True)
     junction(kok / "a" / "b" / "ln", hedef)
     assert wt.find_links(str(kok)) == [str(kok / "a" / "b" / "ln")]
+    # Derleme/bağımlılık klasöründeki bağlantı da bulunur; oradaki sınır silmeyi engellemez.
+    (kok / "target" / "x" / ".git").mkdir(parents=True)
+    junction(kok / "target" / "x" / ".git" / "ln2", hedef)
+    assert set(wt.find_links(str(kok))) == {str(kok / "a" / "b" / "ln"), str(kok / "target" / "x" / ".git" / "ln2")}
+    monkeypatch.setattr(wt, "MAX_WALK", 3)
+    monkeypatch.setattr(wt, "DEEP_WALK", 0)
+    assert wt.find_links(str(kok)) == [str(kok / "a" / "b" / "ln")]
     monkeypatch.setattr(wt, "MAX_WALK", 1)
     with pytest.raises(OSError):
         wt.find_links(str(kok))

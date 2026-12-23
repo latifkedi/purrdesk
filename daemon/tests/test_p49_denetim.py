@@ -500,7 +500,10 @@ def test_govdede_tek_ters_bolu_yol_sayilmaz():
     for v in (r'print("a\n")', r"\frac{a}{b}", r"^\d+$"):
         assert not has_e4_or_local_path(v, body=True), v
         assert has_e4_or_local_path(v), v  # adres ve başlıkta kural değişmedi
-    for v in (r"bak C:\Users\x", r"\\srv\paylasim", "file:///x", r"a ozel\y", ".depolar/x"):
+    for v in (r"{x:\alpha}", r"\{x:\mathbb{R}\}", "[a:/re/]", "`a:/b/`", "{a:/x/g}", r"[x:\d\s]"):
+        assert not has_e4_or_local_path(v, body=True), v
+    for v in (r"bak C:\Users\x", r"\\srv\paylasim", "file:///x", r"a ozel\y", ".depolar/x",
+              r"`C:\Users\x`", r"[D:\veri\a]", r"{c:\gizli\b}", r"a,C:\not.txt", "`C:/Users/x`", "“C:/Users/x”", r"<C:\Users>"):
         assert has_e4_or_local_path(v, body=True), v
     assert has_e4_or_local_path(r"D:\veri\vault\n.md", vault_root="D:/veri/vault", body=True)
 

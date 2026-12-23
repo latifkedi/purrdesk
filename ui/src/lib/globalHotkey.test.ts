@@ -35,6 +35,12 @@ it("açılışta kayıtlı tuş kaydedilir; kapalıysa kabuk hiç çağrılmaz; 
   await act(async () => { useStore.setState({ settings: { [GLOBAL_HOTKEY_KEY]: "Win+Alt+P" } }); });
   expect(invoke).toHaveBeenCalledExactlyOnceWith("genel_kisayol", { combo: "Win+Alt+P" });
   expect(useStore.getState().notice).toContain("başka bir programda");
+  // Ayarlar'da tuş açık görünür ama çalışmadığı yazar; yeniden denenince yazı kalkar.
+  render(createElement(ShortcutsSection));
+  expect(screen.getByTestId("genel-kisayol").textContent).toContain("Şu an çalışmıyor");
+  await act(async () => { fireEvent.click(screen.getByText("Yeniden dene")); });
+  expect(invoke).toHaveBeenLastCalledWith("genel_kisayol", { combo: "Win+Alt+P" });
+  expect(screen.getByTestId("genel-kisayol").textContent).not.toContain("Şu an çalışmıyor");
   await act(async () => { useStore.setState({ settings: { [GLOBAL_HOTKEY_KEY]: "Ctrl+Shift+F12" } }); });
   expect(invoke).toHaveBeenLastCalledWith("genel_kisayol", { combo: "Ctrl+Shift+F12" });
   stop();

@@ -64,6 +64,7 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
             <span>
               {t("node_modules ve .venv klasörlerini ana klasörden bağla", "Link node_modules and .venv from the main folder")}
               <span className="meta faint">{t("Yeniden kurulum gerekmez, disk harcanmaz. Bu worktree'de paket kurar ya da silersen ana klasör de değişir.", "No reinstall and no extra disk space. If you install or remove packages in this worktree, the main folder changes too.")}</span>
+              {linkDeps && <span className="meta error-text" role="alert">{t("Dikkat: burada sen ya da ajan npm ci çalıştırırsa ana klasörün node_modules'ü boşaltılır. Bu dalda paket değişecekse bağlama.", "Careful: if you or an agent runs npm ci here, the main folder's node_modules is emptied. Don't link if packages will change on this branch.")}</span>}
             </span>
           </label>
           <span className="meta faint">{t("Kod klasöründeki .worktrees altında ayrı bir klasör açılır. Ana klasördeki commit'lenmemiş değişiklikler oraya gelmez.", "A separate folder is created under .worktrees in your code folder. Uncommitted changes in the main folder are not copied.")}</span>

@@ -36,12 +36,11 @@ struct Isci {
 
 static ISCI: Mutex<Option<Isci>> = Mutex::new(None);
 
-/// Arayüzdeki seçenek listesiyle (`ui/src/lib/globalHotkey.ts`) aynı olmalı. AltGr (Ctrl+Alt) ile karakter yazdıran
-/// harf tuşları bilerek yok.
+/// Arayüzdeki seçenek listesiyle (`ui/src/lib/globalHotkey.ts`) aynı olmalı. AltGr, Ctrl+Alt sayılır: onu kullanan
+/// birleşimler (Ctrl+Alt+Boşluk dahil) bilerek yok.
 fn tus(combo: &str) -> Option<Tus> {
     Some(match combo {
         "Ctrl+Shift+Space" => (MOD_CONTROL | MOD_SHIFT, VK_SPACE),
-        "Ctrl+Alt+Space" => (MOD_CONTROL | MOD_ALT, VK_SPACE),
         "Ctrl+Shift+F12" => (MOD_CONTROL | MOD_SHIFT, VK_F12),
         "Win+Alt+P" => (MOD_WIN | MOD_ALT, VK_P),
         _ => return None,
@@ -168,10 +167,10 @@ mod tests {
 
     #[test]
     fn yalniz_listedeki_birlesimler() {
-        for ok in ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "Ctrl+Shift+F12", "Win+Alt+P"] {
+        for ok in ["Ctrl+Shift+Space", "Ctrl+Shift+F12", "Win+Alt+P"] {
             assert!(tus(ok).is_some(), "{ok}");
         }
-        for bad in ["", "Ctrl+C", "ctrl+shift+space", "Ctrl+Alt+Q", "Win+L"] {
+        for bad in ["", "Ctrl+C", "ctrl+shift+space", "Ctrl+Alt+Q", "Ctrl+Alt+Space", "Win+L"] {
             assert!(tus(bad).is_none(), "{bad}");
         }
     }

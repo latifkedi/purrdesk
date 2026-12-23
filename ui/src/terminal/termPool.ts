@@ -81,7 +81,16 @@ const pool = new Map<string, PooledTerm>();
 /** Budanan (terminali hâlâ açık) örneklerin okunan yeri: görünüme dönünce geri verilir. */
 const parkedAnchors = new Map<string, ScrollAnchor>();
 /** Enter'ı gidemeyen istem gövdesi: hâlâ girdi satırında duruyorsa ikinci kez yazılmaz. */
-const stuckPrompts = new Map<string, string>();
+/** Enter'ı gitmeyen istem. `before`: yazılmadan önce ekranda aynı metin kaç kez vardı (eski mesajda da geçebilir);
+ *  `touched`: o günden beri terminalde silme tuşuna basıldı, metin artık girdi satırında olmayabilir. */
+interface Stuck { body: string; before: number; touched: boolean }
+const stuckPrompts = new Map<string, Stuck>();
+/** Esc, geri silme, Ctrl+U, Ctrl+W: girdi satırını (kısmen) boşaltabilir. */
+const ERASE = new Set(["\x1b", "\x1b\x1b", "\x7f", "\x15", "\x17"]);
+function noteErase(id: string): void {
+  const s = stuckPrompts.get(id);
+  if (s) s.touched = true;
+}
 let parkEl: HTMLDivElement | null = null;
 
 const webglPool = createWebglLruPool<WebglAddon>({
@@ -290,6 +299,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
   const inOrder = (write: () => void) => { if (inst.pending) inst.pending.push(write); else write(); };
   const send = (d: string) => inOrder(() => {
     if (d === "\r" || d === "\x03") stuckPrompts.delete(id); // kullanıcı kalan metni kendisi gönderdi ya da sildi
+    else if (ERASE.has(d)) noteErase(id);
     noteTerminalInput(id, d);
     sock.type(d);
   });
@@ -404,14 +414,15 @@ export const ENTER_DELAY_MS = 150;
 /** Claude Code ve Codex uzun yapıştırmayı girdi satırında bu yer tutucuyla gösterir. */
 const PASTE_MARK = /\[Pasted (?:text|content)\b/i;
 
-/** Enter'ı gitmeyen gövde ekranda (son satırlarda) hâlâ duruyor mu? Boşluk ve çerçeve çizgileri sayılmaz. */
-function isOnScreen(term: Terminal, body: string): boolean {
+/** Gövde ekranda (son satırlarda) kaç kez duruyor? Boşluk ve çerçeve çizgileri sayılmaz. */
+function countOnScreen(term: Terminal, body: string): number {
   const buf = term.buffer.active;
   let screen = "";
   for (let y = buf.baseY; y < buf.baseY + term.rows; y++) screen += buf.getLine(y)?.translateToString(true) ?? "";
-  if ((body.length > 400 || body.includes("\n")) && PASTE_MARK.test(screen)) return true;
+  const marks = body.length > 400 || body.includes("\n") ? screen.split(PASTE_MARK).length - 1 : 0;
   const bare = (s: string) => s.replace(/[\s\u2500-\u257f]/g, "");
-  return bare(screen).includes(bare(body).slice(-40));
+  const tail = bare(body).slice(-40);
+  return marks + (tail ? bare(screen).split(tail).length - 1 : 0);
 }
 
 /** Deneysel sohbet görünümü: metni terminale yazar, ayrı ve gecikmeli Enter ile gönderir. Çok satırlı metin köşeli
@@ -428,9 +439,11 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
   // Önceki denemede Enter gitmediyse metin girdi satırındadır: aynı istemde yalnız Enter yazılır, başkası eklenmez.
   const left = stuckPrompts.get(id);
   if (left !== undefined && !inst.queue.idle) return Promise.resolve("failed"); // ekran henüz yeniden kuruluyor
-  const waiting = left !== undefined && isOnScreen(inst.term, left);
-  if (waiting && left !== body) return Promise.resolve("blocked");
+  const seen = left === undefined ? 0 : countOnScreen(inst.term, left.body);
+  const waiting = left !== undefined && seen > (left.touched ? left.before : 0);
+  if (waiting && left.body !== body) return Promise.resolve("blocked");
   stuckPrompts.delete(id);
+  const before = waiting ? left.before : countOnScreen(inst.term, body);
   if (!waiting && !inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return Promise.resolve("failed");
   const held: (() => void)[] = [];
   inst.pending = held;
@@ -438,7 +451,7 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
     inst.pending = null;
     const ok = pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null && inst.sock.write("\r");
     if (ok) clearUnsentInput(id);
-    else if (pool.get(id) === inst && inst.exitCode === null) stuckPrompts.set(id, body);
+    else if (pool.get(id) === inst && inst.exitCode === null) stuckPrompts.set(id, { body, before, touched: false });
     for (const write of held) write();
     resolve(ok ? "sent" : "no-enter");
   }, ENTER_DELAY_MS));
@@ -486,6 +499,7 @@ export function pasteToTerminal(id: string, text: string): boolean {
 export function interruptTerminal(id: string): boolean {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online") return false;
+  noteErase(id);
   if (!inst.pending) return inst.sock.write("\x1b");
   inst.pending.push(() => { inst.sock.write("\x1b"); });
   return true;

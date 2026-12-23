@@ -4,8 +4,9 @@ import { t } from "./dil";
 import { useStore } from "./store";
 
 export const GLOBAL_HOTKEY_KEY = "global_hotkey";
-/** `shell/src-tauri/src/kisayol.rs` içindeki listeyle aynı olmalı. AltGr'yi (Ctrl+Alt) kullanan harfler bilerek yok. */
-export const GLOBAL_HOTKEYS = ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "Ctrl+Shift+F12", "Win+Alt+P"] as const;
+/** `shell/src-tauri/src/kisayol.rs` içindeki listeyle aynı olmalı. AltGr (Ctrl+Alt) kullanan birleşimler bilerek yok:
+ *  AltGr+Boşluk da Ctrl+Alt+Boşluk sayılır, yazı yazarken pencere öne gelirdi. */
+export const GLOBAL_HOTKEYS = ["Ctrl+Shift+Space", "Ctrl+Shift+F12", "Win+Alt+P"] as const;
 
 export const globalHotkeyText = (combo: string) => combo.replace("Space", t("Boşluk", "Space"));
 
@@ -15,12 +16,22 @@ export function globalHotkey(raw: unknown): string {
 }
 
 let applied = "";
+// Kayıtlı ayar açılışta kaydedilemezse nedeni; Ayarlar'da tuş çalışıyormuş gibi görünmesin.
+let failure = "";
+const watchers = new Set<() => void>();
+const setFailure = (text: string) => { failure = text; for (const fn of watchers) fn(); };
+export const globalHotkeyFailure = (): string => failure;
+export function onGlobalHotkeyFailure(fn: () => void): () => void {
+  watchers.add(fn);
+  return () => { watchers.delete(fn); };
+}
 /** Birleşimi kabuğa kaydettirir. Alınamazsa eskisi yerinde kalır ve nedeni gösterilecek metinle atılır. */
 export async function applyGlobalHotkey(combo: string): Promise<void> {
   if (combo === applied) return;
   try {
     await invokeShell("genel_kisayol", { combo: combo || null });
     applied = combo;
+    setFailure("");
   } catch (e) {
     const code = typeof e === "string" ? e : (e as Error)?.message;
     throw new Error(code === "kisayol_dolu"
@@ -38,7 +49,7 @@ export function startGlobalHotkey(): () => void {
     const want = globalHotkey(s.settings[GLOBAL_HOTKEY_KEY]);
     if (want === seen) return;
     seen = want;
-    applyGlobalHotkey(want).catch((e: Error) => useStore.getState().set({ notice: e.message }));
+    applyGlobalHotkey(want).catch((e: Error) => { setFailure(e.message); useStore.getState().set({ notice: e.message }); });
   };
   sync();
   return useStore.subscribe(sync);

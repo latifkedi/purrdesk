@@ -88,7 +88,8 @@ export const comboHint = (id: string) => { const c = comboOf(id); return c ? ` (
 /** Klavye olayını "Ctrl+Shift+T" biçimine çevirir; yalnız Ctrl'li birleşimler. */
 export function eventCombo(e: Pick<KeyboardEvent, "ctrlKey" | "shiftKey" | "altKey" | "metaKey" | "key">): string | null {
   if (!e.ctrlKey || e.altKey || e.metaKey) return null;
-  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  // Türkçe klavyede ı ve i ayrı tuşlardır; büyük harfe çevrilince ikisi de I olurdu.
+  const key = e.key.length === 1 && e.key !== "ı" ? e.key.toUpperCase() : e.key;
   if (["Control", "Shift", "Alt", "Meta"].includes(key)) return null;
   return `Ctrl+${e.shiftKey ? "Shift+" : ""}${key}`;
 }

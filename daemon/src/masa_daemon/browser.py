@@ -109,6 +109,11 @@ _UNICODE_DOTS_RE = re.compile(r"[\u3002\uff0e\uff61]")
 _HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$|^[a-z0-9]$")
 _PAT_LABEL_RE = re.compile(r"^[a-z0-9*](?:[a-z0-9-*]{0,61}[a-z0-9*])?$")
 _DRIVE_PATH_RE = re.compile(r"(?i)(?:^|[\s\"'=/\\(:])([a-z]:[\\/])")
+# Kod ve liste ayraçlarının ardındaki yol (`C:\\Users`, [D:\\veri], {c:/users/…}). Aynı yerde LaTeX ({x:\\alpha}) ve
+# düzenli ifade ([a:/re/]) de geçer: yalnız ikinci bir ayraç, uzantı ya da bilinen kök klasör varsa yol sayılır.
+_DRIVE_IN_CODE_RE = re.compile(
+    r"(?i)[`\[{,;<>|\u2018-\u201f\u00ab]([a-z]:(?:\\[^\\/:*?\"<>|{}\[\]`\s]{2,}(?:\\|\.[a-z0-9])"
+    r"|[\\/](?:users|windows|program files|programdata|documents and settings)\b))")
 _FILE_SCHEME_RE = re.compile(r"(?i)(?:^|[\s\"'=(:])file:(?://|\\)")
 _E4_FREE_RE = re.compile(r"(?i)(?:^|[^a-z0-9_])(ozel|özel|\.depolar)[. ]*[/\\]")
 _E4_URL_SEG_RE = re.compile(r"(?i)[/\\](ozel|özel|\.depolar)[. ]*(?:[/\\?#\s\"')]|$)")
@@ -208,7 +213,8 @@ def has_local_or_vault_path(*values: str | None, vault_root: Path | str | None =
         low = text.lstrip().lower()
         if low.startswith(("file:", "c:\\", "c:/", "\\\\")):
             return True
-        if ("\\\\" if body else "\\") in text or _FILE_SCHEME_RE.search(text) or _DRIVE_PATH_RE.search(text):
+        if ("\\\\" if body else "\\") in text or _FILE_SCHEME_RE.search(text) or _DRIVE_PATH_RE.search(text) \
+                or _DRIVE_IN_CODE_RE.search(text):
             return True
         folded = fold(unicodedata.normalize("NFKC", text).replace("\\", "/"))
         if vault_norm and len(vault_norm) > 2 and vault_norm in folded:

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { client } from "../../app/connection";
-import { comboHint, comboOf, comboProblem, mergeShortcuts, resolveShortcut, SHORTCUTS, SHORTCUTS_KEY } from "../../lib/shortcuts";
+import { comboHint, eventCombo, comboOf, comboProblem, mergeShortcuts, resolveShortcut, SHORTCUTS, SHORTCUTS_KEY } from "../../lib/shortcuts";
 import { useStore } from "../../lib/store";
 import { ShortcutsSection } from "./ShortcutsSection";
 
@@ -44,6 +44,14 @@ describe("mergeShortcuts", () => {
     const clash = { palette: "Ctrl+J", split: "Ctrl+J" };
     expect([combo(clash, "palette"), combo(clash, "split")]).toEqual(["Ctrl+J", "Ctrl+Shift+D"]);
   });
+});
+
+it("Türkçe klavyede ı ve i ayrı tuştur", () => {
+  const ev = (key: string) => eventCombo({ key, ctrlKey: true, shiftKey: false, altKey: false, metaKey: false });
+  expect([ev("i"), ev("ı")]).toEqual(["Ctrl+I", "Ctrl+ı"]);
+  setRaw({ split: "Ctrl+I" });
+  expect([resolveShortcut("Ctrl+I"), resolveShortcut("Ctrl+ı")]).toEqual([{ id: "split" }, null]);
+  setRaw(undefined);
 });
 
 describe("Kısayollar ekranı", () => {
@@ -86,5 +94,14 @@ describe("Kısayollar ekranı", () => {
     await act(async () => { fireEvent.click(row("attention").getByRole("button", { name: /varsayılana dön/ })); });
     expect(saved()).toEqual([{ attention: "" }, {}]);
     expect(row("attention").getByText("Ctrl+Shift+A")).toBeTruthy();
+  });
+
+  it("varsayılan tuş başka işe verildiyse geri dönüş onu sessizce silmez", async () => {
+    setRaw({ palette: "Ctrl+J", split: "Ctrl+K" });
+    render(createElement(ShortcutsSection));
+    await act(async () => { fireEvent.click(row("palette").getByRole("button", { name: /varsayılana dön/ })); });
+    expect(screen.getByRole("alert").textContent).toContain("Yan yana böl");
+    expect(saved()).toEqual([]);
+    expect(row("split").getByText("Ctrl+K")).toBeTruthy();
   });
 });

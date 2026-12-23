@@ -118,6 +118,9 @@ export function fileStatusText(status: string): string {
 export function linkNotes(links: { linked: string[]; skipped: string[] }): string[] {
   const out: string[] = [];
   if (links.linked.length > 0) out.push(t(`Bağlandı: ${links.linked.join(", ")}.`, `Linked: ${links.linked.join(", ")}.`));
+  if (links.linked.some((x) => /(^|[\\/])node_modules$/.test(x))) {
+    out.push(t("Burada npm ci çalıştırma: ana klasörün node_modules'ünü boşaltır.", "Don't run npm ci here: it empties the main folder's node_modules."));
+  }
   if (links.skipped.length > 0) {
     out.push(t(`Bağlanmadı: ${links.skipped.join(", ")} (ana klasörün koduna bağlı ya da bağlantı kurulamadı).`,
       `Not linked: ${links.skipped.join(", ")} (tied to the main folder's code, or the link could not be made).`));
