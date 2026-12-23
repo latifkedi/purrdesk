@@ -291,7 +291,7 @@ class WorktreeService:
                 else:
                     out = await asyncio.to_thread(wm.merge_branch, col.items[0].path, params.base, item.path, item.branch)
             except wm.Conflict as e:
-                return refused("conflict", files=e.files)
+                return refused(e.reason, files=e.files)
             except wc.Refused as e:
                 return refused(e.reason, e.detail)
         LOG.info("worktree birleştirildi (%s, %d commit)", params.direction, out.commits)

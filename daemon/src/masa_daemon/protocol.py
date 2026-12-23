@@ -1116,6 +1116,7 @@ class WorktreeMergeParams(M):
 WorktreeMergeReason = Literal[
     # main_*: birleştirmenin yazıldığı klasör (from_base'de worktree)
     "changed", "main_busy", "main_dirty", "dirty", "nothing", "conflict", "detached",
+    "overwrite",  # izlenmeyen/yok sayılan dosyanın (files) üstüne yazacaktı
     "timeout", "timeout_partial", "failed", "failed_partial",  # _partial: yazılan klasör başladığı hâle dönmedi
 ]
 
@@ -1125,7 +1126,7 @@ class WorktreeMergeResult(M):
     reason: WorktreeMergeReason | None = None
     detail: str | None = None  # git'in kendi hata satırı (gösterim için)
     commits: Annotated[int, Field(ge=0)] = 0
-    files: list[str] = Field(default_factory=list)  # çakışan dosyalar
+    files: list[str] = Field(default_factory=list)  # çakışan ya da üstüne yazılacak dosyalar
 
 
 class WorktreeCommitParams(M):

@@ -132,7 +132,7 @@ def test_kirli_taraf_baslatmaz_izlenmeyen_dosya_engel_degil(repo, dal):
     (dal / "yeni.txt").unlink()
     (repo / "a.txt").write_text("benim notum", "utf-8")  # izlenmeyen; birleştirme üstüne yazacaktı
     r = merge(repo)
-    assert r.reason == "failed" and (repo / "a.txt").read_text("utf-8") == "benim notum"
+    assert (r.reason, r.files) == ("overwrite", ["a.txt"]) and (repo / "a.txt").read_text("utf-8") == "benim notum"
     (repo / "a.txt").rename(repo / "baska.txt")
     assert merge(repo).state == "done"
 
@@ -159,6 +159,104 @@ def test_kanca_reddederse_geri_alinir(repo, dal):
     once = head(repo)
     r = merge(repo)
     assert r.reason == "failed" and head(repo) == once and temiz(repo)
+
+
+@pytest.mark.parametrize("ana_ilerledi", [True, False])
+@pytest.mark.parametrize("onizleme", [True, False])
+def test_yok_sayilan_dosyanin_ustune_yazmaz(repo, dal, monkeypatch, ana_ilerledi, onizleme):
+    commit(repo, ".gitignore", ".env\nyerel/\n", "yok say")
+    git(dal, "merge", "-q", "master")
+    (dal / ".env").write_text("dalın\n", "utf-8")
+    (dal / "yerel").write_text("dosya\n", "utf-8")
+    git(dal, "add", "-f", ".env", "yerel")
+    git(dal, "commit", "-q", "-m", "env")
+    if ana_ilerledi:
+        commit(repo, "ana.txt", msg="ana")
+    if not onizleme:
+        monkeypatch.setattr(wm.wv, "_merge_env", lambda *_a: None)
+    (repo / ".env").write_text("gizli\n", "utf-8")
+    (repo / "yerel").mkdir()
+    (repo / "yerel" / "not.txt").write_text("benim\n", "utf-8")
+    once = head(repo)
+    r = merge(repo)
+    assert (r.state, r.reason, sorted(r.files)) == ("refused", "overwrite", [".env", "yerel/not.txt"])
+    assert head(repo) == once and (repo / ".env").read_text("utf-8") == "gizli\n"
+    (repo / ".env").unlink()
+    shutil.rmtree(repo / "yerel")
+    assert merge(repo).state == "done"
+
+
+def test_izlenen_dosyanin_adi_ya_da_turu_degisirse_birlesir(repo, dal):
+    (repo / ".gitignore").write_text("*.log\n", "utf-8")
+    (repo / "k").mkdir()
+    (repo / "k" / "ic.txt").write_text("i\n", "utf-8")
+    (repo / "gizli.log").write_text("izleniyordu\n", "utf-8")
+    git(repo, "add", "-f", ".")
+    git(repo, "commit", "-q", "-m", "k")
+    git(dal, "merge", "-q", "master")
+    git(repo, "rm", "-q", "--cached", "gizli.log")  # izlemeyi bıraktı, dosya diskte kaldı; dalda hâlâ izleniyor
+    git(repo, "commit", "-q", "-m", "izleme")
+    git(dal, "mv", "f.txt", "F.txt")
+    git(dal, "rm", "-q", "-r", "k")
+    commit(dal, "k", "artık dosya\n", "ad ve tür")
+    r = merge(repo)
+    assert (r.state, r.reason, r.files) == ("done", None, [])
+    assert (repo / "k").is_file() and (repo / "gizli.log").exists()
+
+
+def _kanca(repo: Path, ad: str, govde: str) -> None:
+    f = repo / ".git" / "hooks" / ad
+    f.parent.mkdir(exist_ok=True)
+    f.write_text("#!/bin/sh\n" + govde, "utf-8", newline="\n")
+    f.chmod(0o755)
+
+
+@pytest.mark.parametrize("kanca", ["prepare-commit-msg", "pre-merge-commit"])
+@pytest.mark.parametrize("ajan", [True, False])
+def test_kanca_asili_kalirsa_ajanin_hazirladigi_is_silinmez(repo, dal, monkeypatch, kanca, ajan):
+    """Kanca sürerken aynı klasörde çalışan ajan dosya `git add`ler; zaman aşımında geri alma onu silmemeli."""
+    commit(repo, "ana.txt", msg="ana")
+    commit(dal, "a.txt", msg="a")
+    _kanca(repo, kanca, ("echo ajan > ajan.txt\nenv -u GIT_INDEX_FILE git add ajan.txt\n" if ajan else "") + "sleep 30\n")
+    monkeypatch.setattr(wm, "MERGE_TIMEOUT_S", 3)
+    once = head(repo)
+    r = merge(repo)
+    assert head(repo) == once
+    if ajan:
+        assert r.reason == "timeout_partial" and (repo / "ajan.txt").read_text("utf-8") == "ajan\n"
+        assert "ajan.txt" in git(repo, "diff", "--cached", "--name-only").stdout
+    else:
+        assert r.reason == "timeout" and temiz(repo) and not (repo / "a.txt").exists()
+
+
+def test_kullanici_o_arada_baska_birlestirme_baslattiysa_ona_dokunulmaz(repo, dal, monkeypatch):
+    git(repo, "branch", "diger")
+    commit(dal, "a.txt", msg="a")
+    commit(repo, "ana.txt", msg="ana")
+    git(repo, "checkout", "-q", "diger")
+    commit(repo, "d.txt", msg="d")
+    git(repo, "checkout", "-q", "master")
+    gercek = wm._git
+
+    def araya_gir(folder, *args, **kw):
+        if args[0] == "merge" and "--abort" not in args:
+            git(repo, "merge", "--no-commit", "--no-ff", "diger")
+        return gercek(folder, *args, **kw)
+    monkeypatch.setattr(wm, "_git", araya_gir)
+    assert merge(repo).reason == "main_busy"
+    assert (repo / "d.txt").exists() and (repo / ".git" / "MERGE_HEAD").read_text("ascii").strip() == head(repo, "diger")
+
+
+def test_dal_o_arada_ilerlerse_yalniz_bakilan_commit_gelir(repo, dal, monkeypatch):
+    commit(dal, "a.txt", msg="a")
+    gercek = wm._git
+
+    def araya_gir(folder, *args, **kw):
+        commit(dal, "sonradan.txt", msg="ajan sürdürüyor")
+        return gercek(folder, *args, **kw)
+    monkeypatch.setattr(wm, "_git", araya_gir)
+    r = merge(repo)
+    assert (r.state, r.commits) == ("done", 1) and (repo / "a.txt").exists() and not (repo / "sonradan.txt").exists()
 
 
 def test_ana_dal_degistiyse_ayrik_ve_kod_koku_disi(repo, dal, tmp_path):

@@ -179,6 +179,7 @@ export function mergeRefusal(r: WorktreeMergeResult, base: string): string {
       case "nothing": return t(`Bu dalda ${base} dalına gelmeyen commit yok.`, `This branch has no commits missing from ${base}.`);
       case "detached": return t("Bu worktree bir dalda değil (ayrık HEAD).", "This worktree is not on a branch (detached HEAD).");
       case "conflict": return t(`Çakışma çıktı, hiçbir şey değişmedi: ${(r.files ?? []).join(", ")}`, `There are conflicts, nothing was changed: ${(r.files ?? []).join(", ")}`);
+      case "overwrite": return t(`Git'in izlemediği dosyaların üstüne yazacaktı, birleştirilmedi: ${(r.files ?? []).join(", ")}. Önce taşı ya da yeniden adlandır.`, `Not merged: it would overwrite files Git does not track: ${(r.files ?? []).join(", ")}. Move or rename them first.`);
       case "timeout": return t("Git 60 saniyede bitirmedi; birleştirme geri alındı.", "Git did not finish in 60 seconds; the merge was undone.");
       case "timeout_partial": return t("Git 60 saniyede bitirmedi.", "Git did not finish in 60 seconds.") + kept;
       case "failed_partial": return t("Birleştirilemedi.", "Could not merge.") + kept;

@@ -79,6 +79,7 @@ test.afterEach(async ({ page }, testInfo) => {
 test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yanıt görünür", async ({ page }) => {
   test.setTimeout(150_000);
   await open(page, "#/ayarlar/genel");
+  await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("switch", { name: /Sohbet görünümü/ }).or(page.getByRole("checkbox", { name: /Sohbet görünümü/ })).first().click({ timeout: 30_000 });
   await page.evaluate(() => { location.hash = "#/proje/alfa"; });
   await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });

@@ -3322,7 +3322,7 @@ export interface WorktreeMergeRequest {
 
 export interface WorktreeMergeResult {
   state: "done" | "running" | "refused";
-  reason?: "changed" | "main_busy" | "main_dirty" | "dirty" | "nothing" | "conflict" | "detached" | "timeout" | "timeout_partial" | "failed" | "failed_partial" | null;
+  reason?: "changed" | "main_busy" | "main_dirty" | "dirty" | "nothing" | "conflict" | "detached" | "overwrite" | "timeout" | "timeout_partial" | "failed" | "failed_partial" | null;
   detail?: string | null;
   commits?: number;
   files?: string[];

@@ -19753,6 +19753,7 @@
                 "nothing",
                 "conflict",
                 "detached",
+                "overwrite",
                 "timeout",
                 "timeout_partial",
                 "failed",
