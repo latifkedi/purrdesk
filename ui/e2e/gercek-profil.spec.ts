@@ -217,3 +217,24 @@ test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden 
     return [session, second].filter((id) => seen.some((x) => x.includes(`HAZIR resume ${id}`))).length;
   }, { timeout: 60_000 }).toBe(2);
 });
+
+test("ajan habersiz çökerse çalışıyor görünmez; kabukta elle açılan yeni oturum aynı terminale bağlanır", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, "#/terminaller");
+  await expect(page.locator('.tabs [role="tab"]')).toHaveCount(2, { timeout: 30_000 });
+  await page.locator('.tabs [role="tab"]').last().click();
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR resume");
+  await focusTerm(page);
+  await page.keyboard.type("çök\r");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toMatch(/> çök\s+PS /);
+  await page.keyboard.press("Control+Shift+M");
+  await expect(chat(page).getByText(/Oturum bitti/).first()).toBeVisible({ timeout: 90_000 });
+  await page.keyboard.press("Control+Shift+M");
+  await focusTerm(page);
+  await page.keyboard.type("claude\r");
+  await expect.poll(() => screenText(page), { timeout: 40_000 }).toContain("HAZIR startup");
+  await page.keyboard.press("Control+Shift+M");
+  await expect(box(page)).toBeEnabled({ timeout: 40_000 });
+  await ask(page, "elle açılan oturum");
+  await expect(chat(page).getByText("Yanıt: elle açılan oturum")).toBeVisible({ timeout: 40_000 });
+});

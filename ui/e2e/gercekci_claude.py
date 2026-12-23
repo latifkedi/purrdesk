@@ -27,7 +27,16 @@ if args[:1] == ["--version"]:
     print("2.0.0 (Claude Code)")
     sys.exit(0)
 if args[:1] == ["agents"]:
-    print(json.dumps([json.loads(f.read_text("utf-8")) for f in STATUS.glob("*.json")]))
+    rows = [json.loads(f.read_text("utf-8")) for f in STATUS.glob("*.json")]
+
+    def alive(pid: int) -> bool:
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+        code = ctypes.c_uint32()
+        ok = bool(h) and ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code)) and code.value == 259
+        if h:
+            ctypes.windll.kernel32.CloseHandle(h)
+        return bool(ok)
+    print(json.dumps([x for x in rows if alive(x["pid"])]))
     sys.exit(0)
 
 K = ctypes.windll.kernel32
@@ -115,6 +124,9 @@ def turn(prompt: str) -> None:
     hook("UserPromptSubmit", prompt=prompt)
     write("user", prompt)
     say("> " + prompt)
+    if prompt == "çök":  # süreç hiçbir şey bildirmeden ölür
+        K.SetConsoleMode(IN, OLD_MODE)
+        os._exit(3)
     if "araç" in prompt:
         tool = "toolu_" + uuid.uuid4().hex[:10]
         assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": "git status"}}, stop="tool_use")
