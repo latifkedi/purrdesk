@@ -16,6 +16,7 @@ import time
 import uuid
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")
 HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 STATUS = HOME / "sahte-durum"
 CWD = os.getcwd()
@@ -145,6 +146,27 @@ def turn(prompt: str) -> None:
             pass
         hook("PostToolUse", **ask)
         write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "tamam", "is_error": False}])
+    if prompt.startswith("dosya yaz "):
+        name = prompt.removeprefix("dosya yaz ")
+        ask = {"tool_name": "Write", "tool_input": {"file_path": name, "content": "ajan yazdı\n"}, "tool_use_id": "toolu_" + uuid.uuid4().hex[:10]}
+        assistant({"type": "tool_use", "id": ask["tool_use_id"], "name": "Write", "input": ask["tool_input"]}, stop="tool_use")
+        hook("PreToolUse", **ask)
+        Path(CWD, name).write_text("ajan yazdı\n", "utf-8", newline="\n")
+        hook("PostToolUse", **ask)
+        write("user", [{"type": "tool_result", "tool_use_id": ask["tool_use_id"], "content": "yazıldı", "is_error": False}])
+    if prompt == "bol çıktı":
+        for i in range(6000):
+            sys.stdout.write(f"\x1b[3{i % 8}msatır {i:05d} çğıöşü {'=' * (i % 90)}\x1b[0m\r\n")
+        sys.stdout.flush()
+    if prompt == "limit":
+        text = "You've hit your limit · resets 3pm"
+        write("assistant", [{"type": "text", "text": text}], row={"isApiErrorMessage": True, "error": "rate_limit"},
+              id="msg_" + uuid.uuid4().hex[:12], model="<synthetic>", type="message", stop_reason="stop_sequence",
+              usage={"input_tokens": 0, "output_tokens": 0})
+        say("  " + text)
+        status("idle")
+        hook("StopFailure", error="rate_limit", error_details=text)
+        return
     if "alt ajan" in prompt:
         tool, child = "toolu_" + uuid.uuid4().hex[:10], uuid.uuid4().hex[:12]
         work = {"description": "Dosyaları tara", "prompt": "tara", "subagent_type": "Explore"}

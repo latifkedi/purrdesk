@@ -1,0 +1,135 @@
+// Gerçek profillerle iş akışı: worktree'de ajan, uzun istem, bol çıktı, limit dolunca öteki hesap, mühürleme.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { skipFirstSetup } from "./daemonRun";
+import { ask, chat, focusTerm, GercekOrtam, git, report, screenText, setSetting } from "./gercekOrtam";
+
+const env = new GercekOrtam();
+const open = env.open.bind(env);
+const tab = (page: Page, i: number) => page.locator('.tabs [role="tab"]').nth(i);
+/** Oturumun dökümündeki kullanıcı istemleri. */
+const prompts = (home: string, sid: string): unknown[] => {
+  const base = join(home, "projects");
+  const file = readdirSync(base).map((d) => join(base, d, `${sid}.jsonl`)).find((f) => existsSync(f));
+  return file ? readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((r) => r.type === "user").map((r) => r.message.content) : [];
+};
+const sidOf = async (page: Page) => [...(await screenText(page)).matchAll(/HAZIR \w+ ([0-9a-f-]{36})/g)].at(-1)![1];
+
+test.use({ viewport: { width: 1440, height: 900 } });
+test.describe.configure({ mode: "serial" });
+test.beforeAll(() => env.setup('[[accounts]]\nid = "claude-ana"\nlabel = "Ana"\ntool = "claude"\norder = 1\n'
+  + '[[accounts]]\nid = "claude-iki"\nlabel = "İki"\ntool = "claude"\norder = 2\n[accounts.env]\nCLAUDE_CONFIG_DIR = "{ev}/.claude-iki"\n'));
+test.afterAll(() => env.dispose());
+test.beforeEach(({ page }) => skipFirstSetup(page));
+test.afterEach(async ({ page }, info) => { if (info.status !== info.expectedStatus) await report(page); });
+
+async function openAgent(page: Page, group: string): Promise<void> {
+  await page.getByRole("group", { name: `${group} içinde açılacak araç` }).getByRole("button", { name: /Claude/ }).first().click({ timeout: 60_000 });
+}
+
+test("ana klasörde ve worktree'de iki ajan: iş commit'lenir, birleştirme ana klasördeki ajanı haber verir", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, "#/ayarlar/genel");
+  await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
+  await setSetting(page, "setup_dismissed", true);
+  await setSetting(page, "experimental_chat_view", true);
+  await page.evaluate(() => { location.hash = "#/proje/alfa"; });
+  await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
+  await openAgent(page, "main");
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Do you trust");
+  await focusTerm(page);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
+  await open(page, "#/proje/alfa");
+  await page.getByRole("button", { name: "Yeni worktree" }).click({ timeout: 30_000 });
+  await page.getByLabel("Yeni dalın adı").fill("ozellik/arama");
+  await page.getByRole("dialog").getByRole("button", { name: "Oluştur" }).click();
+  await openAgent(page, "ozellik/arama");
+  await open(page, "#/terminaller");
+  await expect(page.locator('.tabs [role="tab"]')).toHaveCount(2, { timeout: 30_000 });
+  await tab(page, 1).click();
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("HAZIR startup");
+  await page.keyboard.press("Control+Shift+M");
+  await ask(page, "dosya yaz arama.txt");
+  await expect(chat(page).getByText("Yanıt: dosya yaz arama.txt")).toBeVisible({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Değişiklikler", exact: true }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByRole("option", { name: /arama\.txt/ })).toBeVisible({ timeout: 30_000 });
+  await dlg.getByLabel("Commit mesajı").fill("Arama eklendi");
+  await dlg.getByRole("button", { name: "1 dosyayı commit'le" }).click();
+  await dlg.getByRole("button", { name: "main dalına birleştir" }).click({ timeout: 30_000 });
+  await expect(dlg.getByText("Ana klasörde 1 ajan açık")).toBeVisible();
+  await dlg.getByRole("button", { name: "Birleştir", exact: true }).click();
+  await expect(dlg.getByText(/commit main dalına birleştirildi/)).toBeVisible({ timeout: 30_000 });
+  expect(readFileSync(join(env.repo, "arama.txt"), "utf8")).toBe("ajan yazdı\n");
+  expect(git(env.repo, "log", "-1", "--format=%s")).toBe("Arama eklendi");
+});
+
+test("uzun, çok satırlı istem sohbetten eksiksiz ulaşır", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, "#/terminaller");
+  await tab(page, 1).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
+  const sid = await sidOf(page);
+  await page.keyboard.press("Control+Shift+M");
+  const text = Array.from({ length: 160 }, (_, i) => `${i}. satır: "tırnak" %YOL% $env:X \`kod\` \\ters\\ çğıöşü İ — 🐈 ${"x".repeat(i % 40)}`).join("\n");
+  await ask(page, text);
+  await expect.poll(() => prompts(join(env.home, ".claude"), sid).at(-1), { timeout: 60_000 }).toBe(text);
+  await expect(chat(page).getByText("159. satır").first()).toBeVisible({ timeout: 40_000 });
+});
+
+test("binlerce satır çıktıdan sonra terminal ve sohbet yanıt verir", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/terminaller");
+  await tab(page, 1).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("159. satır");
+  await focusTerm(page);
+  await page.keyboard.type("bol çıktı\r");
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Yanit bol çıktı");
+  const lines = (await screenText(page)).split("\n").filter((l) => /^satır \d{5}/.test(l)).map((l) => Number(l.slice(6, 11)));
+  expect(lines.at(-1)).toBe(5999);
+  expect(lines.every((n, i) => i === 0 || n === lines[i - 1] + 1)).toBe(true); // satır atlanmadı, yinelenmedi
+  await page.keyboard.type("sonraki iş\r");
+  await expect.poll(() => screenText(page), { timeout: 20_000 }).toContain("Yanit sonraki iş");
+  // Sayfa yenilenince (terminal yeniden kurulunca) son ekran aynı kalır.
+  await open(page, "#/terminaller");
+  await tab(page, 1).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sonraki iş");
+});
+
+test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu yanıtlanınca istem gider", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page, "#/terminaller");
+  await tab(page, 1).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sonraki iş");
+  await focusTerm(page);
+  await page.keyboard.type("limit\r");
+  const strip = page.getByRole("region", { name: "Limit geçişi" });
+  await strip.getByRole("button", { name: /Sıradaki hesapla devam et \(İki\)/ }).click({ timeout: 40_000 });
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Do you trust");
+  await focusTerm(page);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR resume");
+  const sid = await sidOf(page);
+  await expect(strip).toHaveCount(0, { timeout: 20_000 });
+  await page.keyboard.press("Control+Shift+M");
+  await ask(page, "öteki hesapta devam");
+  await expect(chat(page).getByText("Yanıt: öteki hesapta devam")).toBeVisible({ timeout: 40_000 });
+  await expect(chat(page).getByText("Yanıt: sonraki iş")).toBeVisible();
+  expect(prompts(join(env.home, ".claude-iki"), sid).at(-1)).toBe("öteki hesapta devam");
+});
+
+test("mühürle ve kapat: kabuk profilinde not yazılınca terminal kapanır", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/terminaller");
+  const tabs = page.locator('.tabs [role="tab"]');
+  await expect(tabs.first()).toBeVisible({ timeout: 30_000 });
+  const before = await tabs.count();
+  await tabs.first().click();
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
+  await page.getByRole("button", { name: "Mühürle ve kapat" }).click();
+  await expect(page.getByRole("button", { name: "Temiz başlat" })).toBeVisible({ timeout: 60_000 });
+  await expect(tabs).toHaveCount(before - 1);
+});

@@ -1,99 +1,26 @@
 // Gerçek masa.toml profilleri (pwsh -NoExit içinde `claude`), gerçek hook köprüsü ve gerçek daemon; yalnız `claude` komutu
 // benzetimdir (gercekci_claude.py). Kabukta kalan terminal, güven sorusu, /clear, /compact, Esc ve /exit burada sınanır.
-import { spawn, spawnSync } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
-import { DAEMON_RUN, skipFirstSetup } from "./daemonRun";
-import { freePort } from "./freePort";
+import { skipFirstSetup } from "./daemonRun";
+import { ask, box, chat, focusTerm, GercekOrtam, report, screenText, setSetting } from "./gercekOrtam";
 
-const pyCandidates = [process.env.MASA_PYTHON ?? "", resolve("../.venv/Scripts/python.exe"), resolve("../../../../.venv/Scripts/python.exe")];
-const PYTHON = pyCandidates.find((p) => p && existsSync(p)) ?? "python";
-
-let proc: ChildProcess | null = null;
-let root = "";
-let info: { port: number; token: string } = { port: 0, token: "" };
+const env = new GercekOrtam();
+const open = env.open.bind(env);
 let session = "";
-
-const screenText = (page: Page) => page.evaluate(() => {
-  const id = document.querySelector<HTMLElement>(".xterm-box:not([hidden])")?.dataset.term;
-  const reg = (window as unknown as { __masaTerms?: Map<string, { buffer: { active: { length: number; getLine(i: number): { translateToString(trim: boolean): string } | undefined } } }> }).__masaTerms;
-  const b = id ? reg?.get(id)?.buffer.active : undefined;
-  return b ? Array.from({ length: b.length }, (_, i) => b.getLine(i)?.translateToString(true) ?? "").join("\n").trim() : "";
-});
-const open = (page: Page, hash: string) => page.goto(`/?port=${info.port}&token=${info.token}${hash}`);
-const chat = (page: Page) => page.locator(".chat-pane");
-const box = (page: Page) => chat(page).getByRole("combobox", { name: "İstem" });
-const ask = async (page: Page, text: string) => { await box(page).fill(text); await box(page).press("Enter"); };
-const focusTerm = (page: Page) => page.locator(".xterm-box:not([hidden]) .xterm-host").click({ position: { x: 40, y: 40 } });
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ mode: "serial" });
-
-/** Daemon'ı aynı klasörde (yeniden) başlatır. */
-async function start(): Promise<void> {
-  const bin = join(root, "bin");
-  const home = join(root, "ev");
-  const port = await freePort();
-  const json = join(root, "data", "runtime", "daemon.json");
-  rmSync(json, { force: true });
-  proc = spawn(PYTHON, [...DAEMON_RUN, "--root", root, "--port", String(port)], {
-    cwd: resolve("../daemon/src"), stdio: "ignore",
-    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ""}`, Path: undefined, USERPROFILE: home, HOME: home,
-      CODEX_HOME: join(home, ".codex"), MASA_DAEMON_JSON: json, SINAMA_KOPRU: resolve("../tools/masa_hook.py") },
-  });
-  const deadline = Date.now() + 30_000;
-  while (!existsSync(json)) {
-    if (proc.exitCode !== null) throw new Error(`daemon çıktı (kod ${proc.exitCode})`);
-    if (Date.now() > deadline) throw new Error("daemon hazır olmadı");
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  info = JSON.parse(readFileSync(json, "utf8"));
-}
-
-test.beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), "purrdesk-profil-"));
-  const repo = join(root, "code", "alfa");
-  const card = join(root, "vault", "projeler", "Alfa");
-  const bin = join(root, "bin");
-  const home = join(root, "ev");
-  for (const d of [repo, card, bin, home, join(root, "vault", "00-ozet")]) mkdirSync(d, { recursive: true });
-  writeFileSync(join(root, "vault", "AGENTS.md"), "# AGENTS.md\n");
-  writeFileSync(join(root, "vault", "inbox.md"), "# Inbox\n");
-  writeFileSync(join(card, "Alfa.md"), `---\ntype: proje\ndurum: aktif\nid: alfa\nklasör: ${repo}\nsensitivity: E0\n---\n# Alfa\n`);
-  for (const a of [["init", "-q", "-b", "main"], ["-c", "user.name=Sınama", "-c", "user.email=sinama@ornek.invalid", "commit", "-q", "--allow-empty", "-m", "ilk"]]) spawnSync("git", ["-C", repo, ...a]);
-  copyFileSync(resolve("../masa.toml"), join(root, "masa.toml"));
-  writeFileSync(join(root, "masa.local.toml"), '[paths]\nvault_root = "vault"\ncode_root = "code"\ndata_dir = "data"\n');
-  // npm kurulumundaki gibi iki dosya: kabuk .ps1'i, daemon .cmd'yi çalıştırır.
-  const script = resolve("e2e/gercekci_claude.py");
-  writeFileSync(join(bin, "claude.cmd"), `@"${PYTHON}" "${script}" %*\r\n`);
-  writeFileSync(join(bin, "claude.ps1"), `& "${PYTHON}" "${script}" @args\nexit $LASTEXITCODE\n`);
-  await start();
-});
-test.afterAll(() => {
-  if (proc?.pid) spawnSync("taskkill", ["/F", "/T", "/PID", String(proc.pid)]);
-  try { rmSync(root, { recursive: true, force: true }); } catch { /* daemon dosyayı bırakınca silinir */ }
-});
+test.beforeAll(() => env.setup());
+test.afterAll(() => env.dispose());
 test.beforeEach(({ page }) => skipFirstSetup(page));
-test.afterEach(async ({ page }, testInfo) => {
-  if (testInfo.status === testInfo.expectedStatus) return;
-  console.log("EKRAN:", (await page.locator("body").innerText().catch(() => "?")).slice(0, 3000));
-  console.log("TERMİNAL:", (await screenText(page).catch(() => "?")).slice(-1500));
-});
+test.afterEach(async ({ page }, info) => { if (info.status !== info.expectedStatus) await report(page); });
 
 test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yanıt görünür", async ({ page }) => {
   test.setTimeout(150_000);
   await open(page, "#/ayarlar/genel");
   await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
   // Araç sürümü sorgusu (15 sn kadar) sürerken ayar kaydedilir ve proje sayfası dolar; eskiden hepsi onu bekliyordu.
-  await page.evaluate(async () => {
-    const path = "/src/app/actions/sessionActions.ts";
-    const { setSetting } = await import(/* @vite-ignore */ path);
-    await setSetting("setup_dismissed", true); // geç gelen kurulum penceresi klavye adımlarını yutmasın
-  });
+  await setSetting(page, "setup_dismissed", true); // geç gelen kurulum penceresi klavye adımlarını yutmasın
   const sw = page.getByRole("switch", { name: /Sohbet görünümü/ });
   await sw.click();
   await expect(sw).toBeChecked();
@@ -212,8 +139,8 @@ test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden 
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Yanit ilk satır $HOME 'tek' çğış");
   expect(await screenText(page)).toContain("ikinci; satır -- son");
   const second = /HAZIR startup ([0-9a-f-]{36})/.exec(await screenText(page))![1];
-  spawnSync("taskkill", ["/F", "/T", "/PID", String(proc!.pid)]);
-  await start();
+  env.kill();
+  await env.start();
   await open(page, "#/terminaller");
   await page.getByRole("button", { name: /geri yükle/ }).first().click({ timeout: 30_000 });
   await expect.poll(async () => {
