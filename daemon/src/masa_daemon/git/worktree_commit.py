@@ -13,6 +13,7 @@ import tempfile
 from . import status as gs
 from . import worktree_merge as wm
 from . import worktree_view as wv
+from . import worktrees as wt
 from .status import GitError
 from .worktree_create import Refused
 
@@ -45,6 +46,13 @@ def _failed(text: str) -> Refused:
     return Refused("failed", lines[-1][:300] if lines else None)
 
 
+def _committed(path: str, before: str) -> bool:
+    try:
+        return wt._g(path, "rev-parse", "--verify", "HEAD^").strip() == before and not wt._g(path, "diff", "--cached", "--name-only").strip()
+    except GitError:
+        return False
+
+
 def commit_all(path: str, seen: list[str], message: str) -> int:
     """Engelleyici: iş parçacığında ve servis kilidi altında çağır. Commit'lenen dosya sayısını döner; ret: Refused."""
     try:
@@ -53,7 +61,8 @@ def commit_all(path: str, seen: list[str], message: str) -> int:
             raise Refused("nothing")
         if any(wv._status_letter(xy) == "U" for xy in found.values()):
             raise Refused("unmerged")
-        if wm._state(path).busy:
+        before = wm._state(path)
+        if before.busy:
             raise Refused("busy")
     except GitError as e:
         raise Refused("failed", str(e)) from e
@@ -70,7 +79,12 @@ def commit_all(path: str, seen: list[str], message: str) -> int:
             os.unlink(spec)
         if code != 0:
             raise _failed(text)
-    code, text = _run(path, "commit", "-q", "-m", message)
+    try:
+        code, text = _run(path, "commit", "-q", "-m", message)
+    except Refused as e:
+        if e.reason == "timeout" and _committed(path, before.head):  # commit bitti, ardından koşan kanca asılı kaldı
+            return len(found)
+        raise
     if code != 0:
         raise Refused("identity") if "tell me who you are" in text else _failed(text)
     return len(found)

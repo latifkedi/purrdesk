@@ -93,6 +93,17 @@ def test_kanca_reddi_satiriyla_doner_icerik_kalir(repo, dal):  # noqa: F811
     assert kaydet(repo).state == "done"  # hazırlanmış kalan dosya sonraki denemede commit'lenir
 
 
+def test_commit_bitip_sonraki_kanca_asilirsa_bitti_sayilir(repo, dal, monkeypatch):  # noqa: F811
+    kanca = repo / ".git" / "hooks" / "post-commit"
+    kanca.parent.mkdir(exist_ok=True)
+    kanca.write_text("#!/bin/sh\nsleep 20\n", "utf-8", newline="\n")
+    kanca.chmod(0o755)
+    monkeypatch.setattr("masa_daemon.git.worktree_commit.COMMIT_TIMEOUT_S", 3)
+    (dal / "a.txt").write_text("a\n", "utf-8")
+    r = kaydet(repo, ["a.txt"])
+    assert (r.state, r.files) == ("done", 1) and durum(dal) == ""
+
+
 def test_kilitliyken_kilidi_silmeyi_onermez(repo, dal):  # noqa: F811
     commit(repo, "ana.txt", msg="ana")
     kilit = repo / ".git" / "worktrees" / "is" / "index.lock"
