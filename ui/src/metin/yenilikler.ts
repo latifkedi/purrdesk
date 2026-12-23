@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.3",
+    items: [
+      { tr: "Worktree birleştirme artık başkasının işine dokunmaz: ajanın o sırada hazırladığı dosyalar ve git'in izlemediği dosyalar (.env gibi) korunur.",
+        en: "Merging a worktree no longer touches anything else: files an agent is staging meanwhile and files Git does not track (like .env) are kept." },
+      { tr: "Açılışta araçlar yoklanırken uygulama beklemez; o arada değiştirdiğin ayar geri dönmez.",
+        en: "The app no longer waits while tools are checked at startup, and a setting you change meanwhile stays changed." },
+      { tr: "Ekranda okuduğun sonuç \"seni bekliyor\" olarak kalmaz.",
+        en: "A result you have read on screen no longer stays marked as waiting for you." },
+      { tr: "/clear sonrası sekme ve geçmiş, sonraki isteminle adlanır.",
+        en: "After /clear, the tab and its history entry are named after your next prompt." },
+    ],
+  },
+  {
     version: "0.7.2",
     items: [
       { tr: "Değişiklikler penceresi terminalin altındaki çubuktan açılır: dosyaları gör, commit'le, ana dala birleştir ya da ana daldaki yenilikleri al.",

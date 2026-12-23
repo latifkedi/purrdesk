@@ -1,6 +1,8 @@
 # Değişiklik günlüğü
 
-## Unreleased
+## 0.7.3 — 2026-12-23 (preview)
+
+Two ways a worktree merge could lose your work are closed, a slow tool check no longer holds up the app at startup, and new tests drive the real Claude profiles inside PowerShell.
 
 - Attention: a finished turn or an error you are looking at (its terminal is on screen, the window is in front and you are at the computer) no longer stays marked as waiting for you. Permission requests stay until you answer them.
 - Worktrees: if a merge could not finish (for example a Git hook hung), undoing it could delete files an agent had staged in the same folder meanwhile, or abort a merge you had started yourself. It is now undone only when nothing else is staged; otherwise nothing is touched and you are told.

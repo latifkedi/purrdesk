@@ -36,7 +36,7 @@ MAKS_ACILMIS = 32 * 1024 * 1024  # açılmış toplam üst sınırı
 MAKS_DOSYA = 1000
 AD_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 ZAMAN_ASIMI = 30
-SURUM = "0.7.2"  # tools/surum.py eşitler (User-Agent)
+SURUM = "0.7.3"  # tools/surum.py eşitler (User-Agent)
 
 # Karantinada/engelli bilinen adlar: katalogda olsalar bile asla indirilmez.
 YASAK_ADLAR = frozenset({
