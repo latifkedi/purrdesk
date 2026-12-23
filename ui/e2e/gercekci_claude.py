@@ -121,6 +121,28 @@ def turn(prompt: str) -> None:
         interrupted(0.3)
         hook("PostToolUse", tool_name="Bash", tool_input={"command": "git status"}, tool_use_id=tool)
         write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "temiz", "is_error": False}])
+    if "izin" in prompt:
+        tool = "toolu_" + uuid.uuid4().hex[:10]
+        ask = {"tool_name": "Bash", "tool_input": {"command": "git push"}, "tool_use_id": tool}
+        assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": "git push"}}, stop="tool_use")
+        hook("PreToolUse", **ask)
+        hook("PermissionRequest", **ask)
+        say("Do you want to proceed?\n> 1. Yes\n  2. No")
+        while keys.get()[:1] != "1":
+            pass
+        hook("PostToolUse", **ask)
+        write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "tamam", "is_error": False}])
+    if "alt ajan" in prompt:
+        tool, child = "toolu_" + uuid.uuid4().hex[:10], uuid.uuid4().hex[:12]
+        work = {"description": "Dosyaları tara", "prompt": "tara", "subagent_type": "Explore"}
+        assistant({"type": "tool_use", "id": tool, "name": "Task", "input": work}, stop="tool_use")
+        hook("PreToolUse", tool_name="Task", tool_input=work, tool_use_id=tool)
+        hook("SubagentStart", agent_id=child, agent_type="Explore")
+        say("ALT AJAN")
+        interrupted(4)
+        hook("SubagentStop", agent_id=child, agent_type="Explore", stop_hook_active=False)
+        hook("PostToolUse", tool_name="Task", tool_input=work, tool_use_id=tool)
+        write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "tarandı", "is_error": False}])
     if interrupted(20 if "uzun" in prompt else 0.5):
         write("user", [{"type": "text", "text": "[Request interrupted by user]"}])
         say("  Interrupted")

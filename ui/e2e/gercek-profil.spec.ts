@@ -33,6 +33,27 @@ const focusTerm = (page: Page) => page.locator(".xterm-box:not([hidden]) .xterm-
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ mode: "serial" });
 
+/** Daemon'ı aynı klasörde (yeniden) başlatır. */
+async function start(): Promise<void> {
+  const bin = join(root, "bin");
+  const home = join(root, "ev");
+  const port = await freePort();
+  const json = join(root, "data", "runtime", "daemon.json");
+  rmSync(json, { force: true });
+  proc = spawn(PYTHON, [...DAEMON_RUN, "--root", root, "--port", String(port)], {
+    cwd: resolve("../daemon/src"), stdio: "ignore",
+    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ""}`, Path: undefined, USERPROFILE: home, HOME: home,
+      CODEX_HOME: join(home, ".codex"), MASA_DAEMON_JSON: json, SINAMA_KOPRU: resolve("../tools/masa_hook.py") },
+  });
+  const deadline = Date.now() + 30_000;
+  while (!existsSync(json)) {
+    if (proc.exitCode !== null) throw new Error(`daemon çıktı (kod ${proc.exitCode})`);
+    if (Date.now() > deadline) throw new Error("daemon hazır olmadı");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  info = JSON.parse(readFileSync(json, "utf8"));
+}
+
 test.beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), "purrdesk-profil-"));
   const repo = join(root, "code", "alfa");
@@ -50,20 +71,7 @@ test.beforeAll(async () => {
   const script = resolve("e2e/gercekci_claude.py");
   writeFileSync(join(bin, "claude.cmd"), `@"${PYTHON}" "${script}" %*\r\n`);
   writeFileSync(join(bin, "claude.ps1"), `& "${PYTHON}" "${script}" @args\nexit $LASTEXITCODE\n`);
-  const port = await freePort();
-  const json = join(root, "data", "runtime", "daemon.json");
-  proc = spawn(PYTHON, [...DAEMON_RUN, "--root", root, "--port", String(port)], {
-    cwd: resolve("../daemon/src"), stdio: "ignore",
-    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ""}`, Path: undefined, USERPROFILE: home, HOME: home,
-      CODEX_HOME: join(home, ".codex"), MASA_DAEMON_JSON: json, SINAMA_KOPRU: resolve("../tools/masa_hook.py") },
-  });
-  const deadline = Date.now() + 30_000;
-  while (!existsSync(json)) {
-    if (proc.exitCode !== null) throw new Error(`daemon çıktı (kod ${proc.exitCode})`);
-    if (Date.now() > deadline) throw new Error("daemon hazır olmadı");
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  info = JSON.parse(readFileSync(json, "utf8"));
+  await start();
 });
 test.afterAll(() => {
   if (proc?.pid) spawnSync("taskkill", ["/F", "/T", "/PID", String(proc.pid)]);
@@ -148,4 +156,62 @@ test("/exit kabuğa döner; sohbetten aynı terminalde sürdürülür", async ({
   await expect(chat(page).getByText("Yanıt: temizlikten sonra")).toBeVisible();
   await page.keyboard.press("Control+Shift+M");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`HAZIR resume ${session}`);
+});
+
+test("izin sorusu sohbette belli olur; o sırada yazılan istem sıraya girer, onaydan sonra gider", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`HAZIR resume ${session}`);
+  await page.keyboard.press("Control+Shift+M");
+  await ask(page, "izin iste");
+  await expect(chat(page).getByRole("button", { name: "Sıraya ekle" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("İzin bekliyor").first()).toBeVisible({ timeout: 20_000 });
+  await ask(page, "izinden sonraki");
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Control+Shift+M");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Do you want to proceed?");
+  expect(await screenText(page)).not.toContain("izinden sonraki");
+  await focusTerm(page);
+  await page.keyboard.type("1");
+  await page.keyboard.press("Control+Shift+M");
+  await expect(chat(page).getByText("Yanıt: izin iste")).toBeVisible({ timeout: 30_000 });
+  await expect(chat(page).getByText("Yanıt: izinden sonraki")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText("İzin bekliyor")).toHaveCount(0);
+});
+
+test("alt ajan çalışırken sayısı görünür, bitince kalkar", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("izinden sonraki");
+  await focusTerm(page);
+  await page.keyboard.type("alt ajan aç\r");
+  await expect(page.getByText(/1 alt ajan/).first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit alt ajan aç");
+  await expect(page.getByText(/1 alt ajan/)).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden başlayınca iki oturum da geri gelir", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, "#/terminaller");
+  await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(async () => {
+    const path = "/src/app/connection.ts";
+    const { client } = await import(/* @vite-ignore */ path);
+    const saved = await client.request("template.save", { label: "Sınama şablonu", profile: "claude-ilk", where: "project", prompt: "ilk satır $HOME 'tek' çğış\nikinci; satır -- son" });
+    const id = (saved.items ?? []).find((x: { label: string }) => x.label === "Sınama şablonu")?.id ?? saved.id;
+    await client.request("template.launch", { template_id: id, project_id: "alfa" });
+  });
+  await page.getByRole("tab", { name: /#2/ }).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Yanit ilk satır $HOME 'tek' çğış");
+  expect(await screenText(page)).toContain("ikinci; satır -- son");
+  const second = /HAZIR startup ([0-9a-f-]{36})/.exec(await screenText(page))![1];
+  spawnSync("taskkill", ["/F", "/T", "/PID", String(proc.pid)]);
+  await start();
+  await open(page, "#/terminaller");
+  await page.getByRole("button", { name: /geri yükle/ }).first().click({ timeout: 30_000 });
+  await expect.poll(async () => {
+    const seen: string[] = [];
+    for (const tab of await page.locator('.tabs [role="tab"]').all()) { await tab.click(); await page.waitForTimeout(700); seen.push(await screenText(page)); }
+    return [session, second].filter((id) => seen.some((x) => x.includes(`HAZIR resume ${id}`))).length;
+  }, { timeout: 60_000 }).toBe(2);
 });
