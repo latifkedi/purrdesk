@@ -23,7 +23,7 @@ FOLDER = HOME / "projects" / re.sub(r"[^A-Za-z0-9]", "-", CWD)
 args = sys.argv[1:]
 
 if args[:1] == ["--version"]:
-    time.sleep(8)  # yavaş araç: açılıştaki sürüm sorgusu uygulamanın geri kalanını bekletmemeli
+    time.sleep(25)  # yavaş araç: açılıştaki sürüm sorgusu uygulamanın geri kalanını bekletmemeli
     print("2.0.0 (Claude Code)")
     sys.exit(0)
 if args[:1] == ["agents"]:

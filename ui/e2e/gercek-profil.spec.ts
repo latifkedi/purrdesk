@@ -88,12 +88,12 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   test.setTimeout(150_000);
   await open(page, "#/ayarlar/genel");
   await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
-  // Araç sürümü sorgusu (8 sn) sürerken ayar kaydedilir ve proje sayfası dolar; eskiden hepsi onu bekliyordu.
+  // Araç sürümü sorgusu (15 sn kadar) sürerken ayar kaydedilir ve proje sayfası dolar; eskiden hepsi onu bekliyordu.
   const sw = page.getByRole("switch", { name: /Sohbet görünümü/ });
   await sw.click();
   await expect(sw).toBeChecked();
   await page.evaluate(() => { location.hash = "#/proje/alfa"; });
-  await expect(page.getByRole("button", { name: "main için terminal aç" })).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByRole("button", { name: "main için terminal aç" })).toBeVisible({ timeout: 12_000 });
   await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
   await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Claude/ }).first().click();
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Do you trust");
