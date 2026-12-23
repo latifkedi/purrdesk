@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+- Attention: a finished turn or an error you are looking at (its terminal is on screen, the window is in front and you are at the computer) no longer stays marked as waiting for you. Permission requests stay until you answer them.
+
 ## 0.7.2 — 2026-12-22 (preview)
 
 Changes, notes and commits from inside a terminal, finished sessions that go on where they left off, and fixes found by a new end-to-end test that drives the whole app on Windows.

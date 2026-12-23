@@ -258,6 +258,11 @@ test("izin sorusu ana ekranda görünür, terminalde yanıtlanınca kalkar", asy
   await page.keyboard.type("1");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("YANIT 'izin iste'");
   await expect(page.getByText("İzin bekliyor")).toHaveCount(0);
+  // Sonuç ekranda okundu: ana ekrana dönünce hâlâ "seni bekliyor" demez
+  await page.mouse.move(700, 400);
+  await expect.poll(() => page.locator(".xterm-box:not([hidden])").count()).toBeGreaterThan(0);
+  await page.evaluate(() => { location.hash = "#/"; });
+  await expect(page.getByText("Bir ajan seni bekliyor")).toHaveCount(0, { timeout: 15_000 });
 });
 
 test("rutin: komut elle çalıştırılır, çıktısı geçmişte görünür", async ({ page }) => {

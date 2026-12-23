@@ -30,6 +30,7 @@ import { useFileDrop } from "./useFileDrop";
 import { useQuitListener } from "./useQuitListener";
 import { useShortcuts } from "./useShortcuts";
 import { AutoSwitchWatcher } from "./useAutoSwitch";
+import { useSeenWatcher } from "./useSeen";
 import { ApiBudgetWatcher } from "../views/home/BudgetStrip";
 import { Onboarding } from "../onboarding/Onboarding";
 import { t } from "../lib/dil";
@@ -203,6 +204,7 @@ export function App() {
   useShortcuts();
   useQuitListener();
   useFileDrop();
+  useSeenWatcher();
   useBrowserBridge();
   useEffect(() => {
     client.start();

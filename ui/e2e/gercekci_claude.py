@@ -1,0 +1,199 @@
+"""Uçtan uca sınamanın Claude Code benzetimi: gerçek profillerin çalıştırdığı `claude` komutunun yerine geçer.
+
+`sahte_ajan.py`den farkı: kabuk içinde (pwsh -NoExit) çalışır, olayları gerçek köprüyle (tools/masa_hook.py) yollar, tur
+sürerken Esc ile kesilir, /clear ve /compact yeni oturum başlatır, `claude agents --json` sorgusunu yanıtlar. Ağa çıkmaz."""
+
+import ctypes
+import datetime
+import json
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+STATUS = HOME / "sahte-durum"
+CWD = os.getcwd()
+FOLDER = HOME / "projects" / re.sub(r"[^A-Za-z0-9]", "-", CWD)
+args = sys.argv[1:]
+
+if args[:1] == ["agents"]:
+    print(json.dumps([json.loads(f.read_text("utf-8")) for f in STATUS.glob("*.json")]))
+    sys.exit(0)
+
+K = ctypes.windll.kernel32
+K.GetStdHandle.restype = ctypes.c_void_p
+IN = ctypes.c_void_p(K.GetStdHandle(-10))
+OLD_MODE = ctypes.c_uint32()
+K.GetConsoleMode(IN, ctypes.byref(OLD_MODE))
+keys: "queue.Queue[str]" = queue.Queue()
+sid = str(uuid.uuid4())
+last_uuid = None
+
+
+def say(text: str) -> None:
+    sys.stdout.buffer.write((text.replace("\n", "\r\n") + "\r\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
+
+
+def hook(name: str, **extra: object) -> None:
+    body = {"hook_event_name": name, "session_id": sid, "cwd": CWD, "transcript_path": str(FOLDER / f"{sid}.jsonl"),
+            "permission_mode": "default", **extra}
+    subprocess.run([sys.executable, os.environ["SINAMA_KOPRU"]], input=json.dumps(body).encode(), capture_output=True, timeout=10)
+
+
+def status(value: str | None) -> None:
+    f = STATUS / f"{sid}.json"
+    if value is None:
+        f.unlink(missing_ok=True)
+        return
+    STATUS.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"sessionId": sid, "pid": os.getpid(), "cwd": CWD, "kind": "interactive", "status": value}), "utf-8")
+    os.replace(tmp, f)
+
+
+def write(role: str, content: object, *, row: dict | None = None, **message: object) -> None:
+    global last_uuid
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    me = str(uuid.uuid4())
+    data = {"type": role, "uuid": me, "parentUuid": last_uuid, "isSidechain": False, "userType": "external", "cwd": CWD,
+            "sessionId": sid, "version": "2.0.0", "gitBranch": "main",
+            "timestamp": datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z"),
+            "message": {"role": role, "content": content, **message}, **(row or {})}
+    last_uuid = me
+    with (FOLDER / f"{sid}.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False) + "\n")
+
+
+def assistant(*blocks: dict, stop: str | None = "end_turn") -> None:
+    write("assistant", list(blocks), id="msg_" + uuid.uuid4().hex[:12], model="claude-sahte", type="message", stop_reason=stop,
+          usage={"input_tokens": 12, "cache_read_input_tokens": 9000, "output_tokens": 7})
+
+
+def reader() -> None:
+    while True:
+        buf, n = ctypes.create_unicode_buffer(8192), ctypes.c_uint32()
+        if not K.ReadConsoleW(IN, buf, 8191, ctypes.byref(n), None):
+            return
+        text = re.sub(r"\x1b\[[IO]|\x1b\[[?>]?[0-9;]*[cnR]", "", buf[:n.value])
+        for part in re.findall(r"\x1b\[20[01]~|\x1b\r|\x1b|\r|\x03|[^\x1b\r\x03]+", text):
+            keys.put(part)
+
+
+def interrupted(seconds: float) -> bool:
+    """Bekler; o arada Esc gelirse True. Yazılan başka metin istem kutusunda birikir."""
+    global line
+    until = time.monotonic() + seconds
+    while (left := until - time.monotonic()) > 0:
+        try:
+            k = keys.get(timeout=left)
+        except queue.Empty:
+            break
+        if k == "\x1b":
+            return True
+        if k not in ("\r", "\x03") and not k.startswith("\x1b"):
+            line += k
+    return False
+
+
+def turn(prompt: str) -> None:
+    status("busy")
+    hook("UserPromptSubmit", prompt=prompt)
+    write("user", prompt)
+    say("> " + prompt)
+    if "araç" in prompt:
+        tool = "toolu_" + uuid.uuid4().hex[:10]
+        assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": "git status"}}, stop="tool_use")
+        hook("PreToolUse", tool_name="Bash", tool_input={"command": "git status"}, tool_use_id=tool)
+        interrupted(0.3)
+        hook("PostToolUse", tool_name="Bash", tool_input={"command": "git status"}, tool_use_id=tool)
+        write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "temiz", "is_error": False}])
+    if interrupted(20 if "uzun" in prompt else 0.5):
+        write("user", [{"type": "text", "text": "[Request interrupted by user]"}])
+        say("  Interrupted")
+        status("idle")
+        return
+    assistant({"type": "text", "text": f"Yanıt: {prompt}"})
+    say(f"* Yanit {prompt}")
+    status("idle")
+    hook("Stop", stop_hook_active=False)
+
+
+def begin(source: str) -> None:
+    status("idle")
+    hook("SessionStart", source=source)
+    say(f"HAZIR {source} {sid}")
+
+
+def restart(source: str) -> None:
+    global sid, last_uuid
+    if source == "clear":
+        hook("SessionEnd", reason="clear")
+        status(None)
+        sid, last_uuid = str(uuid.uuid4()), None
+        write("user", "<command-name>/clear</command-name>\n<command-message>clear</command-message>", row={"isMeta": False})
+        begin("clear")
+        return
+    status("busy")
+    hook("PreCompact", trigger="manual", custom_instructions="")
+    interrupted(1)
+    write("user", "This session is being continued from a previous conversation. ÖZET", row={"isCompactSummary": True, "isVisibleInTranscriptOnly": True})
+    hook("SessionStart", source="compact")
+    hook("PostCompact", trigger="manual")
+    status("idle")
+    say("COMPACTED")
+
+
+prompt = ""
+if "--resume" in args:
+    sid = args[args.index("--resume") + 1]
+    if not (FOLDER / f"{sid}.jsonl").exists():
+        say(f"No conversation found with session ID: {sid}")
+        sys.exit(1)
+if "--" in args:
+    prompt = " ".join(args[args.index("--") + 1:])
+K.SetConsoleMode(IN, 0x0200)
+threading.Thread(target=reader, daemon=True).start()
+line = ""
+trust = STATUS.parent / "guven.txt"
+time.sleep(0.4)
+if not trust.exists():
+    say("Do you trust the files in this folder?\n> 1. Yes, proceed\n  2. No, exit")
+    while keys.get() != "\r":
+        pass
+    trust.parent.mkdir(parents=True, exist_ok=True)
+    trust.write_text("evet", "utf-8")
+say("Welcome to Claude Code")
+begin("resume" if "--resume" in args else "startup")
+try:
+    if prompt:
+        turn(prompt)
+    while True:
+        k = keys.get()
+        if k == "\x03":
+            break
+        if k == "\x1b\r":
+            line += "\n"
+        elif k == "\r":
+            text, line = line.strip(), ""
+            if text == "/exit":
+                break
+            if text in ("/clear", "/compact"):
+                restart(text[1:])
+            elif text:
+                turn(text)
+        elif not k.startswith("\x1b"):
+            line += k
+    hook("SessionEnd", reason="prompt_input_exit")
+finally:
+    status(None)
+    K.SetConsoleMode(IN, OLD_MODE)
+    # Okuyan iş parçacığı konsolu tutar; kabuğa temiz dönmek için süreç doğrudan biter.
+    sys.stdout.buffer.flush()
+    os._exit(0)
