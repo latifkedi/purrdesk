@@ -185,9 +185,11 @@ test("alt ajan çalışırken sayısı görünür, bitince kalkar", async ({ pag
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("izinden sonraki");
   await focusTerm(page);
   await page.keyboard.type("alt ajan aç\r");
-  await expect(page.getByText(/1 alt ajan/).first()).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { location.hash = "#/"; });
+  await expect(page.getByText(/\+1 alt ajan/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/\+1 alt ajan/)).toHaveCount(0, { timeout: 30_000 });
+  await page.evaluate(() => { location.hash = "#/terminaller"; });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit alt ajan aç");
-  await expect(page.getByText(/1 alt ajan/)).toHaveCount(0, { timeout: 20_000 });
 });
 
 test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden başlayınca iki oturum da geri gelir", async ({ page }) => {
@@ -205,7 +207,7 @@ test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden 
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Yanit ilk satır $HOME 'tek' çğış");
   expect(await screenText(page)).toContain("ikinci; satır -- son");
   const second = /HAZIR startup ([0-9a-f-]{36})/.exec(await screenText(page))![1];
-  spawnSync("taskkill", ["/F", "/T", "/PID", String(proc.pid)]);
+  spawnSync("taskkill", ["/F", "/T", "/PID", String(proc!.pid)]);
   await start();
   await open(page, "#/terminaller");
   await page.getByRole("button", { name: /geri yükle/ }).first().click({ timeout: 30_000 });
