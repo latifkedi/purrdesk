@@ -161,6 +161,9 @@ function AutoRestoreWatcher(): null {
 }
 
 let setupChecked = false;
+const LATE_MS = 5000;
+/** Yoklama geç bitti ve o arada terminalde çalışılıyor. */
+const late = (asked: number) => Date.now() - asked > LATE_MS && useStore.getState().terminals.some((x) => x.status === "running");
 
 /** K4: eksik araç varsa ve kullanıcı daha önce kapatmadıysa ilk açılış kurulum penceresi bir kez (pencere başına) açılır.
  * Yeniden bağlanmalarda (yeni snapshot) `refreshSetup()` tekrar koşarak bayat `restart_needed` / klasör durumunu tazeler. */
@@ -173,12 +176,13 @@ function FirstRunSetupWatcher(): null {
     lastSeqRef.current = snapshotSeq;
     const isFirst = !setupChecked;
     setupChecked = true;
+    const asked = Date.now();
     void refreshSetup().then((st) => {
       if (!isFirst) return;
       // v0.4 P5: kurulum denetimi bitti; Tanışma otomatik açılışı bu bayraktan SONRA karar verir (Kurulum → Tanışma → Tur sırası).
       useStore.getState().set({
         setupReady: true,
-        ...(shouldAutoOpen(st, useStore.getState().settings, useStore.getState().terminals.some((x) => x.status === "running")) ? { setupOpen: true } : {}),
+        ...(shouldAutoOpen(st, useStore.getState().settings, late(asked)) ? { setupOpen: true } : {}),
       });
     });
   }, [loaded, snapshotSeq]);
