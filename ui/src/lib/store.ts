@@ -391,7 +391,7 @@ export const useStore = create<Store>((set) => ({
   go: (view, opts) => {
     const cur = useStore.getState();
     let nextTerminalId = cur.terminalId;
-    let nextSettings = cur.settings;
+    let focusLayout: ((settings: Record<string, unknown>) => Record<string, unknown>) | null = null;
     if (view === "terminals") {
       const aliveIds = alivePaneIds(cur.terminals, cur.browserPages);
       const requested = opts?.terminalId ?? cur.terminalId;
@@ -400,7 +400,12 @@ export const useStore = create<Store>((set) => ({
         const live = currentLayout(cur.settings, aliveIds);
         const tab = live.tabs.find((t) => t.panes.includes(nextTerminalId!));
         if (tab && tab.focus !== nextTerminalId) {
-          nextSettings = { ...cur.settings, [LAYOUT_KEY]: focusPane(live, tab.id, nextTerminalId) };
+          const target = nextTerminalId;
+          focusLayout = (settings) => {
+            const layout = currentLayout(settings, aliveIds);
+            const at = layout.tabs.find((t) => t.panes.includes(target));
+            return at ? { ...settings, [LAYOUT_KEY]: focusPane(layout, at.id, target) } : settings;
+          };
         }
       }
     }
@@ -408,7 +413,6 @@ export const useStore = create<Store>((set) => ({
       view, paletteOpen: false, launchOpen: false, launchOwner: null,
       projectId: opts?.projectId ?? cur.projectId,
       terminalId: nextTerminalId,
-      settings: nextSettings,
       // #/paneller liste sayfasına dönüş eski panel seçimini taşımaz (aksi halde bayat panelId alt sayfayı açardı)
       panelId: view === "panels" ? opts?.panelId ?? null : opts?.panelId ?? cur.panelId,
       panelSub: view === "panels" ? opts?.sub ?? null : cur.panelSub,
@@ -420,8 +424,10 @@ export const useStore = create<Store>((set) => ({
       const i = ((window.history.state as { i?: number } | null)?.i ?? 0) + 1;
       window.history.pushState({ i }, "", hash);
     }
-    if (typeof document !== "undefined") transition(() => set(next));
-    else set(next);
+    // Geçiş `set`i sonraki kareye bırakır: ayarlar o anki hâlinden türetilir, arada değişen ayar eskisine dönmez.
+    const apply = () => set((s) => (focusLayout ? { ...next, settings: focusLayout(s.settings) } : next));
+    if (typeof document !== "undefined") transition(apply);
+    else apply();
   },
   back: () => {
     yon = "geri";
