@@ -109,7 +109,7 @@ _UNICODE_DOTS_RE = re.compile(r"[\u3002\uff0e\uff61]")
 _HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$|^[a-z0-9]$")
 _PAT_LABEL_RE = re.compile(r"^[a-z0-9*](?:[a-z0-9-*]{0,61}[a-z0-9*])?$")
 _DRIVE_PATH_RE = re.compile(r"(?i)(?:^|[\s\"'=/\\(:])([a-z]:[\\/])")
-# Kod ve liste ayraçlarının ardındaki yol (`C:\\Users`, [D:\\veri], {c:/users/…}). Aynı yerde LaTeX ({x:\\alpha}) ve
+# Kod ve liste ayraçlarının ( ` [ { < , ; ) ardındaki sürücü yolu. Aynı yerde LaTeX ({x:\alpha}) ve
 # düzenli ifade ([a:/re/]) de geçer: yalnız ikinci bir ayraç, uzantı ya da bilinen kök klasör varsa yol sayılır.
 _DRIVE_IN_CODE_RE = re.compile(
     r"(?i)[`\[{,;<>|\u2018-\u201f\u00ab]([a-z]:(?:\\[^\\/:*?\"<>|{}\[\]`\s]{2,}(?:\\|\.[a-z0-9])"

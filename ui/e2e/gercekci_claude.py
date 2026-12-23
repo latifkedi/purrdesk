@@ -22,6 +22,9 @@ CWD = os.getcwd()
 FOLDER = HOME / "projects" / re.sub(r"[^A-Za-z0-9]", "-", CWD)
 args = sys.argv[1:]
 
+if args[:1] == ["--version"]:
+    print("2.0.0 (Claude Code)")
+    sys.exit(0)
 if args[:1] == ["agents"]:
     print(json.dumps([json.loads(f.read_text("utf-8")) for f in STATUS.glob("*.json")]))
     sys.exit(0)

@@ -1,7 +1,10 @@
 """ControlHub: komut kaydı, olay yayını (seq), snapshot sağlayıcıları, yavaş istemci, günlük sızıntısı."""
 
+import asyncio
 import json
 import logging
+import threading
+import time
 
 import pytest
 from starlette.testclient import TestClient
@@ -64,6 +67,63 @@ def test_isleyici_hatasi_internal_ve_icerik_sizmaz(app, client, caplog):
     ws = connect(client)
     reply = call(ws, "settings.get", {})
     assert reply["error"]["code"] == "internal" and "gizli" not in reply["error"]["message"]
+
+
+def test_uzun_suren_komut_oteki_alanlari_bekletmez_ayni_alanda_sira_korunur(app, client):
+    """Açılışta araç sürümü sorgusu 15 sn sürebiliyor: o arada ayar, proje ve terminal komutları yanıt almalı."""
+    hub, bitir, sira = app.state.hub, threading.Event(), []
+
+    async def yavas(params):
+        await asyncio.to_thread(bitir.wait, 20)
+        sira.append("status")
+        return {}
+
+    async def ayni_alan(params):
+        sira.append("cancel")
+        return {}
+    hub.register("setup.status", yavas)
+    hub.register("setup.wizard_status", ayni_alan)
+    hub.register("settings.get", lambda params: p.SettingsValues(values={"a": 1}))
+    ws = connect(client)
+    for rid, cmd in (("1", "setup.status"), ("2", "setup.wizard_status"), ("3", "settings.get")):
+        ws.send_text(json.dumps({"v": 1, "id": rid, "cmd": cmd, "data": {}}))
+    assert ws.receive_json()["id"] == "3" and sira == []
+    bitir.set()
+    assert [ws.receive_json()["id"] for _ in range(2)] == ["1", "2"]
+    assert sira == ["status", "cancel"]
+
+
+def test_baglanti_kopunca_suren_komut_yarida_kesilmez(app, monkeypatch):
+    hub = app.state.hub
+
+    async def go():
+        bitir, bitti = asyncio.Event(), asyncio.Event()
+
+        async def yavas(params):
+            await bitir.wait()
+            bitti.set()
+            return {}
+        hub.register("setup.status", yavas)
+        gelen = [{"type": "websocket.receive", "text": json.dumps({"v": 1, "id": "1", "cmd": "setup.status", "data": {}})},
+                 {"type": "websocket.disconnect"}]
+
+        class Ws:
+            headers = {"host": HOST, "origin": "http://tauri.localhost"}
+
+            async def accept(self):
+                pass
+
+            async def receive(self):
+                return gelen.pop(0)
+
+        async def tamam(_ws):
+            return "write"
+        monkeypatch.setattr(hub, "_handshake", tamam)
+        await asyncio.wait_for(hub.serve(Ws()), 5)  # komut sürerken kopar
+        assert not bitti.is_set() and hub._running
+        bitir.set()
+        await asyncio.wait_for(bitti.wait(), 5)
+    asyncio.run(go())
 
 
 def test_gecersiz_istek_bad_request(client):

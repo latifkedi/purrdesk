@@ -64,6 +64,8 @@ def _err(rid: str, code: str, message: str, *,
 READ_ONLY_BLOCKED_EVENTS = frozenset({
     "restore.changed", "accounts.changed", "termlog.state", "kasa.fill.requested", "browser.agent.request",
 })
+INLINE_S = 0.2  # komut bu sürede bitmezse arkada sürer, soket sonraki komutu okur
+MAX_SLOW = 16  # bağlantı başına arkada süren komut; dolunca biri bitene dek okunmaz
 SEARCH_GLOBAL_KINDS = ("turn", "session", "template", "file", "project")
 
 
@@ -150,6 +152,7 @@ class ControlHub:
         self.handshake_timeout = HANDSHAKE_TIMEOUT_S
         self.shutdown_hooks: list[Callable[[bool], Any]] = []
         self._shutdown_task: asyncio.Task[None] | None = None
+        self._running: set[asyncio.Task[None]] = set()
         self.request_exit: Callable[[], None] = lambda: None
         self.managed = False  # kabuk başlattıysa True (`--managed`): kapanınca kabuk yeniden başlatır
         self.diag: Any = None  # 0.5.0: tanilama.Diagnostics (create_app bağlar; yoksa yalnız günlük)
@@ -364,6 +367,30 @@ class ControlHub:
         except Exception:  # noqa: BLE001
             LOG.debug("tanılama kaydı yazılamadı", exc_info=True)
 
+    async def _answer(self, client: Client, req: Any, lane: asyncio.Lock) -> None:
+        """Komutu çalıştırıp yanıtı kuyruğa koyar. Aynı alanın (`worktree.*`, `settings.*`) komutları gönderildikleri
+        sırayla koşar; uzun süren bir alan (ör. araç sürümlerini soran `setup.status`) ötekileri bekletmez."""
+        async with lane:
+            is_snapshot = req.cmd == "snapshot"
+            if is_snapshot:
+                client.begin_snapshot()
+            try:
+                resp = await self._dispatch(req)
+                if client.read_only and resp.get("ok"):
+                    data = self.redact_result(req.cmd, resp.get("data"))
+                    if req.cmd == "history.session" and isinstance(data, dict) and data.get("session") is None:
+                        resp = _err(req.id, "not_found", "oturum yok")
+                    else:
+                        resp = {**resp, "data": data}
+            except BaseException:
+                if is_snapshot:
+                    client.abort_snapshot()
+                raise
+            if is_snapshot:
+                client.finish_snapshot(resp)
+            else:
+                client.push(resp)
+
     async def _dispatch(self, req: Any) -> dict[str, Any]:
         handler = self.handlers.get(req.cmd)
         t0 = time.monotonic()
@@ -507,6 +534,8 @@ class ControlHub:
         client.read_only = scope == "read"
         self.clients.add(client)  # hello yanıtından sonra; olaylar ondan önce gitmez
         writer = asyncio.create_task(self._writer(ws, client))
+        lanes: dict[str, asyncio.Lock] = {}
+        slow: set[asyncio.Task[None]] = set()
         try:
             while True:
                 msg = await ws.receive()
@@ -533,25 +562,16 @@ class ControlHub:
                         category="auth", diag_name="read_only", ok=False, error_class="unauthorized"))
                     client.push(_err(req.id, "unauthorized", "salt-okuma token'ı: bu komut yasak"))
                     continue
-                is_snapshot = req.cmd == "snapshot"
-                if is_snapshot:
-                    client.begin_snapshot()
-                try:
-                    resp = await self._dispatch(req)
-                    if client.read_only and resp.get("ok"):
-                        data = self.redact_result(req.cmd, resp.get("data"))
-                        if req.cmd == "history.session" and isinstance(data, dict) and data.get("session") is None:
-                            resp = _err(req.id, "not_found", "oturum yok")
-                        else:
-                            resp = {**resp, "data": data}
-                except BaseException:
-                    if is_snapshot:
-                        client.abort_snapshot()
-                    raise
-                if is_snapshot:
-                    client.finish_snapshot(resp)
-                else:
-                    client.push(resp)
+                task = asyncio.create_task(self._answer(client, req, lanes.setdefault(req.cmd.partition(".")[0], asyncio.Lock())))
+                self._running.add(task)  # bağlantı kopsa da yarıda kesilmez (ör. worktree silme)
+                task.add_done_callback(self._running.discard)
+                await asyncio.wait({task}, timeout=None if req.cmd == "snapshot" else INLINE_S)
+                if task.done():
+                    task.result()
+                    continue
+                slow = {t for t in slow if not t.done()} | {task}
+                if len(slow) >= MAX_SLOW:
+                    await asyncio.wait(slow, return_when=asyncio.FIRST_COMPLETED)
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
