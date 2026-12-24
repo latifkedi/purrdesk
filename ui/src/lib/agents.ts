@@ -352,17 +352,12 @@ export function readLimitView(limit: Limit | null | undefined, now: number): Lim
   };
 }
 
-/** Terminal sekmesi için bağlı ajanın durum noktası ve nabzı. */
-export function terminalAgentDot(
-  terminal: Pick<Terminal, "id" | "status"> | undefined,
-  agents: readonly Agent[],
-): { tone: Tone; pulse: boolean; shape: Shape } {
-  if (!terminal || terminal.status === "exited") return { tone: "gray", pulse: false, shape: "circle" };
-  // Biten oturum store'dan düşmez (yeniden bağlanana kadar kalır): aynı terminalde yeni oturum başlayınca
-  // eskisi önce gelip "İzin bekliyor" gibi durumu gizliyordu. Önce bitmemiş, sonra en yeni oturum seçilir.
+/** Terminaldeki güncel ajan. Biten oturum store'dan düşmez (yeniden bağlanana kadar kalır): /clear sonrası eskisi listede
+ *  önce gelir. Önce bitmemiş, sonra en yeni oturum seçilir. */
+export function boundAgent(agents: readonly Agent[], terminalId: string): Agent | undefined {
   let bound: Agent | undefined;
   for (const a of agents) {
-    if (a.terminal_id !== terminal.id) continue;
+    if (a.terminal_id !== terminalId) continue;
     if (
       !bound
       || (isFinishedAgent(bound) && !isFinishedAgent(a))
@@ -371,6 +366,16 @@ export function terminalAgentDot(
       bound = a;
     }
   }
+  return bound;
+}
+
+/** Terminal sekmesi için bağlı ajanın durum noktası ve nabzı. */
+export function terminalAgentDot(
+  terminal: Pick<Terminal, "id" | "status"> | undefined,
+  agents: readonly Agent[],
+): { tone: Tone; pulse: boolean; shape: Shape } {
+  if (!terminal || terminal.status === "exited") return { tone: "gray", pulse: false, shape: "circle" };
+  const bound = boundAgent(agents, terminal.id);
   if (!bound) return { tone: "green", pulse: false, shape: "circle" };
   const label = AGENT_LABEL[bound.state] ?? AGENT_LABEL.unknown;
   return { tone: label.tone, pulse: label.pulse, shape: label.shape };

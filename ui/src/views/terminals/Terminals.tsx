@@ -20,7 +20,7 @@ import { profileTool } from "../../lib/accounts";
 import { LaunchPanel, NewMenu } from "../../components/Launch";
 import { Button, Icon, TabBar } from "../../components/ui";
 import { isTerminalRateLimited, nextAccountForTerminal } from "../../lib/accounts";
-import { terminalAgentDot } from "../../lib/agents";
+import { boundAgent, terminalAgentDot } from "../../lib/agents";
 import { AGENT_LABEL, ago } from "../../lib/format";
 import { comboHint, comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
 import { isAnyOverlayOpen, useStore } from "../../lib/store";
@@ -137,7 +137,7 @@ export function Terminals() {
     }
     return map;
   }, [layout.tabs, tabInfo, terminals]);
-  const agent = current ? agents.find((a) => a.terminal_id === current.id) : undefined;
+  const agent = current ? boundAgent(agents, current.id) : undefined;
   const tabDot = (t: (typeof terminals)[number] | undefined) => terminalAgentDot(t, agents);
   const closeOneDirect = (id: string) => {
     setError("");
@@ -212,7 +212,7 @@ export function Terminals() {
   };
   const limitWaits = useLimitWait((s) => s.waits);
   const limited = terminals.filter((t) => t.status === "running" && !continuesElsewhere(t.id, terminals)
-    && isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))
+    && isTerminalRateLimited(t, boundAgent(agents, t.id))
     && (limitWaits[t.id] !== undefined || nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || limitResetAt(t, accounts) !== null)).slice(0, 3);
   const split = (dir: SplitDir) => {
     if (!tab) return;
@@ -407,7 +407,7 @@ export function Terminals() {
       {limited.map((x) => (
         <div key={x.id} className="term-strip" role="region" aria-label={L("Limit geçişi", "Limit switch")}>
           <span className="meta"><b>{x.title}</b>{x.account_label ? ` (${x.account_label})` : ""} {L("limit doldu", "limit reached")}</span>
-          <NextAccountButton terminal={x} agent={agents.find((a) => a.terminal_id === x.id)} stay />
+          <NextAccountButton terminal={x} agent={boundAgent(agents, x.id)} stay />
           <LimitResume terminal={x} />
         </div>
       ))}

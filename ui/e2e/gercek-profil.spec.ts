@@ -69,6 +69,7 @@ test("/compact ve /clear sonrası sohbet görünümü yeni oturumla sürer", asy
   await ask(page, "temizlikten sonra");
   await expect(chat(page).getByText("Yanıt: temizlikten sonra")).toBeVisible({ timeout: 40_000 });
   await expect(chat(page).getByText("<command-name>")).toHaveCount(0);
+  await expect(page.locator(".term-status")).toContainText("Sıra sende", { timeout: 15_000 }); // biten eski oturum değil
 });
 
 test("/exit kabuğa döner; sohbetten aynı terminalde sürdürülür", async ({ page }) => {

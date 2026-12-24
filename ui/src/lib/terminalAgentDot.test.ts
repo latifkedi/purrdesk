@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { terminalAgentDot } from "./agents";
+import { boundAgent, terminalAgentDot } from "./agents";
 import { AGENT_LABEL } from "./format";
 import type { Agent } from "./protocol.gen";
 
@@ -8,6 +8,12 @@ const agent = (session_id: string, state: Agent["state"], updated_at: number, te
   confidence: "certain", subagents: 0, terminal_id,
 });
 const term = { id: "T", status: "running" } as const;
+
+it("boundAgent: /clear sonrası eski oturum yenisini gölgelemez", () => {
+  const list = [agent("S1", "ended", 100), agent("S3", "running", 500, "U"), agent("S2", "error", 90)];
+  expect(boundAgent(list, "T")?.session_id).toBe("S2");
+  expect(boundAgent(list, "yok")).toBeUndefined();
+});
 
 describe("terminalAgentDot: biten oturum yeni oturumun durumunu gizlemez", () => {
   it("aynı terminalde biten S1'den sonra izin bekleyen S2'yi gösterir", () => {

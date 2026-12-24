@@ -5,6 +5,7 @@ import { Asterisk, Braces, ChevronDown, ChevronRight, CodeXml, Orbit, Plus, Squa
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { continuesElsewhere, loginAccount, openTerminal, rememberProjectAccount } from "../app/actions";
+import { boundAgent } from "../lib/agents";
 import { limitResetAt, useLimitWait } from "../terminal/limitWait";
 import { LimitResume } from "./LimitResume";
 import type { AgentProfile } from "../app/actions";
@@ -250,7 +251,7 @@ export function LaunchPanel({
 
   const limitWaits = useLimitWait((s) => s.waits);
   const limitedTerminal = terminals.find((t) => {
-    const bound = agents.find((ag) => ag.terminal_id === t.id);
+    const bound = boundAgent(agents, t.id);
     return !continuesElsewhere(t.id, terminals) && isTerminalRateLimited(t, bound)
       && (nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || (t.status === "running" && (limitWaits[t.id] !== undefined || limitResetAt(t, accounts) !== null)));
   });
@@ -293,7 +294,7 @@ export function LaunchPanel({
           </span>
           <NextAccountButton
             terminal={limitedTerminal}
-            agent={agents.find((ag) => ag.terminal_id === limitedTerminal.id)}
+            agent={boundAgent(agents, limitedTerminal.id)}
             stay={stay}
           />
           {limitedTerminal.status === "running" && <LimitResume terminal={limitedTerminal} />}

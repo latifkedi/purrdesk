@@ -2,6 +2,7 @@
 // ayarla, limit sıfırlanınca aynı terminalde sürmesi kendiliğinden kurulur.
 import { useEffect } from "react";
 import { isTerminalRateLimited } from "../lib/accounts";
+import { boundAgent } from "../lib/agents";
 import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
 import { autoWaitForLimit, RESUME_AUTO_KEY } from "../terminal/limitWait";
@@ -18,14 +19,14 @@ export function useAutoSwitch() {
     if (!auto) return;
     for (const t of terminals) {
       if (t.status !== "running" || !t.account_id) continue;
-      if (isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))) void autoSwitchTerminal(t.id);
+      if (isTerminalRateLimited(t, boundAgent(agents, t.id))) void autoSwitchTerminal(t.id);
     }
   }, [auto, terminals, agents, accounts, sw]); // hesap boşalınca bekleyen terminal de geçsin
   // P27: kullanım eşiği aşılınca çalışan terminal de geçer — yalnız ajan boştayken (your_turn); eski terminal kapanır
   useEffect(() => {
     if (!running) return;
     for (const t of terminals) {
-      if (!shouldSwitchRunning(t, agents.find((a) => a.terminal_id === t.id), accounts, sw, true)) continue;
+      if (!shouldSwitchRunning(t, boundAgent(agents, t.id), accounts, sw, true)) continue;
       void autoSwitchTerminal(t.id).then((opened) => { if (opened) void closeTerminal(t.id); });
     }
   }, [running, terminals, agents, accounts, sw]);
@@ -33,7 +34,7 @@ export function useAutoSwitch() {
   useEffect(() => {
     if (!resume) return;
     for (const t of terminals) {
-      if (t.status === "running" && isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))) autoWaitForLimit(t, accounts);
+      if (t.status === "running" && isTerminalRateLimited(t, boundAgent(agents, t.id))) autoWaitForLimit(t, accounts);
     }
   }, [resume, terminals, agents, accounts]);
 }
