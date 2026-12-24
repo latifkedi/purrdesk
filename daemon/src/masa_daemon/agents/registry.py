@@ -167,6 +167,7 @@ class _Entry:
     last_hook_at: int = 0
     idle_since: int | None = None
     turns_done: int = 0
+    asked: bool = False  # "sıra sende" tur bitmeden sorulan sorudan (ör. MCP form isteği) geldi: tur hâlâ sürüyor
     permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = bilinmiyor
     permission_later: set[str] = field(default_factory=set)  # izin beklenirken doğan alt ajanlar: isteyen olamazlar
 
@@ -285,13 +286,22 @@ class AgentRegistry:
                      and cur in ("your_turn", "error") and ev.ts - e.updated_at >= CONTINUE_AFTER_MS)
         if continued:
             new_state, att_delta = "tool", False
+        # Tur ortasında sorulan soru yanıtlandı: MCP aracının bitişi oturumu yeniden çalışır yapar. Eskiden bu olay ve
+        # ardından gelen Stop yok sayılıyordu; ajan çalışırken "sıra sende"de kalıyor, bitince haber verilmiyordu.
+        asked = e is not None and e.asked and cur == "your_turn" and not ev.detail.get("agent_id")
+        answered = (asked and ev.kind in ("tool.end", "tool.error") and ev.ts - e.updated_at >= CONTINUE_AFTER_MS
+                    and str(ev.detail.get("tool_name") or "").startswith("mcp__"))
+        if answered:
+            new_state, att_delta = "running", False
+        elif asked and ev.kind == "turn.end":
+            att_delta = True
         sig = (ev.kind, tuple(sorted(ev.detail.items())))
         aid = ev.detail.get("agent_id")
         if ev.kind == "permission.request" and (cur == "permission" or new_state != "permission"):
             return None
         if ev.kind == "waiting.user" and (cur == "your_turn" or new_state != "your_turn"):
             return None
-        if ev.kind == "turn.end" and (bool(aid) or cur in ("your_turn", "error")):
+        if ev.kind == "turn.end" and (bool(aid) or cur in ("your_turn", "error")) and not asked:
             return None
         if e is not None:
             if (t_use := ev.detail.get("tool_use_id")) and (ev.kind, str(t_use)) in e.seen_tools:
@@ -304,7 +314,7 @@ class AgentRegistry:
             if sig == e.last_sig and new_state == e.state and ev.kind not in ("subagent.start", "subagent.end"):
                 return None
             if ev.kind in ("tool.start", "tool.end", "tool.error") and not aid and e.state in ("your_turn", "error") \
-                    and not continued:
+                    and not (continued or answered):
                 return None
         elif ev.kind == "session.end":
             self._closed.append(sid)
@@ -342,6 +352,10 @@ class AgentRegistry:
 
         prev_state = e.state
         e.state, e.updated_at, e.last_sig = new_state, ev.ts, sig
+        if ev.kind == "waiting.user":
+            e.asked = prev_state in ("running", "tool", "permission")
+        elif new_state != "your_turn" or ev.kind == "turn.end":
+            e.asked = False
         if ev.kind == "turn.end" and not ev.detail.get("agent_id") and new_state == "your_turn":
             e.turns_done += 1
         if ev.kind == "permission.request" and new_state == "permission":

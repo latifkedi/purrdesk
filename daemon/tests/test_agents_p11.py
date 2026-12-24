@@ -442,6 +442,35 @@ def test_hooksuz_oturumun_durumu_sureci_izler():
     assert tur(40_000, "busy") == ("your_turn", True, 1)
 
 
+def test_tur_ortasindaki_soru_yanitlaninca_calisiyor_olur_ve_bitince_haber_verir():
+    """MCP aracı kullanıcıya soru sorar (elicitation): yanıttan sonra durum "sıra sende"de kalıyor, Stop yok sayılıyordu."""
+    def baslat() -> AgentRegistry:
+        reg = AgentRegistry(_make_hub())
+        _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, ts=1000)
+        _send(reg, {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "mcp__x__y", "tool_use_id": "t1"}, ts=1100)
+        _send(reg, {"session_id": "s1", "hook_event_name": "Notification", "notification_type": "elicitation_dialog"}, ts=1200)
+        ag = _get(reg, "s1")
+        assert (ag.state, ag.attention, ag.turns_done) == ("your_turn", True, 0)
+        reg.clear_attention(session_id="s1")  # kullanıcı terminale bakıp yanıtladı
+        return reg
+
+    reg = baslat()
+    # yan yana süren başka aracın bitişi soruyu yanıtlamış saydırmaz
+    assert _send(reg, {"session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "Read", "tool_use_id": "t0"}, ts=8000) is None
+    _send(reg, {"session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "mcp__x__y", "tool_use_id": "t1"}, ts=9000)
+    assert _get(reg, "s1").state == "running"
+    _send(reg, {"session_id": "s1", "hook_event_name": "Stop"}, ts=60_000)
+    ag = _get(reg, "s1")
+    assert (ag.state, ag.attention, ag.turns_done) == ("your_turn", True, 1)
+
+    # araç bitişi hiç görülmese de turun bitişi sayılır; ikinci Stop yine yok sayılır
+    reg = baslat()
+    _send(reg, {"session_id": "s1", "hook_event_name": "Stop"}, ts=60_000)
+    ag = _get(reg, "s1")
+    assert (ag.state, ag.attention, ag.turns_done) == ("your_turn", True, 1)
+    assert _send(reg, {"session_id": "s1", "hook_event_name": "Stop"}, ts=60_010) is None
+
+
 def test_istem_bekleyen_yeni_oturum_basliyorda_kalmaz():
     reg = AgentRegistry(_make_hub())
     durumlar: list[str] = []
