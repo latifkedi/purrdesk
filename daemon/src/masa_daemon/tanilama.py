@@ -33,6 +33,11 @@ _HANDLER_LOCAL = threading.local()
 # URL sorgu/fragment (düz ? # ve URL-kodlu %3F %23) ve `?auth=...&uid=...` gibi bağımsız sorgu parçaları.
 _URL_Q_RE = re.compile(r"(?i)(https?://[^\s\"'<>]+?)(?:[?#]|%3f|%23)[^\s\"'<>]*")
 _QPARAM_RE = re.compile(r"(?i)(?:[?#]|%3f|%23)[A-Za-z0-9_%.-]+(?:=|%3d)[^\s\"'<>]*")
+# Önekli sır adları (`DB_PASSWORD=...`, `"cloud-access-key": "..."`): ortak süzgeç yalnız öneksiz anahtarı tanır.
+_PREFIXED_SECRET_RE = re.compile(
+    r"""(?i)(?<![A-Za-z0-9_-])((?:[A-Za-z0-9]+[_-])+(?:password|passwd|pwd|passphrase|secret|token|"""
+    r"""api[_-]?key|access[_-]?key|private[_-]?key)(?:\\?["'])?\s*[:=]\s*)"""
+    r"""(?:(?P<q>\\?["'])(?:(?!(?P=q))(?:\\.|[^\\\r\n]|\\))*|[^\s,;"'{}]+)""")
 _LIKE_ESCAPE = str.maketrans({"\\": "\\\\", "%": "\\%", "_": "\\_"})
 MAX_DIAG_ROWS = 20_000  # tablo satır kotası (aşılınca en eski satırlar budanır)
 MAX_RATE_KEYS = 4096  # rate sözlüğü sert tavanı (aşılınca en eski pencereler toplu çıkarılır)
@@ -58,6 +63,10 @@ def process_start() -> float:
 def _strip_url_queries(text: str) -> str:
     text = _URL_Q_RE.sub(r"\1", text)
     return _QPARAM_RE.sub("", text)
+
+
+def _mask_prefixed(text: str) -> str:
+    return _PREFIXED_SECRET_RE.sub(lambda m: f"{m.group(1)}{m.group('q') or ''}***", text)
 
 
 def _percentile(sorted_vals: list[int], pct: float) -> float:
@@ -211,7 +220,8 @@ class Diagnostics:
 
     def _mask_raw(self, text: str) -> str:
         """Sınırsız maskeleme (kirpma çağıranın sorumluluğunda; önce maskele, sonra kes)."""
-        return maskele(str(text), secrets=self._secrets(), vault_root=getattr(self.cfg, "vault_root", None))
+        return _mask_prefixed(maskele(str(text), secrets=self._secrets(),
+                                      vault_root=getattr(self.cfg, "vault_root", None)))
 
     def clean(self, text: str, limit: int = 1000) -> str:
         """Önce maskele, SONRA UTF-8 bayt sınırına göre kes (çok baytlı karakter bölünmez)."""
@@ -626,7 +636,7 @@ class Diagnostics:
         if isinstance(obj, str):
             text = _strip_url_queries(obj)
             vault = getattr(self.cfg, "vault_root", None)
-            text = maskele(text, secrets=self._secrets(), vault_root=vault)
+            text = self._mask_raw(text)
             for root, mark in ((str(vault or ""), "<vault>"), (os.path.expanduser("~"), "~")):
                 if len(root) <= 3:
                     continue

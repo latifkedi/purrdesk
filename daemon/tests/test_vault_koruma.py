@@ -160,3 +160,24 @@ def test_raporda_kacisli_windows_yolu_maskelenir(tmp_path, monkeypatch):
     assert len(messages) == 2
     assert not [m for m in messages if "ornekkisi" in m or "Notlarim" in m]
     assert any("~" in m for m in messages) and any("<vault>" in m for m in messages)
+
+
+@pytest.mark.parametrize("raw, kept", [
+    ("bağlanamadı: DB_PASSWORD=ornekdeger77 host=yerel", "host=yerel"),
+    ("ortam {'OZEL_API_KEY': 'ornekdeger77 \\' ornekdeger77', 'PORT': '80'}", "'PORT': '80'"),
+    ('gövde {"cloud-access-key": "ornekdeger77", "bolge": "x"}', '"bolge": "x"'),
+    ('gövde {\\"servis_token\\": \\"ornekdeger77\\", \\"bolge\\": 1}', "bolge"),
+    (r"SERVIS_PWD=bas\ornekdeger77 bitti", "bitti"),
+    ("aws_secret_access_key: ornekdeger77\nsonraki satır", "sonraki satır"),
+    ("servis_secret=\"ornekdeger77 kapanmayan", "servis_secret"),
+])
+def test_onekli_sir_degiskeni_tanilamada_maskelenir(tmp_path, raw, kept):
+    """`DB_PASSWORD=...` gibi önekli adlar da sırdır; komşu alanlar ve sayaçlar (`max_tokens`) okunur kalır."""
+    cfg = SimpleNamespace(vault_root=None, log=SimpleNamespace(level="INFO", days=14, slow_ms=500))
+    diag = Diagnostics(None, cfg, tmp_path)
+    try:
+        for out in (diag.clean(raw), diag._scrub({"message": raw})["message"]):
+            assert "ornekdeger77" not in out and "***" in out and kept in out
+        assert diag.clean("max_tokens=4096 token_count: 12") == "max_tokens=4096 token_count: 12"
+    finally:
+        diag.close()
