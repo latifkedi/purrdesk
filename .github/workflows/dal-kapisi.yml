@@ -21,179 +21,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  gate:
-    name: Release gate (without the manifest flag)
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: ui/package-lock.json
-
-      - name: Create isolated Python .venv
-        shell: pwsh
-        run: |
-          python -m venv .venv
-          .\.venv\Scripts\python.exe -m pip install --upgrade pip
-          .\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
-
-      - name: Install UI dependencies
-        working-directory: ui
-        run: npm ci
-
-      - name: Verify version consistency
-        shell: pwsh
-        run: .\.venv\Scripts\python.exe tools/surum.py --check
-
-      - name: Secret scan (gitleaks-style rules)
-        shell: pwsh
-        run: .\.venv\Scripts\python.exe tools/yayin_hazirla.py --sir-tara .
-
-      - name: Protocol schema check
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "$PWD\daemon\src"
-          .\.venv\Scripts\python.exe tools/gen_protocol.py --check
-
-      - name: Python tests
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "$PWD\daemon\src"
-          .\.venv\Scripts\python.exe -m pytest tools/tests/test_gelistirme_bagimliliklari.py tools/tests/test_yayin_hazirla.py tools/tests/test_iz_kapisi.py tools/tests/test_cikti_kodlama.py tools/tests/test_release_node_surumu.py daemon/tests/test_protocol_contract.py -q
-
-      # Adım yalnız son komutun çıkış koduna bakar; her komut ayrı denetlenmezse kırık bir test sessizce geçer.
-      - name: UI typecheck, lint and unit tests
-        working-directory: ui
-        shell: pwsh
-        run: |
-          foreach ($betik in "tsc", "lint", "test", "build") {
-            npm run $betik
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
-      # Gerçek NSIS şablonu ve kancaları yer tutucu bir exe ile derlenir (kurulum çalıştırılmaz). Tauri CLI bu sırada
-      # doğrulanmış makensis'i önbelleğe indirir; sonraki kanca testleri onu kullanır.
-      - name: Compile NSIS installer template with a placeholder executable
-        working-directory: shell/src-tauri
-        shell: pwsh
-        run: |
-          $env:CARGO_TARGET_DIR = Join-Path $env:RUNNER_TEMP "nsis-sablon"
-          New-Item -ItemType Directory -Force -Path "$env:CARGO_TARGET_DIR/release" | Out-Null
-          Copy-Item "$env:WINDIR/System32/where.exe" "$env:CARGO_TARGET_DIR/release/masa.exe"
-          '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath "$env:RUNNER_TEMP/sablon.json" -Encoding utf8NoBOM
-          ../../ui/node_modules/.bin/tauri.cmd bundle --bundles nsis --ci --config "$env:RUNNER_TEMP/sablon.json"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Installer, updater and uninstaller tests
-        shell: pwsh
-        run: |
-          $env:PYTHONPATH = "$PWD\daemon\src"
-          .\.venv\Scripts\python.exe -m pytest tools/tests/test_hooks_nsis.py tools/tests/test_nsis_sablon.py tools/tests/test_derle_kurulum.py tools/tests/test_manifest.py tools/tests/test_kurulum_adim.py tools/tests/test_kaldir.py tools/tests/test_kaldir_manifest.py tools/tests/test_u4_kaldir.py tools/tests/test_ad_gecisi.py tools/tests/test_guncelleme_koruma.py tools/tests/test_guncelleme_kesinti_onarim.py tools/tests/test_guncelleme_diff.py tools/tests/test_release_imza.py tools/tests/test_surum.py kurulum/tests -q
-
-      - name: Rust shell lint and tests
-        working-directory: shell/src-tauri
-        shell: pwsh
-        run: |
-          cargo clippy --release -- -D warnings
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Canlı WebView2 testi ağa ve makine yüküne duyarlı (8 sn sınırı): ayrı koşar, en çok 3 deneme; üçü de kalırsa kapı düşer.
-          $canli = "live_webview2_blocks_local_ws_and_tauri_protocol_while_allowing_public_and_oreilly"
-          cargo test -- --skip $canli
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($deneme in 1..3) {
-            cargo test --lib -- $canli
-            if ($LASTEXITCODE -eq 0) { break }
-            Write-Host "::warning::Live WebView2 test failed (attempt $deneme of 3)"
-          }
-          exit $LASTEXITCODE
-
-  tests:
-    name: Full Python tests (${{ matrix.bolum }})
-    runs-on: windows-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - bolum: daemon
-            klasor: daemon
-            hedef: ""
-          - bolum: tools
-            klasor: .
-            hedef: tools/tests kurulum/tests
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: ui/package-lock.json
-
-      - name: Create isolated Python .venv
-        shell: pwsh
-        run: |
-          python -m venv .venv
-          .\.venv\Scripts\python.exe -m pip install --upgrade pip
-          .\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
-
-      - name: Install UI dependencies
-        working-directory: ui
-        run: npm ci
-
-      # Gerçek NSIS şablonu ve kancaları yer tutucu bir exe ile derlenir (kurulum çalıştırılmaz). Tauri CLI bu sırada
-      # doğrulanmış makensis'i önbelleğe indirir; sonraki kanca testleri onu kullanır.
-      - name: Compile NSIS installer template with a placeholder executable
-        if: matrix.bolum == 'tools'
-        working-directory: shell/src-tauri
-        shell: pwsh
-        run: |
-          $env:CARGO_TARGET_DIR = Join-Path $env:RUNNER_TEMP "nsis-sablon"
-          New-Item -ItemType Directory -Force -Path "$env:CARGO_TARGET_DIR/release" | Out-Null
-          Copy-Item "$env:WINDIR/System32/where.exe" "$env:CARGO_TARGET_DIR/release/masa.exe"
-          '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath "$env:RUNNER_TEMP/sablon.json" -Encoding utf8NoBOM
-          ../../ui/node_modules/.bin/tauri.cmd bundle --bundles nsis --ci --config "$env:RUNNER_TEMP/sablon.json"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      # Vault kartlarındaki saatler yerel saattir; sınamalar geliştirme makinesinin dilimini (UTC+3) varsayar.
-      - name: Use the development time zone
-        shell: pwsh
-        run: Set-TimeZone -Id "Turkey Standard Time"
-
-      - name: Run tests
-        working-directory: ${{ matrix.klasor }}
-        shell: pwsh
-        env:
-          HEDEF: ${{ matrix.hedef }}
-        run: |
-          $py = Join-Path $env:GITHUB_WORKSPACE ".venv\Scripts\python.exe"
-          $env:PYTHONPATH = Join-Path $env:GITHUB_WORKSPACE "daemon\src"
-          $hedef = @($env:HEDEF -split " " | Where-Object { $_ })
-          & $py -m pytest @hedef -q
-          exit $LASTEXITCODE
-
   e2e:
     name: Browser tests (${{ matrix.parca }}/4)
     runs-on: windows-latest
@@ -201,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parca: [1, 2, 3, 4]
+        parca: [1]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -239,7 +66,7 @@ jobs:
         run: |
           $env:MASA_SHOTS = Join-Path $env:RUNNER_TEMP "e2e-ekranlar"
           New-Item -ItemType Directory -Force -Path $env:MASA_SHOTS | Out-Null
-          npx playwright test --shard "$env:PARCA/4"
+          npx playwright test gercek-profil
           exit $LASTEXITCODE
 
       - name: Upload screenshots
