@@ -1048,6 +1048,7 @@ class WorktreeRemoveParams(M):
 
 
 class WorktreeRemoveResult(M):
+    state: Literal["done", "running"] = "done"  # running: aynı isteği yineleyerek sonucu al
     removed: bool
     branch_deleted: bool
     message: str

@@ -20,7 +20,7 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - In English, launch profiles have English names in the template editor and Settings.
 - Settings: the automatic account switch is saved as soon as you flip it, like the other switches. Before, it was lost unless you also pressed Save.
 - Shortcut hints on the home and project pages follow the keys you set in Settings. Ctrl+1 to Ctrl+9 open the projects in the order shown in the sidebar, pinned ones included.
-- Worktrees: removing or merging a worktree no longer overlooks new, uncommitted files when Git is configured to hide untracked files; removing one could delete them.
+- Worktrees: removing or merging a worktree no longer overlooks new, uncommitted files when Git is configured to hide untracked files; removing one could delete them. Removing a worktree with a very large folder (such as `node_modules`) is no longer cut off halfway, and the app waits for the result instead of saying "No response".
 - Changes window: the first commit in a brand-new repository works, and its staged files show their diff.
 - Project page: a next step you were editing no longer carries over to another project's card when you switch projects.
 - Accounts: automatic switching uses the same usage figures the app shows, so a full account is no longer picked for a new terminal. Changing the switch no longer deletes your own comments in `masa.local.toml`.

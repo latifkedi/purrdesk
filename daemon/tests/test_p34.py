@@ -209,6 +209,33 @@ def test_silme_basarili_dal_da_gider(repo):
     assert terms.locked_paths == set()  # kilit bırakılır
 
 
+def test_uzun_silme_arayuzu_bekletmez_sonucu_yinelenen_istek_alir(repo, monkeypatch):
+    """Büyük klasörde silme 10 saniyeyi geçince arayüz "Yanıt gelmedi" diyordu, oysa silme sürüyordu."""
+    w = add_wt(repo, "uzun")
+    svc, _ = make_service(repo)
+    monkeypatch.setattr("masa_daemon.worktree_api.CREATE_WAIT_S", 0.01)
+    gercek = wt.remove_worktree
+    cagri = []
+
+    def yavas(*a):
+        cagri.append(a)
+        time.sleep(0.4)
+        return gercek(*a)
+
+    monkeypatch.setattr(wt, "remove_worktree", yavas)
+
+    async def go():
+        prm = p.WorktreeRemoveParams(project_id="alfa", worktree_id=wid(repo, "paket/uzun"))
+        assert (await svc.remove(prm)).state == "running"
+        while (r := await svc.remove(prm)).state == "running":
+            await asyncio.sleep(0.05)
+        return r
+
+    out = run(go())
+    assert out.state == "done" and out.removed and out.branch_deleted
+    assert len(cagri) == 1 and not w.exists()
+
+
 def test_silme_junction_hedefine_dokunmaz(repo, tmp_path):
     """ÇOK ÖNEMLİ: worktree içindeki ui\\node_modules junction'ı ana deponun içeriğini silmemeli."""
     w = add_wt(repo, "j")

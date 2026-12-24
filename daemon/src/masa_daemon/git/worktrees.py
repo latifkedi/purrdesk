@@ -19,7 +19,7 @@ from .status import GitError, _worktree_id, parse_status
 
 MAX_ITEMS = 100  # üstü kesilir (truncated); 50+ worktree sorunsuz
 CONCURRENCY = 4  # aynı anda en çok bu kadar `git status`
-REMOVE_TIMEOUT_S = 60
+REMOVE_TIMEOUT_S = 600  # büyük node_modules dakikalar sürer; yarıda kesilen silme eksik dosyalı klasör bırakır
 DEEP_WALK = 400_000  # bağımlılık/derleme klasörlerindeki ek tarama; aşılırsa bulunanla yetinilir (git bağlantının içine inmez)
 MAX_WALK = 200_000  # bağlantı taraması üst sınırı; aşılırsa silme reddedilir (güvenli taraf)
 _SKIP_DESCEND = frozenset({".git", "node_modules", ".venv", "target"})

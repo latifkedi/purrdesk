@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal, WorktreeCommitResult, WorktreeCreateResult, WorktreeMergeParams, WorktreeMergeResult, WorktreeFilesParams } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeCommitResult, WorktreeCreateResult, WorktreeMergeParams, WorktreeMergeResult, WorktreeFilesParams, WorktreeRemoveResult } from "../../lib/protocol.gen";
 import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
 import { openBrowserPage } from "./browserActions";
 import { setSetting } from "./sessionActions";
@@ -373,9 +373,18 @@ export function worktreeDiff(projectId: string, worktreeId: string, scope: Workt
   return client.request("worktree.diff", { project_id: projectId, worktree_id: worktreeId, scope, path });
 }
 
-/** P34: worktree'yi güvenli sil (daemon yeniden denetler: birleşmiş, temiz, kilitsiz, terminalsiz). */
-export function removeWorktree(projectId: string, worktreeId: string) {
-  return client.request("worktree.remove", { project_id: projectId, worktree_id: worktreeId });
+/** Daemon'daki silme sınırından (10 dk) uzun: büyük klasörde (node_modules) silme dakikalar sürebilir. */
+export const REMOVE_GIVE_UP_MS = 11 * 60_000;
+
+/** P34: worktree'yi güvenli sil (daemon yeniden denetler: birleşmiş, temiz, kilitsiz, terminalsiz). "running" ise aynı istek yinelenir. */
+export async function removeWorktree(projectId: string, worktreeId: string): Promise<WorktreeRemoveResult> {
+  const until = Date.now() + REMOVE_GIVE_UP_MS;
+  for (;;) {
+    const res = await client.request("worktree.remove", { project_id: projectId, worktree_id: worktreeId });
+    if (res.state !== "running") return res;
+    if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
+    await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
+  }
 }
 
 /** Klasörü diskte olmayan, onaylanan kayıtları temizler. Daemon yeniden denetler; klasör ve dal silinmez. */

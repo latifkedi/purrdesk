@@ -165,7 +165,10 @@ class WorktreeService:
 
     async def remove(self, params: p.WorktreeRemoveParams) -> p.WorktreeRemoveResult:
         root = self._root(params.project_id)
-        self._not_creating()
+        return await self._shared("remove", params, lambda: self._remove(root, params)) or p.WorktreeRemoveResult(
+            state="running", removed=False, branch_deleted=False, message="")
+
+    async def _remove(self, root: Path, params: p.WorktreeRemoveParams) -> p.WorktreeRemoveResult:
         async with self._remove_lock:  # tek silme; denetim ile silme arasında başka silme araya girmez
             col = await self._collect(root)
             target = next((i for i in col.items if i.id == params.worktree_id), None) if col else None

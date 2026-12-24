@@ -1,0 +1,14 @@
+{
+  "expect": "literal_error",
+  "message": {
+    "v": 1,
+    "id": "81",
+    "ok": true,
+    "data": {
+      "state": "half",
+      "removed": false,
+      "branch_deleted": false,
+      "message": ""
+    }
+  }
+}

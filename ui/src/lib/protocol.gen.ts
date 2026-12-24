@@ -3419,6 +3419,7 @@ export interface WorktreeRemoveRequest {
 }
 
 export interface WorktreeRemoveResult {
+  state?: "done" | "running";
   removed: boolean;
   branch_deleted: boolean;
   message: string;

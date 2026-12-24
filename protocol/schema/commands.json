@@ -20308,6 +20308,15 @@
     "WorktreeRemoveResult": {
       "additionalProperties": false,
       "properties": {
+        "state": {
+          "default": "done",
+          "enum": [
+            "done",
+            "running"
+          ],
+          "title": "State",
+          "type": "string"
+        },
         "removed": {
           "title": "Removed",
           "type": "boolean"
