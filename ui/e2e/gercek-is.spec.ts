@@ -172,15 +172,20 @@ test("limit sıfırlanınca aynı terminalde kaldığı yerden sürer", async ({
   await expect(strip).toHaveCount(0, { timeout: 20_000 });
 });
 
-test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu yanıtlanınca istem gider", async ({ page }) => {
+test("limit dolunca otomatik geçiş: öteki hesapta aynı oturum kendiliğinden sürer; o hesabın güven sorusu yanıtlanınca istem gider", async ({ page }) => {
   test.setTimeout(180_000);
   await open(page, "#/terminaller");
   await tab(page, 1).click({ timeout: 30_000 });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sonraki iş");
+  const autoSwitch = (auto: boolean) => page.evaluate(async (on) => {
+    const path = "/src/app/actions.ts";
+    const { setAccountSwitch } = await import(/* @vite-ignore */ path);
+    await setAccountSwitch({ auto: on, threshold_pct: 95, caps: {} });
+  }, auto);
+  await autoSwitch(true);
   await focusTerm(page);
   await page.keyboard.type("limit\r");
   const strip = page.getByRole("region", { name: "Limit geçişi" });
-  await strip.getByRole("button", { name: /Sıradaki hesapla devam et \(İki\)/ }).click({ timeout: 40_000 });
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Do you trust");
   await focusTerm(page);
   await page.keyboard.press("Enter");
@@ -188,6 +193,8 @@ test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu
   const sid = await sidOf(page);
   movedSid = sid;
   await expect(strip).toHaveCount(0, { timeout: 20_000 });
+  await expect.poll(() => prompts(join(env.home, ".claude-iki"), sid).at(-1), { timeout: 40_000 }).toContain("kaldığın yerden devam et"); // otomatik geçişte iş kendiliğinden sürer
+  await autoSwitch(false);
   await page.keyboard.press("Control+Shift+M");
   await ask(page, "öteki hesapta devam");
   await expect(chat(page).getByText("Yanıt: öteki hesapta devam")).toBeVisible({ timeout: 40_000 });

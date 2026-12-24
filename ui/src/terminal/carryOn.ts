@@ -1,0 +1,45 @@
+// Otomatik hesap geçişi turu yarıda kestiyse: oturum öteki hesapta hazır olunca iş kendiliğinden sürer (sıradaki istem,
+// yoksa "kaldığın yerden devam et"). Kullanıcı bu arada kendisi yazdıysa ya da oturum hiç hazır olmadıysa bir şey yapılmaz.
+import { t } from "../lib/dil";
+import { useStore } from "../lib/store";
+import { agentForTerminal, composerState } from "./chatView";
+import { adoptQueue, enqueuePrompt, resumeQueue, usePromptQueue } from "./promptQueue";
+import { connectTermInstance, pinTermInstance } from "./termPool";
+import { hasUnsentInput } from "./terminalInput";
+
+/** Yeni hesabın ilk açılışında güven sorusu bekliyor olabilir. */
+export const READY_MS = 15 * 60_000;
+const active = new Set<string>();
+
+export function carryOn(from: string, to: string): void {
+  if (active.has(to)) return;
+  active.add(to);
+  pinTermInstance(to, true, "limit"); // terminal ekranda değilken de yazılabilsin
+  const until = Date.now() + READY_MS;
+  let busy = false;
+  const stop = () => {
+    if (!active.delete(to)) return;
+    unsubscribe();
+    clearInterval(timer);
+    pinTermInstance(to, false, "limit");
+  };
+  const step = async () => {
+    const s = useStore.getState();
+    if (busy || !s.loaded) return;
+    const term = s.terminals.find((x) => x.id === to);
+    const agent = agentForTerminal(s.agents, to);
+    if (!term || term.status !== "running" || Date.now() > until || agent?.state === "running" || agent?.state === "tool") { stop(); return; }
+    if (composerState(agent) !== "ready") return;
+    if (hasUnsentInput(to)) { stop(); return; }
+    busy = true;
+    if (await connectTermInstance(to)) {
+      const text = t("Hesap limiti doldu, bu hesapta kaldığın yerden devam et.", "The account limit was reached; continue where you left off on this account.");
+      if (usePromptQueue.getState().queues[from]) adoptQueue(from, to); else enqueuePrompt(to, text);
+      resumeQueue(to); // gönderimi ve yeniden denemeyi istem kuyruğu yapar
+    }
+    stop();
+  };
+  const unsubscribe = useStore.subscribe(() => void step());
+  const timer = setInterval(() => void step(), 5_000);
+  void step();
+}

@@ -6,6 +6,7 @@ import { boundAgent } from "../lib/agents";
 import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
 import { autoWaitForLimit, RESUME_AUTO_KEY } from "../terminal/limitWait";
+import { carryOn } from "../terminal/carryOn";
 import { hasUnsentInput } from "../terminal/terminalInput";
 import { autoSwitchTerminal, closeTerminal } from "./actions";
 
@@ -20,7 +21,10 @@ export function useAutoSwitch() {
     if (!auto) return;
     for (const t of terminals) {
       if (t.status !== "running" || !t.account_id) continue;
-      if (isTerminalRateLimited(t, boundAgent(agents, t.id))) void autoSwitchTerminal(t.id);
+      const agent = boundAgent(agents, t.id);
+      if (!isTerminalRateLimited(t, agent)) continue;
+      // Tur limit hatasıyla yarıda kaldıysa iş öteki hesapta kendiliğinden sürer.
+      void autoSwitchTerminal(t.id).then((opened) => { if (opened && agent?.state === "error") carryOn(t.id, opened.id); });
     }
   }, [auto, terminals, agents, accounts, sw]); // hesap boşalınca bekleyen terminal de geçsin
   // P27: kullanım eşiği aşılınca çalışan terminal de geçer — yalnız ajan boştayken (your_turn); eski terminal kapanır
