@@ -6,7 +6,7 @@ const elsewhere = vi.hoisted(() => ({ on: false }));
 vi.mock("../app/actions/accountActions", () => ({ continuesElsewhere: () => elsewhere.on }));
 import type { AccountSummary, Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
-import { autoWaitForLimit, cancelLimitWait, CHECK_MS, declineLimitWait, checkLimitWaits, GRACE_MS, limitResetAt, QUEUE_RESUME_MS, useLimitWait, waitForLimit } from "./limitWait";
+import { autoWaitForLimit, cancelLimitWait, CHECK_MS, declineLimitWait, checkLimitWaits, GRACE_MS, limitResetAt, QUEUE_RESUME_MS, useLimitWait, WAKE_WAIT_MS, waitForLimit } from "./limitWait";
 import { enqueuePrompt, resetPromptQueue, usePromptQueue } from "./promptQueue";
 import { noteTerminalInput, resetTerminalInput } from "./terminalInput";
 
@@ -122,4 +122,14 @@ it("ayar açıkken kendiliğinden kurulur; vazgeçilen aynı saat için yeniden 
   autoWaitForLimit(term(), list(AT + 2));
   elsewhere.on = false;
   expect(wait()).toBeUndefined();
+});
+
+it("uykudan uyanınca ağ için kısa bir süre bekler", async () => {
+  waitForLimit("t1", AT);
+  await vi.advanceTimersByTimeAsync(CHECK_MS);
+  vi.setSystemTime(AT + 8 * 3_600_000); // bilgisayar uyudu
+  await vi.advanceTimersByTimeAsync(CHECK_MS);
+  expect(m.send).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(WAKE_WAIT_MS + CHECK_MS);
+  expect(m.send).toHaveBeenCalledTimes(1);
 });

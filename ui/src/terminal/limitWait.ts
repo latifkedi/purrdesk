@@ -35,6 +35,18 @@ export function limitResetAt(terminal: Pick<Terminal, "profile" | "account_id">,
   return Math.max(...full.map(([, x]) => x as number));
 }
 
+/** Bilgisayar uykudan yeni uyandıysa (denetimler arası uzun boşluk) ağ gelsin diye bu kadar beklenir. */
+const WAKE_GAP_MS = 5 * 60_000;
+export const WAKE_WAIT_MS = 45_000;
+let lastTick = 0;
+let notBefore = 0;
+function tick(): void {
+  const now = Date.now();
+  if (now - lastTick > WAKE_GAP_MS) notBefore = now + WAKE_WAIT_MS;
+  lastTick = now;
+  if (now >= notBefore) void checkLimitWaits(now);
+}
+
 let timer: ReturnType<typeof setInterval> | null = null;
 const agentOf = (tid: string): Agent | null => agentForTerminal(useStore.getState().agents, tid);
 
@@ -45,7 +57,9 @@ function put(tid: string, w: LimitWait | null): void {
     return { waits };
   });
   const active = Object.values(useLimitWait.getState().waits).some((x) => !x.problem);
-  if (active) timer ??= setInterval(() => { void checkLimitWaits(); }, CHECK_MS);
+  if (active) {
+    if (timer === null) { lastTick = Date.now(); notBefore = 0; timer = setInterval(tick, CHECK_MS); }
+  }
   else if (timer !== null) { clearInterval(timer); timer = null; }
 }
 
