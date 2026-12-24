@@ -1205,5 +1205,8 @@ button.wt-term:hover { color: var(--text); border-color: var(--line-strong); }
 .routine-run-error { margin: 0; }
 .routine-output-wrap { display: grid; gap: var(--sp-1); min-width: 0; }
 .routine-output { margin: 0; padding: var(--sp-2); max-height: var(--long-max-h); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--fs-meta); background: var(--bg); border-radius: var(--radius-control); color: var(--text-2); }
+.routine-answer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.routine-answer { max-height: min(60vh, 640px); overflow: auto; overflow-wrap: anywhere; min-width: 0; }
+.routine-answer:focus-visible { outline: var(--focus-ring); }
 .routine-no-runs { margin: 0; }
 @media (max-width: 760px) { .routine-form-grid { grid-template-columns: minmax(0, 1fr); } .routine-actions { justify-content: flex-start; margin-left: 0; } }

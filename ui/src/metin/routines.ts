@@ -63,6 +63,10 @@ export interface RoutinesCopy {
   readonly gecmisYok: string;
   readonly gecmisKapat: string;
   readonly cikti: string;
+  readonly yanit: string;
+  readonly kopyala: string;
+  readonly kopyalandi: string;
+  readonly kopyalanamadi: string;
   readonly hata: string;
   readonly sonCalisma: string;
   readonly hicCalismadi: string;
@@ -168,6 +172,10 @@ export const ROUTINES_TR: RoutinesCopy = {
   gecmisYok: "Henüz çalışma geçmişi yok.",
   gecmisKapat: "Geçmişi kapat",
   cikti: "Çıktı özeti",
+  yanit: "Yanıt",
+  kopyala: "Kopyala",
+  kopyalandi: "Kopyalandı",
+  kopyalanamadi: "Kopyalanamadı",
   hata: "Hata",
   sonCalisma: "Son çalışma",
   hicCalismadi: "Henüz çalışmadı",
@@ -273,6 +281,10 @@ export const ROUTINES_EN: RoutinesCopy = {
   gecmisYok: "No run history yet.",
   gecmisKapat: "Hide history",
   cikti: "Output summary",
+  yanit: "Answer",
+  kopyala: "Copy",
+  kopyalandi: "Copied",
+  kopyalanamadi: "Copy failed",
   hata: "Error",
   sonCalisma: "Last run",
   hicCalismadi: "Never run",

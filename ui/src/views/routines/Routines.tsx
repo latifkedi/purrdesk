@@ -6,6 +6,7 @@ import { Clock, History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react"
 import { client } from "../../app/connection";
 import { setSetting } from "../../app/actions";
 import { PathInput } from "../../components/PathInput";
+import { RichText } from "../../components/RichText";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
 import type { ProfileSummary, Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
 import {
@@ -15,6 +16,7 @@ import {
 import type { IntervalUnit, RoutineAction, RoutineSchedule } from "../../lib/routines";
 import type { RoutinesCopy } from "../../metin/routines";
 import { routinesCopy } from "../../metin/routines";
+import { copyText } from "../../lib/buildInfo";
 import { routineHataText } from "../../metin/daemon";
 import { useStore } from "../../lib/store";
 
@@ -258,7 +260,23 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
   );
 }
 
-export function RunHistory({ runs, copy }: { runs: readonly RoutineRun[]; copy: RoutinesCopy }) {
+/** Ajanın yanıtı: sohbet görünümündeki gibi biçimli, tek tıkla kopyalanır. */
+function AgentAnswer({ text, copy }: { text: string; copy: RoutinesCopy }) {
+  const [state, setState] = useState<"" | "ok" | "fail">("");
+  return (
+    <div className="routine-output-wrap">
+      <div className="routine-answer-head">
+        <span className="meta faint">{copy.yanit}</span>
+        <Button variant="ghost" onClick={() => void copyText(text).then((ok) => { setState(ok ? "ok" : "fail"); setTimeout(() => setState(""), 1400); })}>
+          {state === "ok" ? copy.kopyalandi : state === "fail" ? copy.kopyalanamadi : copy.kopyala}
+        </Button>
+      </div>
+      <div className="routine-answer" tabIndex={0} role="group" aria-label={copy.yanit}><RichText text={text} /></div>
+    </div>
+  );
+}
+
+export function RunHistory({ runs, copy, agent }: { runs: readonly RoutineRun[]; copy: RoutinesCopy; agent?: boolean }) {
   if (runs.length === 0) return <p className="meta faint routine-no-runs">{copy.gecmisYok}</p>;
   return (
     <ul className="routine-runs" aria-label={copy.gecmis}>
@@ -275,12 +293,12 @@ export function RunHistory({ runs, copy }: { runs: readonly RoutineRun[]; copy: 
               {typeof run.exit_code === "number" && run.exit_code !== 0 && <span className="meta faint">· {copy.cikisKodu(run.exit_code)}</span>}
             </div>
             {run.error && <p className="meta error-text routine-run-error">{copy.hata}: {routineHataText(run.error, copy.dil === "en" ? "en" : "tr")}</p>}
-            {run.output_summary && (
+            {run.output_summary && (agent ? <AgentAnswer text={run.output_summary} copy={copy} /> : (
               <div className="routine-output-wrap">
                 <span className="meta faint">{copy.cikti}</span>
                 <pre className="routine-output">{run.output_summary}</pre>
               </div>
-            )}
+            ))}
           </li>
         );
       })}
@@ -500,7 +518,7 @@ export function Routines() {
                       <span className="note-spacer" />
                       <Button variant="ghost" onClick={() => setExpanded(null)}>{copy.gecmisKapat}</Button>
                     </div>
-                    <RunHistory runs={history} copy={copy} />
+                    <RunHistory runs={history} copy={copy} agent={r.action === "agent"} />
                   </div>
                 )}
               </li>

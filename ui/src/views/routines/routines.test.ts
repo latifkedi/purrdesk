@@ -104,6 +104,10 @@ describe("yönlendirme ve görünüm", () => {
     expect(history).toContain("Hata");
     expect(history).toContain("çıkış kodu 2");
     expect(history).toContain("hata çıktısı");
+    const answer = renderToStaticMarkup(createElement(RunHistory, { runs: [run({ status: "ok", output_summary: "## Özet\n- **bir**\n- iki" })], copy: ROUTINES_TR, agent: true }));
+    expect(answer).toContain("<strong>bir</strong>");
+    expect(answer).toContain("Kopyala");
+    expect(answer).not.toContain("**bir**");
     expect(renderToStaticMarkup(createElement(RunHistory, { runs: [], copy: ROUTINES_EN }))).toContain("No run history yet.");
   });
 });
