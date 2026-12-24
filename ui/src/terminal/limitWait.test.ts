@@ -133,3 +133,18 @@ it("uykudan uyanınca ağ için kısa bir süre bekler", async () => {
   await vi.advanceTimersByTimeAsync(WAKE_WAIT_MS + CHECK_MS);
   expect(m.send).toHaveBeenCalledTimes(1);
 });
+
+it("hata olayından hemen önce kurulan bekleme düşmez; tur sürmeye devam ederse düşer", async () => {
+  set({ state: "running" });
+  waitForLimit("t1", AT);
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(wait()).toBeDefined();
+  set({ state: "error" });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(wait()).toBeDefined();
+  cancelLimitWait("t1");
+  set({ state: "running" });
+  waitForLimit("t1", AT);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(wait()).toBeUndefined();
+});

@@ -20,7 +20,7 @@ const MAX_TRIES = 8;
 /** Gönderilen istemin turu başlayıp limit bayrağı inene dek kuyruğun kalanı beklenir. */
 export const QUEUE_RESUME_MS = 10_000;
 
-export interface LimitWait { at: number; sessionId: string; turns: number; tries: number; problem?: string }
+export interface LimitWait { at: number; sessionId: string; turns: number; tries: number; problem?: string; busyUntil?: number }
 export const useLimitWait = create<{ waits: Record<string, LimitWait> }>(() => ({ waits: {} }));
 
 /** Dolan pencerenin sıfırlanma saati (ikisi de doluysa geç olan); ölçüm bunu göstermiyorsa null (uydurulmaz).
@@ -88,7 +88,9 @@ export function waitForLimit(tid: string, at: number): boolean {
   const agent = agentOf(tid);
   if (!agent) return false;
   pinTermInstance(tid, true, "limit"); // terminal ekranda değilken de yazılabilsin
-  put(tid, { at, sessionId: agent.session_id, turns: agent.turns_done ?? 0, tries: 0 });
+  // Limit yazısı hata olayından önce görünür: tur o an hâlâ "çalışıyor" ise bitmesi beklenir, bekleme düşmez.
+  const busyUntil = isBusy(agent) ? Date.now() + TURN_END_MS : undefined;
+  put(tid, { at, sessionId: agent.session_id, turns: agent.turns_done ?? 0, tries: 0, ...(busyUntil ? { busyUntil } : {}) });
   void checkLimitWaits();
   return true;
 }
@@ -99,13 +101,16 @@ export function cancelLimitWait(tid: string): void {
   pinTermInstance(tid, false, "limit");
 }
 
+const TURN_END_MS = 30_000;
+const isBusy = (a: Agent) => a.state === "running" || a.state === "tool";
+
 /** Kullanıcı bu arada kendisi (ya da öteki hesapta) sürdürdü, oturumu değiştirdi ya da kapattı: bekleme sessizce düşer. */
 function moot(tid: string, w: LimitWait): boolean {
   const { terminals } = useStore.getState();
   const term = terminals.find((x) => x.id === tid);
   const agent = agentOf(tid);
   return !term || term.status !== "running" || continuesElsewhere(tid, terminals) || !agent || agent.session_id !== w.sessionId || agent.state === "ended"
-    || agent.state === "interrupted" || agent.state === "running" || agent.state === "tool" || (agent.turns_done ?? 0) > w.turns;
+    || agent.state === "interrupted" || (isBusy(agent) && Date.now() >= (w.busyUntil ?? 0)) || (agent.turns_done ?? 0) > w.turns;
 }
 
 const sending = new Set<string>();
@@ -130,7 +135,7 @@ export async function checkLimitWaits(now = Date.now()): Promise<void> {
   for (const [tid, w] of Object.entries(useLimitWait.getState().waits)) {
     if (sending.has(tid)) continue;
     if (moot(tid, w)) { cancelLimitWait(tid); continue; }
-    if (w.problem || now < w.at + GRACE_MS || composerState(agentOf(tid)) === "permission") continue;
+    if (w.problem || now < w.at + GRACE_MS || ["permission", "busy"].includes(composerState(agentOf(tid)))) continue;
     sending.add(tid);
     try { await fire(tid, w); } finally { sending.delete(tid); }
   }
