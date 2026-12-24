@@ -31,6 +31,8 @@ function numOr(value: string, fallback: number): number {
   return Number.isFinite(n) && Number.isInteger(n) ? n : fallback;
 }
 
+const isPast = (ms: number | null | undefined): boolean => (ms ?? 0) <= Date.now();
+
 /** "daily" arayüzde ayrı seçenek; daemon'a cron ifadesi olarak gider. */
 type FormSchedule = RoutineSchedule | "daily";
 
@@ -375,6 +377,12 @@ export function Routines() {
   }, [expanded, loadRuns]);
 
   const toggleEnabled = async (r: Routine) => {
+    // Saati geçmiş tek seferlik rutini açmak onu o an çalıştırırdı; formdaki gibi önce yeni saat istenir.
+    if (!r.enabled && r.schedule === "once" && isPast(r.run_at)) {
+      setEditing({ ...r, enabled: true });
+      setNotice(copy.gecGecmis);
+      return;
+    }
     setBusyId(r.id);
     setNotice("");
     try {
@@ -477,8 +485,8 @@ export function Routines() {
 
       {editing !== null && (
         <RoutineForm key={editing === "new" ? "new" : editing.id} initial={editingRoutine} profiles={profiles} copy={copy}
-          onCancel={() => setEditing(null)}
-          onDone={() => { setEditing(null); void load(); }} />
+          onCancel={() => { setEditing(null); setNotice(""); }}
+          onDone={() => { setEditing(null); setNotice(""); void load(); }} />
       )}
 
       {!loaded && routines.length === 0 ? (

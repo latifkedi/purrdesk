@@ -213,6 +213,24 @@ def test_crud_dogrulama_ve_gecmis(tmp_path):
     db.close()
 
 
+def test_klasoru_ya_da_profili_gecersizlesen_rutin_kapatilabilir(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    folder = tmp_path / "silinecek"
+    folder.mkdir()
+    r = cmd_routine(svc, tmp_path, "-c", "print(1)", cwd=str(folder))
+    agent = svc.create(p.RoutineCreateParams(name="a", schedule="interval", interval_s=3600, action="agent",
+                                             profile="ajan-test", prompt="özet"))
+    folder.rmdir()
+    del svc.cfg.profiles["ajan-test"]
+    for rid in (r.id, agent.id):
+        off = svc.update(p.RoutineUpdateParams(id=rid, enabled=False))
+        assert not off.enabled and off.next_run_at is None
+    with pytest.raises(ControlError) as exc:  # açmak yine doğrulanır
+        svc.update(p.RoutineUpdateParams(id=r.id, enabled=True))
+    assert exc.value.code == "forbidden_cwd"
+    db.close()
+
+
 def test_calistir_cikti_gecmisi_ve_hata_sayaci(tmp_path):
     svc, db, _ = make_svc(tmp_path)
     ok = cmd_routine(svc, tmp_path, "-c", "print('selam')")

@@ -279,6 +279,12 @@ class RoutineService:
             if cur is None:
                 raise ControlError("not_found", f"rutin bulunamadı: {params.id}")
             old = dict(cur)
+            if provided == {"enabled"} and not params.enabled:
+                # Kapatmak doğrulamaya takılmaz: klasörü silinen ya da profili artık geçmeyen rutin kapatılamazdı.
+                repo.update_routine_fields(c, params.id, {"enabled": False, "next_run_at": None, "updated_at": now})
+                row = repo.get_routine_row(c, params.id)
+                assert row is not None
+                return repo.row_to_routine(row, running=False)
             try:
                 old_args = json.loads(old.get("args_json") or "[]")
             except (TypeError, ValueError):
