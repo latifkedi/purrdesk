@@ -30,7 +30,7 @@ vi.mock("./connection", () => ({
 vi.mock("../terminal/TerminalView", () => ({ TerminalView: () => null }));
 const {
   cancelSeal, cancelSetup, closeTerminal, commitLayout, dismissRestore, dismissSetup,
-  focusPaneAction, focusTerminalAction, restoreLayout, splitTab,
+  focusPaneAction, focusTerminalAction, liveLayout, restoreLayout, splitTab,
 } = await import("./actions");
 const { runCleanStart, toggleTerminalHidden } = await import("../views/terminals/Terminals");
 
@@ -61,6 +61,24 @@ describe("splitTab yarışı", () => {
     expect(calls.find((c) => c.method === "terminal.open")?.params).toMatchObject({ profile: "claude", project_id: "p1", worktree_id: "w1", hidden: true });
     release[0]();
     await p;
+  });
+  it("tarayıcı bölmesi odaktayken de böler: sekmedeki terminali, yoksa tarayıcıyı çoğaltır", async () => {
+    const page = { id: "b1", url: "", title: "", incognito: false, excluded: false } as never;
+    const tab = (panes: string[]) => ({ [LAYOUT_KEY]: { tabs: [{ id: "T", name: "", dir: "cols", panes, focus: "page:b1" }] } });
+    useStore.setState({ profiles: [], terminals: [{ ...mk("a"), project_id: "p1" }], browserPages: [page], settings: tab(["a", "page:b1"]), terminalId: "page:b1" });
+    const p = splitTab("T", "cols");
+    await flush();
+    expect(calls.find((c) => c.method === "terminal.open")?.params).toMatchObject({ profile: "pwsh", project_id: "p1" });
+    release[0]();
+    await p;
+    expect(liveLayout().tabs[0].panes).toEqual(["a", "page:b1", "n1"]);
+
+    useStore.setState({ terminals: [], browserPages: [page], settings: tab(["page:b1"]), terminalId: "page:b1" });
+    await splitTab("T", "rows");
+    expect(opens()).toBe(1);
+    expect(liveLayout().tabs).toMatchObject([{ id: "T", dir: "rows" }]);
+    expect(liveLayout().tabs[0].panes).toHaveLength(2);
+    useStore.setState({ browserPages: [] });
   });
   it("await sonrası sınır aşılmışsa fazla terminali kapatır, yetim sekme yok", async () => {
     const p = splitTab("tab-a", "cols");

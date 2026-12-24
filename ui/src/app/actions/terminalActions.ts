@@ -2,6 +2,7 @@
 import { client } from "../connection";
 import type { JsonValue, LaunchTemplate, Terminal, WorktreeCommitResult, WorktreeCreateResult, WorktreeMergeParams, WorktreeMergeResult, WorktreeFilesParams } from "../../lib/protocol.gen";
 import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
+import { openBrowserPage } from "./browserActions";
 import { setSetting } from "./sessionActions";
 import type { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
@@ -242,8 +243,13 @@ export async function splitTab(tabId: string, dir: SplitDir): Promise<void> {
   if (splitting.has(tabId)) return;
   const s = useStore.getState();
   const tab = liveLayout().tabs.find((t) => t.id === tabId);
-  const src = tab && s.terminals.find((t) => t.id === tab.focus);
-  if (!tab || !src || tab.panes.length >= MAX_PANES) return;
+  if (!tab || tab.panes.length >= MAX_PANES) return;
+  // Odakta tarayıcı bölmesi varsa sekmedeki terminal örnek alınır; sekmede hiç terminal yoksa yeni tarayıcı bölmesi açılır.
+  const src = [tab.focus, ...tab.panes].map((id) => s.terminals.find((t) => t.id === id)).find((t) => t !== undefined);
+  if (!src) {
+    if (isPagePane(tab.focus)) openBrowserPage("", { splitDir: dir, inTabId: tabId, useHomepage: true });
+    return;
+  }
   splitting.add(tabId);
   try {
     const t = await client.request("terminal.open", {
