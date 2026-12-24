@@ -556,3 +556,15 @@ def test_setup_search_global_indexing_bayragi_ve_wiring(db):
         assert callable(events["shutdown"])
     finally:
         svc.close()
+
+
+def test_ayni_istem_gecmisten_ve_arsivden_iki_kez_gelmez(db):
+    """Aynı Claude dökümü hem geçmişe hem arşive yazılır; arama her istemi iki satır gösteriyordu."""
+    _raw_session(db, SID, "Islak zemin testini yaz", provider="claude")
+    _raw_archive(db, f"claude:{SID}", "Islak zemin testini yaz")
+    _raw_archive(db, "claude:baska-oturum", "ıslak başka oturum")
+    svc = _service(db)
+    res = svc.search(p.SearchGlobalParams(query="ıslak", kind="turn"))
+    assert sorted((r.origin, r.session_id) for r in res.results) == [("archive", "claude:baska-oturum"), ("history", SID)]
+    assert res.counts["turn"] == 2
+    svc.close()

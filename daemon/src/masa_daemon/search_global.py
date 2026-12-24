@@ -82,8 +82,9 @@ class GlobalSearchService:
 
     # --- geçmiş turları ---
 
-    def _turns(self, terms: list[str], params: p.SearchGlobalParams, snap: Any, need: int
-               ) -> tuple[list[p.SearchGlobalResult], int]:
+    def _turns(self, terms: list[str], params: p.SearchGlobalParams, snap: Any, need: int,
+               prompts: set[tuple[str, int]]) -> tuple[list[p.SearchGlobalResult], int]:
+        """`prompts`: istemi eşleşen turların (oturum, zaman) anahtarı; aynı mesaj arşivden ikinci kez gelmesin."""
         where = ["turns_fts MATCH ?", "s.hidden = 0"]
         args: list[Any] = [fts_query(terms)]
         self._dialect(params, snap, where, args)
@@ -108,9 +109,12 @@ class GlobalSearchService:
                         if self.filter._is_hidden_row(project, cwd, tp, snap):
                             continue
                         total += 1
+                        in_prompt = _matches(_norm(prompt), terms)
+                        if in_prompt and ts:
+                            prompts.add((sid.lower(), ts))
                         if len(out) >= need:
                             continue
-                        text = prompt if _matches(_norm(prompt), terms) else (
+                        text = prompt if in_prompt else (
                             reply if _matches(_norm(reply), terms) else (prompt or reply))
                         out.append(p.SearchGlobalResult(
                             kind="turn", id=f"turn:{sid}:{seq}", title=title or "",
@@ -125,8 +129,8 @@ class GlobalSearchService:
                 return [], 0
         return out, total
 
-    def _archive(self, terms: list[str], params: p.SearchGlobalParams, snap: Any, need: int
-                 ) -> tuple[list[p.SearchGlobalResult], int]:
+    def _archive(self, terms: list[str], params: p.SearchGlobalParams, snap: Any, need: int,
+                 prompts: set[tuple[str, int]]) -> tuple[list[p.SearchGlobalResult], int]:
         where = ["archive_messages_fts MATCH ?", "s.hidden = 0", "s.deleted = 0"]
         args: list[Any] = [fts_query(terms)]
         self._dialect(params, snap, where, args)
@@ -151,6 +155,8 @@ class GlobalSearchService:
                         sid, idx, ts, role, kind, text, tname, tout, tinp, title, project, prov, acc, src, cwd = row
                         if self.filter._is_hidden_row(project, cwd, src, snap):
                             continue
+                        if role == "user" and kind == "text" and ts and (sid.partition(":")[2], ts) in prompts:
+                            continue  # geçmiş turunda zaten var
                         total += 1
                         if len(out) >= need:
                             continue
@@ -372,8 +378,9 @@ class GlobalSearchService:
         # yüzden sayfadan bağımsız sabit bir pencere toplar; sıralama ve sayfalama yalnız birleşik listede yapılır.
         need = max(params.offset + params.limit + 1, BIRLESIK_PENCERE)
         results: list[p.SearchGlobalResult] = []
-        turns, turn_n = self._turns(terms, params, snap, need)
-        archive, archive_n = self._archive(terms, params, snap, need)
+        prompts: set[tuple[str, int]] = set()
+        turns, turn_n = self._turns(terms, params, snap, need, prompts)
+        archive, archive_n = self._archive(terms, params, snap, need, prompts)
         sessions, session_n = self._sessions(terms, params, snap, need)
         files, file_n = self._files(terms, params, snap, need)
         templates, template_n = self._templates(terms, params, need)
