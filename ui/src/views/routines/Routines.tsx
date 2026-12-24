@@ -2,7 +2,7 @@
 // Tüm metinler React metin düğümü olarak basılır (HTML yorumlanmaz); çıktı özeti daemon tarafında maskelenir.
 import { ComponentCard } from "../panels/ComponentCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react";
+import { Clock, History, Pencil, Play, Plus, Power, Square, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { setSetting } from "../../app/actions";
 import { PathInput } from "../../components/PathInput";
@@ -387,6 +387,19 @@ export function Routines() {
     }
   };
 
+  const stop = async (r: Routine) => {
+    setBusyId(r.id);
+    setNotice("");
+    try {
+      await client.request("routines.stop", { id: r.id });
+      await Promise.all([load(), loadRuns(r.id)]);
+    } catch (e) {
+      setNotice(errMessage(e, copy.hataDurdur));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const remove = async (r: Routine) => {
     setBusyId(r.id);
     setNotice("");
@@ -474,16 +487,24 @@ export function Routines() {
                     {r.description && <span className="meta routine-desc">{r.description}</span>}
                   </div>
                   <div className="row routine-actions">
+                    {r.running && <span className="account-badge" role="status">{copy.calisiyor}</span>}
                     <span className="account-badge" title={copy.zamanlama}>{scheduleLabel(r, copy)}</span>
                     <span className="account-badge" title={copy.tur}>{actionLabel(r, copy)}</span>
                     <Button variant="ghost" disabled={busy} onClick={() => void toggleEnabled(r)}
                       aria-label={`${r.enabled ? copy.kapa : copy.ac}: ${r.name}`} title={r.enabled ? copy.kapa : copy.ac}>
                       <Icon as={Power} size={14} />{r.enabled ? copy.etkin : copy.pasif}
                     </Button>
-                    <Button variant="default" disabled={busy || r.running || killSwitch} onClick={() => void runNow(r)}
-                      aria-label={`${copy.simdiCalistir}: ${r.name}`} title={r.running ? copy.calisiyor : copy.simdiCalistir}>
-                      <Icon as={Play} size={14} />{r.running ? copy.calisiyor : copy.simdiCalistir}
-                    </Button>
+                    {r.running ? (
+                      <Button variant="default" disabled={busy} onClick={() => void stop(r)}
+                        aria-label={`${copy.durdur}: ${r.name}`} title={copy.durdurIpucu}>
+                        <Icon as={Square} size={14} />{copy.durdur}
+                      </Button>
+                    ) : (
+                      <Button variant="default" disabled={busy || killSwitch} onClick={() => void runNow(r)}
+                        aria-label={`${copy.simdiCalistir}: ${r.name}`} title={copy.simdiCalistir}>
+                        <Icon as={Play} size={14} />{copy.simdiCalistir}
+                      </Button>
+                    )}
                     <Button variant="ghost" disabled={busy} onClick={() => { setEditing(r); setNotice(""); }}
                       aria-label={`${copy.duzenle}: ${r.name}`} title={copy.duzenle}>
                       <Icon as={Pencil} size={14} />

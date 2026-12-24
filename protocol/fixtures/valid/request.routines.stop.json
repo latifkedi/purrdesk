@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "705",
+  "cmd": "routines.stop",
+  "data": {
+    "id": "r-1a2b3c4d5e6f"
+  }
+}

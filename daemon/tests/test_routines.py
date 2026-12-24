@@ -265,6 +265,19 @@ def test_zaman_asimi_sureci_oldurur(tmp_path):
     db.close()
 
 
+def test_suren_calisma_durdurulur_rutin_acik_kalir(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    r = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(30)", timeout_s=60)
+    run = svc.run_now(p.RoutineIdParams(id=r.id))
+    out = svc.stop_one(p.RoutineIdParams(id=r.id))
+    assert (out.running, out.enabled, out.last_status, out.failure_count) == (False, True, "cancelled", 0)
+    assert out.next_run_at == r.next_run_at and wait_done(svc, run.id).status == "cancelled"
+    assert svc.stop_one(p.RoutineIdParams(id=r.id)).last_status == "cancelled"  # çalışmıyorken hata vermez
+    with pytest.raises(ControlError):
+        svc.stop_one(p.RoutineIdParams(id="r-yok"))
+    db.close()
+
+
 def test_kill_switch_ve_durdurma(tmp_path):
     svc, db, _ = make_svc(tmp_path)
     r = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(5)", timeout_s=20)

@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "703",
+  "ok": true,
+  "data": {
+    "id": "r-1a2b3c4d5e6f",
+    "name": "Günlük rapor",
+    "description": "Her saat başı kısa rapor",
+    "schedule": "interval",
+    "interval_s": 3600,
+    "cron": null,
+    "run_at": null,
+    "action": "command",
+    "command": "python",
+    "args": [
+      "-V"
+    ],
+    "profile": null,
+    "prompt": null,
+    "cwd": null,
+    "timeout_s": 60,
+    "enabled": false,
+    "failure_count": 0,
+    "max_failures": 3,
+    "next_run_at": null,
+    "last_run_at": null,
+    "last_status": null,
+    "last_error": null,
+    "running": false,
+    "created_at": 1795703691841,
+    "updated_at": 1795703691841
+  }
+}

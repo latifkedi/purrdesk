@@ -5362,6 +5362,37 @@
       "title": "RoutinesRunsRequest",
       "type": "object"
     },
+    "RoutinesStopRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "routines.stop",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineIdParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "RoutinesStopRequest",
+      "type": "object"
+    },
     "RoutinesUpdateRequest": {
       "additionalProperties": false,
       "properties": {
@@ -8865,6 +8896,7 @@
       "routines.list": "#/$defs/RoutinesListRequest",
       "routines.run_now": "#/$defs/RoutinesRunNowRequest",
       "routines.runs": "#/$defs/RoutinesRunsRequest",
+      "routines.stop": "#/$defs/RoutinesStopRequest",
       "routines.update": "#/$defs/RoutinesUpdateRequest",
       "search.global": "#/$defs/SearchGlobalRequest",
       "session.summarize": "#/$defs/SessionSummarizeRequest",
@@ -9349,6 +9381,9 @@
     },
     {
       "$ref": "#/$defs/RoutinesRunNowRequest"
+    },
+    {
+      "$ref": "#/$defs/RoutinesStopRequest"
     },
     {
       "$ref": "#/$defs/RoutinesRunsRequest"

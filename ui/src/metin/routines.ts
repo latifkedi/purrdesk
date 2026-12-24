@@ -58,6 +58,9 @@ export interface RoutinesCopy {
   readonly ac: string;
   readonly kapa: string;
   readonly simdiCalistir: string;
+  readonly durdur: string;
+  readonly durdurIpucu: string;
+  readonly hataDurdur: string;
   readonly calisiyor: string;
   readonly gecmis: string;
   readonly gecmisYok: string;
@@ -167,6 +170,9 @@ export const ROUTINES_TR: RoutinesCopy = {
   ac: "Aç",
   kapa: "Kapat",
   simdiCalistir: "Şimdi Çalıştır",
+  durdur: "Durdur",
+  durdurIpucu: "Süren çalışmayı keser; zamanlama sürer",
+  hataDurdur: "Rutin durdurulamadı",
   calisiyor: "Çalışıyor",
   gecmis: "Geçmiş",
   gecmisYok: "Henüz çalışma geçmişi yok.",
@@ -276,6 +282,9 @@ export const ROUTINES_EN: RoutinesCopy = {
   ac: "Enable",
   kapa: "Disable",
   simdiCalistir: "Run Now",
+  durdur: "Stop",
+  durdurIpucu: "Stops the current run; the schedule stays on",
+  hataDurdur: "Couldn't stop the routine",
   calisiyor: "Running",
   gecmis: "History",
   gecmisYok: "No run history yet.",

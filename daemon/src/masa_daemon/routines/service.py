@@ -363,6 +363,15 @@ class RoutineService:
             raise ControlError("not_found", f"rutin bulunamadı: {params.id}")
         return self._launch(row, trigger="manual", now=self._now_ms())
 
+    def stop_one(self, params: p.RoutineIdParams) -> p.Routine:
+        """Süren çalışmayı keser, rutini kapatmaz. Çalışma o arada bittiyse sessizce güncel hâl döner."""
+        with self._lock:
+            entry = self._active.get(params.id)
+            run_id = entry.run_id if entry is not None else None
+        if run_id is not None and self.stop_routine(params.id):
+            self.wait_for_run(run_id, timeout=5.0)
+        return self._model_from_row(params.id)
+
     # --- kill-switch / durdurma ---
 
     def is_kill_switch(self) -> bool:
@@ -716,6 +725,7 @@ def setup_routines(app: Any) -> RoutineService:
     st.hub.register("routines.delete", svc.delete, blocking=True)
     st.hub.register("routines.run_now", svc.run_now, blocking=True)
     st.hub.register("routines.runs", svc.runs, blocking=True)
+    st.hub.register("routines.stop", svc.stop_one, blocking=True)
     prev_settings_set = st.hub.handlers.get("settings.set")
 
     def settings_set(params: Any) -> Any:

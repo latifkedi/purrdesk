@@ -2126,6 +2126,13 @@ export interface RoutinesRunsRequest {
   data: RoutineRunsParams;
 }
 
+export interface RoutinesStopRequest {
+  v: 1;
+  id: string;
+  cmd: "routines.stop";
+  data: RoutineIdParams;
+}
+
 export interface RoutinesUpdateRequest {
   v: 1;
   id: string;
@@ -3567,6 +3574,7 @@ export type ControlRequest =
   | RoutinesUpdateRequest
   | RoutinesDeleteRequest
   | RoutinesRunNowRequest
+  | RoutinesStopRequest
   | RoutinesRunsRequest;
 
 export type ControlResponse =
@@ -3748,6 +3756,7 @@ export interface Commands {
   "routines.update": { params: RoutineUpdateParams; result: Routine };
   "routines.delete": { params: RoutineIdParams; result: RoutineDeleteResult };
   "routines.run_now": { params: RoutineIdParams; result: RoutineRun };
+  "routines.stop": { params: RoutineIdParams; result: Routine };
   "routines.runs": { params: RoutineRunsParams; result: RoutineRunsResult };
 }
 

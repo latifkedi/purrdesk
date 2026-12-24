@@ -139,7 +139,7 @@ def test_uygulamadaki_senkron_komutlarin_siniflandirmasi(tmp_path):
             "browser.visit.record", "browser.visit.recent", "browser.visit.search", "browser.visit.clear",
             "browser.exclusions.get", "browser.exclusions.set", "browser.page.share", "browser.page.shared",
             "routines.list", "routines.create", "routines.update", "routines.delete", "routines.run_now",
-            "routines.runs"}
+            "routines.runs", "routines.stop"}
     finally:
         app.state.db.close()
 

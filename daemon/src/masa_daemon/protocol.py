@@ -2765,6 +2765,7 @@ COMMANDS.update({
     "routines.update": (RoutineUpdateParams, Routine),
     "routines.delete": (RoutineIdParams, RoutineDeleteResult),
     "routines.run_now": (RoutineIdParams, RoutineRun),
+    "routines.stop": (RoutineIdParams, Routine),  # yalnız süren çalışmayı keser; zamanlama sürer
     "routines.runs": (RoutineRunsParams, RoutineRunsResult),
 })
 

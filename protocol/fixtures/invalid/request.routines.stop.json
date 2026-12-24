@@ -1,0 +1,12 @@
+{
+  "expect": "extra_forbidden",
+  "message": {
+    "v": 1,
+    "id": "707",
+    "cmd": "routines.stop",
+    "data": {
+      "id": "r-1",
+      "force": true
+    }
+  }
+}
