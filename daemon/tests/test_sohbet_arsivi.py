@@ -1870,3 +1870,21 @@ def test_geri_gelen_kaynak_dosya_silinmis_gorunmez(env):
     assert con.execute(durum).fetchall() == once
     assert _index(db, home, cfg).sessions == 0  # her taramada yeniden okunmaz
     con.close()
+
+
+def test_arama_basligi_da_bulur(env):
+    db, home, cfg, tmp, _ = env
+    _write_all(home)
+    _index(db, home, cfg)
+    store = ArchiveStore(db.path, db.path.parent / "archive", tmp / "exports")
+    try:
+        # "Zemin testi" yalnız başlıkta geçer; hiçbir mesajda iki sözcük birden yok
+        r = store.search(p.SohbetAraParams(query="zemin testi"))
+        assert [(h.session_id, h.idx) for h in r.hits] == [(archive_id("claude", SID), 0)] and r.more is False
+        assert any(x.hit for x in r.hits[0].snippet)
+        assert store.search(p.SohbetAraParams(query="zemin testi", offset=1)).hits == []
+        assert store.search(p.SohbetAraParams(query="zemin testi", provider="codex")).hits == []
+        # mesajı da eşleşen oturum başlık yüzünden ikinci kez gelmez
+        assert [h.idx for h in store.search(p.SohbetAraParams(query="zemin")).hits] == [0]
+    finally:
+        store.close()
