@@ -589,7 +589,13 @@ class ArchiveIndexer:
         if not isinstance(state, dict):
             state = {}
         eski_surum = cur is not None and state.get("surum") != PARSER_SURUM
-        if not full and cur is not None and cur[0] == size and cur[2] == mtime and not eski_surum:
+        # Kaynağı kayıp diye işaretlenen oturumun dosyası geri geldi (taşınan klasör, arşivden çıkarılan Codex oturumu):
+        # dosya değişmemiş olsa da yeniden okunur. Arşivdeki kopya daha uzunsa dokunulmaz.
+        geri_geldi = False
+        if cur is not None and cur[3]:
+            kayip = self.conn.execute("SELECT raw_path FROM archive_sessions WHERE id=? AND deleted=1", (cur[3],)).fetchone()
+            geri_geldi = kayip is not None and (not kayip[0] or _safe_size(Path(kayip[0])) <= size)
+        if not full and cur is not None and cur[0] == size and cur[2] == mtime and not eski_surum and not geri_geldi:
             return
         takeover_raw: str | None = None
         force_restart = False
@@ -627,7 +633,7 @@ class ArchiveIndexer:
                     prefix_ok = False
         # Kesim noktası ilerlemiş ama oturum arşivde yok (temizlik silmiş): yalnız kuyruğu yazmak yarım oturum bırakır
         satir_var = self.conn.execute("SELECT 1 FROM archive_sessions WHERE id=?", (sid_guess,)).fetchone() is not None
-        restart = (full or cur is None or eski_surum or not satir_var or size < cur[0] or cur[1] > size
+        restart = (full or cur is None or eski_surum or geri_geldi or not satir_var or size < cur[0] or cur[1] > size
                    or not head_matches(path, cur[5] if cur else None) or not prefix_ok or force_restart)
         offset = 0 if restart else cur[1]
         event_messages = False

@@ -1850,3 +1850,23 @@ def test_silinen_sohbet_masa_kopyasi_olarak_geri_gelmez(env):
         assert [s.id for s in store.list_sessions(p.SohbetListParams()).sessions] == []
     finally:
         store.close()
+
+
+def test_geri_gelen_kaynak_dosya_silinmis_gorunmez(env):
+    db, home, cfg, tmp, _ = env
+    dosyalar = _write_all(home)
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    durum = "SELECT id, deleted, message_count FROM archive_sessions ORDER BY id"
+    once = con.execute(durum).fetchall()
+    assert len(once) == 2 and all(r[1] == 0 for r in once)
+    for f in dosyalar:
+        f.rename(tmp / f.name)
+    _index(db, home, cfg)
+    assert [r[1] for r in con.execute(durum)] == [1, 1]
+    for f in dosyalar:  # aynı boyut ve zamanla geri konur
+        (tmp / f.name).rename(f)
+    _index(db, home, cfg)
+    assert con.execute(durum).fetchall() == once
+    assert _index(db, home, cfg).sessions == 0  # her taramada yeniden okunmaz
+    con.close()
