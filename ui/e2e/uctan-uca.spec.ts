@@ -70,8 +70,10 @@ test.beforeAll(async () => {
   writeFileSync(join(root, "ev", ".gitconfig"), "[user]\n\tname = Sınama\n\temail = sinama@ornek.invalid\n[core]\n\tautocrlf = false\n");
   git(repo, "init", "-q", "-b", "main");
   writeFileSync(join(repo, "okuma.txt"), "bir\niki\nüç\n");
+  writeFileSync(join(repo, ".gitignore"), ".env\n");
   git(repo, "add", ".");
   git(repo, "commit", "-qm", "ilk");
+  writeFileSync(join(repo, ".env"), "ANAHTAR=1\n"); // yok sayılır; worktree'ye istenince kopyalanır, silmeyi engellemez
   const arg = (s: string) => JSON.stringify(s);
   const agent = `command = ${arg(PYTHON)}\nargs = [${arg(resolve("e2e/sahte_ajan.py"))}]\n`;
   writeFileSync(join(root, "masa.toml"), '[paths]\nvault_root = "vault"\ncode_root = "code"\ndata_dir = "data"\n'
@@ -105,11 +107,13 @@ test("worktree açılır, ajan orada çalışır, Shift+Enter yeni satırdır", 
   await open(page, "#/proje/alfa");
   await page.getByRole("button", { name: "Yeni worktree" }).click();
   await page.getByLabel("Yeni dalın adı").fill(BRANCH);
+  await page.getByRole("checkbox", { name: /\.env dosyalarını kopyala/ }).check();
   await page.getByRole("dialog").getByRole("button", { name: "Oluştur" }).click();
   const tools = page.getByRole("group", { name: `${BRANCH} içinde açılacak araç` });
   await tools.getByRole("button", { name: /Claude/ }).first().click({ timeout: 60_000 });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR");
   expect(existsSync(join(worktree(), "okuma.txt"))).toBe(true);
+  expect(readFileSync(join(worktree(), ".env"), "utf8")).toBe("ANAHTAR=1\n");
   await focusTerm(page);
   await page.keyboard.type("birinci satır");
   await page.keyboard.press("Shift+Enter");

@@ -106,7 +106,7 @@ export interface RoutinesCopy {
 
 export const ROUTINES_TR: RoutinesCopy = {
   baslik: "Rutinler",
-  altBaslik: "Belirli saatte, düzenli aralıkla ya da bir kez çalışan ajan ve komut rutinleri.",
+  altBaslik: "Belirli saatte, düzenli aralıkla ya da bir kez çalışan ajan ve komut rutinleri. Purrdesk açıkken çalışır; kapalıyken saati geçen rutin açılınca bir kez çalışır.",
   yeni: "Yeni rutin",
   duzenle: "Düzenle",
   kaydet: "Kaydet",
@@ -209,7 +209,7 @@ export const ROUTINES_TR: RoutinesCopy = {
 
 export const ROUTINES_EN: RoutinesCopy = {
   baslik: "Routines",
-  altBaslik: "Agent and command routines that run at a set time, on an interval, or once.",
+  altBaslik: "Agent and command routines that run at a set time, on an interval, or once. They run while Purrdesk is open; one that was missed runs once when you open it.",
   yeni: "New routine",
   duzenle: "Edit",
   kaydet: "Save",
