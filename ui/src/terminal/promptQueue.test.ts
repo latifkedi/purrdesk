@@ -16,7 +16,7 @@ vi.mock("./termPool", () => ({
 
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
-import { noteTerminalInput, resetTerminalInput } from "./terminalInput";
+import { hasUnsentInput, noteTerminalInput, resetTerminalInput } from "./terminalInput";
 import {
   adoptQueue, enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT, removeQueued, resetPromptQueue, resumeQueue,
   saveQueued, sendQueuedNow, setEditing, SETTLE_MS, usePromptQueue,
@@ -262,6 +262,17 @@ describe("istem kuyruğu", () => {
     now("your_turn", 2);
     await wait();
     expect(texts()).toEqual(["bir", "iki"]);
+  });
+
+  it.each(["\x1b[Z", "\x0f", "\x14"])("kip ve görünüm tuşu (%j) gönderilmemiş girdi sayılmaz, var olan yarım yazıyı da silmez", async (tus) => {
+    noteTerminalInput("t1", tus);
+    enqueuePrompt("t1", "bir");
+    now("your_turn", 1);
+    await wait();
+    expect(texts()).toEqual(["bir"]);
+    noteTerminalInput("t1", "yarım");
+    noteTerminalInput("t1", tus);
+    expect(hasUnsentInput("t1")).toBe(true);
   });
 
   it("bekleme süresinde yazmaya başlanırsa gönderilmez; izin tuşu girdi sayılmaz", async () => {
