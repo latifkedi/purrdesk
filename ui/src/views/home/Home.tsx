@@ -8,7 +8,7 @@ import { memo, useMemo, useState } from "react";
 import { LaunchPanel } from "../../components/Launch";
 import { Dot, WorkerText, Icon } from "../../components/ui";
 import { describeAgentRow, isFinishedAgent, projectAgentDots, readTabNames } from "../../lib/agents";
-import { AGENT_LABEL, formatPct, isClosedTaskStatus, shortTitle } from "../../lib/format";
+import { AGENT_LABEL, formatPct, isClosedTaskStatus, shortTitle, taskProjectName } from "../../lib/format";
 import type { PanelDef, PanelId } from "../../lib/panels";
 import {
   RECENT_PROJECT_LIMIT,
@@ -359,7 +359,9 @@ export function Home() {
           <div className="box">
             <TaskBoard tasks={open} now={now} cap={HOME_TASK_CAP} onMore={() => go("panel", { panelId: "tasks" })}
               onOpen={(t) => {
-                const target = projects.find((p) => p.name === t.project);
+                // Pano hücresi `[[Hedef|takma]]` olabilir; Şefler sayfasıyla aynı eşleştirme.
+                const name = taskProjectName(t.project).toLocaleLowerCase("tr");
+                const target = projects.find((p) => p.name.toLocaleLowerCase("tr") === name);
                 if (target) go("project", { projectId: target.id });
                 else go("panel", { panelId: "tasks" });
               }}
