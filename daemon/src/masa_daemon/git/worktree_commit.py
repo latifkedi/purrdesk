@@ -43,7 +43,9 @@ def _failed(text: str) -> Refused:
     if "index.lock" in text:  # git'in son satırı kilidi elle silmeyi önerir: ajan o an commit yapıyor olabilir
         return Refused("locked")
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    return Refused("failed", lines[-1][:300] if lines else None)
+    # Husky'nin kapanış satırı ("husky - pre-commit script failed (code 1)") nedeni söylemez; asıl ileti ondan öncedir.
+    told = [ln for ln in lines if not ln.startswith("husky - ")] or lines
+    return Refused("failed", told[-1][:300] if told else None)
 
 
 def _committed(path: str, before: str) -> bool:

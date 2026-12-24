@@ -93,6 +93,15 @@ def test_kanca_reddi_satiriyla_doner_icerik_kalir(repo, dal):  # noqa: F811
     assert kaydet(repo).state == "done"  # hazırlanmış kalan dosya sonraki denemede commit'lenir
 
 
+def test_husky_kapanis_satiri_nedenin_yerine_gosterilmez(repo, dal):  # noqa: F811
+    kanca = repo / ".git" / "hooks" / "pre-commit"
+    kanca.parent.mkdir(exist_ok=True)
+    kanca.write_text("#!/bin/sh\necho '2 problems (2 errors)'\necho 'husky - pre-commit script failed (code 1)' >&2\nexit 1\n", "utf-8", newline="\n")
+    kanca.chmod(0o755)
+    (dal / "a.txt").write_text("a", "utf-8")
+    assert kaydet(repo).detail == "2 problems (2 errors)"
+
+
 def test_commit_bitip_sonraki_kanca_asilirsa_bitti_sayilir(repo, dal, monkeypatch):  # noqa: F811
     kanca = repo / ".git" / "hooks" / "post-commit"
     kanca.parent.mkdir(exist_ok=True)
