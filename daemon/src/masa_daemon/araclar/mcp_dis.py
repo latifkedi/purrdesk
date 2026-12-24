@@ -265,7 +265,16 @@ class _SatirOkuyucu:
         self.q: queue.Queue[bytes | Exception | None] = queue.Queue()
         self._stream = stream
         self._azami = azami
-        threading.Thread(target=self._run, daemon=True).start()
+        self._is = threading.Thread(target=self._run, daemon=True)
+        self._is.start()
+
+    def kapat(self) -> None:
+        """Boruyu yalnız okuyucu bittiyse kapatır: torun süreç boruyu tutarken `close()` okuyucunun kilidini
+        süresiz bekler. Bitmeyen okuyucu bırakılır (daemon iş parçacığı; torun ölünce EOF ile biter)."""
+        self._is.join(1)
+        if not self._is.is_alive():
+            with contextlib.suppress(OSError, ValueError):
+                self._stream.close()
 
     def _run(self) -> None:
         try:
@@ -403,9 +412,7 @@ def _stdio_probe(rec: DisSunucu, timeout_s: float, max_tools: int, cwd: Path) ->
                 proc.wait(timeout=1)
         if job is not None:
             job.close()
-        with contextlib.suppress(OSError, ValueError):
-            if proc.stdout is not None:
-                proc.stdout.close()
+        reader.kapat()
 
 
 # --- yerel SSE istemcisi ---

@@ -422,12 +422,14 @@ class SetupService:
                 self._proc = None
             reader.join(2)
             stream = getattr(proc, "stdout", None)
-            if stream is not None and hasattr(stream, "close"):
+            # Kurulum betiği arkada süreç bıraktıysa (güncelleyici, uygulamanın kendisi) boru açık kalır: okuyucu hâlâ
+            # okurken close() onun kilidini süresiz bekler ve kurulum "sürüyor"da takılırdı; okuyucu bırakılır.
+            if not reader.is_alive() and stream is not None and hasattr(stream, "close"):
                 try:
                     stream.close()
                 except (OSError, ValueError):
                     pass
-        return (None if timed_out else code), "\n".join(tail)
+        return (None if timed_out else code), "\n".join(list(tail))
 
     def _safe_refresh(self) -> None:
         try:

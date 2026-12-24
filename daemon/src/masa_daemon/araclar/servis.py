@@ -109,9 +109,10 @@ def run_tool(argv: list[str], *, cwd: Path | None = None, timeout: float = RUN_T
     finally:
         if job is not None:
             job.close()  # kalan torunları öldürür; borular kapanır
-        for t in readers:
+        for t, stream in zip(readers, (proc.stdout, proc.stderr), strict=True):
             t.join(det.DRAIN_TIMEOUT_S)
-        for stream in (proc.stdout, proc.stderr):
+            if t.is_alive():  # torun boruyu tutuyor: close() okuyucunun kilidini süresiz bekler, okuyucu bırakılır
+                continue
             with contextlib.suppress(OSError, ValueError):
                 stream.close()
     dur = int((time.monotonic() - t0) * 1000)
