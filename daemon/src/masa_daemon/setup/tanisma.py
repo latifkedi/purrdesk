@@ -665,7 +665,7 @@ def _can_overwrite_existing_profile(existing: Path, vault_mode: str | None) -> b
     _ = vault_mode
     try:
         content = Path(vault_init._win_long_str(existing)).read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):  # UTF-8 olmayan not Masa'nın değildir: korunur, akış çökmez
         return False
     if TANISMA_PROFILE_MARKER in content:
         return True
@@ -678,7 +678,7 @@ def _backup_existing_private(vault_root: Path, target: Path) -> None:
     if not os.path.lexists(src):
         return
     try:
-        content = Path(src).read_text(encoding="utf-8")
+        content = Path(src).read_bytes()  # bayt bayt: UTF-8 dışı kaydedilmiş not da yedeklenir
     except OSError as exc:
         raise TanismaError("Mevcut özel cevap dosyası yedeklenemedi") from exc
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -689,7 +689,7 @@ def _backup_existing_private(vault_root: Path, target: Path) -> None:
         rel = f"{rel_dir}/{stem}.{stamp}{suffix}.md"
         backup = _check_safe_target(vault_root, rel)
         if not os.path.lexists(vault_init._win_long_str(backup)):
-            vault_init._atomic_write_text(backup, content)
+            vault_init._atomic_write_bytes(backup, content)
             return
     raise TanismaError("Özel cevap yedeği için boş ad bulunamadı")
 

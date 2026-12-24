@@ -535,6 +535,10 @@ def _cleanup_stale_tmp(root: Path) -> None:
 
 
 def _atomic_write_text(dest: Path, text: str) -> None:
+    _atomic_write_bytes(dest, text.encode("utf-8"))
+
+
+def _atomic_write_bytes(dest: Path, data: bytes) -> None:
     """Aynı klasörde `.masa-tmp` geçici dosya + fsync + os.replace; yarım dosya bırakmaz."""
     parent_win = _win_long_str(dest.parent)
     os.makedirs(parent_win, exist_ok=True)
@@ -543,8 +547,8 @@ def _atomic_write_text(dest: Path, text: str) -> None:
     fd, tmp_name = tempfile.mkstemp(prefix=".masa.", suffix=TMP_SUFFIX, dir=parent_win)
     tmp_path: str | None = tmp_name
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp_name, _win_long_str(dest))
