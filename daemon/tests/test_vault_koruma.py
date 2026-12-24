@@ -1,10 +1,13 @@
 """Kullanıcı notlarını koruma: kilit beklerken gelen kayıt, uzun "Sıradaki Adım", kapalı klasör adları, rapor yolları."""
 
+import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from masa_daemon.tanilama import Diagnostics
 from masa_daemon.vault import edits, writer
 from masa_daemon.vault.devir import FIELD_MAX, parse_handoff
 from masa_daemon.vault.pano import parse_pano
@@ -116,3 +119,27 @@ def test_acik_baglanti_ve_yol_panoda_kalir():
     row = "| 2026-11-24 09:00 | Alfa | [[projeler/Alfa/Alfa|Kartı]] güncelle | paket/ozel-degil | opus | sırada | |\n"
     [t] = parse_pano(HEAD + TABLE + row)
     assert (t.title, t.path, t.status) == ("Kartı güncelle", "paket/ozel-degil", "sırada")
+
+
+# --- tanılama paketi: hata iletisindeki kaçışlı Windows yolu ---
+
+def test_raporda_kacisli_windows_yolu_maskelenir(tmp_path, monkeypatch):
+    """OSError iletisi yolu repr ile basar ("C:\\\\Users\\\\..."): çift ters bölü kullanıcı ve proje adını sızdırmamalı."""
+    home = r"C:\Users\ornekkisi"
+    monkeypatch.setattr(os.path, "expanduser", lambda s: s.replace("~", home, 1))
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    errors = [str(FileNotFoundError(2, "yok", home + tail)) for tail in (r"\belge.txt", r"\Notlarim\projeler\Alfa.md")]
+    assert all("Users\\\\ornekkisi" in e for e in errors)
+    (logs / "shell.log").write_text("".join(f"1790000000 ERROR {e}\n" for e in errors), "utf-8")
+    cfg = SimpleNamespace(vault_root=home + r"\Notlarim", reports_dir=tmp_path / "rapor", data_dir=tmp_path,
+                          log=SimpleNamespace(level="INFO", days=14, slow_ms=500, file_mib=1, backup_count=2))
+    diag = Diagnostics(None, cfg, logs)
+    try:
+        out = json.loads(Path(diag.export_report().path).read_text("utf-8"))
+    finally:
+        diag.close()
+    messages = [e["message"] for e in out["shell_log"]]
+    assert len(messages) == 2
+    assert not [m for m in messages if "ornekkisi" in m or "Notlarim" in m]
+    assert any("~" in m for m in messages) and any("<vault>" in m for m in messages)

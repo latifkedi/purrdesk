@@ -623,13 +623,18 @@ class Diagnostics:
         return real
 
     def _scrub(self, obj: Any) -> Any:
-        home = os.path.expanduser("~")
         if isinstance(obj, str):
             text = _strip_url_queries(obj)
-            text = maskele(text, secrets=self._secrets(), vault_root=getattr(self.cfg, "vault_root", None))
-            if home and len(home) > 3:
-                for variant in sorted({home, home.replace("\\", "/"), home.replace("/", "\\")}, key=len, reverse=True):
-                    text = re.sub(re.escape(variant), "~", text, flags=re.IGNORECASE)
+            vault = getattr(self.cfg, "vault_root", None)
+            text = maskele(text, secrets=self._secrets(), vault_root=vault)
+            for root, mark in ((str(vault or ""), "<vault>"), (os.path.expanduser("~"), "~")):
+                if len(root) <= 3:
+                    continue
+                back = root.replace("/", "\\")
+                # OSError iletisi yolu repr ile basar: Windows'ta ters bölüler çifttir ("C:\\Users\\...")
+                variants = {root, root.replace("\\", "/"), back, back.replace("\\", "\\\\")}
+                for variant in sorted(variants, key=len, reverse=True):
+                    text = re.sub(re.escape(variant), mark, text, flags=re.IGNORECASE)
             return text
         if isinstance(obj, dict):
             return {str(k): self._scrub(v) for k, v in obj.items()}
