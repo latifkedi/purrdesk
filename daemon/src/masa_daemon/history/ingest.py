@@ -42,6 +42,7 @@ CODEX_INJECTED_RE = re.compile(
     r"^\s*(?:<(?:user_instructions|environment_context|turn_aborted)\b"
     r"|# AGENTS\.md instructions for\b|<INSTRUCTIONS>)")
 _SYS_BLOCK_RE = re.compile(r"<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr)>.*?</\1>", re.DOTALL)
+_INTERRUPT_RE = re.compile(r"\[Request interrupted by user(?: for tool use)?\]")
 _CMD_NAME_RE = re.compile(r"<command-name>\s*(/?[^<\s]+)\s*</command-name>")
 _CMD_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
 _HOUSEKEEPING = frozenset({"/clear", "/compact", "/model", "/config", "/status", "/login", "/logout", "/resume", "/cost", "/context",
@@ -394,19 +395,26 @@ KNOWN_TYPES = {"user", "assistant", "summary", "system", "file-history-snapshot"
                "queue-operation", "custom-title", "tag"}
 
 
+def _typed(text: str) -> str | None:
+    """Kullanıcının yazdığı metin; Claude Code'un 'user' rolüyle eklediği kesme işareti ve sistem bloğu istem değildir."""
+    text = text.strip()
+    if _INTERRUPT_RE.fullmatch(text) or (text.startswith("<") and not _SYS_BLOCK_RE.sub("", text).strip()):
+        return None
+    return text or None
+
+
 def _prompt_of(msg: Any) -> str | None:
     """Gerçek kullanıcı istemi; araç sonucu taşıyan 'user' satırı istem değildir."""
     if not isinstance(msg, dict):
         return None
     content = msg.get("content")
     if isinstance(content, str):
-        return content.strip() or None
+        return _typed(content)
     if isinstance(content, list):
         if any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
             return None
         texts = [c.get("text") for c in content if isinstance(c, dict) and c.get("type") == "text"]
-        joined = "\n".join(t for t in texts if isinstance(t, str)).strip()
-        return joined or None
+        return _typed("\n".join(t for t in texts if isinstance(t, str)))
     return None
 
 
