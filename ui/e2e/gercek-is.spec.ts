@@ -15,6 +15,7 @@ const prompts = (home: string, sid: string): unknown[] => {
   const file = readdirSync(base).map((d) => join(base, d, `${sid}.jsonl`)).find((f) => existsSync(f));
   return file ? readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((r) => r.type === "user").map((r) => r.message.content) : [];
 };
+let movedSid = ""; // limit dolunca öteki hesaba geçen oturum
 let workSid = ""; // worktree'deki ajanın oturumu
 const sidOf = async (page: Page) => [...(await screenText(page)).matchAll(/HAZIR \w+ ([0-9a-f-]{36})/g)].at(-1)![1];
 
@@ -181,6 +182,7 @@ test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu
   await page.keyboard.press("Enter");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR resume");
   const sid = await sidOf(page);
+  movedSid = sid;
   await expect(strip).toHaveCount(0, { timeout: 20_000 });
   await page.keyboard.press("Control+Shift+M");
   await ask(page, "öteki hesapta devam");
@@ -203,4 +205,31 @@ test("mühürle ve kapat: kabuk profilinde not yazılınca terminal kapanır, te
   await expect(page.getByText("Bitti · çıkış 0").first()).toBeVisible();
   await page.getByRole("button", { name: "Temiz başlat" }).click();
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("HAZIR startup");
+});
+
+test("yeniden başlayınca öteki hesaba geçen oturumu o hesaptaki terminal sürdürür", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page, "#/terminaller");
+  const tabs = page.locator('.tabs [role="tab"]');
+  await expect(tabs).toHaveCount(3, { timeout: 30_000 });
+  await page.waitForTimeout(2_000); // düzen kaydı kısa gecikmeyle yazılır
+  env.kill();
+  await env.start();
+  await open(page, "#/terminaller");
+  await page.getByRole("button", { name: /geri yükle/ }).first().click({ timeout: 30_000 });
+  await expect(tabs).toHaveCount(3, { timeout: 60_000 });
+  const resumed = async () => {
+    const found: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      await tabs.nth(i).click();
+      await page.waitForTimeout(700);
+      if ((await screenText(page)).includes(`HAZIR resume ${movedSid}`)) found.push(i);
+    }
+    return found;
+  };
+  await expect.poll(async () => (await resumed()).length, { timeout: 60_000 }).toBe(1);
+  await tabs.nth((await resumed())[0]).click();
+  await focusTerm(page);
+  await page.keyboard.type("yeniden açılınca\r");
+  await expect.poll(() => prompts(join(env.home, ".claude-iki"), movedSid).at(-1), { timeout: 30_000 }).toBe("yeniden açılınca");
 });
