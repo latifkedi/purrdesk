@@ -63,7 +63,7 @@ test("ana klasörde ve worktree'de iki ajan: iş commit'lenir, birleştirme ana 
   await expect(dlg.getByText("Ana klasörde 1 ajan açık")).toBeVisible();
   await dlg.getByRole("button", { name: "Birleştir", exact: true }).click();
   await expect(dlg.getByText(/commit main dalına birleştirildi/)).toBeVisible({ timeout: 30_000 });
-  expect(readFileSync(join(env.repo, "arama.txt"), "utf8")).toBe("ajan yazdı\n");
+  expect(readFileSync(join(env.repo, "arama.txt"), "utf8").replace("\r", "")).toBe("ajan yazdı\n");
   expect(git(env.repo, "log", "-1", "--format=%s")).toBe("Arama eklendi");
 });
 
