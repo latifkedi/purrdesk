@@ -213,3 +213,17 @@ def test_yerel_ayar_bomlu_olsa_da_data_altindaki_vault_korunur(kurulum_ortam):
     kaldir.calistir(kok, sessiz=True, veri_sil=True)
     assert notu.is_file()
     assert not (kok / "data" / "masa.db").exists()
+
+
+def test_yerel_ayar_ansi_ise_skill_baglari_yine_kalkar(kurulum_ortam):
+    """Ayar UTF-8 değilse skill adımı çöküyor, ~/.claude/skills içinde silinmiş klasöre giden bağlar kalıyordu."""
+    import skill_bagla
+
+    kok, ev = kurulum_ortam["kok"], kurulum_ortam["ev"]
+    kaynak = _yaz(kok, "paket/skills/kendi/ornek-skill/SKILL.md").parent
+    (ev / ".claude" / "skills").mkdir(parents=True)
+    bag = ev / ".claude" / "skills" / "ornek-skill"
+    skill_bagla._junction_olustur(kaynak, bag)
+    (kok / "masa.local.toml").write_bytes('[paths]\nvault_root = "D:/çalışma"\n'.encode("cp1254"))
+    kaldir.calistir(kok, sessiz=True)
+    assert not os.path.lexists(bag)

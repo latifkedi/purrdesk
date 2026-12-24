@@ -141,9 +141,8 @@ def kaynaklar(kurulum: Path) -> dict[str, Path]:
 
 def _toml(yol: Path) -> dict:
     try:
-        with open(yol, "rb") as f:
-            return tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
+        return tomllib.loads(yol.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):  # ValueError: TOML hatası ya da UTF-8 olmayan (ANSI) dosya
         return {}
 
 
