@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { ago } from "./format";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetLangCache } from "./dil";
+import { ago, formatPct } from "./format";
 import { fuzzyFilter, fuzzyScore } from "./fuzzy";
 import type { Snapshot } from "./protocol.gen";
 import { eventCombo, resolveShortcut } from "./shortcuts";
@@ -43,6 +44,22 @@ describe("shortcuts", () => {
   });
   it("Ctrl'suz tuşu yok sayar", () => {
     expect(eventCombo({ ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, key: "k" })).toBeNull();
+  });
+});
+
+describe("formatPct", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetLangCache();
+  });
+
+  it.each([
+    ["tr-TR", ["?", "?", "%0", "%42", "%12,5", "%12,4"]],
+    ["en-GB", ["?", "?", "0%", "42%", "12.5%", "12.4%"]],
+  ] as const)("formats percentages for %s", (language, expected) => {
+    vi.stubGlobal("navigator", { language });
+    resetLangCache();
+    expect([null, undefined, 0, 42, 12.5, 12.36].map(formatPct)).toEqual(expected);
   });
 });
 
