@@ -1,0 +1,100 @@
+// Limit dolan oturumu, hesabın sıfırlanma saati gelince aynı terminalde sürdürme. Kullanıcı düğmeyle kurar; yalnız
+// bellekte durur, yani Purrdesk açık kaldıkça çalışır. Bilgisayar uyursa uyanınca ilk denetimde gönderilir.
+import { create } from "zustand";
+import { t } from "../lib/dil";
+import { accountsForTool, profileTool } from "../lib/accounts";
+import type { AccountSummary, Agent, Terminal } from "../lib/protocol.gen";
+import { useStore } from "../lib/store";
+import { agentForTerminal, composerState, rememberPrompt } from "./chatView";
+import { resumeQueue, sendQueuedNow, usePromptQueue } from "./promptQueue";
+import { pinTermInstance, sendPromptToTerminal } from "./termPool";
+import { hasUnsentInput } from "./terminalInput";
+
+export const CHECK_MS = 15_000;
+/** Sunucunun saati birkaç saniye geride olabilir: sıfırlanmadan bu kadar sonra gönderilir. */
+export const GRACE_MS = 60_000;
+/** Limit iletisi geldiğinde son ölçüm biraz geride kalabilir; daha düşükse hangi pencerenin dolduğu bilinmez. */
+const FULL_PCT = 90;
+const MAX_TRIES = 8;
+/** Gönderilen istemin turu başlayıp limit bayrağı inene dek kuyruğun kalanı beklenir. */
+export const QUEUE_RESUME_MS = 10_000;
+
+export interface LimitWait { at: number; sessionId: string; turns: number; tries: number; problem?: string }
+export const useLimitWait = create<{ waits: Record<string, LimitWait> }>(() => ({ waits: {} }));
+
+/** Dolan pencerenin sıfırlanma saati (ikisi de doluysa geç olan); ölçüm bunu göstermiyorsa null (uydurulmaz).
+ *  Saat geçmişte de olabilir: limit o arada sıfırlanmıştır. */
+export function limitResetAt(terminal: Pick<Terminal, "profile" | "account_id">, accounts: readonly AccountSummary[]): number | null {
+  const list = accountsForTool(accounts, profileTool(terminal.profile));
+  const usage = (terminal.account_id ? list.find((a) => a.id === terminal.account_id) : list.find((a) => a.uses_home_config))?.usage;
+  if (!usage) return null;
+  const full = ([[usage.five_hour_pct, usage.five_hour_resets_at], [usage.weekly_pct, usage.weekly_resets_at]] as const)
+    .filter(([pct]) => typeof pct === "number" && pct >= FULL_PCT);
+  if (full.length === 0 || full.some(([, at]) => at == null)) return null;
+  return Math.max(...full.map(([, x]) => x as number));
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+const agentOf = (tid: string): Agent | null => agentForTerminal(useStore.getState().agents, tid);
+
+function put(tid: string, w: LimitWait | null): void {
+  useLimitWait.setState((s) => {
+    const waits = { ...s.waits };
+    if (w) waits[tid] = w; else delete waits[tid];
+    return { waits };
+  });
+  const active = Object.values(useLimitWait.getState().waits).some((x) => !x.problem);
+  if (active) timer ??= setInterval(() => { void checkLimitWaits(); }, CHECK_MS);
+  else if (timer !== null) { clearInterval(timer); timer = null; }
+}
+
+export function waitForLimit(tid: string, at: number): boolean {
+  const agent = agentOf(tid);
+  if (!agent) return false;
+  pinTermInstance(tid, true); // terminal ekranda değilken de yazılabilsin
+  put(tid, { at, sessionId: agent.session_id, turns: agent.turns_done ?? 0, tries: 0 });
+  void checkLimitWaits();
+  return true;
+}
+
+export function cancelLimitWait(tid: string): void {
+  if (!useLimitWait.getState().waits[tid]) return;
+  put(tid, null);
+  if (!usePromptQueue.getState().queues[tid]) pinTermInstance(tid, false);
+}
+
+/** Kullanıcı bu arada kendisi sürdürdü, oturumu değiştirdi ya da kapattı: bekleme sessizce düşer. */
+function moot(tid: string, w: LimitWait): boolean {
+  const term = useStore.getState().terminals.find((x) => x.id === tid);
+  const agent = agentOf(tid);
+  return !term || term.status !== "running" || !agent || agent.session_id !== w.sessionId || agent.state === "ended"
+    || agent.state === "interrupted" || agent.state === "running" || agent.state === "tool" || (agent.turns_done ?? 0) > w.turns;
+}
+
+const sending = new Set<string>();
+
+async function fire(tid: string, w: LimitWait): Promise<void> {
+  const fail = (problem: string) => put(tid, { ...w, problem });
+  if (hasUnsentInput(tid)) { fail(t("Terminalde yazıp göndermediğin metin var; oturum kendiliğinden sürdürülmedi.", "There is unsent text in the terminal; the session was not resumed.")); return; }
+  const head = usePromptQueue.getState().queues[tid]?.items[0];
+  const text = t("Limit sıfırlandı, kaldığın yerden devam et.", "The limit has reset, continue where you left off.");
+  const ok = head ? await sendQueuedNow(tid, head.id) : await sendPromptToTerminal(tid, text) === "sent";
+  if (useLimitWait.getState().waits[tid] !== w) return; // gönderilirken vazgeçildi ya da yeniden kuruldu
+  if (ok) {
+    if (head) setTimeout(() => { if (["limit", "error"].includes(usePromptQueue.getState().queues[tid]?.held ?? "")) resumeQueue(tid); }, QUEUE_RESUME_MS);
+    else rememberPrompt(tid, text);
+    cancelLimitWait(tid);
+  } else if (w.tries + 1 >= MAX_TRIES) fail(t("Terminale yazılamadı; oturumu elle sürdür.", "Could not write to the terminal; resume the session yourself."));
+  else put(tid, { ...w, tries: w.tries + 1 });
+}
+
+export async function checkLimitWaits(now = Date.now()): Promise<void> {
+  if (!useStore.getState().loaded) return;
+  for (const [tid, w] of Object.entries(useLimitWait.getState().waits)) {
+    if (sending.has(tid)) continue;
+    if (moot(tid, w)) { cancelLimitWait(tid); continue; }
+    if (w.problem || now < w.at + GRACE_MS || composerState(agentOf(tid)) === "permission") continue;
+    sending.add(tid);
+    try { await fire(tid, w); } finally { sending.delete(tid); }
+  }
+}

@@ -10,6 +10,8 @@ import {
 } from "../../app/actions";
 import { BrowserPane } from "../../browser/BrowserPane";
 import { NextAccountButton } from "../../components/AccountBadge";
+import { LimitResume } from "../../components/LimitResume";
+import { limitResetAt, useLimitWait } from "../../terminal/limitWait";
 import { ContextBadge } from "../../components/ContextBadge";
 import { RestoreCard } from "../../components/RestoreCard";
 import { TR } from "../../metin/tr";
@@ -208,9 +210,10 @@ export function Terminals() {
     setPendingClose(null);
     if (p) go("terminals", { terminalId: p.panes[0] });
   };
-  const limited = terminals.find((t) => t.status === "running" && !continuesElsewhere(t.id, terminals)
+  const limitWaits = useLimitWait((s) => s.waits);
+  const limited = terminals.filter((t) => t.status === "running" && !continuesElsewhere(t.id, terminals)
     && isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))
-    && nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null);
+    && (limitWaits[t.id] !== undefined || nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || limitResetAt(t, accounts) !== null)).slice(0, 3);
   const split = (dir: SplitDir) => {
     if (!tab) return;
     setError("");
@@ -401,12 +404,13 @@ export function Terminals() {
         </div>
       )}
       <RestoreCard />
-      {limited && (
-        <div className="term-strip" role="region" aria-label={L("Limit geçişi", "Limit switch")}>
-          <span className="meta"><b>{limited.title}</b>{limited.account_label ? ` (${limited.account_label})` : ""} {L("limit doldu", "limit reached")}</span>
-          <NextAccountButton terminal={limited} agent={agents.find((a) => a.terminal_id === limited.id)} stay />
+      {limited.map((x) => (
+        <div key={x.id} className="term-strip" role="region" aria-label={L("Limit geçişi", "Limit switch")}>
+          <span className="meta"><b>{x.title}</b>{x.account_label ? ` (${x.account_label})` : ""} {L("limit doldu", "limit reached")}</span>
+          <NextAccountButton terminal={x} agent={agents.find((a) => a.terminal_id === x.id)} stay />
+          <LimitResume terminal={x} />
         </div>
-      )}
+      ))}
 
       <div className="term-region" role="region" aria-label={L("Terminal alanı", "Terminal area")} data-live={current || currentPage ? "true" : "false"}>
         {tab ? (

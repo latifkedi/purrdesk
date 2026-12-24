@@ -15,6 +15,7 @@ const prompts = (home: string, sid: string): unknown[] => {
   const file = readdirSync(base).map((d) => join(base, d, `${sid}.jsonl`)).find((f) => existsSync(f));
   return file ? readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((r) => r.type === "user").map((r) => r.message.content) : [];
 };
+let workSid = ""; // worktree'deki ajanın oturumu
 const sidOf = async (page: Page) => [...(await screenText(page)).matchAll(/HAZIR \w+ ([0-9a-f-]{36})/g)].at(-1)![1];
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -73,6 +74,7 @@ test("uzun, çok satırlı istem sohbetten eksiksiz ulaşır", async ({ page }) 
   await tab(page, 1).click({ timeout: 30_000 });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
   const sid = await sidOf(page);
+  workSid = sid;
   await page.keyboard.press("Control+Shift+M");
   const text = Array.from({ length: 160 }, (_, i) => `${i}. satır: "tırnak" %YOL% $env:X \`kod\` \\ters\\ çğıöşü İ — 🐈 ${"x".repeat(i % 40)}`).join("\n");
   await ask(page, text);
@@ -115,8 +117,7 @@ test("çakışma ve commit kancasının reddi değişiklik penceresinden ajana g
   await expect(dlg.getByText("main dalına birleşirse 1 dosya çakışır: ortak.txt")).toBeVisible({ timeout: 30_000 });
   await dlg.getByRole("button", { name: "Çakışmayı ajana çözdür" }).click();
   await expect(dlg.getByText("Ajana gönderildi.")).toBeVisible();
-  const sid = await sidOf(page);
-  const last = () => String(prompts(join(env.home, ".claude"), sid).at(-1));
+  const last = () => String(prompts(join(env.home, ".claude"), workSid).at(-1));
   await expect.poll(last, { timeout: 30_000 }).toMatch(/^main dalını bu dala birleştir \(git merge main\).*ortak\.txt/);
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit main dalını bu dala birleştir");
 
@@ -137,6 +138,33 @@ test("çakışma ve commit kancasının reddi değişiklik penceresinden ajana g
   await focusTerm(page);
   await page.keyboard.type("sonraki iş\r");
   await expect.poll(async () => (await screenText(page)).split("Yanit sonraki iş").length, { timeout: 20_000 }).toBe(3);
+});
+
+test("limit sıfırlanınca aynı terminalde kaldığı yerden sürer", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/terminaller");
+  await tab(page, 0).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
+  await focusTerm(page);
+  await page.keyboard.type("limit\r");
+  const strip = page.getByRole("region", { name: "Limit geçişi" });
+  await expect(strip).toBeVisible({ timeout: 40_000 });
+  await expect(strip.getByRole("button", { name: /[Ss]ürdür/ })).toHaveCount(0); // ölçüm yokken saat uydurulmaz
+  const measure = (resetsIn: number) => page.evaluate(async (ms) => {
+    const path = "/src/lib/store.ts";
+    const { useStore } = await import(/* @vite-ignore */ path);
+    useStore.setState((s: { accounts: { id: string }[] }) => ({ accounts: s.accounts.map((a) => (a.id === "claude-ana"
+      ? { ...a, usage: { five_hour_pct: 100, weekly_pct: 10, five_hour_resets_at: Date.now() + ms, weekly_resets_at: Date.now() + 9e8 } } : a)) }));
+  }, resetsIn);
+  await measure(3_600_000);
+  await strip.getByRole("button", { name: /Sıfırlanınca sürdür/ }).click();
+  await expect(strip.getByText(/sonrasında kendiliğinden sürecek/)).toBeVisible();
+  await strip.getByRole("button", { name: "Vazgeç" }).click();
+  await page.waitForTimeout(31_000); // daemon limit işaretini ancak bundan sonraki girdide indirir
+  await measure(-120_000);
+  await strip.getByRole("button", { name: "Limit sıfırlandı, sürdür" }).click({ timeout: 40_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit Limit sıfırlandı, kaldığın yerden devam et.");
+  await expect(strip).toHaveCount(0, { timeout: 20_000 });
 });
 
 test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu yanıtlanınca istem gider", async ({ page }) => {
