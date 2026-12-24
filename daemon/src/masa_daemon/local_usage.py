@@ -422,13 +422,13 @@ class LocalUsageCollector:
         return _uniq_paths(roots)
 
     def codex_roots(self) -> list[Path]:
-        roots: list[Path] = [self.home / ".codex" / "sessions"]
+        homes: list[Path] = [self.home / ".codex"]
         for acc in self.accounts:
             if getattr(acc, "tool", None) == "codex":
                 env_dir = self._env(acc).get("CODEX_HOME")
-                d = self._expand(env_dir) if env_dir else codex_home(acc, self.home)
-                roots.append(d / "sessions")
-        return _uniq_paths(roots)
+                homes.append(self._expand(env_dir) if env_dir else codex_home(acc, self.home))
+        # Arşivlenen oturum archived_sessions/ altına taşınır; harcadığı token pencereden düşmemeli
+        return _uniq_paths([d / ad for d in homes for ad in ("sessions", "archived_sessions")])
 
     def opencode_dbs(self) -> list[Path]:
         dbs: list[Path] = [self.home / ".local" / "share" / "opencode" / "opencode.db"]
