@@ -189,9 +189,14 @@ class KasaService:
     def _attempts(self) -> tuple[int, float]:
         try:
             obj = json.loads(self.attempts_path.read_text(encoding="utf-8"))
-            return int(obj.get("fails", 0)), float(obj.get("next_try_at", 0))
+            fails, nxt = int(obj.get("fails", 0)), float(obj.get("next_try_at", 0))
         except (OSError, ValueError, TypeError, AttributeError):
             return 0, 0.0
+        en_gec = self.wall() + retry_delay_s(fails)
+        if nxt > en_gec:  # saat geri alınmış: bekleme bu saate göre baştan başlar, kasa günlerce kilitli kalmaz
+            self._save_attempts(fails)
+            nxt = en_gec
+        return fails, nxt
 
     def _save_attempts(self, fails: int) -> None:
         nxt = self.wall() + retry_delay_s(fails) if fails else 0.0

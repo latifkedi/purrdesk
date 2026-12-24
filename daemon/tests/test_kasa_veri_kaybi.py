@@ -111,3 +111,21 @@ def test_disk_hasarinda_yedekten_acma_surer(tmp_path, svc, monkeypatch):
         _okunamaz(m, svc.path, OSError(errno.EIO, "bozuk sektör"))
         assert svc.unlock(p.KasaUnlockParams(password=ANA)).recovered
     assert {k["name"] for k in kayitlar(svc)} == {"A"}
+
+
+# ---------------------------------------------------------------- bekleme süresi ve saat
+
+def test_saat_geri_alininca_kasa_yillarca_kilitli_kalmaz(svc):
+    svc.lock()
+    simdi = [2_000_000_000.0]  # saat yanlışlıkla ileride
+    svc.wall = lambda: simdi[0]
+    for _ in range(3):
+        with pytest.raises(ControlError):
+            svc.unlock(p.KasaUnlockParams(password="yanlis-parola"))
+    simdi[0] = 1_800_000_000.0  # saat düzeltildi
+    assert svc.status().retry_after_ms <= 2_000
+    with pytest.raises(ControlError) as e:  # bekleme atlanmaz, yalnız makul süreye iner
+        svc.unlock(p.KasaUnlockParams(password=ANA))
+    assert e.value.code == "busy"
+    simdi[0] += 3
+    assert svc.unlock(p.KasaUnlockParams(password=ANA)).unlocked
