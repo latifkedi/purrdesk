@@ -12,6 +12,7 @@ import type { ThemePref } from "../../lib/theme";
 import { CONFIRM_CLOSE_KEY, isConfirmCloseEnabled } from "../../terminal/closeGuard";
 import { chooseLang, readLangPref, t } from "../../lib/dil";
 import { CHAT_VIEW_KEY, chatViewEnabled } from "../../terminal/chatView";
+import { RESUME_AUTO_KEY } from "../../terminal/limitWait";
 import type { LangPref } from "../../lib/dil";
 
 /** `gorunum`: tema, yazı boyutu, hareket, cam; `genel`: bildirim, geri yükleme, geçiş, rehber. */
@@ -127,6 +128,13 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
             <span className="meta">{t("Hesap eşiği aşınca çalışan Claude terminali sıradaki hesaba taşınır; yalnız ajan boştayken (sıra sende), iş ortasında kesilmez.", "When an account passes its threshold, the running Claude terminal moves to the next account; only while the agent is idle, never mid-task.")}</span>
           </div>
           <Switch label={t("Çalışan terminali de geçir", "Move running terminals too")} checked={settings[SWITCH_RUNNING_KEY] === true} onChange={(v) => updateBool(SWITCH_RUNNING_KEY, v)} />
+        </div>
+        <div className="setting-row">
+          <div className="setting-copy">
+            <span className="launch-name">{t("Limit sıfırlanınca oturumu kendiliğinden sürdür", "Resume sessions by themselves when the limit resets")}</span>
+            <span className="meta">{t("Limit dolunca terminalin üstünde sürdürme saati görünür, istersen vazgeçersin. Purrdesk açık ve bilgisayar uyanık olmalı.", "When the limit is reached, the resume time shows above the terminal and you can cancel it. Purrdesk must be open and the computer awake.")}</span>
+          </div>
+          <Switch label={t("Limit sıfırlanınca oturumu kendiliğinden sürdür", "Resume sessions by themselves when the limit resets")} checked={settings[RESUME_AUTO_KEY] === true} onChange={(v) => updateBool(RESUME_AUTO_KEY, v)} />
         </div>
         <div className="setting-row">
           <div className="setting-copy">

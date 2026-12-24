@@ -1,8 +1,10 @@
-// P26: otomatik hesap geçişi açıkken limit dolan çalışan terminal onay beklemeden sıradaki uygun hesapta sürer.
+// P26: otomatik hesap geçişi açıkken limit dolan çalışan terminal onay beklemeden sıradaki uygun hesapta sürer; ayrı
+// ayarla, limit sıfırlanınca aynı terminalde sürmesi kendiliğinden kurulur.
 import { useEffect } from "react";
 import { isTerminalRateLimited } from "../lib/accounts";
 import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
+import { autoWaitForLimit, RESUME_AUTO_KEY } from "../terminal/limitWait";
 import { autoSwitchTerminal, closeTerminal } from "./actions";
 
 export function useAutoSwitch() {
@@ -27,6 +29,13 @@ export function useAutoSwitch() {
       void autoSwitchTerminal(t.id).then((opened) => { if (opened) void closeTerminal(t.id); });
     }
   }, [running, terminals, agents, accounts, sw]);
+  const resume = useStore((s) => s.settings[RESUME_AUTO_KEY] === true);
+  useEffect(() => {
+    if (!resume) return;
+    for (const t of terminals) {
+      if (t.status === "running" && isTerminalRateLimited(t, agents.find((a) => a.terminal_id === t.id))) autoWaitForLimit(t, accounts);
+    }
+  }, [resume, terminals, agents, accounts]);
 }
 
 /** İzole izleyici: yüksek frekanslı ajan/terminal olayları kök App ağacını yeniden çizmez. */

@@ -4,7 +4,7 @@ import { clockText } from "../lib/accounts";
 import { t } from "../lib/dil";
 import type { Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
-import { cancelLimitWait, limitResetAt, useLimitWait, waitForLimit } from "../terminal/limitWait";
+import { declineLimitWait, limitResetAt, useLimitWait, waitForLimit } from "../terminal/limitWait";
 import { Button } from "./ui";
 
 export function LimitResume({ terminal }: { terminal: Terminal }) {
@@ -20,7 +20,7 @@ export function LimitResume({ terminal }: { terminal: Terminal }) {
       <>
         {wait.problem ? <span className="meta error-text" role="alert">{wait.problem}</span>
           : <span className="meta" role="status">{t(`${clockText(wait.at, now)} sonrasında kendiliğinden sürecek`, `Resumes by itself after ${clockText(wait.at, now)}`)}</span>}
-        <Button variant="ghost" onClick={() => cancelLimitWait(terminal.id)}>{wait.problem ? t("Tamam", "OK") : t("Vazgeç", "Cancel")}</Button>
+        <Button variant="ghost" onClick={() => declineLimitWait(terminal.id)}>{wait.problem ? t("Tamam", "OK") : t("Vazgeç", "Cancel")}</Button>
       </>
     );
   }

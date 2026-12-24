@@ -4,10 +4,12 @@
 
 A session stopped by the account limit can carry on by itself at the reset time, and conflicts or a commit hook's refusal go to the agent with one button.
 
-- Limits: when a session stops at the limit and its reset time is known, "Resume at reset" continues it in the same terminal once the limit resets (Purrdesk must stay open). The next queued prompt is sent, otherwise "continue where you left off". It does nothing if you carried on yourself, moved to another account or left unsent text in the terminal.
+- Limits: when a session stops at the limit and its reset time is known, "Resume at reset" continues it in the same terminal once the limit resets (Purrdesk must stay open). The next queued prompt is sent, otherwise "continue where you left off". It does nothing if you carried on yourself, moved to another account or left unsent text in the terminal. A setting arms it for every session that hits the limit (off by default).
 - Limits: every terminal that reached its limit gets its own line (only the first one did). After the window reloads, a session already moved to another account is no longer offered again.
 - Changes window: when the branch would conflict, "Let the agent resolve the conflicts" sends the prompt straight to the agent in that folder. When a commit hook refuses the commit, "Let the agent fix it" sends its message.
 - Changes window: prompts and review notes are no longer appended to text you typed in the terminal and did not send; you are asked first.
+- Restore: when a session had moved to another account, the terminal on that account resumes it after a restart; before, the older terminal resumed an outdated copy.
+- Clean start and "Resume session" keep plan mode, and a clean start of a private terminal stays private and opens in the same pane.
 - Commits: a refusal from a Husky hook shows the hook's own message instead of Husky's closing line.
 
 ## 0.7.3 — 2026-12-23 (preview)

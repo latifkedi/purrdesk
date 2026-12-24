@@ -49,6 +49,27 @@ function put(tid: string, w: LimitWait | null): void {
   else if (timer !== null) { clearInterval(timer); timer = null; }
 }
 
+/** Ayar: limit dolan oturum sorulmadan sıfırlanma saatine kurulur (varsayılan kapalı). */
+export const RESUME_AUTO_KEY = "limit_resume_auto";
+/** Kullanıcının vazgeçtiği bekleme aynı sıfırlanma için kendiliğinden yeniden kurulmaz. */
+const declined = new Map<string, number>();
+
+export function autoWaitForLimit(terminal: Terminal, accounts: readonly AccountSummary[]): void {
+  // Çıktıda geçen bir limit cümlesi yetmez: tur gerçekten limit hatasıyla bitmiş olmalı.
+  if (agentOf(terminal.id)?.state !== "error") return;
+  const at = limitResetAt(terminal, accounts);
+  if (at === null || at <= Date.now() || useLimitWait.getState().waits[terminal.id] || declined.get(terminal.id) === at) return;
+  if (continuesElsewhere(terminal.id, useStore.getState().terminals)) return;
+  waitForLimit(terminal.id, at);
+}
+
+/** Kullanıcının "Vazgeç"i. */
+export function declineLimitWait(tid: string): void {
+  const w = useLimitWait.getState().waits[tid];
+  if (w) declined.set(tid, w.at);
+  cancelLimitWait(tid);
+}
+
 export function waitForLimit(tid: string, at: number): boolean {
   const agent = agentOf(tid);
   if (!agent) return false;

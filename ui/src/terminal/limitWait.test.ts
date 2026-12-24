@@ -6,7 +6,7 @@ const elsewhere = vi.hoisted(() => ({ on: false }));
 vi.mock("../app/actions/accountActions", () => ({ continuesElsewhere: () => elsewhere.on }));
 import type { AccountSummary, Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
-import { cancelLimitWait, CHECK_MS, checkLimitWaits, GRACE_MS, limitResetAt, QUEUE_RESUME_MS, useLimitWait, waitForLimit } from "./limitWait";
+import { autoWaitForLimit, cancelLimitWait, CHECK_MS, declineLimitWait, checkLimitWaits, GRACE_MS, limitResetAt, QUEUE_RESUME_MS, useLimitWait, waitForLimit } from "./limitWait";
 import { enqueuePrompt, resetPromptQueue, usePromptQueue } from "./promptQueue";
 import { noteTerminalInput, resetTerminalInput } from "./terminalInput";
 
@@ -98,4 +98,28 @@ it("yarım yazı varken yazmaz, söyler; terminale ulaşılamazsa yineler, sonra
   for (let i = 0; i < 20; i++) await checkLimitWaits(AT + GRACE_MS);
   expect(m.send).toHaveBeenCalledTimes(8);
   expect(wait()?.problem).toContain("Terminale yazılamadı");
+});
+
+it("ayar açıkken kendiliğinden kurulur; vazgeçilen aynı saat için yeniden kurulmaz", () => {
+  const list = (at: number) => [acc({ five_hour_pct: 100, five_hour_resets_at: at, weekly_pct: 1, weekly_resets_at: at })];
+  autoWaitForLimit(term(), list(T0 - 1)); // sıfırlanmış: sorulmadan yazılmaz
+  expect(wait()).toBeUndefined();
+  autoWaitForLimit(term(), list(AT));
+  expect(wait()?.at).toBe(AT);
+  cancelLimitWait("t1");
+  set({ state: "your_turn" });
+  autoWaitForLimit(term(), list(AT)); // limit cümlesi yalnız çıktıda geçti
+  expect(wait()).toBeUndefined();
+  set({});
+  autoWaitForLimit(term(), list(AT));
+  declineLimitWait("t1");
+  autoWaitForLimit(term(), list(AT));
+  expect(wait()).toBeUndefined();
+  autoWaitForLimit(term(), list(AT + 1));
+  expect(wait()?.at).toBe(AT + 1);
+  cancelLimitWait("t1");
+  elsewhere.on = true;
+  autoWaitForLimit(term(), list(AT + 2));
+  elsewhere.on = false;
+  expect(wait()).toBeUndefined();
 });
