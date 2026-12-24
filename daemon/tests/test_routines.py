@@ -703,7 +703,7 @@ def test_ajan_rutini_varsayilan_hesapla_calisir(tmp_path):
     cfg.profiles["claude-ilk"] = {"command": sys.executable, "args": ["-c", "import os; print(os.environ.get('CLAUDE_CONFIG_DIR'))"]}
     db = make_db(tmp_path)
     secilen: list[str] = []
-    svc = RoutineService(cfg, db, account_for=lambda tool: secilen.append(tool) or _hesap("iki", str(tmp_path / "iki")))
+    svc = RoutineService(cfg, db, account_for=lambda tool, _chosen: secilen.append(tool) or _hesap("iki", str(tmp_path / "iki")))
     r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
                                          profile="claude-ilk", prompt="özet"))
     done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
@@ -742,3 +742,29 @@ def test_uzun_ajan_yaniti_kesildigini_soyler(tmp_path):
     uzun = oku("ş" * 20_000 + "SON")
     assert uzun.startswith("[…]\n\n") and uzun.endswith("SON") and len(uzun) == 12_000
     assert mask_output(uzun, None, 12_000) == uzun  # kayda geçerken işaret kaybolmaz
+
+
+def test_rutine_secilen_hesap_saklanir_ve_kullanilir(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg.profiles["claude-ilk"] = {"command": sys.executable, "args": ["-c", "import os; print(os.environ.get('CLAUDE_CONFIG_DIR'))"]}
+    object.__setattr__(cfg, "accounts", (_hesap("ana", str(tmp_path / "ana"), default=True), _hesap("iki", str(tmp_path / "iki")), _hesap("cx", tool="codex")))
+    db = make_db(tmp_path)
+    st = SimpleNamespace(config=cfg, terminals=None)
+    svc = RoutineService(cfg, db, account_for=lambda tool, chosen: routine_account(st, tool, chosen))
+    ortak = dict(name="ajan", schedule="interval", interval_s=60, action="agent", profile="claude-ilk", prompt="özet")
+    for olmaz in ("yok", "cx"):  # silinmiş hesap ya da başka aracın hesabı
+        with pytest.raises(ControlError, match="hesabı artık yok"):
+            svc.create(p.RoutineCreateParams(**ortak, account_id=olmaz))
+    r = svc.create(p.RoutineCreateParams(**ortak, account_id="iki"))
+    assert r.account_id == "iki" and [x.account_id for x in svc.list().routines] == ["iki"]
+    assert wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id).output_summary == str(tmp_path / "iki")
+    assert svc.update(p.RoutineUpdateParams(id=r.id, name="yeni ad")).account_id == "iki"  # verilmeyen alan korunur
+    object.__setattr__(cfg, "accounts", cfg.accounts[:1])
+    biten = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+    assert biten.status == "error" and "hesabı artık yok" in biten.error
+    assert svc.update(p.RoutineUpdateParams(id=r.id, enabled=False)).enabled is False  # kapatmak hesaba takılmaz
+    assert svc.update(p.RoutineUpdateParams(id=r.id, account_id=None)).account_id is None
+    assert wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id).output_summary == str(tmp_path / "ana")
+    svc.delete(p.RoutineIdParams(id=r.id))
+    assert db.settings()["routine_accounts"] == {}
+    db.close()

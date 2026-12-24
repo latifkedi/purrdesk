@@ -49,6 +49,8 @@ MAX_FAILURES = 3
 TICK_S = 0.5
 OUTPUT_MAX_BYTES = 64 * 1024
 AGENT_OUTPUT_CHARS = 12_000  # ajanın yanıtı rutinin asıl sonucudur; komut çıktısı gibi 1200 karaktere kesilmez
+ACCOUNTS_KEY = "routine_accounts"
+NO_ACCOUNT = "rutinin hesabı artık yok; rutini düzenleyip hesap seç"
 CUT_MARK = "[…]\n\n"
 
 
@@ -106,14 +108,14 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 class RoutineService:
     def __init__(self, cfg: Any, db: Any, hub: Any = None, *, now_fn: Any = None, mono_fn: Any = None,
                  poll_s: float = TICK_S, spawn: Any = None,
-                 account_for: Callable[[str], Any] | None = None,
+                 account_for: Callable[[str, str | None], Any] | None = None,
                  on_session_end: Callable[[str], Any] | None = None) -> None:
         self.cfg, self.db, self.hub = cfg, db, hub
         self._now = now_fn or (lambda: int(time.time() * 1000))
         self._mono = mono_fn or time.monotonic
         self.poll_s = poll_s
         self._spawn = spawn or subprocess.Popen
-        self._account_for = account_for  # araç adı → rutinin açılacağı hesap (yoksa ev dizinindeki hesap)
+        self._account_for = account_for  # (araç, seçilen hesap) → rutinin açılacağı hesap
         self._on_session_end = on_session_end  # durdurulan Claude kapanışını kendisi bildiremez
         self._active: dict[str, ActiveRun] = {}
         self._lock = threading.RLock()
@@ -131,10 +133,40 @@ class RoutineService:
         except sqlite3.Error as e:
             raise ControlError("internal", f"rutin işlemi başarısız: {type(e).__name__}") from None
 
+    def _picked(self) -> dict[str, str]:
+        """Rutin → kullanıcının seçtiği hesap. Ayarda durur: yeni sütun, eski sürüme dönünce veritabanını açtırmazdı."""
+        try:
+            raw = self.db.settings().get(ACCOUNTS_KEY)
+        except Exception:  # noqa: BLE001 - ayar okunamazsa varsayılan hesap
+            return {}
+        return {str(k): v for k, v in raw.items() if isinstance(v, str) and v} if isinstance(raw, dict) else {}
+
+    def _pick(self, routine_id: str, account_id: str | None) -> None:
+        with self._lock:
+            cur = self._picked()
+            new = {k: v for k, v in cur.items() if k != routine_id}
+            if account_id:
+                new[routine_id] = account_id
+            if new != cur:
+                self.db.set_setting(ACCOUNTS_KEY, new)
+
+    def _check_account(self, account_id: str | None, action: str | None, profile: str | None) -> str | None:
+        if not account_id or action != "agent":
+            return None
+        from ..terminal.profiles import profile_tool  # noqa: PLC0415
+
+        tool = profile_tool(str(profile), self.cfg.profiles.get(profile) or {})
+        if not any(a.id == account_id and a.tool == tool for a in getattr(self.cfg, "accounts", ())):
+            raise ControlError("bad_request", NO_ACCOUNT)
+        return account_id
+
+    def _with_account(self, routine: p.Routine, picked: dict[str, str] | None = None) -> p.Routine:
+        return routine.model_copy(update={"account_id": (self._picked() if picked is None else picked).get(routine.id)})
+
     def _model(self, rec: dict[str, Any]) -> p.Routine:
         with self._lock:
             running = rec["id"] in self._active
-        return repo.row_to_routine(rec, running=running)
+        return self._with_account(repo.row_to_routine(rec, running=running))
 
     def _now_ms(self) -> int:
         return int(self._now())
@@ -246,8 +278,9 @@ class RoutineService:
         rows = self._with(lambda c: repo.list_routines(c), write=False)
         with self._lock:
             active = set(self._active)
+        picked = self._picked()
         return p.RoutineList(
-            routines=[repo.row_to_routine(r, running=r["id"] in active) for r in rows],
+            routines=[self._with_account(repo.row_to_routine(r, running=r["id"] in active), picked) for r in rows],
             kill_switch=self.is_kill_switch(),
         )
 
@@ -262,6 +295,7 @@ class RoutineService:
             "last_status": None, "last_error": None, "created_at": now, "updated_at": now,
         }
         baseline["_schedule_changed"] = True
+        account = self._check_account(params.account_id, params.action, params.profile)
         rec = self._validate_and_normalize(baseline, now, enabled_changed_to=True if params.enabled else None)
         rec["args_json"] = json.dumps(rec.pop("args") or [], ensure_ascii=False, separators=(",", ":"))
         rec.pop("running", None)
@@ -269,11 +303,14 @@ class RoutineService:
         def op(c: sqlite3.Connection) -> p.Routine:
             repo.insert_routine(c, rec)
             return repo.row_to_routine(repo.get_routine_row(c, rec["id"]), running=False)
-        return self._with(op, write=True)
+        out = self._with(op, write=True)
+        self._pick(out.id, account)
+        return self._with_account(out)
 
     def update(self, params: p.RoutineUpdateParams) -> p.Routine:
         now = self._now_ms()
         provided = set(getattr(params, "model_fields_set", set())) - {"id"}
+        picked = params.account_id if "account_id" in provided else self._picked().get(params.id)
 
         def op(c: sqlite3.Connection) -> p.Routine:
             cur = repo.get_routine_row(c, params.id)
@@ -315,6 +352,7 @@ class RoutineService:
             )
             normalized["id"] = params.id
             normalized.pop("running", None)
+            self._check_account(picked, normalized["action"], normalized["profile"])
             patch = {
                 "name": normalized["name"], "description": normalized["description"], "schedule": normalized["schedule"],
                 "interval_s": normalized["interval_s"], "cron": normalized["cron"], "run_at": normalized["run_at"],
@@ -331,6 +369,7 @@ class RoutineService:
             assert row is not None
             return repo.row_to_routine(row, running=False)
         out = self._with(op, write=True)
+        self._pick(params.id, picked if out.action == "agent" else None)
         if not out.enabled:
             with self._lock:
                 running = params.id in self._active
@@ -356,6 +395,7 @@ class RoutineService:
         deleted = self._with(op, write=True)
         if not deleted:
             raise ControlError("not_found", f"rutin bulunamadı: {params.id}")
+        self._pick(params.id, None)
         return p.RoutineDeleteResult(id=params.id, deleted=True)
 
     def runs(self, params: p.RoutineRunsParams) -> p.RoutineRunsResult:
@@ -533,7 +573,7 @@ class RoutineService:
                 # build_argv: UTF-8 başlangıç satırı; yoksa Türkçe harfler geçmişte bozuk görünürdü
                 exe, *args = [a for a in build_argv({"command": cmd, "args": args}) if a.lower() != "-noexit"]
                 tool = profile_tool(str(row.get("profile")), self.cfg.profiles.get(row.get("profile")) or {})
-                account = self._account_for(tool) if tool and self._account_for is not None else None
+                account = self._account_for(tool, self._picked().get(rid)) if tool and self._account_for is not None else None
                 env = clean_env(expand_env({**extra, **((account.env or {}) if account is not None else {})}))
                 env["MASA_FIRST_PROMPT"] = str(row.get("prompt") or "")
                 env["MASA_SESSION_ID"] = repo.run_session_id(run_id) or ""
@@ -727,11 +767,16 @@ def _args_of(row: dict[str, Any]) -> list[str]:
     return []
 
 
-def routine_account(st: Any, tool: str) -> Any:
-    """Terminal açılırken seçilenle aynı hesap: aracın varsayılanı; otomatik geçiş açıksa ve doluysa sıradaki uygun hesap."""
+def routine_account(st: Any, tool: str, chosen: str | None = None) -> Any:
+    """Rutinde seçilen hesap; seçilmemişse terminaldeki gibi aracın varsayılanı (otomatik geçiş açıksa ve doluysa sıradaki)."""
     from .. import account_info  # noqa: PLC0415
 
     accounts = [a for a in getattr(st.config, "accounts", ()) if a.tool == tool]
+    if chosen:
+        account = next((a for a in accounts if a.id == chosen), None)
+        if account is None:  # silinmiş: iş sessizce başka hesapta çalışmasın
+            raise ControlError("bad_request", NO_ACCOUNT)
+        return account
     if not accounts:
         return None
     first = next((a for a in accounts if getattr(a, "default", False)), accounts[0])
@@ -754,7 +799,7 @@ def end_session(st: Any, sid: str) -> None:
 
 def setup_routines(app: Any) -> RoutineService:
     st = app.state
-    svc = RoutineService(st.config, st.db, st.hub, account_for=lambda tool: routine_account(st, tool),
+    svc = RoutineService(st.config, st.db, st.hub, account_for=lambda tool, chosen: routine_account(st, tool, chosen),
                          on_session_end=lambda sid: end_session(st, sid))
     st.routines = svc
     st.hub.register("routines.list", svc.list, blocking=True)

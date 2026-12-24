@@ -117,3 +117,26 @@ it("saati gelmemiş tek seferlik rutin tek tıkla açılır", async () => {
   await flush();
   expect(saved()).toEqual([{ id: "r-1", enabled: true }]);
 });
+
+it("birden çok hesap varsa rutinin hesabı seçilir; silinmiş hesap söylenir, varsayılana dönülebilir", async () => {
+  const hesap = (id: string, label: string, tool = "claude") => ({ id, label, tool, order: 0 });
+  useStore.setState({
+    profiles: [{ name: "claude-ilk", label: "claude-ilk", command: "claude" }] as never,
+    accounts: [hesap("ana", "Ana"), hesap("iki", "İkinci"), hesap("cx", "Codex hesabı", "codex")] as never,
+  });
+  const ajan = { id: "r-1", name: "Özet", schedule: "interval", interval_s: 3600, action: "agent", profile: "claude-ilk", prompt: "özetle",
+    cwd: "C:\\kod", args: [], enabled: true, next_run_at: 1, created_at: 1 };
+  list = [{ ...ajan, account_id: "silinen" }];
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: Özet" }));
+  const secenekler = () => [...screen.getByLabelText<HTMLSelectElement>("Hesap").options].map((o) => o.text);
+  expect(secenekler()).toEqual(["Varsayılan hesap", "Silinmiş hesap (başka birini seç)", "Ana", "İkinci"]);
+  set("Hesap", "iki");
+  await save();
+  expect(saved()[0]).toMatchObject({ id: "r-1", account_id: "iki" });
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: Özet" }));
+  set("Hesap", "");
+  await save();
+  expect(saved()[1]).toMatchObject({ account_id: null });
+});

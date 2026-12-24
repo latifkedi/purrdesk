@@ -1986,6 +1986,7 @@ export interface Routine {
   command?: string | null;
   args?: string[];
   profile?: string | null;
+  account_id?: string | null;
   prompt?: string | null;
   cwd?: string | null;
   timeout_s?: number;
@@ -2012,6 +2013,7 @@ export interface RoutineCreateParams {
   command?: string | null;
   args?: string[];
   profile?: string | null;
+  account_id?: string | null;
   prompt?: string | null;
   cwd?: string | null;
   timeout_s?: number;
@@ -2085,6 +2087,7 @@ export interface RoutineUpdateParams {
   command?: string | null;
   args?: string[] | null;
   profile?: string | null;
+  account_id?: string | null;
   prompt?: string | null;
   cwd?: string | null;
   timeout_s?: number | null;

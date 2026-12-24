@@ -2658,6 +2658,7 @@ class Routine(M):
     command: Annotated[str, Field(max_length=1000)] | None = None
     args: Annotated[list[RoutineArg], Field(max_length=64)] = Field(default_factory=list)
     profile: Annotated[str, Field(max_length=80)] | None = None
+    account_id: Id | None = None  # None: varsayılan hesap
     prompt: Annotated[str, Field(max_length=16_000)] | None = None
     cwd: Annotated[str, Field(max_length=1024)] | None = None
     timeout_s: Annotated[int, Field(ge=1, le=86_400)] = 300
@@ -2717,6 +2718,7 @@ class RoutineCreateParams(M):
     command: Annotated[str, Field(max_length=1000)] | None = None
     args: Annotated[list[RoutineArg], Field(max_length=64)] = Field(default_factory=list)
     profile: Annotated[str, Field(max_length=80)] | None = None
+    account_id: Id | None = None  # None: varsayılan hesap
     prompt: Annotated[str, Field(max_length=16_000)] | None = None
     cwd: Annotated[str, Field(max_length=1024)] | None = None
     timeout_s: Annotated[int, Field(ge=1, le=86_400)] = 300
@@ -2736,6 +2738,7 @@ class RoutineUpdateParams(M):
     command: Annotated[str, Field(max_length=1000)] | None = None
     args: Annotated[list[RoutineArg], Field(max_length=64)] | None = None
     profile: Annotated[str, Field(max_length=80)] | None = None
+    account_id: Id | None = None  # None: varsayılan hesap
     prompt: Annotated[str, Field(max_length=16_000)] | None = None
     cwd: Annotated[str, Field(max_length=1024)] | None = None
     timeout_s: Annotated[int, Field(ge=1, le=86_400)] | None = None

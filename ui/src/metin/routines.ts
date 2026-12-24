@@ -41,6 +41,9 @@ export interface RoutinesCopy {
   readonly argumanlar: string;
   readonly argumanIpucu: string;
   readonly profil: string;
+  readonly hesap: string;
+  readonly hesapVarsayilan: string;
+  readonly hesapSilinmis: string;
   readonly salt: string;
   readonly duzenler: string;
   readonly ajanNotDuzenler: string;
@@ -157,10 +160,13 @@ export const ROUTINES_TR: RoutinesCopy = {
   argumanlar: "Argümanlar (her satıra bir tane)",
   argumanIpucu: "Her satır ayrı bir argüman olarak geçilir",
   profil: "Profil",
+  hesap: "Hesap",
+  hesapVarsayilan: "Varsayılan hesap",
+  hesapSilinmis: "Silinmiş hesap (başka birini seç)",
   salt: "dosya değiştirmez",
   duzenler: "dosyaları sormadan düzenler",
-  ajanNotDuzenler: "Claude arkada, pencere açmadan varsayılan hesabınla çalışır ve seçtiğin klasördeki dosyaları sana sormadan değiştirir, taşır ya da silebilir. Başka komutlar gibi izin isteyen işleri yapmaz; yanıtı geçmişte görünür.",
-  ajanNot: "Claude arkada, pencere açmadan varsayılan hesabınla çalışır. Senden izin isteyeceği işleri (dosya değiştirmek gibi) yapmaz; yanıtı geçmişte görünür.",
+  ajanNotDuzenler: "Claude arkada, pencere açmadan çalışır ve seçtiğin klasördeki dosyaları sana sormadan değiştirir, taşır ya da silebilir. Başka komutlar gibi izin isteyen işleri yapmaz; yanıtı geçmişte görünür.",
+  ajanNot: "Claude arkada, pencere açmadan çalışır. Senden izin isteyeceği işleri (dosya değiştirmek gibi) yapmaz; yanıtı geçmişte görünür.",
   ajanYok: "Rutinde kullanılabilecek ajan bulunamadı: Claude Code kurulu olmalı.",
   ajanKlasor: "Ajanın çalışacağı klasörü seç",
   istem: "İstem",
@@ -273,10 +279,13 @@ export const ROUTINES_EN: RoutinesCopy = {
   argumanlar: "Arguments (one per line)",
   argumanIpucu: "Each line is passed as a separate argument",
   profil: "Profile",
+  hesap: "Account",
+  hesapVarsayilan: "Default account",
+  hesapSilinmis: "Deleted account (choose another)",
   salt: "doesn't change files",
   duzenler: "edits files without asking",
-  ajanNotDuzenler: "Claude runs in the background with your default account, without a window, and can change, move or delete files in the chosen folder without asking you. It skips anything else that needs permission, such as other commands; its answer appears in the history.",
-  ajanNot: "Claude runs in the background with your default account, without a window. It skips anything it would have to ask you about, such as changing files; its answer appears in the history.",
+  ajanNotDuzenler: "Claude runs in the background, without a window, and can change, move or delete files in the chosen folder without asking you. It skips anything else that needs permission, such as other commands; its answer appears in the history.",
+  ajanNot: "Claude runs in the background, without a window. It skips anything it would have to ask you about, such as changing files; its answer appears in the history.",
   ajanYok: "No agent can run in a routine: Claude Code must be installed.",
   ajanKlasor: "Choose the folder the agent will work in",
   istem: "Prompt",

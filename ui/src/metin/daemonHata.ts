@@ -101,6 +101,7 @@ const EN: Record<string, string> = {
   "veritabanı güvenli kipte, rutin işlemi yapılamadı": "the database is in safe mode; the routine was not changed",
   "veritabanı güvenli kipte, kill-switch yazılamadı": "the database is in safe mode; the kill switch was not saved",
   "çalışan rutin silinemez; önce durdurun": "a running routine cannot be deleted; stop it first",
+  "rutinin hesabı artık yok; rutini düzenleyip hesap seç": "this routine's account no longer exists; edit the routine and choose an account",
   "rutin zaten çalışıyor": "the routine is already running",
   "rutin zaten çalışıyor (tekil çalışma kilidi)": "the routine is already running (single-run lock)",
   // sohbet arşivi

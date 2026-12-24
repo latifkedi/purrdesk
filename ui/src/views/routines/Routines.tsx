@@ -4,6 +4,7 @@ import { ComponentCard } from "../panels/ComponentCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, History, Pencil, Play, Plus, Power, Square, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
+import { accountsForTool, profileTool } from "../../lib/accounts";
 import { continueHistory, setSetting } from "../../app/actions";
 import { PathInput } from "../../components/PathInput";
 import { RichText } from "../../components/RichText";
@@ -61,6 +62,9 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
   const [argsText, setArgsText] = useState(formatArgs(initial?.args ?? []));
   const [profile, setProfile] = useState(initial?.profile ?? profiles[0]?.name ?? "");
   const [prompt, setPrompt] = useState(initial?.prompt ?? "");
+  const allAccounts = useStore((s) => s.accounts);
+  const [accountId, setAccountId] = useState(initial?.account_id ?? "");
+  const accounts = accountsForTool(allAccounts, profileTool(profile));
   const [cwd, setCwd] = useState(initial?.cwd ?? "");
   const [timeoutS, setTimeoutS] = useState(String(initial?.timeout_s ?? 300));
   const [maxFailures, setMaxFailures] = useState(String(initial?.max_failures ?? 3));
@@ -101,6 +105,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
       command: action === "command" ? command.trim() : null,
       args: action === "command" ? parseArgs(argsText) : [],
       profile: action === "agent" ? profile.trim() : null,
+      account_id: action === "agent" && accountId ? accountId : null,
       prompt: action === "agent" ? prompt.trim() : null,
       cwd: cwd.trim() ? cwd.trim() : null,
       timeout_s: numOr(timeoutS, 300),
@@ -226,6 +231,16 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
               </select>
               <span className="meta faint">{profiles.length === 0 ? copy.ajanYok : profile === "claude-duzenle-ilk" ? copy.ajanNotDuzenler : copy.ajanNot}</span>
             </label>
+            {(accounts.length > 1 || accountId) && (
+              <label className="routine-field">
+                <span className="meta">{copy.hesap}</span>
+                <select className="select" aria-label={copy.hesap} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                  <option value="">{copy.hesapVarsayilan}</option>
+                  {accountId && !accounts.some((a) => a.id === accountId) && <option value={accountId}>{copy.hesapSilinmis}</option>}
+                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                </select>
+              </label>
+            )}
             <label className="routine-field routine-field-wide">
               <span className="meta">{copy.istem}</span>
               <textarea className="input routine-textarea" aria-label={copy.istem} placeholder={copy.istemYer} rows={3}
@@ -327,6 +342,7 @@ export function Routines() {
   const profileDefs = useStore((s) => s.profiles);
   const profiles = useMemo(() => routineProfiles(profileDefs), [profileDefs]);
   const [routines, setRoutines] = useState<Routine[]>([]);
+  const accounts = useStore((s) => s.accounts);
   const [killSwitch, setKillSwitch] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -512,6 +528,7 @@ export function Routines() {
                     {r.running && <span className="account-badge" role="status">{copy.calisiyor}</span>}
                     <span className="account-badge" title={copy.zamanlama}>{scheduleLabel(r, copy)}</span>
                     <span className="account-badge" title={copy.tur}>{actionLabel(r, copy)}</span>
+                    {r.account_id && <span className="account-badge" title={copy.hesap}>{accounts.find((a) => a.id === r.account_id)?.label ?? copy.hesapSilinmis}</span>}
                     <Button variant="ghost" disabled={busy} onClick={() => void toggleEnabled(r)}
                       aria-label={`${r.enabled ? copy.kapa : copy.ac}: ${r.name}`} title={r.enabled ? copy.kapa : copy.ac}>
                       <Icon as={Power} size={14} />{r.enabled ? copy.etkin : copy.pasif}
