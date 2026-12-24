@@ -5,6 +5,8 @@ import { Asterisk, Braces, ChevronDown, ChevronRight, CodeXml, Orbit, Plus, Squa
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { continuesElsewhere, loginAccount, openTerminal, rememberProjectAccount } from "../app/actions";
+import { limitResetAt, useLimitWait } from "../terminal/limitWait";
+import { LimitResume } from "./LimitResume";
 import type { AgentProfile } from "../app/actions";
 import {
   accountsForTool, defaultAccountId, isAccountFull, isTerminalRateLimited, nextAccountForTerminal, profileTool,
@@ -246,9 +248,11 @@ export function LaunchPanel({
   const choose = (k: "chief" | "project") =>
     set({ launchTarget: k === "chief" ? { kind: "chief" } : { kind: "project", projectId: projects[0]?.id ?? "" } });
 
+  const limitWaits = useLimitWait((s) => s.waits);
   const limitedTerminal = terminals.find((t) => {
     const bound = agents.find((ag) => ag.terminal_id === t.id);
-    return !continuesElsewhere(t.id, terminals) && isTerminalRateLimited(t, bound) && nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null;
+    return !continuesElsewhere(t.id, terminals) && isTerminalRateLimited(t, bound)
+      && (nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || (t.status === "running" && (limitWaits[t.id] !== undefined || limitResetAt(t, accounts) !== null)));
   });
   const limitedLabel = limitedTerminal
     ? accounts.find((a) => a.id === limitedTerminal.account_id)?.label ?? limitedTerminal.account_label
@@ -292,6 +296,7 @@ export function LaunchPanel({
             agent={agents.find((ag) => ag.terminal_id === limitedTerminal.id)}
             stay={stay}
           />
+          {limitedTerminal.status === "running" && <LimitResume terminal={limitedTerminal} />}
         </div>
       )}
       {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}
