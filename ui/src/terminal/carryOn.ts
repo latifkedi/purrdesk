@@ -17,7 +17,7 @@ export function carryOn(from: string, to: string): void {
   pinTermInstance(to, true, "limit"); // terminal ekranda değilken de yazılabilsin
   const until = Date.now() + READY_MS;
   let busy = false;
-  let cut = false; // eski terminaldeki tur hatayla bitti: limit yazısı ekrana hata olayından önce de düşebilir
+  let cut: string | null = null; // turu hatayla biten oturum: limit yazısı ekrana hata olayından önce de düşebilir
   const stop = () => {
     if (!active.delete(to)) return;
     unsubscribe();
@@ -29,10 +29,12 @@ export function carryOn(from: string, to: string): void {
     if (busy || !s.loaded) return;
     const term = s.terminals.find((x) => x.id === to);
     const agent = agentForTerminal(s.agents, to);
-    if (agentForTerminal(s.agents, from)?.state === "error") cut = true;
+    const old = agentForTerminal(s.agents, from);
+    if (old?.state === "error") cut = old.session_id;
     if (!term || term.status !== "running" || Date.now() > until || agent?.state === "running" || agent?.state === "tool") { stop(); return; }
     if (composerState(agent) !== "ready") return;
-    if (!cut || hasUnsentInput(to)) { stop(); return; }
+    // Başka oturum açıldıysa (Codex, ya da kopyalanamayan döküm) sürecek konuşma orada yoktur.
+    if (cut === null || agent?.session_id !== cut || hasUnsentInput(to)) { stop(); return; }
     busy = true;
     if (await connectTermInstance(to)) {
       const text = t("Hesap limiti doldu, bu hesapta kaldığın yerden devam et.", "The account limit was reached; continue where you left off on this account.");

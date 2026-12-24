@@ -4,7 +4,7 @@ vi.mock("./termPool", () => ({ pinTermInstance: () => undefined, sendPromptToTer
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { carryOn, READY_MS } from "./carryOn";
-import { enqueuePrompt, resetPromptQueue, SETTLE_MS } from "./promptQueue";
+import { enqueuePrompt, resetPromptQueue, SETTLE_MS, usePromptQueue } from "./promptQueue";
 import { noteTerminalInput, resetTerminalInput } from "./terminalInput";
 
 const agent = (over: Partial<Agent>) => ({ session_id: "s1", provider: "claude", state: "error", turns_done: 3, terminal_id: "old", started_at: 1, updated_at: 1, ...over }) as Agent;
@@ -44,6 +44,15 @@ it("limit yazısı hata olayından önce gelse de sürer; tur hatasız bittiyse 
   ready({ turns_done: 9 });
   await settle();
   expect(m.send).toHaveBeenCalledTimes(1);
+});
+
+it("öteki hesapta yeni bir oturum açıldıysa (ör. Codex) yazılmaz; sıradaki istemler eski terminalde kalır", async () => {
+  enqueuePrompt("old", "bir");
+  carryOn("old", "new");
+  ready({ session_id: "s2", provider: "codex" });
+  await settle();
+  expect(m.send).not.toHaveBeenCalled();
+  expect(usePromptQueue.getState().queues.old?.items).toHaveLength(1);
 });
 
 it("eski terminalin istem kuyruğu taşınır ve ilk istem gider", async () => {
