@@ -115,7 +115,7 @@ function AskAgent({ w, terminalId, prompt, label }: { w: WorktreeInfo; terminalI
   };
   return (
     <>
-      {agent && <Button disabled={busy || status?.bad === false} onClick={() => void send()}>{label}</Button>}
+      {agent && <Button disabled={busy} onClick={() => void send()}>{label}</Button>}
       <Button variant={agent ? "ghost" : "default"} onClick={() => {
         void copyText(prompt).then((ok) => setStatus({ bad: !ok, text: ok
           ? t("Kopyalandı. Bu worktree'deki ajana yapıştır.", "Copied. Paste it to the agent in this worktree.")

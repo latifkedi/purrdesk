@@ -121,15 +121,18 @@ test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu
   expect(prompts(join(env.home, ".claude-iki"), sid).at(-1)).toBe("öteki hesapta devam");
 });
 
-test("mühürle ve kapat: kabuk profilinde not yazılınca terminal kapanır", async ({ page }) => {
+test("mühürle ve kapat: kabuk profilinde not yazılınca terminal kapanır, temiz oturum açılır", async ({ page }) => {
   test.setTimeout(150_000);
   await open(page, "#/terminaller");
   const tabs = page.locator('.tabs [role="tab"]');
   await expect(tabs.first()).toBeVisible({ timeout: 30_000 });
-  const before = await tabs.count();
   await tabs.first().click();
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
   await page.getByRole("button", { name: "Mühürle ve kapat" }).click();
   await expect(page.getByRole("button", { name: "Temiz başlat" })).toBeVisible({ timeout: 60_000 });
-  await expect(tabs).toHaveCount(before - 1);
+  // Sekme "Temiz başlat" için kalır; içindeki süreç kapanmıştır.
+  await expect(page.getByText("Mühürlendi ve kapatıldı")).toBeVisible();
+  await expect(page.getByText("Bitti · çıkış 0").first()).toBeVisible();
+  await page.getByRole("button", { name: "Temiz başlat" }).click();
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("HAZIR startup");
 });

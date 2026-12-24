@@ -3,8 +3,8 @@
 import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn(), send: vi.fn(), queue: vi.fn(), direct: vi.fn() }));
-vi.mock("../app/actions", () => ({ worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: vi.fn(), commitWorktree: vi.fn() }));
+const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn(), send: vi.fn(), queue: vi.fn(), direct: vi.fn(), commit: vi.fn() }));
+vi.mock("../app/actions", () => ({ worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: vi.fn(), commitWorktree: m.commit }));
 vi.mock("../terminal/termPool", () => ({ sendPromptToTerminal: m.send }));
 vi.mock("../terminal/promptQueue", () => ({ enqueuePrompt: m.queue, noteDirectSend: m.direct }));
 import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
@@ -89,4 +89,34 @@ it("ajan seçimi: yalnız bu klasördeki süren oturum, en son hareket eden", ()
   expect(agentIn(w, terms, agents, "t4")?.terminal_id).toBe("t2");
   expect(agentIn({ id: "ana", is_main: true, terminals: ["t5"] }, terms, agents)?.terminal_id).toBe("t5");
   expect(agentIn(w, terms, [agent("t1", { state: "ended" })])).toBeNull();
+});
+
+it("çakışma istemi ajana gider; ajan meşgulse nedenini söyler ve düğme kalır", async () => {
+  m.overview.mockResolvedValue({ base_branch: "master", items: [{ info: { ...w, changed: 0 }, ahead: 1, behind: 1, conflicts: ["src/a.ts"] }] });
+  show();
+  m.send.mockResolvedValueOnce("sent");
+  fireEvent.click(await screen.findByText("Çakışmayı ajana çözdür"));
+  expect(await screen.findByText("Ajana gönderildi.")).toBeTruthy();
+  expect(m.send).toHaveBeenCalledWith("t1", expect.stringMatching(/git merge master.*src\/a\.ts/));
+  act(() => useStore.setState({ agents: [agent("t1", { state: "running" })] }));
+  fireEvent.click(screen.getByText("Çakışmayı ajana çözdür"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Ajan şu an çalışıyor");
+  expect(m.send).toHaveBeenCalledTimes(1);
+});
+
+it("commit kancası reddederse nedeni ajana gider; başka ret nedeninde düğme çıkmaz", async () => {
+  show();
+  const commit = async (result: object) => {
+    m.commit.mockResolvedValueOnce(result);
+    fireEvent.change(await screen.findByLabelText("Commit mesajı"), { target: { value: "iş" } });
+    fireEvent.click(screen.getByText("1 dosyayı commit'le"));
+    await screen.findByRole("alert");
+  };
+  await commit({ state: "refused", reason: "failed", detail: "lint: 2 hata" });
+  m.send.mockResolvedValueOnce("sent");
+  fireEvent.click(await screen.findByText("Ajana düzelttir"));
+  expect(await screen.findByText("Ajana gönderildi.")).toBeTruthy();
+  expect(m.send).toHaveBeenCalledWith("t1", expect.stringContaining("lint: 2 hata"));
+  await commit({ state: "refused", reason: "locked" });
+  await waitFor(() => expect(screen.queryByText("Ajana düzelttir")).toBeNull());
 });

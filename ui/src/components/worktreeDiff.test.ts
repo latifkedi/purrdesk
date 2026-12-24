@@ -162,7 +162,8 @@ describe("WorktreeDiffDialog", () => {
     expect(screen.queryByText("master dalına birleştir")).toBeNull();
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
-    fireEvent.click(screen.getByText("Çakışmayı çözme istemini kopyala"));
+    expect(screen.queryByText("Çakışmayı ajana çözdür")).toBeNull(); // bu klasörde ajan yok
+    fireEvent.click(screen.getByText("İstemi kopyala"));
     expect(await screen.findByText(/Kopyalandı/)).toBeTruthy();
     expect(writeText.mock.calls[0][0]).toMatch(/git merge master.*a\.txt/);
     vi.unstubAllGlobals();
