@@ -508,6 +508,7 @@ class RoutineService:
                 account = self._account_for(tool) if tool and self._account_for is not None else None
                 env = clean_env(expand_env({**extra, **((account.env or {}) if account is not None else {})}))
                 env["MASA_FIRST_PROMPT"] = str(row.get("prompt") or "")
+                env["MASA_ROUTINE"] = "1"  # oturum "sıra sende" bildirimi üretmesin; bitişi rutin bildirir
             else:
                 exe, args = validate_command(row.get("command"), _args_of(row))
                 env = clean_env()

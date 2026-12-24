@@ -1,5 +1,7 @@
 // Gerçek masa.toml profilleri (pwsh -NoExit içinde `claude`), gerçek hook köprüsü ve gerçek daemon; yalnız `claude` komutu
 // benzetimdir (gercekci_claude.py). Kabukta kalan terminal, güven sorusu, /clear, /compact, Esc ve /exit burada sınanır.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { skipFirstSetup } from "./daemonRun";
 import { ask, box, chat, focusTerm, GercekOrtam, report, screenText, setSetting } from "./gercekOrtam";
@@ -170,4 +172,28 @@ test("ajan habersiz çökerse çalışıyor görünmez; kabukta elle açılan ye
   await expect(box(page)).toBeEnabled({ timeout: 40_000 });
   await ask(page, "elle açılan oturum");
   await expect(chat(page).getByText("Yanıt: elle açılan oturum")).toBeVisible({ timeout: 40_000 });
+});
+
+test("zamanı gelen ajan rutini penceresiz çalışır: tek bildirim, biçimli yanıt; dosya düzenleyen seçenek dosyayı yazar", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page, "#/rutinler");
+  await page.getByRole("button", { name: "Yeni rutin" }).first().click({ timeout: 30_000 });
+  const form = page.locator(".routine-form");
+  await form.getByLabel("Ad", { exact: true }).fill("Sabah özeti");
+  await form.getByLabel("Zamanlama", { exact: true }).selectOption("interval");
+  await form.getByLabel("Ne sıklıkla", { exact: true }).fill("5");
+  await form.getByLabel("Birim", { exact: true }).selectOption("1");
+  await form.getByLabel("Tür", { exact: true }).selectOption("agent");
+  await form.getByLabel("Profil", { exact: true }).selectOption("claude-duzenle-ilk");
+  await form.locator("textarea").fill("dünü özetle çğış");
+  await form.getByLabel("Çalışma dizini", { exact: true }).fill(env.repo);
+  await form.getByRole("button", { name: "Kaydet" }).click();
+  await expect(form).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText(/Rutin bitti: Sabah özeti/).first()).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: /geçmiş.*Sabah özeti/i }).first().click();
+  const answer = page.locator(".routine-answer").last();
+  await expect(answer.getByText("dünü özetle çğış")).toBeVisible({ timeout: 20_000 });
+  await expect(answer.locator("strong")).toHaveText("istem:");
+  await expect(answer.getByText("--permission-mode acceptEdits")).toBeVisible();
+  expect(readFileSync(join(env.repo, "rutin.txt"), "utf8")).toBe("rutin yazdı\n");
 });

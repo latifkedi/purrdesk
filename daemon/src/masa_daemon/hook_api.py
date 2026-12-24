@@ -128,6 +128,8 @@ def setup(app: FastAPI, hub: ControlHub, token: str) -> AgentRegistry:
             lid = _meta_str(request.headers, payload, "x-masa-launch-id", "_masa_launch_id")
             pid = _meta_str(request.headers, payload, "x-masa-project-id", "_masa_project_id")
             cwd = cwd_of(payload)
+            if request.headers.get("x-masa-routine") and ev.session_id not in agents.headless:
+                agents.headless.append(ev.session_id)
             if tid is None and ev.provider == "antigravity":
                 # agy hook'u Masa terminalinin ortamını taşımadıysa: cwd + zamanla eşle (belirsizse dış oturum)
                 tid = agents.match_terminal("antigravity", cwd, ev.ts) if ev.session_id not in {

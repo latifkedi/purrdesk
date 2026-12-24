@@ -40,6 +40,20 @@ if args[:1] == ["agents"]:
     print(json.dumps([x for x in rows if alive(x["pid"])]))
     sys.exit(0)
 
+if "-p" in args:  # penceresiz çalışma (rutin): istemi alır, yanıtı yazar, çıkar; ortam süzülmüş gelir
+    text = args[args.index("--") + 1]
+    root = Path(CWD).parents[1]
+    env = {**os.environ, "MASA_DAEMON_JSON": str(root / "data" / "runtime" / "daemon.json")}
+    base = {"session_id": str(uuid.uuid4()), "cwd": CWD}
+    for name, extra in (("SessionStart", {"source": "startup"}), ("UserPromptSubmit", {"prompt": text}), ("Stop", {}), ("SessionEnd", {"reason": "other"})):
+        subprocess.run([sys.executable, str(Path(__file__).resolve().parents[2] / "tools" / "masa_hook.py")], env=env, capture_output=True,
+                       input=json.dumps({"hook_event_name": name, **base, **extra}).encode(), timeout=10)
+        time.sleep(0.5)
+    if "acceptEdits" in args:
+        Path(CWD, "rutin.txt").write_text("rutin yazdı\n", "utf-8", newline="\n")
+    print(f"## Özet\n- **istem:** {text}\n- kip: {' '.join(args[:args.index('--')])}")
+    sys.exit(0)
+
 K = ctypes.windll.kernel32
 K.GetStdHandle.restype = ctypes.c_void_p
 IN = ctypes.c_void_p(K.GetStdHandle(-10))

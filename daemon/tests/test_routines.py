@@ -322,7 +322,7 @@ def test_zamanlayici_interval_cron_ve_once(tmp_path):
 def test_ajan_rutini_profil_ve_istem_env_ile_calisir(tmp_path):
     cfg = make_cfg(tmp_path)
     out = tmp_path / "ajan-cikti.txt"
-    script_path = script(tmp_path, "ajan.py", "import os, pathlib, sys\npathlib.Path(sys.argv[1]).write_text(os.environ.get('MASA_FIRST_PROMPT', ''), encoding='utf-8')\n")
+    script_path = script(tmp_path, "ajan.py", "import os, pathlib, sys\npathlib.Path(sys.argv[1]).write_text(os.environ.get('MASA_FIRST_PROMPT', '') + os.environ.get('MASA_ROUTINE', '-'), encoding='utf-8')\n")
     spec = cfg.profiles["ajan-test"]
     spec["args"] = [str(script_path), str(out)]
     db = make_db(tmp_path)
@@ -331,7 +331,7 @@ def test_ajan_rutini_profil_ve_istem_env_ile_calisir(tmp_path):
                                          profile="ajan-test", prompt="günlük özet çıkar"))
     done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
     assert done.status == "ok", done
-    assert out.read_text(encoding="utf-8") == "günlük özet çıkar"
+    assert out.read_text(encoding="utf-8") == "günlük özet çıkar1"
     with pytest.raises(ControlError):
         svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
                                          profile="ajan-test", prompt="-bayrak"))

@@ -159,6 +159,7 @@ class _Entry:
     last_sig: tuple | None = None
     pid: int | None = None
     desktop: bool = False
+    headless: bool = False  # rutinin penceresiz çalıştırdığı oturum: "sıra sende" diye beklemez, haberi rutin verir
     context_pct: float | None = None
     context_approx: bool = False
     context_read_at: float = 0.0
@@ -168,6 +169,11 @@ class _Entry:
     turns_done: int = 0
     permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = bilinmiyor
     permission_later: set[str] = field(default_factory=set)  # izin beklenirken doğan alt ajanlar: isteyen olamazlar
+
+    @property
+    def silent(self) -> bool:
+        """Kullanıcıyı beklemeyen oturum; rutinin oturumu sonradan bir terminalde sürdürülürse yine bekler."""
+        return self.desktop or (self.headless and self.terminal_id is None)
 
     def model(self) -> p.Agent:
         return p.Agent(
@@ -185,6 +191,7 @@ class AgentRegistry:
         self.hub, self.now_fn, self.probe_fn, self.poll_interval = hub, now_fn, probe_fn, poll_interval
         self._agents: dict[str, _Entry] = {}
         self._closed: deque[str] = deque(maxlen=256)
+        self.headless: deque[str] = deque(maxlen=256)  # hook köprüsünün rutinden geldiğini bildirdiği oturumlar
         self._conflicts: set[tuple[str, str, str]] = set()  # günlükte bir kez yazılan durum çelişkileri
         self._task: asyncio.Task | None = None
         self.get_terminal: Callable[[str], Any] = lambda _tid: None
@@ -214,7 +221,7 @@ class AgentRegistry:
         items = [p.AttentionItem(
             session_id=e.session_id, state=e.state, since=e.attention_since or e.updated_at,  # type: ignore[arg-type]
             project_id=e.project_id, terminal_id=e.terminal_id)
-            for e in self._agents.values() if e.attention and e.state in state.ATTENTION and not e.desktop]
+            for e in self._agents.values() if e.attention and e.state in state.ATTENTION and not e.silent]
         items.sort(key=lambda x: (_ATT_ORDER[x.state], x.since, x.session_id))
         return items
 
@@ -306,7 +313,7 @@ class AgentRegistry:
         prev_att = self.attention()
         if e is None:
             self._prune(ev.ts)
-            e = _Entry(session_id=sid, started_at=ev.ts, updated_at=ev.ts, provider=ev.provider)
+            e = _Entry(session_id=sid, started_at=ev.ts, updated_at=ev.ts, provider=ev.provider, headless=sid in self.headless)
             self._agents[sid] = e
         elif ev.kind == "session.start" and ev.detail.get("source") != "compact":
             e.subagents, e.error_reason = 0, None
@@ -355,7 +362,7 @@ class AgentRegistry:
             e.error_reason = r if isinstance(r, str) else None
         elif new_state != "error":
             e.error_reason = None
-        if att_delta is True and not e.desktop:
+        if att_delta is True and not e.silent:
             e.attention, e.attention_since = True, ev.ts
         elif att_delta is False:
             e.attention, e.attention_since = False, None
@@ -566,7 +573,7 @@ class AgentRegistry:
         if target != old:
             LOG.debug("ajan durumu (yoklama): %s %s→%s", provider, old, target,
                       extra={"category": "agent", "diag_name": f"{provider}.state"})
-        if target in state.ATTENTION and old not in state.ATTENTION and old != "unknown" and not e.desktop:
+        if target in state.ATTENTION and old not in state.ATTENTION and old != "unknown" and not e.silent:
             e.attention, e.attention_since = True, now
         elif target not in state.ATTENTION:
             e.attention, e.attention_since = False, None
@@ -682,7 +689,7 @@ class AgentRegistry:
                     target = "permission"
                 if e.state == "unknown":
                     e.state, e.updated_at = target, now
-                    e.attention = status in _PROC_ATTENTION and target in state.ATTENTION and not e.desktop
+                    e.attention = status in _PROC_ATTENTION and target in state.ATTENTION and not e.silent
                     e.attention_since = now if e.attention else None
                     self.hub.publish("agent.updated", e.model())
                     published = True

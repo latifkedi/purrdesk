@@ -215,6 +215,7 @@ def _post(port: int, tok: str, body: bytes, environ, timeout: float, path: str =
         ("MASA_TERMINAL_ID", "X-Masa-Terminal-Id"),
         ("MASA_LAUNCH_ID", "X-Masa-Launch-Id"),
         ("MASA_PROJECT_ID", "X-Masa-Project-Id"),
+        ("MASA_ROUTINE", "X-Masa-Routine"),
     ):
         if val := environ.get(env_key):
             headers[hdr_key] = val

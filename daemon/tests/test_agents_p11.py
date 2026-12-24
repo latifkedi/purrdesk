@@ -463,6 +463,28 @@ def test_hook_api_bozuk_json_400_ve_cok_buyuk_govde_413(client: TestClient):
     assert _post_hook(client, big_payload).status_code == 413
 
 
+def test_rutin_oturumu_kullaniciyi_beklemez_terminalde_surdurulunce_bekler(app, client: TestClient):
+    """Rutinin bitişini rutin haber verir; ayrıca "sıra sende" bildirimi gelirse aynı iş iki kez duyurulurdu."""
+    reg = app.state.agents
+    reg.get_terminal = lambda tid: _FakeTerm(id="term_1", launch_id="launch_1", project_id="masa") if tid == "term_1" else None
+
+    def yolla(sid: str, ad: str, **hdr: str):
+        assert _post_hook(client, {"session_id": sid, "hook_event_name": ad, "source": "startup"}, headers=hdr).status_code == 200
+        return next((a for a in reg.list() if a.session_id == sid), None)
+    rutin, elle = {"x-masa-routine": "1"}, {}
+    for sid, hdr, bekler in (("s_rutin", rutin, False), ("s_elle", elle, True)):
+        yolla(sid, "SessionStart", **hdr)
+        yolla(sid, "UserPromptSubmit", **hdr)
+        a = yolla(sid, "Stop", **hdr)
+        assert (a.state, a.attention) == ("your_turn", bekler)
+        assert (sid in [x.session_id for x in reg.attention()]) is bekler
+    yolla("s_rutin", "SessionEnd", **rutin)
+    term = {"x-masa-terminal-id": "term_1", "x-masa-launch-id": "launch_1"}
+    yolla("s_rutin", "SessionStart", **term)
+    yolla("s_rutin", "UserPromptSubmit", **term)
+    assert yolla("s_rutin", "Stop", **term).attention is True
+
+
 def test_hook_api_uc_uca_ws_olay_veritabani_ve_gecikme(app, client: TestClient):
     # Terminal çalışması oluştur
     app.state.db.open_run("launch_1", "claude", "C:\\code\\masa", project_id="masa", started_at=100)
@@ -558,7 +580,7 @@ def test_masa_hook_acik_sunucuya_token_ve_ortam_basliklarini_iletir(tmp_path: Pa
     masa_hook.send_hook(
         io.StringIO(json.dumps({"session_id": "s_live", "hook_event_name": "Stop"})),
         daemon_json=djson,
-        env={"MASA_TERMINAL_ID": "t9", "MASA_LAUNCH_ID": "l9", "MASA_PROJECT_ID": "masa"},
+        env={"MASA_TERMINAL_ID": "t9", "MASA_LAUNCH_ID": "l9", "MASA_PROJECT_ID": "masa", "MASA_ROUTINE": "1"},
     )
     th.join(timeout=2)
     srv.server_close()
@@ -567,7 +589,7 @@ def test_masa_hook_acik_sunucuya_token_ve_ortam_basliklarini_iletir(tmp_path: Pa
     hdrs = received["headers"]
     assert hdrs["x-masa-token"] == TOKEN
     assert hdrs["x-masa-terminal-id"] == "t9"
-    assert hdrs["x-masa-launch-id"] == "l9"
+    assert hdrs["x-masa-launch-id"] == "l9" and hdrs["x-masa-routine"] == "1"
     assert hdrs["x-masa-project-id"] == "masa"
     assert received["body"] == {"session_id": "s_live", "hook_event_name": "Stop"}
 
