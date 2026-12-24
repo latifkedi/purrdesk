@@ -601,3 +601,21 @@ def test_masa_hook_kurulum_ve_kaldirma_mevcut_kayitlari_korur(tmp_path: Path):
     after = json.loads(settings.read_text(encoding="utf-8"))
     assert after == existing
     assert masa_hook.uninstall_hooks(settings) is False
+
+
+def test_oteki_terminale_gecen_oturumu_eski_terminalin_kapanisi_bitirmez():
+    reg = AgentRegistry(_make_hub())
+    terms = {"t1": _FakeTerm(id="t1", launch_id="l1", project_id="p1"), "t2": _FakeTerm(id="t2", launch_id="l2", project_id="p1")}
+    reg.get_terminal = terms.get
+    eski, yeni = {"terminal_id": "t1", "launch_id": "l1"}, {"terminal_id": "t2", "launch_id": "l2"}
+    _send(reg, {"session_id": "s1", "hook_event_name": "StopFailure", "reason": "rate_limit"}, **eski, ts=100)
+    _send(reg, {"session_id": "s1", "hook_event_name": "SessionStart", "source": "resume"}, **yeni, ts=200)
+    assert _send(reg, {"session_id": "s1", "hook_event_name": "SessionEnd", "reason": "exit"}, **eski, ts=300) is None
+    assert _get(reg, "s1").terminal_id == "t2" and _get(reg, "s1").state == "starting"
+    _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, **yeni, ts=400)
+    assert _get(reg, "s1").state == "running"
+    assert _send(reg, {"session_id": "s1", "hook_event_name": "SessionEnd", "reason": "exit"}, **yeni, ts=500).state == "ended"
+    # Yeni terminal yoksa kapanış olduğu gibi işlenir
+    _send(reg, {"session_id": "s2", "hook_event_name": "SessionStart", "source": "startup"}, **yeni, ts=600)
+    del terms["t2"]
+    assert _send(reg, {"session_id": "s2", "hook_event_name": "SessionEnd", "reason": "exit"}, **eski, ts=700).state == "ended"

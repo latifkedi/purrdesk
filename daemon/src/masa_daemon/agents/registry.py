@@ -239,10 +239,19 @@ class AgentRegistry:
                     e.unmatched_cwd = cwd
                     e.project_id = project_matcher(lambda: roots)(cwd)
 
+    def _moved_on(self, e: _Entry, tid: str | None) -> bool:
+        """Oturum öteki hesaptaki terminalde sürüyor: eski terminaldeki sürecin kapanışı onu bitirmez."""
+        if not tid or not e.terminal_id or tid == e.terminal_id or e.state in state.FINAL:
+            return False
+        now = self.get_terminal(e.terminal_id)
+        return now is not None and not getattr(getattr(now, "session", None), "exited", False)
+
     def apply(self, ev: p.AgentEvent, *, terminal_id: str | None = None, launch_id: str | None = None,
               project_id: str | None = None, cwd: str | None = None) -> p.Agent | None:
         sid = ev.session_id
         e = self._agents.get(sid)
+        if e is not None and ev.kind == "session.end" and self._moved_on(e, terminal_id or ev.terminal_id):
+            return None
         if (e is None and sid in self._closed) or (e is not None and e.state in state.FINAL):
             if e is not None and ev.kind == "session.end":
                 # kesilmiş (interrupted) oturumun SessionEnd'i kaydı temizler

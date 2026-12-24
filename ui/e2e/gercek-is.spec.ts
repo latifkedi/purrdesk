@@ -200,6 +200,14 @@ test("limit dolunca otomatik geçiş: öteki hesapta aynı oturum kendiliğinden
   await expect(chat(page).getByText("Yanıt: öteki hesapta devam")).toBeVisible({ timeout: 40_000 });
   await expect(chat(page).getByText("Yanıt: sonraki iş").first()).toBeVisible();
   expect(prompts(join(env.home, ".claude-iki"), sid).at(-1)).toBe("öteki hesapta devam");
+  // Eski terminaldeki Claude'dan çıkmak, artık öteki terminalde süren oturumu bitmiş göstermez.
+  await tab(page, 1).click();
+  await focusTerm(page);
+  await page.keyboard.type("/exit\r");
+  await page.waitForTimeout(3_000);
+  await page.locator('.tabs [role="tab"]').last().click();
+  await ask(page, "eski kapandıktan sonra");
+  await expect(chat(page).getByText("Yanıt: eski kapandıktan sonra")).toBeVisible({ timeout: 40_000 });
 });
 
 test("mühürle ve kapat: kabuk profilinde not yazılınca terminal kapanır, temiz oturum açılır", async ({ page }) => {
