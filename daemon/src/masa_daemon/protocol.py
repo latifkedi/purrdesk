@@ -2685,6 +2685,19 @@ class RoutineRun(M):
     error: str | None = None
 
 
+class RoutineFinished(M):
+    """Rutin çalışması bitti. Çıktı ve hata metni taşınmaz; ayrıntı `routines.runs` ile okunur."""
+    routine_id: Id
+    name: str
+    trigger: RoutineTrigger
+    status: RoutineRunStatus
+    failures: Annotated[int, Field(ge=0)] = 0  # art arda kaçıncı hata
+    disabled: bool = False  # hata sayısı dolduğu için rutin kapatıldı
+
+
+EVENTS["routine.finished"] = RoutineFinished
+
+
 class RoutineList(M):
     routines: list[Routine]
     kill_switch: bool = False

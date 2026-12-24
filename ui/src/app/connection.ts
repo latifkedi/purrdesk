@@ -2,6 +2,8 @@
 import { getDaemonInfo } from "../lib/daemon";
 import { useStore } from "../lib/store";
 import { ControlClient } from "../lib/socket";
+import type { RoutineFinished } from "../lib/protocol.gen";
+import { onRoutineFinished } from "./routineNotice";
 
 export const client = new ControlClient(
   () => getDaemonInfo((startError) => {
@@ -15,7 +17,8 @@ export const client = new ControlClient(
     },
     onSnapshot: (snap) => useStore.getState().setSnapshot(snap),
     onEvent: (name, data) => {
-      useStore.getState().pushEvent(name, data);
+      if (name === "routine.finished") onRoutineFinished(data as RoutineFinished);
+      else useStore.getState().pushEvent(name, data);
     },
     onHello: (r) => useStore.getState().set({ daemonVersion: { daemon: r.daemon_version, protocol: r.protocol_version } }),
     onPort: (port) => {

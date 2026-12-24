@@ -63,6 +63,7 @@ def _err(rid: str, code: str, message: str, *,
 # kabuğa gider: salt-okuma istemcisi kasa.fill.request sonucunda kullanıcı adını almıyordu ama olayda alıyordu.
 READ_ONLY_BLOCKED_EVENTS = frozenset({
     "restore.changed", "accounts.changed", "termlog.state", "kasa.fill.requested", "browser.agent.request",
+    "routine.finished",
 })
 INLINE_S = 0.2  # komut bu sürede bitmezse arkada sürer, soket sonraki komutu okur
 MAX_SLOW = 16  # bağlantı başına arkada süren komut; dolunca biri bitene dek okunmaz

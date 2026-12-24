@@ -2024,6 +2024,22 @@ export interface RoutineDeleteResult {
   deleted: boolean;
 }
 
+export interface RoutineFinished {
+  routine_id: string;
+  name: string;
+  trigger: "schedule" | "manual";
+  status: "running" | "ok" | "error" | "timeout" | "cancelled" | "overlap";
+  failures?: number;
+  disabled?: boolean;
+}
+
+export interface RoutineFinishedEvent {
+  v: 1;
+  seq: number;
+  event: "routine.finished";
+  data: RoutineFinished;
+}
+
 export interface RoutineIdParams {
   id: string;
 }
@@ -3576,7 +3592,8 @@ export type ControlEvent =
   | SetupProgressEvent
   | BrowserAgentRequestEvent
   | KasaChangedEvent
-  | KasaFillRequestedEvent;
+  | KasaFillRequestedEvent
+  | RoutineFinishedEvent;
 
 export type TermClientFrame =
   | AttachFrame
@@ -3754,4 +3771,5 @@ export interface Events {
   "browser.agent.request": BrowserAgentPrompt;
   "kasa.changed": KasaStatus;
   "kasa.fill.requested": KasaFillPrompt;
+  "routine.finished": RoutineFinished;
 }

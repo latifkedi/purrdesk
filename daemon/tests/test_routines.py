@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -9,6 +10,7 @@ import sys
 import time
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starlette.testclient import TestClient
@@ -521,3 +523,41 @@ def test_yarim_kalan_rutin_satirda_calisiyor_kalmaz(tmp_path):
     rows = db.with_conn(lambda c: c.execute("SELECT id, last_status, enabled FROM routines ORDER BY id").fetchall())
     db.close()
     assert [tuple(r) for r in rows] == [("r-1", "error", 0), ("r-2", "error", 1)]
+
+
+def test_biten_calisma_olay_olarak_yayilir(tmp_path):
+    """Zamanı gelen rutin hata verince arayüz sayfa açılmadan haber alır; ad dışında içerik taşınmaz."""
+    svc, db, _ = make_svc(tmp_path)
+    olaylar: list[tuple[str, p.RoutineFinished]] = []
+    svc.hub = SimpleNamespace(publish=lambda ad, veri: olaylar.append((ad, veri)))
+    r = cmd_routine(svc, tmp_path, "-c", "import sys; print('gizli'); sys.exit(3)", name="yedek", max_failures=2)
+
+    async def go():
+        svc._loop_ref = asyncio.get_running_loop()
+        for _ in range(2):
+            now = svc._now_ms() + 4_000_000 * (len(olaylar) + 1)
+            assert svc.tick(now) == [r.id]
+            son = len(olaylar) + 1
+            for _ in range(200):
+                if len(olaylar) >= son:
+                    break
+                await asyncio.sleep(0.05)
+    asyncio.run(go())
+    assert [(a, v.name, v.trigger, v.status, v.failures, v.disabled) for a, v in olaylar] == [
+        ("routine.finished", "yedek", "schedule", "error", 1, False),
+        ("routine.finished", "yedek", "schedule", "error", 2, True)]
+    assert "gizli" not in str([v.model_dump() for _, v in olaylar])
+    db.close()
+
+
+def test_tek_seferlik_rutin_calisirken_verilen_yeni_saat_korunur(tmp_path):
+    svc, db, _ = make_svc(tmp_path)
+    now = svc._now_ms()
+    r = cmd_routine(svc, tmp_path, "-c", "import time; time.sleep(1.5)", schedule="once", interval_s=None, run_at=now + 1000)
+    assert svc.tick(now + 2000) == [r.id]
+    yeni = now + 3_600_000
+    svc.update(p.RoutineUpdateParams(id=r.id, run_at=yeni))
+    wait_done(svc, svc.runs(p.RoutineRunsParams(id=r.id)).runs[0].id)
+    son = svc.list().routines[0]
+    assert son.enabled and son.next_run_at == yeni
+    db.close()

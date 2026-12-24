@@ -1206,6 +1206,9 @@
     },
     "kasa.fill.requested": {
       "$ref": "#/$defs/KasaFillPrompt"
+    },
+    "routine.finished": {
+      "$ref": "#/$defs/RoutineFinished"
     }
   },
   "$defs": {
@@ -12419,6 +12422,91 @@
         "deleted"
       ],
       "title": "RoutineDeleteResult",
+      "type": "object"
+    },
+    "RoutineFinished": {
+      "additionalProperties": false,
+      "description": "Rutin çalışması bitti. Çıktı ve hata metni taşınmaz; ayrıntı `routines.runs` ile okunur.",
+      "properties": {
+        "routine_id": {
+          "minLength": 1,
+          "title": "Routine Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "trigger": {
+          "enum": [
+            "schedule",
+            "manual"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "ok",
+            "error",
+            "timeout",
+            "cancelled",
+            "overlap"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "failures": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Failures",
+          "type": "integer"
+        },
+        "disabled": {
+          "default": false,
+          "title": "Disabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "routine_id",
+        "name",
+        "trigger",
+        "status"
+      ],
+      "title": "RoutineFinished",
+      "type": "object"
+    },
+    "RoutineFinishedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "event": {
+          "const": "routine.finished",
+          "title": "Event",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/RoutineFinished"
+        }
+      },
+      "required": [
+        "v",
+        "seq",
+        "event",
+        "data"
+      ],
+      "title": "RoutineFinishedEvent",
       "type": "object"
     },
     "RoutineIdParams": {

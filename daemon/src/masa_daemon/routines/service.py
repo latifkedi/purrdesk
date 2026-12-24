@@ -110,6 +110,7 @@ class RoutineService:
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._task: asyncio.Task | None = None
+        self._loop_ref: asyncio.AbstractEventLoop | None = None
 
     # --- depo yardımcıları ---
 
@@ -572,6 +573,8 @@ class RoutineService:
             if entry is not None and entry.run_id == run_id:
                 self._active.pop(rid, None)
 
+        news: list[p.RoutineFinished] = []
+
         def op(c: sqlite3.Connection) -> None:
             try:
                 c.execute("BEGIN IMMEDIATE")
@@ -594,8 +597,8 @@ class RoutineService:
                         repo.finish_run(c, run_id, status="overlap", finished_at=finished, exit_code=None,
                                         duration_ms=duration_ms, output_summary="", error=safe_error)
                     elif is_once:
-                        patch["enabled"] = False
-                        patch["next_run_at"] = None
+                        if cur.get("next_run_at") is None:  # çalışırken yeni saat verildiyse o saat geçerli kalır
+                            patch["enabled"] = False
                     elif failed:
                         max_failures = int(cur.get("max_failures") or MAX_FAILURES)
                         if new_failures >= max_failures and bool(cur.get("enabled")):
@@ -607,6 +610,10 @@ class RoutineService:
                             )
                     repo.update_routine_fields(c, rid, patch)
                     repo.prune_runs(c, rid)
+                    if status != "overlap":
+                        news.append(p.RoutineFinished(
+                            routine_id=rid, name=cur["name"], trigger=trigger, status=status, failures=new_failures,
+                            disabled=failed and not is_once and patch.get("enabled") is False))
                 c.execute("COMMIT")
             except sqlite3.Error:
                 with contextlib.suppress(sqlite3.Error):
@@ -616,6 +623,11 @@ class RoutineService:
             self._with(op, write=True)
         except ControlError as e:
             LOG.warning("rutin geçmişi yazılamadı: %s (%s)", rid, e.message)
+            return
+        loop = self._loop_ref
+        if self.hub is not None and loop is not None and news:
+            with contextlib.suppress(RuntimeError):  # döngü kapandı: uygulama kapanıyor
+                loop.call_soon_threadsafe(self.hub.publish, "routine.finished", news[0])
 
     def wait_for_run(self, run_id: str, timeout: float = 10.0) -> p.RoutineRun | None:
         deadline = time.monotonic() + timeout
@@ -629,6 +641,7 @@ class RoutineService:
     # --- async yaşam döngüsü ---
 
     async def start(self) -> None:
+        self._loop_ref = asyncio.get_running_loop()
         if self._task is None:
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(self.recover_stale)
