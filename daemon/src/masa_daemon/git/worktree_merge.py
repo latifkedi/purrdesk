@@ -206,7 +206,7 @@ def merge_branch(main: str, main_branch: str, path: str | None, branch: str) -> 
             raise Refused("main_busy")
         if before.dirty:
             raise Refused("main_dirty")
-        if path is not None and wt._g(path, "status", "--porcelain=v1").strip():
+        if path is not None and wt._g(path, "status", "--porcelain=v1", "--untracked-files=normal").strip():
             raise Refused("dirty")
         tip = wt._g(main, "rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}").strip()
         commits = int(wt._g(main, "rev-list", "--count", f"{before.head}..{tip}").strip())

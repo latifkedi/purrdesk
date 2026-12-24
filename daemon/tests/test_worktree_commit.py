@@ -158,3 +158,27 @@ def test_kod_koku_disi_ve_okuma_tokeni(repo, dal, tmp_path):  # noqa: F811
 def test_bos_ya_da_bozuk_mesaj(message):
     with pytest.raises(ValidationError):
         p.WorktreeCommitParams(project_id="alfa", worktree_id="a1b2c3d4e5f6", message=message, files=["a"])
+
+
+def test_hic_commit_olmayan_depoda_ilk_commit_ve_hazirlanmis_dosyanin_farki(tmp_path):
+    r = tmp_path / "code" / "alfa"
+    r.mkdir(parents=True)
+    git(r, "init", "-q", "-b", "master")
+    for k, v in (("user.name", "t"), ("user.email", "t@t"), ("core.autocrlf", "false"), ("commit.gpgsign", "false")):
+        git(r, "config", k, v)
+    (r / "hazır.txt").write_text("ilk satır\n", "utf-8")
+    git(r, "add", "hazır.txt")
+    (r / "yeni.txt").write_text("b\n", "utf-8")
+    hazir = next(f for f in wv.work_files(str(r)).files if f.status == "A")
+    assert "+ilk satır" in wv.file_diff(str(r), hazir, None, "work").text
+    k = kaydet(r, branch="master")
+    assert (k.state, k.files) == ("done", 2) and durum(r) == ""
+    assert git(r, "rev-list", "--count", "HEAD").stdout.strip() == "1"
+
+
+def test_bozuk_dal_ilk_commit_sayilmaz(repo):  # noqa: F811
+    (repo / ".git" / "refs" / "heads" / "master").unlink()
+    (repo / "a.txt").write_text("a", "utf-8")
+    r = kaydet(repo, branch="master")
+    assert (r.state, r.reason) == ("refused", "failed")
+    assert git(repo, "rev-parse", "-q", "--verify", "HEAD", check=False).returncode != 0

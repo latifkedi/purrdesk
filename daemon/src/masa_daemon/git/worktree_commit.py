@@ -55,6 +55,16 @@ def _committed(path: str, before: str) -> bool:
         return False
 
 
+def _unborn(path: str) -> bool:
+    """Yeni depoda hiç commit yok mu? HEAD günlüğü varsa dal bozulmuş olabilir: ilk commit sayılmaz."""
+    try:
+        wt._g(path, "rev-parse", "--verify", "--quiet", "HEAD")
+        return False
+    except GitError:
+        log = wt._g(path, "rev-parse", "--git-path", "logs/HEAD").strip()
+        return not os.path.lexists(os.path.join(path, log)) and not wt._g(path, "for-each-ref", "--count=1").strip()
+
+
 def commit_all(path: str, seen: list[str], message: str) -> int:
     """Engelleyici: iş parçacığında ve servis kilidi altında çağır. Commit'lenen dosya sayısını döner; ret: Refused."""
     try:
@@ -63,7 +73,7 @@ def commit_all(path: str, seen: list[str], message: str) -> int:
             raise Refused("nothing")
         if any(wv._status_letter(xy) == "U" for xy in found.values()):
             raise Refused("unmerged")
-        before = wm._state(path)
+        before = wm._State("") if _unborn(path) else wm._state(path)
         if before.busy:
             raise Refused("busy")
     except GitError as e:
