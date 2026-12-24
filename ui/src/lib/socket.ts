@@ -10,6 +10,13 @@ export interface DaemonInfo { port: number; token: string }
 export const BACKOFF_FIRST_MS = 500;
 export const BACKOFF_MAX_MS = 5000;
 const REQUEST_TIMEOUT_MS = 10_000;
+/** Büyük dosya okuyan, çok terminal açan ya da dış süreci bekleyen işler: 10 saniyede "Yanıt gelmedi" demek yanlış olur,
+ *  iş arkada sürer ve kullanıcı ikinci kez başlatır. */
+const LONG_REQUEST_MS = 120_000;
+const LONG_COMMANDS: ReadonlySet<string> = new Set<keyof Commands>([
+  "icerial.preview", "icerial.commit", "sohbet.export", "diag.export", "restore.run", "quota.local", "session.summarize",
+  "setup.scan_code_projects", "setup.wizard_submit", "mcp.external.tools",
+]);
 
 /** 0,5 sn'den başlayıp ikiye katlanan, 5 sn'de duran bekleme. */
 export function backoffDelay(attempt: number): number {
@@ -122,7 +129,7 @@ export class ControlClient {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new ControlError("timeout", L("Yanıt gelmedi", "No response")));
-      }, REQUEST_TIMEOUT_MS);
+      }, LONG_COMMANDS.has(cmd) ? LONG_REQUEST_MS : REQUEST_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
       ws.send(JSON.stringify({ v: PROTOCOL_VERSION, id, cmd, data }));
     });
