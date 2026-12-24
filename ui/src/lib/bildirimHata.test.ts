@@ -31,6 +31,16 @@ describe("hata bildirimi ve bildirim metni", () => {
     expect(sent.map((n) => n.state)).toEqual(["error"]);
   });
 
+  it("araya tamamlanan bir tur girince sonraki hata yeniden bildirilir", () => {
+    const { sent, step } = kur();
+    step(agent("error"));
+    step(agent("running"));
+    step(agent("your_turn"));
+    step(agent("running"));
+    step(agent("error"));
+    expect(sent.map((n) => n.state)).toEqual(["error", "error"]); // sıra sende 60 sn sınırında kaldı
+  });
+
   it("60 sn sınırı hatayı yutmaz", () => {
     const { sent, step } = kur();
     step(agent("your_turn"));

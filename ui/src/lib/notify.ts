@@ -1,4 +1,4 @@
-// Masaüstü bildirim denetleyicisi (K13): izin/sıra sende (60 sn/ajan sınırlı) ve hata (ajan başına bir kez),
+// Masaüstü bildirim denetleyicisi (K13): izin/sıra sende (60 sn/ajan sınırlı) ve hata (araya biten tur girene dek bir kez),
 // odaksızken, sessiz. Metne yalnız araç adı, kullanıcının verdiği terminal adı ve durum girer: istem, terminal
 // içeriği, hata nedeni ve otomatik başlık (istem içerebilir) girmez.
 import { AGENT_LABEL } from "./format";
@@ -80,7 +80,7 @@ export function createNotificationController(deps: {
 }): NotificationController {
   const prevStates = new Map<string, AgentState>();
   const lastSentAt = new Map<string, number>();
-  // reset() (yeniden bağlanma) temizlemez: aynı ajanın hatası ikinci kez bildirilmez.
+  // reset() (yeniden bağlanma) temizlemez: aynı hata ikinci kez bildirilmez.
   const errorSent = new Set<string>();
   const now = deps.now ?? (() => Date.now());
   let seeded = false;
@@ -104,6 +104,8 @@ export function createNotificationController(deps: {
       for (const c of candidates) {
         const prev = prevStates.get(c.session_id);
         prevStates.set(c.session_id, c.state);
+        // Araya tamamlanmış bir tur girdiyse sonraki hata yenidir (ör. sabahki limit ile akşamki limit).
+        if (c.state === "your_turn" && prev !== undefined && prev !== "error") errorSent.delete(c.session_id);
         if (!seeded || !enabled || focused) continue;
         if (c.quiet || !isNotifyState(c.state) || prev === c.state) continue;
         // Hata bir kez bildirildiği için 60 sn sınırına takılıp kaybolmaz.
