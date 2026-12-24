@@ -1,7 +1,7 @@
 // P26: otomatik hesap geçişi açıkken limit dolan çalışan terminal onay beklemeden sıradaki uygun hesapta sürer; ayrı
 // ayarla, limit sıfırlanınca aynı terminalde sürmesi kendiliğinden kurulur.
 import { useEffect } from "react";
-import { isTerminalRateLimited } from "../lib/accounts";
+import { isLimitCertain, isTerminalRateLimited } from "../lib/accounts";
 import { boundAgent } from "../lib/agents";
 import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
@@ -21,7 +21,7 @@ export function useAutoSwitch() {
     if (!auto) return;
     for (const t of terminals) {
       if (t.status !== "running" || !t.account_id) continue;
-      if (!isTerminalRateLimited(t, boundAgent(agents, t.id))) continue;
+      if (!isLimitCertain(t, boundAgent(agents, t.id), accounts)) continue; // süren tur bir limit yazısı yüzünden bölünmez
       void autoSwitchTerminal(t.id).then((opened) => { if (opened) carryOn(t.id, opened.id); }); // yarıda kalan tur öteki hesapta sürer
     }
   }, [auto, terminals, agents, accounts, sw]); // hesap boşalınca bekleyen terminal de geçsin

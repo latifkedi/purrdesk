@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+- Automatic account switching no longer cuts a running turn because a limit message appeared on the screen (for example in a file the agent was reading). It waits for the turn to end and switches when the turn failed on the limit, or when the account's usage is really full.
+
 ## 0.7.4 — 2026-12-24 (preview)
 
 A session stopped by the account limit can carry on by itself at the reset time, and conflicts or a commit hook's refusal go to the agent with one button.

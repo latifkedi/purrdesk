@@ -161,6 +161,23 @@ export function isTerminalRateLimited(
   return false;
 }
 
+/**
+ * Limit onay beklemeden geçiş yapacak kadar kesin mi. Ekranda geçen bir limit cümlesi tek başına yetmez: ajan bir dosyada
+ * ya da kendi yanıtında da yazabilir. Tur sürerken beklenir; tur hatasız bittiyse hesabın ölçümü dolu olmalıdır
+ * (ölçüm yoksa ekrandaki yazıya güvenilir).
+ */
+export function isLimitCertain(
+  terminal: Pick<Terminal, "limit_reached" | "account_id">,
+  agent: Pick<Agent, "state" | "error_reason"> | undefined,
+  accounts: readonly AccountSummary[],
+): boolean {
+  if (!isTerminalRateLimited(terminal, agent)) return false;
+  if (!agent || agent.state === "error" || agent.state === "ended" || agent.state === "interrupted" || agent.state === "unknown") return true;
+  if (agent.state !== "your_turn") return false;
+  const peak = usagePeak(accounts.find((a) => a.id === terminal.account_id)?.usage);
+  return peak === null || peak >= 95;
+}
+
 /** P26: hesabın doluluğu (5 saat ve haftanın büyüğü); veri yoksa null (uydurulmaz). */
 export function usagePeak(usage: AccountUsage | null | undefined): number | null {
   if (!usage) return null;
