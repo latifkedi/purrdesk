@@ -15,8 +15,11 @@ export function NoteDialog() {
   );
 }
 
+/** Esc ya da dışarı tıklama yarım notu silmesin: pencere yeniden açılınca kaldığı yerden sürer. */
+let draft = "";
+
 function NoteForm({ onDone }: { onDone(): void }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
@@ -25,6 +28,7 @@ function NoteForm({ onDone }: { onDone(): void }) {
     setBusy(true);
     try {
       await client.request("inbox.append", { text: text.trim() });
+      draft = "";
       onDone();
     } catch (err) {
       setError((err as Error).message);
@@ -37,11 +41,11 @@ function NoteForm({ onDone }: { onDone(): void }) {
         <span className="meta faint">
           {t("Vault inbox dosyasına tek satır ekler.", "Adds one line to the vault inbox file.")}
         </span>
-        <Input aria-label={t("Not metni", "Note text")} placeholder={t("Vault inbox için tek satır not", "One-line note for the vault inbox")} value={text} onChange={(e) => setText(e.target.value)} />
+        <Input aria-label={t("Not metni", "Note text")} placeholder={t("Vault inbox için tek satır not", "One-line note for the vault inbox")} value={text} onChange={(e) => { draft = e.target.value; setText(draft); }} />
         {error && <span className="meta error-text" role="alert">{t("Kaydedilemedi", "Could not save")}: {error}</span>}
       </div>
       <div className="dialog-actions">
-        <Button variant="ghost" onClick={onDone}>{t("Vazgeç", "Cancel")}</Button>
+        <Button variant="ghost" onClick={() => { draft = ""; onDone(); }}>{t("Vazgeç", "Cancel")}</Button>
         <Button variant="primary" type="submit" disabled={busy || !text.trim()}>{t("Kaydet", "Save")}</Button>
       </div>
     </form>
