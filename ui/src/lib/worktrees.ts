@@ -170,6 +170,12 @@ export function updateRefusal(r: WorktreeMergeResult, base: string): string {
   return r.detail ? `${text} (git: ${r.detail})` : text;
 }
 
+/** Commit'i reddeden kancanın (lint, test vb.) nedenini ajana düzelttiren istem. */
+export function commitFixPrompt(detail: string): string {
+  return t(`Bu klasördeki değişiklikleri commit'lerken git reddetti (büyük olasılıkla deponun commit kancası). Git'in son satırı: "${detail}". Kancanın ne istediğini bul, nedenini düzelt ve kancanın çalıştırdığı denetimi yeniden çalıştırıp geçtiğini gör. Kancayı atlama, commit'i ben yapacağım.`,
+    `Git refused to commit the changes in this folder (most likely the repository's commit hook). Git's last line: "${detail}". Find out what the hook wants, fix the cause and run the hook's check again until it passes. Do not bypass the hook; I will make the commit.`);
+}
+
 /** Birleştirme reddinin açıklaması; git'in kendi satırı varsa sona eklenir. */
 export function mergeRefusal(r: WorktreeMergeResult, base: string): string {
   const kept = t(` Ana klasör yarım kalmış olabilir; terminalde git status ile bak.`, " The main folder may be left half-way; check it with git status in a terminal.");

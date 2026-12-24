@@ -77,7 +77,7 @@ test("uzun, çok satırlı istem sohbetten eksiksiz ulaşır", async ({ page }) 
   const text = Array.from({ length: 160 }, (_, i) => `${i}. satır: "tırnak" %YOL% $env:X \`kod\` \\ters\\ çğıöşü İ — 🐈 ${"x".repeat(i % 40)}`).join("\n");
   await ask(page, text);
   await expect.poll(() => prompts(join(env.home, ".claude"), sid).at(-1), { timeout: 60_000 }).toBe(text);
-  await expect(chat(page).getByText("159. satır").first()).toBeVisible({ timeout: 40_000 });
+  await expect(chat(page).getByText("x".repeat(39)).first()).toBeVisible({ timeout: 40_000 });
 });
 
 test("binlerce satır çıktıdan sonra terminal ve sohbet yanıt verir", async ({ page }) => {

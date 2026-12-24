@@ -1,0 +1,42 @@
+// Pencerelerden (inceleme notu, çakışma, commit hatası) klasördeki ajana tek istem gönderme.
+import { t } from "../lib/dil";
+import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
+import { useStore } from "../lib/store";
+import { agentForTerminal, chatViewEnabled, composerState } from "./chatView";
+import { enqueuePrompt, noteDirectSend } from "./promptQueue";
+import { sendPromptToTerminal } from "./termPool";
+
+/** İstemin gideceği ajan: pencere bir terminalden açıldıysa oradaki ajan (`prefer`); yoksa bu klasörde açık, oturumu
+ *  süren terminallerden en son hareket eden. */
+export function agentIn(w: Pick<WorktreeInfo, "id" | "is_main" | "terminals">, terminals: readonly Terminal[], agents: readonly Agent[], prefer?: string): Agent | null {
+  let best: Agent | null = null;
+  for (const term of terminals) {
+    if (term.status !== "running" || !(w.terminals.includes(term.id) || (!w.is_main && term.worktree_id === w.id))) continue;
+    const a = agentForTerminal(agents, term.id);
+    if (a && composerState(a) !== "ended" && term.id === prefer) return a;
+    if (a && composerState(a) !== "ended" && (!best || a.updated_at > best.updated_at)) best = a;
+  }
+  return best;
+}
+
+export type AgentSend = "sent" | "queued" | "busy" | "failed" | "stuck";
+
+/** Ajan çalışıyorsa istem yalnız sohbet görünümü açıkken sıraya girer: kuyruk başka yerde görünmez. */
+export async function sendToAgent(agent: Agent, prompt: string): Promise<AgentSend> {
+  const id = agent.terminal_id;
+  if (!id) return "failed";
+  if (composerState(agent) !== "ready") return chatViewEnabled(useStore.getState().settings) && enqueuePrompt(id, prompt) ? "queued" : "busy";
+  const result = await sendPromptToTerminal(id, prompt);
+  if (result === "sent") { noteDirectSend(id); return "sent"; }
+  return result === "failed" ? "failed" : "stuck";
+}
+
+/** Gönderilemeyen istemin açıklaması; gönderildi ya da sıraya girdiyse null. */
+export function sendProblem(result: AgentSend): string | null {
+  switch (result) {
+    case "busy": return t("Ajan şu an çalışıyor ya da onay bekliyor. Bitince gönder ya da kopyala.", "The agent is working or waiting for approval. Send when it is done, or copy.");
+    case "failed": return t("Terminale ulaşılamadı. Terminali bir kez aç ya da kopyala.", "Could not reach the terminal. Open it once, or copy.");
+    case "stuck": return t("Terminalde Enter bekleyen bir metin var; terminali kontrol et.", "There is text waiting for Enter in the terminal; check it.");
+    default: return null;
+  }
+}

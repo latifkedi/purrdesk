@@ -8,9 +8,10 @@ import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
 import { copyText } from "../lib/buildInfo";
-import { commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
+import { commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { useStore } from "../lib/store";
+import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
 import { agentForTerminal } from "../terminal/chatView";
 import { lineTarget, readNotes, writeNotes } from "../lib/reviewNotes";
 import type { NoteTarget } from "../lib/reviewNotes";
@@ -97,6 +98,34 @@ function DiffBody({ data, onNote }: { data: DiffData; onNote(target: NoteTarget)
   );
 }
 
+/** Hazır istemi bu klasördeki ajana gönderir; ajan yoksa ya da istenirse panoya kopyalar. */
+function AskAgent({ w, terminalId, prompt, label }: { w: WorktreeInfo; terminalId?: string; prompt: string; label: string }) {
+  const terminals = useStore((s) => s.terminals);
+  const agents = useStore((s) => s.agents);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ text: string; bad: boolean } | null>(null);
+  const agent = agentIn(w, terminals, agents, terminalId);
+  const send = async () => {
+    if (!agent) return;
+    setBusy(true);
+    const result = await sendToAgent(agent, prompt);
+    setBusy(false);
+    const problem = sendProblem(result);
+    setStatus({ bad: problem !== null, text: problem ?? (result === "queued" ? t("Ajan çalışıyor; istem sıraya alındı.", "The agent is working; the prompt is queued.") : t("Ajana gönderildi.", "Sent to the agent.")) });
+  };
+  return (
+    <>
+      {agent && <Button disabled={busy || status?.bad === false} onClick={() => void send()}>{label}</Button>}
+      <Button variant={agent ? "ghost" : "default"} onClick={() => {
+        void copyText(prompt).then((ok) => setStatus({ bad: !ok, text: ok
+          ? t("Kopyalandı. Bu worktree'deki ajana yapıştır.", "Copied. Paste it to the agent in this worktree.")
+          : t("Panoya kopyalanamadı.", "Could not copy to the clipboard.") }));
+      }}>{t("İstemi kopyala", "Copy prompt")}</Button>
+      {status && <span className={status.bad ? "meta error-text" : "meta faint"} role={status.bad ? "alert" : "status"}>{status.text}</span>}
+    </>
+  );
+}
+
 /** Verilen terminallerden kaçında ajan açık? */
 function openAgents(terminals: readonly string[]): number {
   const { agents } = useStore.getState();
@@ -157,12 +186,13 @@ function MergeAction({ projectId, w, base, count, why, hideWhy = false, update =
 const MESSAGE_MAX = 2000;
 
 /** Listede görünen dosyaların hepsini tek commit yapar. Liste daemon'da değiştiyse commit olmaz, liste yenilenir. */
-function CommitAction({ projectId, w, files, onDone, onStale }: {
-  projectId: string; w: WorktreeInfo; files: WorktreeFile[]; onDone(n: number): void; onStale(): void;
+function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
+  projectId: string; w: WorktreeInfo; terminalId?: string; files: WorktreeFile[]; onDone(n: number): void; onStale(): void;
 }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [refused, setRefused] = useState(""); // git'in ret satırı (kanca)
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const secrets = secretLooking(files.filter((f) => f.status !== "D").map((f) => f.path));
@@ -172,6 +202,7 @@ function CommitAction({ projectId, w, files, onDone, onStale }: {
     if (busy || conflicted || !message.trim()) return;
     setBusy(true);
     setError("");
+    setRefused("");
     try {
       const res = await commitWorktree(projectId, w.id, message.trim(), files.map((f) => f.path));
       if (res.state === "done") {
@@ -179,6 +210,7 @@ function CommitAction({ projectId, w, files, onDone, onStale }: {
         onDone(res.files ?? files.length);
       } else if (alive.current) {
         setError(commitRefusal(res));
+        setRefused(res.reason === "failed" ? res.detail ?? "" : "");
         if (res.reason === "changed" || res.reason === "nothing") onStale();
       }
     } catch (err) {
@@ -201,6 +233,7 @@ function CommitAction({ projectId, w, files, onDone, onStale }: {
         </span>
       )}
       {error && <span className="meta error-text" role="alert">{error}</span>}
+      {refused && <AskAgent key={refused} w={w} terminalId={terminalId} prompt={commitFixPrompt(refused)} label={t("Ajana düzelttir", "Let the agent fix it")} />}
     </form>
   );
 }
@@ -222,7 +255,6 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
   const [merged, setMerged] = useState("");
   const [finished, setFinished] = useState(false); // dal ana dala geçti: worktree silinebilir
   const [baseBranch, setBaseBranch] = useState("");
-  const [copied, setCopied] = useState("");
   const [noteOn, setNoteOn] = useState<NoteTarget | null>(null);
   const [notes, setNotes] = useState(() => readNotes(w.path));
   const pane = useRef<HTMLDivElement>(null);
@@ -307,12 +339,8 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
       )}
       {merge && merge.files.length > 0 && baseBranch && (
         <div className="wtd-act">
-          <Button onClick={() => {
-            void copyText(conflictPrompt(baseBranch, merge.files)).then((ok) => setCopied(ok
-              ? t("Kopyalandı. Bu worktree'deki ajana yapıştır.", "Copied. Paste it to the agent in this worktree.")
-              : t("Panoya kopyalanamadı.", "Could not copy to the clipboard.")));
-          }}>{t("Çakışmayı çözme istemini kopyala", "Copy a prompt to resolve the conflicts")}</Button>
-          {copied && <span className="meta faint" role="status">{copied}</span>}
+          <AskAgent key={`${baseBranch}\0${merge.files.join("\0")}`} w={w} terminalId={terminalId} prompt={conflictPrompt(baseBranch, merge.files)}
+            label={t("Çakışmayı ajana çözdür", "Let the agent resolve the conflicts")} />
         </div>
       )}
       {act && (
@@ -336,7 +364,7 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
           }} />
       )}
       {files?.scope === "work" && scope === "work" && list.length > 0 && w.branch && !files.data?.truncated && (
-        <CommitAction projectId={projectId} w={w} files={list} onStale={refresh}
+        <CommitAction projectId={projectId} w={w} terminalId={terminalId} files={list} onStale={refresh}
           onDone={(n) => {
             setFinished(false);
             setMerged(t(`${n} dosya ${w.branch} dalına commit'lendi. Uzak depoya gönderilmedi.`, `${n === 1 ? "1 file" : `${n} files`} committed to ${w.branch}. Nothing was pushed.`));

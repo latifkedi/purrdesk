@@ -3,27 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { t } from "../lib/dil";
 import { copyText } from "../lib/buildInfo";
-import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
+import type { WorktreeInfo } from "../lib/protocol.gen";
 import { MAX_NOTES, makeNote, reviewPrompt, targetLabel } from "../lib/reviewNotes";
 import type { NoteTarget, ReviewNote } from "../lib/reviewNotes";
 import { useStore } from "../lib/store";
-import { agentForTerminal, chatViewEnabled, composerState } from "../terminal/chatView";
-import { enqueuePrompt, noteDirectSend } from "../terminal/promptQueue";
-import { sendPromptToTerminal } from "../terminal/termPool";
+import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
 import { Button, Icon } from "./ui";
-
-/** Notların gideceği ajan: pencere bir terminalden açıldıysa oradaki ajan (`prefer`); yoksa bu klasörde açık, oturumu
- *  süren terminallerden en son hareket eden. */
-export function agentIn(w: Pick<WorktreeInfo, "id" | "is_main" | "terminals">, terminals: readonly Terminal[], agents: readonly Agent[], prefer?: string): Agent | null {
-  let best: Agent | null = null;
-  for (const term of terminals) {
-    if (term.status !== "running" || !(w.terminals.includes(term.id) || (!w.is_main && term.worktree_id === w.id))) continue;
-    const a = agentForTerminal(agents, term.id);
-    if (a && composerState(a) !== "ended" && term.id === prefer) return a;
-    if (a && composerState(a) !== "ended" && (!best || a.updated_at > best.updated_at)) best = a;
-  }
-  return best;
-}
 
 export function ReviewNotes({ w, terminalId, target, notes, onTarget, onNotes }: {
   w: WorktreeInfo; terminalId?: string; target: NoteTarget | null; notes: ReviewNote[]; onTarget(t: NoteTarget | null): void; onNotes(n: ReviewNote[]): void;
@@ -33,7 +18,6 @@ export function ReviewNotes({ w, terminalId, target, notes, onTarget, onNotes }:
   const [status, setStatus] = useState<{ text: string; bad: boolean } | null>(null);
   const terminals = useStore((s) => s.terminals);
   const agents = useStore((s) => s.agents);
-  const chatOn = useStore((s) => chatViewEnabled(s.settings));
   const agent = agentIn(w, terminals, agents, terminalId);
   const say = (msg: string, bad = false) => setStatus({ text: msg, bad });
   const add = (e: React.FormEvent) => {
@@ -46,22 +30,14 @@ export function ReviewNotes({ w, terminalId, target, notes, onTarget, onNotes }:
     onTarget(null);
   };
   const send = async () => {
-    const id = agent?.terminal_id;
-    if (!agent || !id) return;
-    const prompt = reviewPrompt(notes);
-    const state = composerState(agent);
-    if (state !== "ready") {
-      // Kuyruk yalnız sohbet görünümünde görünür: kapalıysa görünmeyen bir yere istem bırakılmaz.
-      if (chatOn && enqueuePrompt(id, prompt)) { onNotes([]); say(t("Ajan çalışıyor; notlar sıraya alındı.", "The agent is working; the notes are queued.")); }
-      else say(t("Ajan şu an çalışıyor ya da onay bekliyor. Bitince gönder ya da kopyala.", "The agent is working or waiting for approval. Send when it is done, or copy."), true);
-      return;
-    }
+    if (!agent) return;
     setBusy(true);
-    const result = await sendPromptToTerminal(id, prompt);
+    const result = await sendToAgent(agent, reviewPrompt(notes));
     setBusy(false);
-    if (result === "sent") { noteDirectSend(id); onNotes([]); say(t("Notlar ajana gönderildi.", "The notes were sent to the agent.")); }
-    else if (result === "failed") say(t("Terminale ulaşılamadı. Terminali bir kez aç ya da notları kopyala.", "Could not reach the terminal. Open it once, or copy the notes."), true);
-    else say(t("Terminalde Enter bekleyen bir metin var; terminali kontrol et.", "There is text waiting for Enter in the terminal; check it."), true);
+    const problem = sendProblem(result);
+    if (problem) { say(problem, true); return; }
+    onNotes([]);
+    say(result === "queued" ? t("Ajan çalışıyor; notlar sıraya alındı.", "The agent is working; the notes are queued.") : t("Notlar ajana gönderildi.", "The notes were sent to the agent."));
   };
   // Başka satıra tıklanınca yazılan metin kalır, odak kutuya döner.
   const input = useRef<HTMLInputElement>(null);

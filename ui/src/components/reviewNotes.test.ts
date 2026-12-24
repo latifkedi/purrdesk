@@ -11,7 +11,7 @@ import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
 import { parseDiff } from "../lib/diff";
 import { lineTarget, makeNote, reviewPrompt, writeNotes } from "../lib/reviewNotes";
 import { useStore } from "../lib/store";
-import { agentIn } from "./ReviewNotes";
+import { agentIn } from "../terminal/agentSend";
 import { WorktreeDiffDialog } from "./WorktreeDiff";
 
 const w = { id: "w1", path: "C:/k/w1", branch: "is", detached: false, is_main: false, missing: false, prunable: false, locked: false, changed: 1, merged: false, terminals: [] } as unknown as WorktreeInfo;
