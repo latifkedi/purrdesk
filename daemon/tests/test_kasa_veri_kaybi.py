@@ -1,0 +1,113 @@
+"""Kasa veri kaybı ve yanlış eşleşme denetimi: geçici okunamayan dosya, saat geri alınması, içe aktarımda aynı
+girişin ek bilgisi, paylaşımlı barındırma alan adları. Tüm parolalar açıkça sahtedir."""
+
+import errno
+import json
+from pathlib import Path
+
+import pytest
+
+from masa_daemon import protocol as p
+from masa_daemon.kasa import crypto
+from masa_daemon.kasa.service import KasaService
+from masa_daemon.ws_control import ControlError
+
+FAST = {"t": 1, "m_kib": 8192, "p": 1}
+ANA = "sahte-ana-parola-1"
+SIFRE = "sahte-site-sifresi"
+
+
+class SahtePano:
+    def set_text(self, text: str) -> int:
+        return 1
+
+    def clear_if(self, seq: int) -> bool:
+        return True
+
+
+def yeni(tmp_path: Path) -> KasaService:
+    return KasaService(tmp_path, clipboard=SahtePano, kdf=FAST, protect=lambda b: b"P" + b, unprotect=lambda b: b[1:])
+
+
+@pytest.fixture
+def svc(tmp_path):
+    s = yeni(tmp_path)
+    s.setup(p.KasaSetupParams(password=ANA, grant=s.grants.issue("setup", "")))
+    yield s
+    s.lock()
+
+
+def giris(ad: str, adresler: list[str], kullanici: str = "kisi", *, notlar=None, totp=None, alanlar=None) -> dict:
+    return {"type": 1, "name": ad, "notes": notlar, "fields": alanlar or [],
+            "login": {"username": kullanici, "password": SIFRE, "totp": totp, "uris": [{"uri": u} for u in adresler]}}
+
+
+def aktar(svc: KasaService, tmp_path: Path, kayitlar: list[dict]) -> p.KasaImportResult:
+    src = tmp_path / "indir" / "bw.json"
+    src.parent.mkdir(exist_ok=True)
+    src.write_text(json.dumps({"encrypted": False, "folders": [], "items": kayitlar}), encoding="utf-8")
+    return svc.import_file(p.KasaImportParams(path=str(src), grant=svc.grants.issue("import", str(src))))
+
+
+def kayitlar(svc: KasaService) -> list[dict]:
+    return svc._read()["entries"]
+
+
+# ---------------------------------------------------------------- geçici okunamayan dosya
+
+def _okunamaz(monkeypatch, yol: Path, hata: OSError | None = None) -> None:
+    asil = Path.read_bytes
+
+    def oku(self):
+        if self == yol:
+            raise hata or PermissionError(errno.EACCES, "dosya başka süreçte açık")
+        return asil(self)
+    monkeypatch.setattr(Path, "read_bytes", oku)
+
+
+def test_ana_dosya_gecici_okunamazsa_eski_yedek_ustune_yazilmaz(tmp_path, svc, monkeypatch):
+    aktar(svc, tmp_path, [giris("A", ["https://a.example"])])
+    aktar(svc, tmp_path, [giris("B", ["https://b.example"])])  # yedekte yalnız A var
+    svc.lock()
+    once = svc.path.read_bytes()
+    with monkeypatch.context() as m:
+        _okunamaz(m, svc.path)
+        with pytest.raises(ControlError) as e:
+            svc.unlock(p.KasaUnlockParams(password=ANA))
+        assert e.value.code == "busy"
+    assert svc.path.read_bytes() == once
+    svc.unlock(p.KasaUnlockParams(password=ANA))
+    assert {k["name"] for k in kayitlar(svc)} == {"A", "B"}
+
+
+def test_gecici_okunamayan_dosya_hatirlanan_kilidi_silmez(svc, monkeypatch):
+    svc.lock()
+    svc.unlock(p.KasaUnlockParams(password=ANA, remember=True))
+    svc.lock()
+    for yol in (svc.path, svc.remember_path):
+        with monkeypatch.context() as m:
+            _okunamaz(m, yol)
+            with pytest.raises(ControlError) as e:
+                svc.unlock_remembered(p.KasaGrantParams(grant=svc.grants.issue("unlock_remembered", "")))
+            assert e.value.code == "busy"
+        assert svc.remember_path.exists()
+    assert svc.unlock_remembered(p.KasaGrantParams(grant=svc.grants.issue("unlock_remembered", ""))).unlocked
+
+
+def test_yedek_okunamazken_yanlis_parola_yine_deneme_sayilir(svc, monkeypatch):
+    svc.lock()
+    with monkeypatch.context() as m:
+        _okunamaz(m, crypto.backup_path(svc.path))
+        with pytest.raises(ControlError) as e:
+            svc.unlock(p.KasaUnlockParams(password="yanlis-parola"))
+    assert e.value.code == "unauthorized" and svc._attempts()[0] == 1
+
+
+def test_disk_hasarinda_yedekten_acma_surer(tmp_path, svc, monkeypatch):
+    aktar(svc, tmp_path, [giris("A", ["https://a.example"])])
+    aktar(svc, tmp_path, [giris("B", ["https://b.example"])])
+    svc.lock()
+    with monkeypatch.context() as m:
+        _okunamaz(m, svc.path, OSError(errno.EIO, "bozuk sektör"))
+        assert svc.unlock(p.KasaUnlockParams(password=ANA)).recovered
+    assert {k["name"] for k in kayitlar(svc)} == {"A"}

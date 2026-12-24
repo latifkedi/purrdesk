@@ -14,6 +14,7 @@ Anahtar bellekte `bytearray` tutulur, kilitlenince sıfırlanır. Çözülen iç
 from __future__ import annotations
 
 import contextlib
+import errno
 import hmac
 import json
 import logging
@@ -324,8 +325,11 @@ class KasaService:
             raw = path.read_bytes()
         except FileNotFoundError:
             raise crypto.KasaFormatError("kasa dosyası yok") from None
-        except OSError:
-            raise crypto.KasaFormatError("kasa dosyası okunamadı") from None
+        except OSError as e:
+            if _disk_hasari(e):
+                raise crypto.KasaFormatError("kasa dosyası okunamadı") from None
+            # Başka süreç (yedekleme, virüs tarayıcı) dosyayı tutuyor: bozuk sayılıp eski yedek üstüne YAZILMAZ
+            raise _okunamiyor() from None
         return crypto.parse(raw)
 
     def _load(self) -> dict[str, Any]:
@@ -437,11 +441,13 @@ class KasaService:
         bak = crypto.backup_path(self.path)
         try:
             benv = self._read_env(bak)
-        except crypto.KasaFormatError:
+        except (crypto.KasaFormatError, ControlError) as e:
             for k in tried.values():
                 crypto.wipe(k)
             if isinstance(main_err, crypto.KasaAuthError):
                 raise main_err from None
+            if isinstance(e, ControlError):
+                raise
             raise ControlError("corrupt", "kasa dosyası bozuk ve sağlam yedek yok") from None
         key = tried.get(benv.kdf.salt) or crypto.derive_key(password, benv.kdf)
         try:
@@ -535,7 +541,9 @@ class KasaService:
                 raw = bytearray(self._unprotect(self.remember_path.read_bytes()))
             except FileNotFoundError:
                 raise ControlError("not_found", "bu PC'de hatırlanan kilit yok") from None
-            except (DpapiError, OSError):
+            except OSError:  # geçici okuma hatası: hatırlanan kilit silinmez
+                raise _okunamiyor() from None
+            except DpapiError:
                 self.remember_path.unlink(missing_ok=True)
                 raise ControlError("unauthorized", "hatırlanan kilit bu kullanıcıda/PC'de açılamadı; parolayla açın") from None
             salt, key = bytes(raw[:crypto.SALT_LEN]), bytearray(raw[crypto.SALT_LEN:])
@@ -545,6 +553,9 @@ class KasaService:
                 if env.kdf.salt != salt or len(key) != crypto.KEY_LEN:
                     raise crypto.KasaAuthError("eski")
                 data = crypto.decrypt(env, key)
+            except ControlError:
+                crypto.wipe(key)
+                raise
             except (crypto.KasaAuthError, crypto.KasaFormatError):
                 crypto.wipe(key)
                 self.remember_path.unlink(missing_ok=True)
@@ -1020,6 +1031,16 @@ class KasaService:
 def settings_target(idle: int | None, clip: int | None) -> str:
     """Ayar onayının bağlandığı hedef (kabuk aynı biçimi üretir): '15:20', boş alan '-'."""
     return f"{'-' if idle is None else idle}:{'-' if clip is None else clip}"
+
+
+def _disk_hasari(e: OSError) -> bool:
+    """Kalıcı okuma hatası (bozuk sektör, aygıt hatası): yalnız bunda sağlam yedeğe geçilir."""
+    return e.errno == errno.EIO or getattr(e, "winerror", None) in (23, 1117)  # ERROR_CRC, ERROR_IO_DEVICE
+
+
+def _okunamiyor() -> ControlError:
+    return ControlError("busy", "kasa dosyası şu an okunamıyor (başka bir program açık tutuyor olabilir); "
+                                "biraz sonra tekrar deneyin")
 
 
 def _generation(payload: dict[str, Any]) -> int:
