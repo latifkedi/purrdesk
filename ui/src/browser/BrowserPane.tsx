@@ -345,7 +345,7 @@ export function BrowserPane({
       }
       setFillChoices(res.candidates);
     } catch (e) {
-      setFormError(kasaErrorText(e, t("Kasa kayıtları okunamadı.", "Could not read vault entries.")));
+      setFormError(kasaErrorText(e, t("Kasa kayıtları okunamadı.", "Could not read password safe entries.")));
     } finally {
       setFillBusy(false);
     }

@@ -5,7 +5,7 @@ import { ListChecks, Users } from "lucide-react";
 import { Dot, WorkerText, EmptyState } from "../../components/ui";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
 import { normalizeTsMs, openThresholdMs } from "./chiefTime";
-import { terminalAgentDot } from "../../lib/agents";
+import { boundAgent, terminalAgentDot } from "../../lib/agents";
 import { AGENT_LABEL, ago, isClosedTaskStatus, taskProjectName } from "../../lib/format";
 import { workerStale } from "../../lib/projects";
 import { useStore } from "../../lib/store";
@@ -27,10 +27,6 @@ export function Chiefs() {
   const chiefTerminals = useMemo(
     () => terminals.filter((t) => !t.project_id || (chiefProject !== null && t.project_id === chiefProject.id)),
     [terminals, chiefProject],
-  );
-  const agentByTerminal = useMemo(
-    () => new Map(agents.flatMap((a) => (a.terminal_id ? [[a.terminal_id, a] as const] : []))),
-    [agents],
   );
   const projByName = useMemo(
     () => new Map(projects.map((p) => [p.name.toLocaleLowerCase("tr"), p])),
@@ -65,8 +61,8 @@ export function Chiefs() {
             <ul className="chief-list">
               {chiefTerminals.map((t) => {
                 const dot = terminalAgentDot(t, agents);
-                const bound = agentByTerminal.get(t.id);
-                const label = bound ? (AGENT_LABEL[bound.state]?.text ?? L("Bilinmiyor", "Unknown")) : (t.status === "exited" ? L("Çıktı", "Output") : L("Açık", "On"));
+                const bound = t.status === "exited" ? undefined : boundAgent(agents, t.id);
+                const label = bound ? (AGENT_LABEL[bound.state]?.text ?? L("Bilinmiyor", "Unknown")) : (t.status === "exited" ? L("Kapandı", "Exited") : L("Açık", "Open"));
                 const startedMs = normalizeTsMs(t.started_at);
                 const bloated = t.status === "running" && startedMs > 0 && now - startedMs > openThresholdMs;
                 return (
