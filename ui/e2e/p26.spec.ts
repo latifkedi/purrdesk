@@ -121,11 +121,13 @@ test("P26: limit göstergesi tüm hesapları listeler; Ayarlar'da e-posta ve oto
   await expect(row).toContainText("deniz@example.com");
   await expect(row).not.toContainText("ana hesap");
   const sw = page.getByRole("region", { name: "Otomatik hesap geçişi" });
+  const saved = () => calls.filter((c) => c.cmd === "account.set_switch").map((c) => c.data as { auto: boolean });
   await sw.getByRole("switch", { name: "Otomatik geçiş" }).click();
+  await expect.poll(() => saved().map((d) => d.auto)).toEqual([true]); // anahtar Kaydet beklemez
   await sw.getByRole("textbox", { name: "Geçiş eşiği yüzde" }).fill("90");
   await sw.getByRole("textbox", { name: "Deniz tavanı yüzde" }).fill("50");
   await sw.getByRole("button", { name: "Kaydet" }).click();
-  await expect.poll(() => calls.find((c) => c.cmd === "account.set_switch")?.data).toEqual({
+  await expect.poll(() => saved().at(-1)).toEqual({
     auto: true, threshold_pct: 90, caps: { "claude-ana": 50 },
   });
   await sw.getByRole("textbox", { name: "Geçiş eşiği yüzde" }).fill("150");

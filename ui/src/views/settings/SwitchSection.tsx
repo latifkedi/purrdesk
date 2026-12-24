@@ -18,13 +18,32 @@ export function SwitchSection() {
   const legal = (v: string) => /^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= 100;
   const capsOk = Object.values(caps).every((v) => v === "" || legal(v));
   const ok = legal(threshold) && capsOk;
+  const clean = Object.fromEntries(Object.entries(caps).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
+  const savedCaps = current?.caps ?? {};
+  const dirty = threshold !== String(current?.threshold_pct ?? 95)
+    || Object.keys({ ...savedCaps, ...clean }).some((k) => savedCaps[k] !== clean[k]);
+
+  /** Anahtar, uygulamadaki ötekiler gibi hemen kaydedilir; yazılmakta olan yüzdeler Kaydet'i bekler. */
+  const toggle = async (next: boolean) => {
+    setError("");
+    setMsg("");
+    setAuto(next);
+    setBusy(true);
+    try {
+      await setAccountSwitch({ auto: next, threshold_pct: current?.threshold_pct ?? 95, caps: savedCaps });
+    } catch (e) {
+      setAuto(!next);
+      setError((e as Error).message || t("Geçiş ayarı kaydedilemedi", "Could not save the switch setting"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
     setError("");
     setMsg("");
     setBusy(true);
     try {
-      const clean = Object.fromEntries(Object.entries(caps).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
       await setAccountSwitch({ auto, threshold_pct: Number(threshold), caps: clean });
       setMsg(t("Kaydedildi", "Saved"));
     } catch (e) {
@@ -44,7 +63,7 @@ export function SwitchSection() {
             {t("Açıkken: eşiği aşan hesapla başlatma sıradaki uygun hesaba gider; çalışan terminalde tur limite takılıp bitince onay beklemeden yeni hesapta sürdürülür (konuşma taşınır, olmazsa devir mesajıyla). Dolu, girişsiz ya da aynı zincirde denenmiş hesaba geçilmez; uygun hesap yoksa yalnız bildirim.", "When on: a launch with an account over the threshold goes to the next suitable account; when a turn in a running terminal ends at the limit, work continues on a new account without asking (the conversation moves over, or a handoff message is used). Full, signed-out or already-tried accounts are skipped; if none fits, you only get a notification.")}
           </span>
         </div>
-        <Switch label={t("Otomatik geçiş", "Automatic switch")} checked={auto} onChange={(v) => setAuto(v)} />
+        <Switch label={t("Otomatik geçiş", "Automatic switch")} checked={auto} disabled={busy} onChange={(v) => void toggle(v)} />
       </div>
       <div className="setting-row">
         <div className="setting-copy">
@@ -69,11 +88,12 @@ export function SwitchSection() {
         ))}
       </ul>
       <div className="row">
-        <button type="button" className="btn" data-variant="default" disabled={busy || !ok} onClick={() => void save()}>
+        <button type="button" className="btn" data-variant="default" disabled={busy || !ok || !dirty} onClick={() => void save()}>
           {busy ? t("Kaydediliyor…", "Saving…") : t("Kaydet", "Save")}
         </button>
         {!ok && <span className="meta error-text">{t("Yüzdeler 1-100 arası tam sayı olmalı.", "Percentages must be whole numbers from 1 to 100.")}</span>}
-        {msg && <span className="meta" role="status">{msg}</span>}
+        {ok && dirty && <span className="meta">{t("Yüzdeler henüz kaydedilmedi.", "The percentages are not saved yet.")}</span>}
+        {msg && !dirty && <span className="meta" role="status">{msg}</span>}
         {error && <span className="meta error-text" role="alert">{error}</span>}
       </div>
     </section>

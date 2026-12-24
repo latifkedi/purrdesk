@@ -16,6 +16,7 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - Launch templates can be edited, and a built-in one can be copied as a starting point. A new template starts with a profile that takes a first message.
 - Settings, own API keys: the text now says that no feature uses the key yet, so the budget stays at zero.
 - In English, launch profiles have English names in the template editor and Settings.
+- Settings: the automatic account switch is saved as soon as you flip it, like the other switches. Before, it was lost unless you also pressed Save.
 - Shortcut hints on the home and project pages follow the keys you set in Settings.
 
 ## 0.7.4 — 2026-12-24 (preview)
