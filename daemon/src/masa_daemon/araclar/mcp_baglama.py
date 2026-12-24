@@ -25,6 +25,7 @@ import math
 import os
 import re
 import tempfile
+import threading
 import time
 import tomllib
 from dataclasses import dataclass
@@ -34,6 +35,8 @@ from typing import Any, Literal
 MCP_ADI = "masa"
 MAX_DOSYA_BYTES = 10 * 1024 * 1024  # 10 MB üstü ayar dosyasına dokunulmaz
 MAX_IC_ICE_DERINLIK = 100  # aşırı iç içe değerler deepcopy/karşılaştırmada RecursionError üretmeden reddedilir
+KILIT_BAYAT_SN = 60.0  # yazım milisaniyeler sürer; bundan eski .masa.lock çöken bir süreçten kalmıştır
+_KILIT_ALMA = threading.Lock()
 _BEKLENEN_OZET: contextvars.ContextVar[str | None] = contextvars.ContextVar("masa_mcp_beklenen_ozet", default=None)
 McpAgent = Literal["claude", "agy", "codex", "opencode"]
 McpBicim = Literal["claude_json", "agy_json", "opencode_json", "codex_toml"]
@@ -847,6 +850,27 @@ def atomik_yaz(yol: Path, metin: str) -> None:
     _atomik_bayt_yaz(yol, metin.encode("utf-8"))
 
 
+def _bayat_kilit_mi(kilit: Path) -> bool:
+    try:
+        return abs(time.time() - kilit.stat().st_mtime) > KILIT_BAYAT_SN
+    except OSError:
+        return False
+
+
+def _kilit_ac(kilit: Path) -> int:
+    """Kilidi alır; çökme ya da elektrik kesintisinden kalan bayat kilidi bir kez temizleyip yeniden dener."""
+    bayraklar = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+    with _KILIT_ALMA:  # bayat denetimi + silme + alma tek adım: başka iş parçacığının taze kilidi silinmez
+        try:
+            return os.open(kilit, bayraklar, 0o600)
+        except FileExistsError:
+            if not _bayat_kilit_mi(kilit):
+                raise
+        with contextlib.suppress(FileNotFoundError):
+            kilit.unlink()
+        return os.open(kilit, bayraklar, 0o600)
+
+
 @contextlib.contextmanager
 def _dosya_kilidi(yol: Path):
     """Aynı hedefe eşzamanlı Masa yazımlarını serileştiren atomik sahiplenme (.masa.lock)."""
@@ -854,7 +878,7 @@ def _dosya_kilidi(yol: Path):
     guvenli_yol(yol)
     try:
         yol.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(kilit, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        fd = _kilit_ac(kilit)
     except FileExistsError:
         raise McpBaglamaHatasi(
             "confirm_required", "dosya için başka bir yazım sürüyor; önizlemeyi yeniden alın") from None
