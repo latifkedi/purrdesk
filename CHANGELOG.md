@@ -6,6 +6,7 @@
 - The prompt queue is no longer put on hold by such a message either, and the "limit reached" warning is not shown when the turn did not fail and the account's fresh measurement is not full.
 - Limits: with several Claude accounts, the shared vault file (`.runtime/limit.json`) no longer shows another account's usage as the main account's. The weekly reset time tells them apart; when it can't, the Limits page says so. A window whose reset time has passed is not shown with its old percentage.
 - New worktree: "Copy .env files" brings the git-ignored `.env` files, and files matching the repository's `.worktreeinclude`, into the new folder. An unchanged copy does not block deleting the worktree.
+- Routines that start an agent now work: the default choices (PowerShell, Claude Code) ignored the prompt, so the run did nothing or failed. Only the Claude profiles that take a prompt are offered; Claude runs without a window and its answer is in the history. Routines saved with the plain Claude profile are fixed too. The folder can be picked with Browse.
 - Routines: when a scheduled routine fails, runs out of time or is turned off after repeated failures, you get a notification. Before, you only saw it on the Routines page. A one-time routine that gets a new time while it is running keeps that time.
 - Shortcut hints on the home and project pages follow the keys you set in Settings.
 

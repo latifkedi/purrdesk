@@ -31,6 +31,7 @@ from ..ws_control import ControlError
 from . import repo
 from .cron import CronError, next_cron_time, validate_cron
 from .security import (
+    MAX_OUTPUT_SUMMARY,
     clean_env,
     mask_output,
     spawn_flags,
@@ -45,6 +46,7 @@ DEFAULT_TIMEOUT_S = 300
 MAX_FAILURES = 3
 TICK_S = 0.5
 OUTPUT_MAX_BYTES = 64 * 1024
+AGENT_OUTPUT_CHARS = 12_000  # ajanın yanıtı rutinin asıl sonucudur; komut çıktısı gibi 1200 karaktere kesilmez
 
 
 @dataclass
@@ -493,9 +495,12 @@ class RoutineService:
             action = row.get("action") or "command"
             if action == "agent":
                 cmd, args, extra = validate_agent(row.get("profile"), row.get("prompt"), self.cfg)
-                from ..terminal.profiles import shell_command  # noqa: PLC0415
-                exe = shell_command(cmd)
-                args = [a for a in args if a.lower() != "-noexit"]
+                from ..terminal.profiles import build_argv  # noqa: PLC0415
+                with contextlib.suppress(Exception):  # Purrdesk açıkken kurulan claude da bulunsun (terminaldeki gibi)
+                    from ..setup.pathenv import refresh_process_path  # noqa: PLC0415
+                    refresh_process_path()
+                # build_argv: UTF-8 başlangıç satırı; yoksa Türkçe harfler geçmişte bozuk görünürdü
+                exe, *args = [a for a in build_argv({"command": cmd, "args": args}) if a.lower() != "-noexit"]
                 env = clean_env(extra)
                 env["MASA_FIRST_PROMPT"] = str(row.get("prompt") or "")
             else:
@@ -524,7 +529,7 @@ class RoutineService:
                 with contextlib.suppress(subprocess.TimeoutExpired, OSError):
                     proc.wait(timeout=3)
                 exit_code = proc.poll()
-            output = self._read_output(tmp)
+            output = self._read_output(tmp, AGENT_OUTPUT_CHARS if action == "agent" else MAX_OUTPUT_SUMMARY)
             with self._lock:
                 cancelled = entry.cancel
                 reason = entry.cancel_reason
@@ -552,7 +557,7 @@ class RoutineService:
             except Exception:  # noqa: BLE001
                 LOG.error("rutin tamamlanma kaydı yazılamadı")
 
-    def _read_output(self, tmp: Any) -> str:
+    def _read_output(self, tmp: Any, limit: int) -> str:
         try:
             tmp.flush()
             tmp.seek(0, os.SEEK_END)
@@ -561,12 +566,12 @@ class RoutineService:
             raw = tmp.read(OUTPUT_MAX_BYTES)
         except OSError:
             return ""
-        return mask_output(raw.decode("utf-8", errors="replace"), self.cfg)
+        return mask_output(raw.decode("utf-8", errors="replace"), self.cfg, limit)
 
     def _finish(self, rid: str, run_id: str, status: str, exit_code: int | None, duration_ms: int, output: str,
                 error: str | None, trigger: str) -> None:
         finished = self._now_ms()
-        safe_output = mask_output(output, self.cfg)
+        safe_output = mask_output(output, self.cfg, AGENT_OUTPUT_CHARS)  # uzunluk okunurken sınırlandı
         safe_error = mask_output(error, self.cfg, 400) if error else None
         with self._lock:
             entry = self._active.get(rid)

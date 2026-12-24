@@ -1,6 +1,11 @@
 // 0.6.0 / #12: Rutinler yardımcıları (saf işlevler; UI ve testler ortak kullanır).
-import type { Routine, RoutineRun } from "./protocol.gen";
+import type { ProfileSummary, Routine, RoutineRun } from "./protocol.gen";
 import type { RoutinesCopy } from "../metin/routines";
+
+/** Penceresiz çalışıp istemi alan profiller: Claude'un başlangıç profilleri. Ötekiler terminal ister ya da istemi almaz. */
+export function routineProfiles(list: readonly ProfileSummary[]): ProfileSummary[] {
+  return list.filter((p) => p.first_prompt && p.available !== false && p.name.startsWith("claude") && !p.name.includes("surdur"));
+}
 
 export type RoutineSchedule = "interval" | "cron" | "once";
 export type RoutineAction = "command" | "agent";

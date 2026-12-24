@@ -124,6 +124,7 @@ const EN: Record<string, string> = {
   "şablon adı boş": "the template name is empty",
   "şablon yok": "template not found",
   "profil izinli değil": "this profile is not allowed",
+  "bu profil rutinde kullanılamaz: istemi ajana iletmiyor": "this profile can't be used in a routine: it doesn't pass the prompt to the agent",
   "bu profil ilk mesajı desteklemiyor": "this profile does not support a first message",
   "hazır şablon silinemez": "built-in templates cannot be deleted",
   "hazır şablon değiştirilemez": "built-in templates cannot be changed",

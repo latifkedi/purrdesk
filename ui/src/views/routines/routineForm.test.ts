@@ -9,6 +9,7 @@ vi.mock("../../app/connection", () => ({ client: { request: m.request } }));
 vi.mock("../../app/actions", () => ({ setSetting: vi.fn(() => Promise.resolve()) }));
 vi.mock("../panels/ComponentCard", () => ({ ComponentCard: () => null }));
 const { Routines } = await import("./Routines");
+const { useStore } = await import("../../lib/store");
 
 const saved = () => m.request.mock.calls.filter((c) => c[0] === "routines.create" || c[0] === "routines.update").map((c) => c[1]);
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(10); });
@@ -70,4 +71,24 @@ it("düzenlemede basit cron belirli saat, karmaşık cron gelişmiş olarak aç�
   expect(screen.getByRole("button", { name: "Cmt" }).getAttribute("aria-pressed")).toBe("false");
   fireEvent.click(screen.getByRole("button", { name: "Düzenle: B" }));
   expect((screen.getByLabelText("Zamanlama") as HTMLSelectElement).value).toBe("cron");
+});
+
+it("ajan rutini: yalnız istemi alan Claude profilleri sunulur, klasör istenir, süre önerisi uzar", async () => {
+  const def = (name: string, over = {}) => ({ name, label: name, available: true, first_prompt: false, plan_mode: false, ...over });
+  useStore.setState({ profiles: [def("pwsh"), def("claude"), def("claude-surdur", { first_prompt: true }), def("claude-ilk", { first_prompt: true }),
+    def("claude-plan-ilk", { first_prompt: true, plan_mode: true }), def("opencode-ilk", { first_prompt: true })] });
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  set("Ad", "Özet");
+  set("Tür", "agent");
+  const options = [...(screen.getByLabelText("Profil") as HTMLSelectElement).options];
+  expect(options.map((o) => [o.value, o.text])).toEqual([["claude-ilk", "Claude Code"], ["claude-plan-ilk", "Claude (plan, dosya değiştirmez)"]]);
+  expect((screen.getByLabelText("Zaman aşımı (sn)") as HTMLInputElement).value).toBe("1800");
+  set("İstem", "günü özetle");
+  await save();
+  expect(screen.getByRole("alert").textContent).toBe("Ajanın çalışacağı klasörü seç");
+  set("Çalışma dizini", "C:\\kod\\alfa");
+  await save();
+  expect(saved()[0]).toMatchObject({ action: "agent", profile: "claude-ilk", prompt: "günü özetle", cwd: "C:\\kod\\alfa", timeout_s: 1800 });
 });

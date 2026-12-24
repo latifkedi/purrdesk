@@ -5,11 +5,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, History, Pencil, Play, Plus, Power, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { setSetting } from "../../app/actions";
+import { PathInput } from "../../components/PathInput";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
-import type { Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
+import type { ProfileSummary, Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
 import {
   actionLabel, ALL_DAYS, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel,
-  sortRoutines, splitInterval, statusTone, toDatetimeLocal,
+  routineProfiles, sortRoutines, splitInterval, statusTone, toDatetimeLocal,
 } from "../../lib/routines";
 import type { IntervalUnit, RoutineAction, RoutineSchedule } from "../../lib/routines";
 import type { RoutinesCopy } from "../../metin/routines";
@@ -33,7 +34,7 @@ type FormSchedule = RoutineSchedule | "daily";
 
 interface FormProps {
   initial: Routine | null;
-  profiles: readonly string[];
+  profiles: readonly ProfileSummary[];
   copy: RoutinesCopy;
   onCancel(): void;
   onDone(): void;
@@ -54,7 +55,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
   const [action, setAction] = useState<RoutineAction>(initial?.action ?? "command");
   const [command, setCommand] = useState(initial?.command ?? "");
   const [argsText, setArgsText] = useState(formatArgs(initial?.args ?? []));
-  const [profile, setProfile] = useState(initial?.profile ?? profiles[0] ?? "");
+  const [profile, setProfile] = useState(initial?.profile ?? profiles[0]?.name ?? "");
   const [prompt, setPrompt] = useState(initial?.prompt ?? "");
   const [cwd, setCwd] = useState(initial?.cwd ?? "");
   const [timeoutS, setTimeoutS] = useState(String(initial?.timeout_s ?? 300));
@@ -82,6 +83,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
     if (action === "command" && !command.trim()) { setErr(copy.bosOlamaz(copy.komutAdi)); return; }
     if (action === "agent" && !profile.trim()) { setErr(copy.bosOlamaz(copy.profil)); return; }
     if (action === "agent" && !prompt.trim()) { setErr(copy.bosOlamaz(copy.istem)); return; }
+    if (action === "agent" && !cwd.trim()) { setErr(copy.ajanKlasor); return; }
     if (!inRange(timeoutS, 1, 86_400)) { setErr(copy.gecZamanAsimi); return; }
     if (!inRange(maxFailures, 1, 20)) { setErr(copy.gecHata); return; }
     const base = {
@@ -187,7 +189,12 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
         <label className="routine-field">
           <span className="meta">{copy.tur}</span>
           <select className="select" aria-label={copy.tur} value={action}
-            onChange={(e) => setAction(e.target.value as RoutineAction)}>
+            onChange={(e) => {
+              const next = e.target.value as RoutineAction;
+              setAction(next);
+              // Ajan işi 5 dakikaya sığmaz; kullanıcı süreyi değiştirmediyse öneri türe göre değişir.
+              setTimeoutS((v) => (next === "agent" && v === "300" ? "1800" : next === "command" && v === "1800" ? "300" : v));
+            }}>
             <option value="command">{copy.komut}</option>
             <option value="agent">{copy.ajan}</option>
           </select>
@@ -210,9 +217,10 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
             <label className="routine-field">
               <span className="meta">{copy.profil}</span>
               <select className="select" aria-label={copy.profil} value={profile} onChange={(e) => setProfile(e.target.value)}>
-                {!profiles.includes(profile) && profile && <option value={profile}>{profile}</option>}
-                {profiles.map((p) => <option key={p} value={p}>{p}</option>)}
+                {!profiles.some((p) => p.name === profile) && profile && <option value={profile}>{profile}</option>}
+                {profiles.map((p) => <option key={p.name} value={p.name}>{p.plan_mode ? `Claude (plan, ${copy.salt})` : p.name === "claude-ilk" ? "Claude Code" : p.label}</option>)}
               </select>
+              <span className="meta faint">{profiles.length > 0 ? copy.ajanNot : copy.ajanYok}</span>
             </label>
             <label className="routine-field routine-field-wide">
               <span className="meta">{copy.istem}</span>
@@ -223,8 +231,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
         )}
         <label className="routine-field routine-field-wide">
           <span className="meta">{copy.calismaDizini}</span>
-          <input className="input" aria-label={copy.calismaDizini} placeholder={copy.calismaDiziniIpucu} maxLength={1024} value={cwd}
-            onChange={(e) => setCwd(e.target.value)} />
+          <PathInput aria-label={copy.calismaDizini} placeholder={action === "agent" ? undefined : copy.calismaDiziniIpucu} maxLength={1024} value={cwd} onChange={setCwd} />
         </label>
         <label className="routine-field">
           <span className="meta">{copy.zamanAsimi}</span>
@@ -284,7 +291,7 @@ export function RunHistory({ runs, copy }: { runs: readonly RoutineRun[]; copy: 
 export function Routines() {
   const copy = useMemo(() => routinesCopy(), []);
   const profileDefs = useStore((s) => s.profiles);
-  const profiles = useMemo(() => profileDefs.map((p) => p.name), [profileDefs]);
+  const profiles = useMemo(() => routineProfiles(profileDefs), [profileDefs]);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [killSwitch, setKillSwitch] = useState(false);
   const [loaded, setLoaded] = useState(false);

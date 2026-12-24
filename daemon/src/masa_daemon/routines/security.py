@@ -222,6 +222,11 @@ def validate_command(command: Any, args: list[Any] | None) -> tuple[str, list[st
     return resolved, clean_args
 
 
+def _takes_prompt(spec: dict[str, Any]) -> bool:
+    args = spec.get("args")
+    return isinstance(args, list) and any("MASA_FIRST_PROMPT" in str(a) for a in args)
+
+
 def validate_agent(profile: Any, prompt: Any, cfg: Any) -> tuple[str, list[str], dict[str, str]]:
     """Ajan rutini: profil masa.toml'da olmalı, istem MASA_FIRST_PROMPT ile güvenle taşınır."""
     if not isinstance(profile, str) or not profile.strip():
@@ -237,6 +242,12 @@ def validate_agent(profile: Any, prompt: Any, cfg: Any) -> tuple[str, list[str],
     cmd = str(command).strip()
     if _META_RE.search(cmd) or any(not isinstance(a, str) or any(ord(c) < 32 or ord(c) == 127 for c in a) for a in args):
         raise ControlError("forbidden_profile", "profil komutu geçersiz")
+    # Yalnız `claude` açan kabuk profili istemi almaz: rutin boş çalışıp "başarılı" görünürdü.
+    if Path(cmd).name.lower() in _SHELL_NAMES and not _takes_prompt(spec):
+        start = profiles.get(f"{profile}-ilk")
+        if not isinstance(start, dict) or not _takes_prompt(start):
+            raise ControlError("bad_request", "bu profil rutinde kullanılamaz: istemi ajana iletmiyor")
+        return validate_agent(f"{profile}-ilk", prompt, cfg)
     if not isinstance(prompt, str) or not prompt.strip():
         raise ControlError("bad_request", "ajan rutini için istem (prompt) gerekli")
     if len(prompt.encode("utf-8")) > 16_000:
@@ -247,7 +258,8 @@ def validate_agent(profile: Any, prompt: Any, cfg: Any) -> tuple[str, list[str],
     _check_prompt_safe(prompt, profile, spec)
     env = spec.get("env") if isinstance(spec.get("env"), dict) else {}
     clean_env = {str(k): str(v) for k, v in env.items() if isinstance(k, str) and isinstance(v, (str, int, float))}
-    return cmd, [str(a) for a in args], clean_env
+    # Penceresiz çalışır: `-p` ile Claude yanıtı yazıp çıkar, soru sormaz (soracağı işi yapmaz).
+    return cmd, [str(a).replace("& $cl.Source ", "& $cl.Source -p ") for a in args], clean_env
 
 
 def mask_output(text: str | None, cfg: Any = None, limit: int = MAX_OUTPUT_SUMMARY) -> str:
@@ -275,7 +287,7 @@ def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     safe = (
         "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "PATH", "PATHEXT", "COMSPEC", "TEMP", "TMP", "LOCALAPPDATA",
         "APPDATA", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE",
-        "LANG", "LC_ALL",
+        "LANG", "LC_ALL", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMDATA", "USERNAME", "CLAUDE_CODE_GIT_BASH_PATH",
     )
     env = {k: os.environ[k] for k in safe if k in os.environ}
     for k, v in (extra or {}).items():

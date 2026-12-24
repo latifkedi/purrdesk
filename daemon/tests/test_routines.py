@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import time
+import tomllib
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from masa_daemon import config, protocol as p
 from masa_daemon.app import create_app
 from masa_daemon.db import Database
 from masa_daemon.routines import RoutineService, fold_component, is_closed_path, mask_output, validate_command, validate_cwd
+from masa_daemon.routines.security import validate_agent
 from masa_daemon.routines.cron import CronError, next_cron_time, parse_cron
 from masa_daemon.routines.service import _clean_cron
 from masa_daemon.ws_control import ControlError
@@ -560,4 +562,54 @@ def test_tek_seferlik_rutin_calisirken_verilen_yeni_saat_korunur(tmp_path):
     wait_done(svc, svc.runs(p.RoutineRunsParams(id=r.id)).runs[0].id)
     son = svc.list().routines[0]
     assert son.enabled and son.next_run_at == yeni
+    db.close()
+
+
+def _gercek_profiller() -> dict:
+    return tomllib.loads((ROOT / "masa.toml").read_text(encoding="utf-8"))["profiles"]
+
+
+def test_ajan_rutini_istemi_almayan_kabuk_profilini_kabul_etmez():
+    """`claude` ve `pwsh` profilleri istemi yok sayar: rutin hiçbir şey yapmadan "başarılı" görünürdü."""
+    cfg = SimpleNamespace(profiles=_gercek_profiller())
+    for ad in ("pwsh", "codex", "claude-devam", "opencode-giris"):
+        with pytest.raises(ControlError) as e:
+            validate_agent(ad, "özet çıkar", cfg)
+        assert e.value.code == "bad_request", ad
+    # Eskiden `claude` ile kaydedilmiş rutin istemli eşine geçer; Claude penceresiz (`-p`) çalışır.
+    komut, args, _ = validate_agent("claude", "özet çıkar", cfg)
+    assert (komut, args) == validate_agent("claude-ilk", "özet çıkar", cfg)[:2]
+    assert "& $cl.Source -p $s $env:MASA_FIRST_PROMPT" in args[-1]
+    assert "& $cl.Source -p --permission-mode plan $s" in validate_agent("claude-plan-ilk", "özet", cfg)[1][-1]
+
+
+def test_ajan_rutini_gercek_profil_komutuyla_istemi_claude_a_iletir(tmp_path, monkeypatch):
+    """Yayındaki masa.toml satırı + PowerShell + yerine geçen claude: istem tek argüman, `-p` ile."""
+    cfg = make_cfg(tmp_path)
+    cfg.profiles.update(_gercek_profiller())
+    kutu = tmp_path / "kutu"
+    kutu.mkdir()
+    (kutu / "claude.ps1").write_text("$args | ForEach-Object { 'ARG:[' + $_ + ']' }", encoding="utf-8-sig")
+    monkeypatch.setenv("PATH", f"{kutu}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr("masa_daemon.setup.pathenv.refresh_process_path", lambda *a, **k: None)
+    db = make_db(tmp_path)
+    svc = RoutineService(cfg, db)
+    r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="claude", prompt="günlük özet & plan çıkar"))
+    done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id, 60)
+    assert done.status == "ok", done
+    assert [x.strip() for x in done.output_summary.splitlines() if x.strip()] == [
+        "ARG:[-p]", "ARG:[--]", "ARG:[günlük özet & plan çıkar]"], done
+    db.close()
+
+
+def test_ajan_yaniti_komut_ciktisi_gibi_kisaltilmaz(tmp_path):
+    svc, db, cfg = make_svc(tmp_path)
+    cfg.profiles["ajan-test"]["args"] = ["-c", "print('BAS ' + 'a' * 5000)"]
+    r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="ajan-test", prompt="özet"))
+    ajan = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+    assert ajan.output_summary.startswith("BAS ") and len(ajan.output_summary) == 5004
+    k = cmd_routine(svc, tmp_path, "-c", "print('BAS ' + 'a' * 5000)")
+    assert len(wait_done(svc, svc.run_now(p.RoutineIdParams(id=k.id)).id).output_summary) == 1200
     db.close()

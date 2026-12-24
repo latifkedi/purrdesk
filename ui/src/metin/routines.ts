@@ -41,6 +41,10 @@ export interface RoutinesCopy {
   readonly argumanlar: string;
   readonly argumanIpucu: string;
   readonly profil: string;
+  readonly salt: string;
+  readonly ajanNot: string;
+  readonly ajanYok: string;
+  readonly ajanKlasor: string;
   readonly istem: string;
   readonly istemYer: string;
   readonly calismaDizini: string;
@@ -140,6 +144,10 @@ export const ROUTINES_TR: RoutinesCopy = {
   argumanlar: "Argümanlar (her satıra bir tane)",
   argumanIpucu: "Her satır ayrı bir argüman olarak geçilir",
   profil: "Profil",
+  salt: "dosya değiştirmez",
+  ajanNot: "Claude arkada, pencere açmadan ana hesapla çalışır. Senden izin isteyeceği işleri yapmaz; yanıtı geçmişte görünür.",
+  ajanYok: "Rutinde kullanılabilecek ajan bulunamadı: Claude Code kurulu olmalı.",
+  ajanKlasor: "Ajanın çalışacağı klasörü seç",
   istem: "İstem",
   istemYer: "Ajana ilk mesaj olarak verilecek istem",
   calismaDizini: "Çalışma dizini",
@@ -239,6 +247,10 @@ export const ROUTINES_EN: RoutinesCopy = {
   argumanlar: "Arguments (one per line)",
   argumanIpucu: "Each line is passed as a separate argument",
   profil: "Profile",
+  salt: "doesn't change files",
+  ajanNot: "Claude runs in the background with your main account, without a window. It skips anything it would have to ask you about; its answer appears in the history.",
+  ajanYok: "No agent can run in a routine: Claude Code must be installed.",
+  ajanKlasor: "Choose the folder the agent will work in",
   istem: "Prompt",
   istemYer: "Prompt given to the agent as the first message",
   calismaDizini: "Working directory",
