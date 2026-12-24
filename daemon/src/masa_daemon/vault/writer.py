@@ -265,6 +265,15 @@ class Conflict(Exception):
     pass
 
 
+def _current_sha(target: Path, vault_root: Path | None) -> str:
+    try:
+        return sha256(read_note_bytes(target, MAX_BYTES, vault_root=vault_root))
+    except PermissionError:
+        raise  # başka program tutuyor: çağıran bekleyip yeniden dener
+    except OSError:
+        raise WriteRefused("forbidden", "hedef dosya güvenli doğrulanamadı") from None
+
+
 def atomic_replace(target: Path, data: bytes, expect_sha: str, *, before_replace: Callable[[], None] = lambda: None,
                    vault_root: Path | None = None) -> None:
     """Aynı dizinde geçici dosya → fsync → son an sha denetimi → os.replace. Hata olursa hedef olduğu gibi kalır."""
@@ -277,14 +286,11 @@ def atomic_replace(target: Path, data: bytes, expect_sha: str, *, before_replace
             f.flush()
             os.fsync(f.fileno())
         before_replace()  # testler için: tam burada güç kesilmesi / araya giren yazma
-        try:
-            cur_raw = read_note_bytes(target, MAX_BYTES, vault_root=vault_root)
-        except OSError:
-            raise WriteRefused("forbidden", "hedef dosya güvenli doğrulanamadı") from None
-        if sha256(cur_raw) != expect_sha:
-            raise Conflict()
         for attempt in range(REPLACE_TRIES):
             try:
+                # Her denemede yeniden bakılır: dosyayı tutan editör, biz beklerken notu kaydetmiş olabilir.
+                if _current_sha(target, vault_root) != expect_sha:
+                    raise Conflict()
                 os.replace(tmp_path, target)
                 tmp_path = None
                 return
