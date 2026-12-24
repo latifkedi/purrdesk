@@ -38,7 +38,7 @@ HOUR_MS = 3600 * 1000
 DAY_MS = 24 * HOUR_MS
 RETENTION_MS = 30 * DAY_MS
 MAX_AHEAD_MS = 5 * 60 * 1000
-MAX_FILE_BYTES = 128 * 1024 * 1024
+READ_BLOCK_BYTES = 8 * 1024 * 1024  # döküm parça parça okunur: boyut sınırı yok, bellek dosyayla büyümez
 MAX_FIELD = 10 ** 12
 WINDOWS: tuple[tuple[str, int], ...] = (("5h", 5 * HOUR_MS), ("7d", 7 * DAY_MS), ("30d", 30 * DAY_MS))
 PROVIDERS: tuple[str, ...] = ("claude", "codex", "opencode")
@@ -516,42 +516,37 @@ class LocalUsageCollector:
 
     def _scan_jsonl(self, path: Path, st: _JsonlState, now: int, cutoff: int) -> None:
         info = path.stat()
-        if info.st_size > MAX_FILE_BYTES:
-            return
         if info.st_mtime * 1000 < cutoff:
             return
         sig = (info.st_mtime_ns, info.st_size)
         if st.sig == sig:
             return
-        if st.sig is not None and (info.st_size <= st.offset):
+        if info.st_size <= st.offset:
             # dosya kısaldı ya da aynı boyutta yeniden yazıldı: baştan ve dosyaya ait eski olaylar olmadan
-            st.offset, st.pending, st.events, st.private = 0, b"", [], False
-            if st.parser is not None:
-                st.parser = CodexParser(self.vault_name)
-        if st.sig is None and st.parser is None and st.provider == "codex":
+            st.offset, st.pending, st.events, st.private, st.parser = 0, b"", [], False, None
+        if st.parser is None and st.provider == "codex":
             st.parser = CodexParser(self.vault_name)
         with open(path, "rb") as f:
             f.seek(st.offset)
-            chunk = f.read(MAX_FILE_BYTES + 1)
-            end_pos = f.tell()
-        data = st.pending + chunk
-        parts = data.split(b"\n")
-        st.pending = parts.pop()
-        # Yarım satır `pending`te tutulur ve sonraki okuma ONDAN SONRASINDAN başlar: eskiden ofset yarım satırın
-        # başına geri alınıyordu; aynı baytlar hem yeniden okunup hem önüne ekleniyor, satır bozulup sayılmıyordu.
-        st.offset = end_pos
+            while chunk := f.read(READ_BLOCK_BYTES):
+                # Yarım satır `pending`te tutulur ve sonraki okuma ONDAN SONRASINDAN başlar: eskiden ofset yarım satırın
+                # başına geri alınıyordu; aynı baytlar hem yeniden okunup hem önüne ekleniyor, satır bozulup sayılmıyordu.
+                parts = (st.pending + chunk).split(b"\n")
+                st.pending = parts.pop()
+                st.offset += len(chunk)
+                self._feed_lines(parts, st, now, cutoff)
         st.sig = sig
+
+    def _feed_lines(self, parts: list[bytes], st: _JsonlState, now: int, cutoff: int) -> None:
         if st.private:
             return
         for raw in parts:
             if not raw.strip():
                 continue
             line = raw.decode("utf-8", errors="replace")
-            if st.provider == "claude":
+            if st.parser is None:
                 ev = parse_claude_line(line, self.vault_name)
             else:
-                if st.parser is None:
-                    st.parser = CodexParser(self.vault_name)
                 ev = st.parser.line(line)
                 if st.parser.private:
                     st.private, st.events = True, []

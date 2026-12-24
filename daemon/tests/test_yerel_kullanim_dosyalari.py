@@ -1,4 +1,4 @@
-"""Yerel kullanım toplayıcı: arşive taşınan Codex oturumu sayımdan düşmez."""
+"""Yerel kullanım toplayıcı: arşive taşınan Codex oturumu ve çok büyüyen döküm sayımdan düşmez."""
 
 import json
 import os
@@ -9,6 +9,7 @@ from masa_daemon import local_usage
 
 NOW = 1_800_000_000_000
 H = 3600 * 1000
+MB = 1024 * 1024
 
 
 def _iso(ms: int) -> str:
@@ -27,6 +28,12 @@ def _codex(ts: int, tin: int, tout: int) -> dict:
     return {"type": "event_msg", "timestamp": _iso(ts), "payload": {"type": "token_count", "info": {
         "last_token_usage": {"input_tokens": tin, "output_tokens": tout},
         "total_token_usage": {"input_tokens": tin, "output_tokens": tout}}}}
+
+
+def _claude(ts: int, kimlik: str, tin: int, tout: int) -> dict:
+    return {"type": "assistant", "timestamp": _iso(ts), "cwd": "C:/work/proje", "requestId": kimlik,
+            "message": {"id": "m-" + kimlik, "model": "claude-sonnet-x",
+                        "usage": {"input_tokens": tin, "output_tokens": tout}}}
 
 
 def _toplam(col: local_usage.LocalUsageCollector, saglayici: str) -> tuple[int, int]:
@@ -50,3 +57,20 @@ def test_codex_oturumu_arsivlenince_kullanim_azalmaz(tmp_path: Path) -> None:
     arsiv_kopyasi.write_bytes(arsiv.read_bytes())  # taşıma sırasında iki yerde birden: bir kez sayılır
     os.utime(arsiv_kopyasi, (NOW / 1000, NOW / 1000))
     assert _toplam(col, "codex") == (500, 40)
+
+
+def test_128_mb_ustu_dokum_sayilmaya_devam_eder(tmp_path: Path) -> None:
+    f = _yaz(tmp_path / ".claude" / "projects" / "p" / "s.jsonl", [_claude(NOW - 2 * H, "a", 10, 1)])
+    col = local_usage.LocalUsageCollector(tmp_path, (), now_fn=lambda: NOW)
+    assert _toplam(col, "claude") == (10, 1)
+
+    with open(f, "r+b") as out:  # araya 130 MB'lik kullanım taşımayan satırlar (ör. gömülü görseller)
+        out.seek(0, os.SEEK_END)
+        for _ in range(130):
+            out.seek(MB, os.SEEK_CUR)
+            out.write(b"\n")
+    _yaz(f, [_claude(NOW - H, "b", 20, 2)])
+
+    assert _toplam(col, "claude") == (30, 3)
+    yeni = local_usage.LocalUsageCollector(tmp_path, (), now_fn=lambda: NOW)  # uygulama yeniden açıldı
+    assert _toplam(yeni, "claude") == (30, 3)
