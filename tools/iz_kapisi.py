@@ -400,6 +400,9 @@ def _eslesmeler(kd: list[tuple[str, re.Pattern[str]]], f: str, metin_modu: bool)
                 yield "eposta", m.start(), maskele(m.group(0)), m.end()
 
 
+_DENETIM_KARAKTERI = re.compile(rb"[\x00-\x08\x0b\x0e-\x1a\x1c-\x1f]")  # sekme, satır sonu, form feed ve ESC metinde olur
+
+
 # ---------------------------------------------------------------- tarama çekirdeği
 
 class _Tarayici:
@@ -525,23 +528,31 @@ class _Tarayici:
         try:
             with acici() as f:
                 bas = f.read(8192)
-            ikili = b"\x00" in bas or uzanti in IKILI_UZANTILAR
+            utf16 = bas[:2] in (b"\xff\xfe", b"\xfe\xff") and uzanti not in IKILI_UZANTILAR  # PowerShell 5 `>` çıktısı
+            ikili = not utf16 and (b"\x00" in bas or uzanti in IKILI_UZANTILAR)
             if uzanti in (".pyc", ".pyo"):
                 self._pyc(ad, acici, bulgular, sayac)
             if not ikili:
                 try:
-                    self._metin(ad, acici, uzanti, bulgular, sayac)
+                    self._metin(ad, acici, uzanti, bulgular, sayac, "utf-16" if utf16 else "utf-8-sig")
                     return
-                except UnicodeDecodeError:
+                except UnicodeError:
                     bulgular[:] = [b for b in bulgular if not b.konum.startswith(("satir", "frontmatter"))]
                     sayac.clear()
+                # ANSI/OEM Türkçe metin (`Set-Content`, cmd `>`): ı/ş/ğ ancak kendi kod sayfasında okunur; frontmatter
+                # hassasiyeti, e-posta ve telefon denetimi de atlanmaz. Denetim karakteri taşıyan dosya ikili sayılır.
+                if not utf16 and not _DENETIM_KARAKTERI.search(bas):
+                    for kodlama in ("cp1254", "cp857"):
+                        self._metin(ad, acici, uzanti, bulgular, sayac, kodlama, "replace")
+                    bulgular[:] = dict.fromkeys(bulgular)  # ASCII eşleşmeler iki kod sayfasında da aynı yerde bulunur
             self._ikili(ad, acici, bulgular, sayac)
         except OSError as exc:
             bulgular.append(Bulgu(ad, "okunamadi", "-", type(exc).__name__))
 
-    def _metin(self, ad: str, acici: Callable[[], IO[bytes]], uzanti: str, bulgular: list[Bulgu], sayac: dict[str, int]) -> None:
+    def _metin(self, ad: str, acici: Callable[[], IO[bytes]], uzanti: str, bulgular: list[Bulgu], sayac: dict[str, int],
+               kodlama: str = "utf-8-sig", hatalar: str = "strict") -> None:
         with acici() as ham:
-            f = io.TextIOWrapper(ham, encoding="utf-8-sig", errors="strict", newline=None)
+            f = io.TextIOWrapper(ham, encoding=kodlama, errors=hatalar, newline=None)
             fm: list[str] = []
             fm_acik = None
             for no, satir in enumerate(f, 1):
