@@ -189,3 +189,27 @@ def test_kaldir_panels_icindeki_kullanici_dosyasina_dokunmaz(tmp_path: Path, mon
 
     assert kaldir.calistir(kok, sessiz=True, veri_sil=False) == 0
     assert (kok / "panels/benim_panelim.py").read_text(encoding="utf-8") == "# kullanıcının\n"
+
+
+@pytest.mark.parametrize("icerik", [
+    '[paths]\nvault_root = "data/çalışma notları"\n'.encode("cp1254"),  # ANSI kaydedilmiş: UTF-8 değil
+    '[paths]\nvault_root = "data/çalışma notları\n'.encode(),  # kapanmamış tırnak
+])
+def test_yerel_ayar_okunamazsa_kaldirma_cokmez_ve_veri_silinmez(kurulum_ortam, icerik):
+    """Ayarı bozulduğu için açılmayan uygulama `--veri-sil` ile kaldırılırken data/ altındaki vault bilinmeden gidiyordu."""
+    kok = kurulum_ortam["kok"]
+    (kok / "masa.local.toml").write_bytes(icerik)
+    notu = _yaz(kok, "data/çalışma notları/not.md", "kişisel")
+    assert kaldir.calistir(kok, sessiz=True, veri_sil=True) == 3
+    assert notu.read_text(encoding="utf-8") == "kişisel"
+    assert (kok / "masa.local.toml").is_file() and (kok / ".masa-kurulum").is_file()
+    assert not (kok / "daemon" / "src" / "uygulama.py").exists()  # uygulama dosyaları yine kalkar
+
+
+def test_yerel_ayar_bomlu_olsa_da_data_altindaki_vault_korunur(kurulum_ortam):
+    kok = kurulum_ortam["kok"]
+    (kok / "masa.local.toml").write_bytes(b"\xef\xbb\xbf" + '[paths]\nvault_root = "data/notlarım"\n'.encode())
+    notu = _yaz(kok, "data/notlarım/not.md", "kişisel")
+    kaldir.calistir(kok, sessiz=True, veri_sil=True)
+    assert notu.is_file()
+    assert not (kok / "data" / "masa.db").exists()

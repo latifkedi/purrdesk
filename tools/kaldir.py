@@ -99,10 +99,21 @@ def _genislet(deger: str) -> Path:
 # ---------------------------------------------------------------- yapılandırma
 def _toml(yol: Path) -> dict:
     try:
-        with open(yol, "rb") as f:
-            return tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
+        return tomllib.loads(yol.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):  # ValueError: TOML hatası ya da UTF-8 olmayan (ANSI) dosya
         return {}
+
+
+def _okunamayan_ayarlar(hedef: Path) -> list[str]:
+    """Var olan ama çözülemeyen ayar dosyaları: vault/code yolu bilinmez, korunan klasör listesi eksik olabilir."""
+    out = []
+    for ad in ("masa.toml", "masa.local.toml"):
+        if (hedef / ad).is_file():
+            try:
+                tomllib.loads((hedef / ad).read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                out.append(ad)
+    return out
 
 
 def _ayar(hedef: Path) -> dict:
@@ -912,6 +923,10 @@ def calistir(hedef: Path, *, kuru: bool = False, sessiz: bool = False, veri_sil:
         print(f"REDDEDİLDİ: {exc}", file=sys.stderr, flush=True)
         return 2
     c = Baglam(hedef, kuru, sessiz, veri_sil)
+    if bozuk := _okunamayan_ayarlar(hedef):
+        c.uyar(f"{', '.join(bozuk)} okunamadı: kayıtlı vault/kod klasörü ve ek hesaplar bilinmiyor"
+               + ("; veriler (data/) silinmedi" if veri_sil else ""))
+        c.veri_sil = False
     for adim in (adim_surecler, adim_hooklar, adim_talimatlar, adim_yalitim, adim_gorev, adim_mcp, adim_skills, adim_kisayol,
                  adim_dosyalar):
         try:
