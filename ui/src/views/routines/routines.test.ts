@@ -8,6 +8,7 @@ import {
 } from "../../lib/routines";
 import type { Routine, RoutineRun } from "../../lib/protocol.gen";
 import { hashToRoute, readUiState, routeToHash, UI_STATE_KEY } from "../../lib/route";
+import { routineHataText } from "../../metin/daemon";
 import { ROUTINES_EN, ROUTINES_TR, routinesCopy } from "../../metin/routines";
 
 vi.mock("../../app/connection", () => ({ client: { request: vi.fn(() => Promise.resolve({ routines: [], kill_switch: false })) } }));
@@ -39,7 +40,7 @@ describe("rutin yardımcıları", () => {
     expect(scheduleLabel(routine({ schedule: "cron", cron: "5 9 * * 1-5", interval_s: null }), ROUTINES_TR)).toBe("Hafta içi 09:05");
     expect(scheduleLabel(routine({ schedule: "cron", cron: "0 21 * * 0,3", interval_s: null }), ROUTINES_EN)).toBe("Wed, Sun 21:00");
     expect(actionLabel(routine(), ROUTINES_TR)).toBe("Komut · python -V");
-    expect(actionLabel(routine({ action: "agent", profile: "claude-ilk", command: null, args: [] }), ROUTINES_EN)).toBe("Agent · claude-ilk");
+    expect(actionLabel(routine({ action: "agent", profile: "claude-ilk", command: null, args: [] }), ROUTINES_EN)).toBe("Agent · Claude Code");
     expect(runStatusLabel("timeout", ROUTINES_TR)).toBe("Zaman aşımı");
     expect(runStatusLabel(null, ROUTINES_EN)).toBe("Never run");
   });
@@ -71,8 +72,8 @@ describe("rutin yardımcıları", () => {
     expect(summarizeOutput("x".repeat(30), 10)).toHaveLength(10);
   });
 
-  it("liste sıralaması etkin ve son güncelleneni öne alır", () => {
-    const list = [routine({ id: "a", enabled: false, updated_at: 5 }), routine({ id: "b", updated_at: 3 }), routine({ id: "c", updated_at: 9 })];
+  it("liste sıralaması etkin ve yeni oluşturulanı öne alır; çalışma sırayı bozmaz", () => {
+    const list = [routine({ id: "a", enabled: false, created_at: 5 }), routine({ id: "b", created_at: 3, updated_at: 99 }), routine({ id: "c", created_at: 9 })];
     expect(sortRoutines(list).map((r) => r.id)).toEqual(["c", "b", "a"]);
   });
 
@@ -104,6 +105,10 @@ describe("yönlendirme ve görünüm", () => {
     expect(history).toContain("Hata");
     expect(history).toContain("çıkış kodu 2");
     expect(history).toContain("hata çıktısı");
+    const stopped = renderToStaticMarkup(createElement(RunHistory, { runs: [run({ status: "cancelled", error: "kullanıcı durdurdu" })], copy: ROUTINES_TR }));
+    expect(stopped).toContain("Durduruldu");
+    expect(stopped).not.toContain("error-text");
+    expect(routineHataText("komut PATH'te bulunamadı", "en")).toBe("the command was not found on PATH");
     const answer = renderToStaticMarkup(createElement(RunHistory, { runs: [run({ status: "ok", output_summary: "## Özet\n- **bir**\n- iki" })], copy: ROUTINES_TR, agent: true }));
     expect(answer).toContain("<strong>bir</strong>");
     expect(answer).toContain("Kopyala");

@@ -68,6 +68,7 @@ const ROUTINE_EN: Array<[RegExp, string]> = [
   [/^zaman aşımı \((\d+) sn\)$/, "timeout ($1 s)"],
   [/^çıkış kodu (-?\d+)$/, "exit code $1"],
   [/^durduruldu$/, "stopped"],
+  [/^daemon yeniden başladı; yarım kalan çalışma kesildi$/, "Purrdesk restarted; the unfinished run was cut off"],
   [/^acil durdurma \(kill-switch\)$/, "emergency stop (kill-switch)"],
   [/^art arda (\d+) hata: otomatik kapatıldı(?: \((.*)\))?$/, "$1 consecutive failures: disabled automatically$2"],
 ];
@@ -83,7 +84,7 @@ export function routineHataText(raw: string, lang: Lang = uiLang()): string {
       return en.replace(/\$(\d)/g, (_, i) => (i === "2" ? "" : m[Number(i)] ?? "")).trimEnd() + suffix;
     }
   }
-  return raw;
+  return daemonText(raw, lang);
 }
 
 const WORKTREE_EN: Record<string, string> = {

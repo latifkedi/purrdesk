@@ -83,7 +83,7 @@ it("ajan rutini: yalnız istemi alan Claude profilleri sunulur, klasör istenir,
   set("Ad", "Özet");
   set("Tür", "agent");
   const options = [...(screen.getByLabelText("Profil") as HTMLSelectElement).options];
-  expect(options.map((o) => [o.value, o.text])).toEqual([["claude-ilk", "Claude Code"], ["claude-duzenle-ilk", "Claude Code (dosyaları sormadan düzenler)"], ["claude-plan-ilk", "Claude (plan, dosya değiştirmez)"]]);
+  expect(options.map((o) => [o.value, o.text])).toEqual([["claude-ilk", "Claude Code"], ["claude-duzenle-ilk", "Claude Code (dosyaları sormadan düzenler)"], ["claude-plan-ilk", "Claude Code (plan, dosya değiştirmez)"]]);
   expect((screen.getByLabelText("Zaman aşımı (sn)") as HTMLInputElement).value).toBe("1800");
   set("İstem", "günü özetle");
   await save();

@@ -10,7 +10,7 @@ import { RichText } from "../../components/RichText";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
 import type { ProfileSummary, Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
 import {
-  actionLabel, ALL_DAYS, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel,
+  actionLabel, agentProfileLabel, ALL_DAYS, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel,
   routineProfiles, sortRoutines, splitInterval, statusTone, toDatetimeLocal,
 } from "../../lib/routines";
 import type { IntervalUnit, RoutineAction, RoutineSchedule } from "../../lib/routines";
@@ -220,7 +220,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
               <span className="meta">{copy.profil}</span>
               <select className="select" aria-label={copy.profil} value={profile} onChange={(e) => setProfile(e.target.value)}>
                 {!profiles.some((p) => p.name === profile) && profile && <option value={profile}>{profile}</option>}
-                {profiles.map((p) => <option key={p.name} value={p.name}>{p.plan_mode ? `Claude (plan, ${copy.salt})` : p.name === "claude-ilk" ? "Claude Code" : p.name === "claude-duzenle-ilk" ? `Claude Code (${copy.duzenler})` : p.label}</option>)}
+                {profiles.map((p) => <option key={p.name} value={p.name}>{agentProfileLabel(p.name, copy) === p.name ? p.label : agentProfileLabel(p.name, copy)}</option>)}
               </select>
               <span className="meta faint">{profiles.length === 0 ? copy.ajanYok : profile === "claude-duzenle-ilk" ? copy.ajanNotDuzenler : copy.ajanNot}</span>
             </label>
@@ -292,7 +292,7 @@ export function RunHistory({ runs, copy, agent }: { runs: readonly RoutineRun[];
               {typeof run.duration_ms === "number" && <span className="meta faint">· {copy.sureMs(run.duration_ms)}</span>}
               {typeof run.exit_code === "number" && run.exit_code !== 0 && <span className="meta faint">· {copy.cikisKodu(run.exit_code)}</span>}
             </div>
-            {run.error && <p className="meta error-text routine-run-error">{copy.hata}: {routineHataText(run.error, copy.dil === "en" ? "en" : "tr")}</p>}
+            {run.error && run.status !== "cancelled" && <p className="meta error-text routine-run-error">{copy.hata}: {routineHataText(run.error, copy.dil === "en" ? "en" : "tr")}</p>}
             {run.output_summary && (agent ? <AgentAnswer text={run.output_summary} copy={copy} /> : (
               <div className="routine-output-wrap">
                 <span className="meta faint">{copy.cikti}</span>
@@ -531,7 +531,7 @@ export function Routines() {
                   <span>· {copy.sonCalisma}: {r.last_run_at ? `${new Date(r.last_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")} (${runStatusLabel(r.last_status, copy)})` : copy.hicCalismadi}</span>
                   {(r.failure_count ?? 0) > 0 && <span className="error-text">· {copy.hata}: {r.failure_count}</span>}
                 </div>
-                {r.last_error && <p className="meta error-text routine-last-error">{copy.hata}: {routineHataText(r.last_error, copy.dil === "en" ? "en" : "tr")}</p>}
+                {r.last_error && r.last_status !== "cancelled" && <p className="meta error-text routine-last-error">{copy.hata}: {routineHataText(r.last_error, copy.dil === "en" ? "en" : "tr")}</p>}
                 {open && (
                   <div className="routine-history">
                     <div className="row">

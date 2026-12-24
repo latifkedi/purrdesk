@@ -78,8 +78,15 @@ export function scheduleLabel(r: Pick<Routine, "schedule" | "interval_s" | "cron
   return r.run_at ? `${copy.tek} · ${formatWhenShort(r.run_at, copy)}` : copy.tek;
 }
 
+/** Kullanıcıya görünen ad; bilinmeyen profil kendi adıyla kalır. */
+export function agentProfileLabel(name: string, copy: RoutinesCopy): string {
+  if (name === "claude" || name === "claude-ilk") return "Claude Code";
+  if (name === "claude-plan-ilk") return `Claude Code (plan, ${copy.salt})`;
+  return name === "claude-duzenle-ilk" ? `Claude Code (${copy.duzenler})` : name;
+}
+
 export function actionLabel(r: Pick<Routine, "action" | "command" | "args" | "profile">, copy: RoutinesCopy): string {
-  if (r.action === "agent") return `${copy.ajan} · ${r.profile ?? ""}`;
+  if (r.action === "agent") return `${copy.ajan} · ${agentProfileLabel(r.profile ?? "", copy)}`;
   const args = r.args ?? [];
   const tail = args.length > 0 ? ` ${args.join(" ")}` : "";
   return `${copy.komut} · ${r.command ?? ""}${tail}`;
@@ -128,8 +135,9 @@ export function summarizeOutput(text: string | null | undefined, max = 240): str
   return `${clean.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 }
 
+/** Her çalışma `updated_at`i değiştirir; ona göre sıralansaydı satırlar tıklarken yer değiştirirdi. */
 export function sortRoutines(list: readonly Routine[]): Routine[] {
-  return [...list].sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.updated_at - a.updated_at || a.name.localeCompare(b.name, "tr-TR"));
+  return [...list].sort((a, b) => Number(b.enabled) - Number(a.enabled) || b.created_at - a.created_at || a.name.localeCompare(b.name, "tr-TR"));
 }
 
 export function lastRunOf(runs: readonly RoutineRun[]): RoutineRun | null {
