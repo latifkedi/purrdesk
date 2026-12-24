@@ -184,6 +184,9 @@ def eski_dosyalari_geri_al(
             continue
         if hedef_p.exists():
             gs.salt_okunur_kaldir(hedef_p)
-        os.replace(eski_p, hedef_p)
+        try:
+            gs._replace_dene(eski_p, hedef_p)
+        except OSError:
+            continue  # kilitli dosya `.eski_` adıyla durur; geri kalanlar yine geri gelir, çağıran manifestle doğrular
         geri_alinan.append(hedef_p.relative_to(kok).as_posix())
     return geri_alinan
