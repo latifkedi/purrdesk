@@ -17,7 +17,7 @@ import unicodedata
 from datetime import datetime
 
 from .. import protocol as p
-from .cards import _fold
+from .cards import _closed_target, _fold
 
 TITLE_MAX = 110
 CELL_MAX = 300
@@ -25,6 +25,7 @@ STATUS_MAX = 40
 DETAIL_LINE_MAX = 1500
 DETAIL_LINES_MAX = 30
 STALE_RUNNING_MS = 24 * 60 * 60 * 1000
+PRIVATE_MARK = "(gizli yol)"
 NOTE_PROJECT_FALLBACK = "Yönetim"  # proje adı yazmayan şef girdisi panonun kendi projesine düşer
 # Durum başı ASCII'ye katlanır (BİTTİ / İptal / ÇALIŞIYOR de tanınsın); kapalı sözcük tam sözcük olmalı
 # ("tamamlanıyor" açık iştir, "tamam" değil).
@@ -133,6 +134,21 @@ def normalize_status(status: str, tarih: str, now_ms: int) -> str:
     return status
 
 
+def _names_private(text: str) -> bool:
+    """`ozel/` ya da `.depolar/` yolu geçiyor mu (bağlantı hedefi ve ayrışık yazılmış "ö" dahil)?"""
+    return _PRIVATE_PATH.search(unicodedata.normalize("NFC", text)) is not None
+
+
+def _public(text: str) -> str:
+    """Kapalı klasöre giden bağlantı etiketiyle birlikte, düz yol ise satırın kalanıyla atılır (boşluklu ad sızmasın)."""
+    if not _names_private(text):
+        return text
+    text = _WIKILINK.sub(lambda m: PRIVATE_MARK if _closed_target(m.group(1)) else m.group(0),
+                         unicodedata.normalize("NFC", text))
+    m = _PRIVATE_PATH.search(text)
+    return text if m is None else f"{text[:m.start()].rstrip()} {PRIVATE_MARK}".strip()
+
+
 def _clean(text: str) -> str:
     """Görüntü metni: wikilink takma adı, kalın/ters tırnak işaretleri soyulur, boşluk tekilleşir."""
     text = _WIKILINK.sub(lambda m: (m.group(2) or m.group(1)).strip(), text)
@@ -225,8 +241,9 @@ def _note_status(raw: str) -> tuple[str | None, bool]:
 
 
 def _details(lines: list[str]) -> list[str]:
-    out = [_clean(x)[:DETAIL_LINE_MAX] for x in lines]
-    out = [x for x in out if x and not _PRIVATE_PATH.search(x)]  # ozel/ ve .depolar/ yolu geçen satır yayınlanmaz
+    # ozel/ ve .depolar/ yolu geçen satır yayınlanmaz; ham metne bakılır (temizlik bağlantı hedefini siler, etiketi kalırdı)
+    out = [_clean(x)[:DETAIL_LINE_MAX] for x in lines if not _names_private(x)]
+    out = [x for x in out if x and not _names_private(x)]
     if len(out) > DETAIL_LINES_MAX:
         rest = len(out) - DETAIL_LINES_MAX + 1
         out = out[: DETAIL_LINES_MAX - 1] + [f"… (+{rest} satır)"]
@@ -362,8 +379,9 @@ def parse_pano(text: str, now_ms: int | None = None) -> list[p.Task]:
             continue
         digest = hashlib.sha1(f"{tarih}|{project_key(proje)}|{gorev}".encode()).hexdigest()[:10]  # ham hücre özete girmez
         n = seen[digest] = seen.get(digest, 0) + 1  # aynı satır iki kez geçerse kimlik çakışmasın
-        title, cut = short_text(gorev)
-        status = normalize_status(durum, tarih, now)
+        title, cut = short_text(_public(gorev))
+        yol = _public(yol)
+        status = normalize_status(_public(durum), tarih, now)
         extra = [gorev] if cut else []
         if len(status) > STATUS_MAX:
             extra.append(f"Durum: {status}")
@@ -397,7 +415,7 @@ def _entry_task(e: _Entry, now: int, seen: dict[str, int], base: str | None = No
     status = _status_head(e.status or "")
     if status and _status_head(text).startswith(status):  # "`çalışıyor` 4 ajan …" -> "4 ajan …"
         text = re.sub(r"^[`*\s]*" + re.escape((e.status or "").strip()) + r"[`*]*[\s:,-]*", "", text, flags=re.I) or text
-    title, cut = short_text(text)
+    title, cut = short_text(_public(text))
     if not title:
         return None
     digest = "n" + hashlib.sha1(f"{e.started}|{project_key(e.project)}|{e.text}".encode()).hexdigest()[:9]

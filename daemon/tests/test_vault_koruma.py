@@ -7,6 +7,7 @@ import pytest
 
 from masa_daemon.vault import edits, writer
 from masa_daemon.vault.devir import FIELD_MAX, parse_handoff
+from masa_daemon.vault.pano import parse_pano
 
 DEV = "projeler/Alfa/Alfa - devir.md"
 FM = "---\ntype: devir\nsensitivity: E2\n---\n"
@@ -86,3 +87,32 @@ def test_sinirdaki_siradaki_adim_duzenlenir(note):
     note.write_bytes((FM + f"- **Sıradaki Adım:** {'a' * FIELD_MAX}\n").encode())
     assert _apply(note, "kısa").status == "written"
     assert note.read_bytes() == (FM + "- **Sıradaki Adım:** kısa\n").encode()
+
+
+# --- pano: kapalı klasör adı ve etiketi yayınlanmaz ---
+
+HEAD = "## Açık görevler\n"
+TABLE = "| Tarih | Proje | Görev | Yol | Model | Durum | Sonuç |\n|---|---|---|---|---|---|---|\n"
+
+
+def _text(task) -> str:
+    return " | ".join(str(x) for x in (task.title, task.path, task.status, *task.details))
+
+
+@pytest.mark.parametrize("link", ["[[ozel/Klinik/kayit|Klinik kaydı]]", "[[.depolar/Klinik|Klinik kaydı]]",
+                                  "[[projeler/../özel/Klinik]]", "ozel/Klinik kaydı.md", "vault\\ÖZEL\\Klinik.md",
+                                  "o\u0308zel/Klinik.md"])
+def test_kapali_klasor_adi_panoda_gorunmez(link):
+    rows = (TABLE + f"| 2026-11-24 09:00 | Alfa | Özeti yaz: {link} | {link} | opus | sırada {link} | {link} |\n"
+            f"\n- [sırada] Alfa · Özeti yaz: {link}\n  - kaynak {link}\n")
+    tasks = parse_pano(HEAD + rows)
+    assert len(tasks) == 2
+    for t in tasks:
+        assert "linik" not in _text(t) and t.title.startswith("Özeti yaz")
+    assert [t.id for t in tasks if t.editable] == [i for _n, i in edits.task_ids(HEAD + rows)]  # düzenleme kimliği aynı
+
+
+def test_acik_baglanti_ve_yol_panoda_kalir():
+    row = "| 2026-11-24 09:00 | Alfa | [[projeler/Alfa/Alfa|Kartı]] güncelle | paket/ozel-degil | opus | sırada | |\n"
+    [t] = parse_pano(HEAD + TABLE + row)
+    assert (t.title, t.path, t.status) == ("Kartı güncelle", "paket/ozel-degil", "sırada")
