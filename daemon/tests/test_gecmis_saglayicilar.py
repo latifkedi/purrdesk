@@ -797,3 +797,29 @@ def test_codex_yalniz_kendi_sessions_klasorunden_ve_uuid_ile_surer(tmp_path):
     assert not codex_resumable(ev, arsiv, CXID)  # codex resume arşivi görmez
     assert not codex_resumable(tmp_path / "baska", ic, CXID)
     assert not codex_resumable(ev, ic, "a & calc.exe")  # .cmd shim'inden komut geçemez
+
+
+@pytest.mark.parametrize("kur", [_opencode_db, _opencode_legacy_db])
+def test_opencode_gecici_hatada_oturum_sonraki_turda_alinir(db: Database, tmp_path: Path, kur) -> None:
+    """Dizin o an kilitliyse OpenCode deposu 'işlendi' sayılmaz; depo bir daha değişmese de oturum kaybolmaz."""
+    veri = tmp_path / "oc"
+    kur(veri / "opencode.db")
+    kilitli = [True]
+
+    def project_of(_cwd: str) -> str:
+        if kilitli.pop() if kilitli else False:
+            raise sqlite3.OperationalError("database is locked")
+        return "alfa"
+
+    kok = [Root(veri, None, "opencode")]
+    _index(db, kok, project_of=project_of)
+    assert not kilitli
+    _index(db, kok, project_of=project_of)
+
+    temiz = Database(tmp_path / "temiz.db", MIGRATIONS_DIR)  # hiç hata görmeyen dizin: beklenen sonuç
+    _index(temiz, kok, project_of=project_of)
+    sorgu = "SELECT id, turns, project FROM sessions WHERE turns>0 ORDER BY id"
+    with sqlite3.connect(db.path) as a, sqlite3.connect(temiz.path) as b:
+        beklenen = b.execute(sorgu).fetchall()
+        assert beklenen and a.execute(sorgu).fetchall() == beklenen
+    temiz.close()

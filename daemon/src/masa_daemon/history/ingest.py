@@ -1292,6 +1292,7 @@ class Indexer:
             return
         conn.row_factory = sqlite3.Row
         stopped = False
+        eksik = False  # geçici hatayla (kilit) atlanan oturum var: depo 'değişmedi' sayılmaz, sonraki turda yeniden bakılır
         try:
             conn.execute("PRAGMA query_only=ON")
             conn.execute("PRAGMA busy_timeout=5000")
@@ -1321,6 +1322,7 @@ class Indexer:
                     except (sqlite3.Error, OSError) as e:
                         LOG.warning("geçmiş: OpenCode oturumu işlenemedi (%s)", type(e).__name__)
                         self._rollback()
+                        eksik = True
                     except Exception as e:  # noqa: BLE001 - bozuk oturum diğerlerini durdurmaz
                         LOG.warning("geçmiş: OpenCode oturumu atlandı (%s)", type(e).__name__)
                         self._rollback()
@@ -1345,6 +1347,7 @@ class Indexer:
                             except (sqlite3.Error, OSError) as e:
                                 LOG.warning("geçmiş: OpenCode oturumu işlenemedi (%s)", type(e).__name__)
                                 self._rollback()
+                                eksik = True
                             except Exception as e:  # noqa: BLE001
                                 LOG.warning("geçmiş: OpenCode oturumu atlandı (%s)", type(e).__name__)
                                 self._rollback()
@@ -1352,7 +1355,7 @@ class Indexer:
                                 time.sleep(pause)
             else:
                 return
-            if not stopped:
+            if not stopped and not eksik:
                 self._set_cursor(db_key, 0, 0, 0, "", 0, fp)
         except (sqlite3.Error, OSError) as e:
             LOG.warning("geçmiş: OpenCode deposu okunamadı (%s)", type(e).__name__)
