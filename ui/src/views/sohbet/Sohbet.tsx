@@ -4,7 +4,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquareText, Download, Play, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
-import { continueHistory, setSetting } from "../../app/actions";
+import { continueHistory, openAgentTarget, setSetting } from "../../app/actions";
+import { liveTerminalOf } from "../../lib/history";
 import { PathInput } from "../../components/PathInput";
 import { Button, Dialog, EmptyState, Icon, Input } from "../../components/ui";
 import { RichText } from "../../components/RichText";
@@ -189,6 +190,7 @@ export function Sohbet() {
   const [detail, setDetail] = useState<SohbetSessionDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const liveTerminal = useStore((s) => (detail ? liveTerminalOf(detail.session.id, s) : null));
   const [resumeBusy, setResumeBusy] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState<number | null>(null);
   const [msgNext, setMsgNext] = useState(0);
@@ -605,7 +607,11 @@ export function Sohbet() {
                   </span>
                 </div>
                 <div className="sohbet-reader-actions">
-                  {(detail.session.provider === "claude" || detail.session.provider === "codex") && !detail.session.deleted && (
+                  {liveTerminal ? (
+                    <Button variant="default" onClick={() => openAgentTarget({ terminal_id: liveTerminal, project_id: detail.session.project })}>
+                      <Icon as={Play} size={14} /> {t("Açık terminaline git", "Go to its terminal")}
+                    </Button>
+                  ) : (detail.session.provider === "claude" || detail.session.provider === "codex") && !detail.session.deleted && (
                     // Oturum doğru hesapta `claude --resume` ya da `codex resume` ile yeni bir terminalde sürer (Geçmiş'teki ile aynı yol).
                     <Button variant="default" disabled={resumeBusy}
                       title={t("Bu oturumu aynı hesapla yeni bir terminalde sürdürür", "Resumes this session in a new terminal with the same account")}

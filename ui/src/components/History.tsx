@@ -2,9 +2,9 @@
 // Fırsat #5: sağlayıcı rozeti ve sunucu taraflı sağlayıcı filtresi (Claude / Codex / OpenCode).
 // Döküm metni yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
 import { useEffect, useState } from "react";
-import { continueHistory } from "../app/actions";
+import { continueHistory, openAgentTarget } from "../app/actions";
 import { client } from "../app/connection";
-import { accountName, sessionTitle, shortWhen } from "../lib/history";
+import { accountName, liveTerminalOf, sessionTitle, shortWhen } from "../lib/history";
 import type { HistorySessionDetail, HistorySessionSummary, HistorySessionsParams, HistorySnip, SessionSummary } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { type GecmisLang, type HistoryProviderFilter, gecmisCopy, providerFilterOptions, providerLabel } from "../metin/gecmis";
@@ -75,6 +75,8 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Oturum açık bir terminalde sürüyorsa ikinci kez açılamaz: oraya gidilir.
+  const live = useStore((s) => liveTerminalOf(sid, s));
   useEffect(() => {
     let cancelled = false;
     client.request("history.session", { id: sid })
@@ -111,6 +113,10 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
   }
   const s = detail.session;
   const canContinue = s.provider === "claude" || s.provider === "codex";
+  const goLive = () => {
+    useStore.getState().set({ historySession: null, historySeq: null });
+    openAgentTarget({ terminal_id: live, project_id: s.project });
+  };
   return (
     <div className="hist-detail">
       <div className="hist-detail-head">
@@ -121,10 +127,10 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
           </div>
           <span className="meta faint">{metaLine(s, accounts)}</span>
         </div>
-        <button type="button" className="btn" data-variant="primary" autoFocus disabled={busy || !canContinue}
+        {live ? <button type="button" className="btn" data-variant="primary" autoFocus onClick={goLive}>{t("Açık terminaline git", "Go to its terminal")}</button> : <button type="button" className="btn" data-variant="primary" autoFocus disabled={busy || !canContinue}
           title={canContinue ? undefined : gecmisCopy().devamEdilemez} onClick={() => void onContinue()}>
           {busy ? t("Açılıyor", "Opening") : t("Devam et", "Continue")}
-        </button>
+        </button>}
       </div>
       {error && <p className="meta error-text" role="alert">{error}</p>}
       <SessionSummaryCard sid={sid} summary={summary} onChanged={setSummary} />

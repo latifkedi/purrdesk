@@ -226,9 +226,9 @@ test("sohbet geçmişi: oturum listelenir, aranır, açıkken ikinci kez açılm
   await page.locator(".sohbet-row", { hasText: "sıradaki istem" }).first().click({ timeout: 30_000 });
   await expect(page.locator(".sohbet-messages")).toContainText("Yanıt: sıradaki istem", { timeout: 30_000 });
   const resume = page.getByRole("button", { name: "Terminalde sürdür" });
-  await resume.click();
-  await expect(page.getByText("bu oturum açık bir terminalde sürüyor")).toBeVisible();
-  await page.evaluate(() => { location.hash = "#/terminaller"; });
+  await expect(resume).toHaveCount(0); // açık oturum ikinci kez açılmaz, terminaline gidilir
+  await page.getByRole("button", { name: "Açık terminaline git" }).click();
+  await expect(page).toHaveURL(/#\/terminaller/);
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(`SURDU ${session}`);
   await focusTerm(page);
   await page.keyboard.type("/exit\r");

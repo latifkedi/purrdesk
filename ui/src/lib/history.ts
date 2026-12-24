@@ -1,5 +1,5 @@
 // P29: geçmiş araması yardımcıları (saf işlevler; bileşenler bunları kullanır).
-import type { HistoryHit, HistorySessionSummary } from "./protocol.gen";
+import type { Agent, HistoryHit, HistorySessionSummary, Terminal } from "./protocol.gen";
 import { t as L, uiLang, uiLocale } from "./dil";
 import { dayMonth } from "./format";
 
@@ -33,4 +33,11 @@ export function shortWhen(ms: number | null | undefined, now: number = Date.now(
 export function accountName(id: string | null | undefined, accounts: readonly { id: string; label: string }[]): string {
   if (!id) return "";
   return accounts.find((a) => a.id === id)?.label ?? id;
+}
+
+/** Oturumun şu an sürdüğü açık terminal; yoksa null. Aynı oturum ikinci kez açılamaz, oraya gidilir. */
+export function liveTerminalOf(sessionId: string, s: { agents: readonly Agent[]; terminals: readonly Terminal[] }): string | null {
+  const id = sessionId.replace(/^(claude|codex):/, "").toLowerCase();
+  const a = s.agents.find((x) => x.terminal_id && x.session_id.toLowerCase() === id && x.state !== "ended" && x.state !== "interrupted");
+  return a?.terminal_id && s.terminals.some((x) => x.id === a.terminal_id && x.status === "running") ? a.terminal_id : null;
 }
