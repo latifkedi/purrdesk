@@ -246,7 +246,7 @@ def test_eszamanli_ekleme_tek_blok(ortam):
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert [s.durum for s in sonuclar].count("eklendi") == 1
-    assert all(s.durum in ("eklendi", "guncel") for s in sonuclar), [s.durum for s in sonuclar]
+    assert all(s.durum in ("eklendi", "guncel") for s in sonuclar), [(s.durum, s.ayrinti) for s in sonuclar]
     assert h.yol.read_bytes().count(b"masa:basla") == 1
     talimat.kaldir(h)
     assert h.yol.read_bytes() == b"x\r\n"
@@ -266,6 +266,35 @@ def test_kilit_tutuluyorsa_hata_eski_kilit_dusar(ortam, monkeypatch):
     os.utime(kilit, (eski, eski))
     assert talimat.ekle(h, vault).durum == "eklendi"
     assert not kilit.exists()
+
+
+def test_silinmeyi_bekleyen_kilit_yeniden_denenir(ortam, monkeypatch):
+    """Windows'ta az önce silinen kilit, tutamacı kapanana dek PermissionError verir: işlem hataya düşmez."""
+    ev, vault = ortam
+    h = _hedef(ev)
+    h.yol.write_bytes(b"x\n")
+    asil, ret = os.open, [2]
+
+    def ac(yol, *a, **kw):
+        if str(yol).endswith(".masa-kilit") and ret[0]:
+            ret[0] -= 1
+            raise PermissionError(13, "Access is denied")
+        return asil(yol, *a, **kw)
+
+    monkeypatch.setattr(talimat.os, "open", ac)
+    s = talimat.ekle(h, vault)
+    assert (s.durum, ret[0]) == ("eklendi", 0), s.ayrinti
+
+
+def test_okunamayan_yerel_ayarda_varsayilan_vaulta_dusulmez(tmp_path):
+    (tmp_path / "masa.toml").write_text('[paths]\nvault_root = "vault"\n', encoding="utf-8")
+    assert talimat._vault_varsayilan(tmp_path) == tmp_path / "vault"
+    yerel = tmp_path / "masa.local.toml"
+    yerel.write_bytes('[paths]\nvault_root = "defterim"\n'.encode("utf-8-sig"))
+    assert talimat._vault_varsayilan(tmp_path) == tmp_path / "defterim"
+    for bozuk in (b"[paths\nvault_root = ", '[paths]\nvault_root = "çalışma"\n'.encode("cp1254")):
+        yerel.write_bytes(bozuk)
+        assert talimat._vault_varsayilan(tmp_path) is None
 
 
 def test_import_yolu_temiz_yol_ileri_egik(ortam):

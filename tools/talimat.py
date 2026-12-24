@@ -273,6 +273,11 @@ def _kilit(yol: Path):
             if time.monotonic() > bitis:
                 raise TalimatHata("başka bir Masa işlemi bu dosyayı kullanıyor (kilit)") from None
             time.sleep(0.05)
+        except PermissionError as exc:
+            # Windows: başka işlem kilidi az önce sildi, tutamacı kapanana dek "silinmeyi bekliyor" erişim reddi verir
+            if time.monotonic() > bitis:
+                raise TalimatHata(f"kilit alınamadı: {exc}") from exc
+            time.sleep(0.05)
         except OSError as exc:
             raise TalimatHata(f"kilit alınamadı: {exc}") from exc
     try:
@@ -445,14 +450,17 @@ def hepsini_kaldir(ev: Path | None = None, **kw) -> list[Sonuc]:
 
 
 # ---------------------------------------------------------------- CLI
-def _vault_varsayilan() -> Path | None:
-    kok = Path(__file__).resolve().parents[1]
+def _vault_varsayilan(kok: Path | None = None) -> Path | None:
+    kok = kok or Path(__file__).resolve().parents[1]
     for ad in ("masa.local.toml", "masa.toml"):
         try:
-            with open(kok / ad, "rb") as f:
-                ham = tomllib.load(f).get("paths", {}).get("vault_root")
-        except (OSError, tomllib.TOMLDecodeError):
+            ham = tomllib.loads((kok / ad).read_text(encoding="utf-8-sig")).get("paths", {}).get("vault_root")
+        except FileNotFoundError:
             continue
+        except (OSError, ValueError, AttributeError) as exc:
+            # Kullanıcının ayarı okunamıyorsa masa.toml'daki varsayılana düşülmez: ajan talimatına yanlış vault yazılırdı
+            print(f"HATA: {ad} okunamadı: {type(exc).__name__}", file=sys.stderr)
+            return None
         if ham:
             yol = Path(os.path.expanduser(os.path.expandvars(str(ham))))
             return yol if yol.is_absolute() else Path(os.path.abspath(kok / yol))
