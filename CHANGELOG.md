@@ -17,6 +17,7 @@ A session stopped by the account limit can carry on by itself at the reset time,
 - Switching a running terminal at the usage threshold waits while there is unsent text in it; the old terminal used to close with the text.
 - Private mode: a template started with "Private" ticked opened an ordinary, recorded session. It now opens a private one.
 - Worktrees: templates can be started in a worktree from its "Open" row; `{klasor}` is the worktree folder.
+- Command palette: a command picked with the arrow keys stays selected when search results arrive; Enter could run a different one.
 - Launch templates that could not be read once (connection lost at that moment) come back when the connection does; they used to stay hidden until restart.
 - The notice after a threshold switch says the usage threshold was passed, not that the limit was reached.
 - History and chat history: a session that is still open offers "Go to its terminal" instead of a resume button that only gave an error.

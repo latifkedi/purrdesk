@@ -170,7 +170,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
     client.request("history.sessions", params)
       .then((r) => {
         if (cancelled) return;
-        setItems((prev) => (offset === 0 ? r.sessions : [...prev, ...r.sessions]));
+        setItems((prev) => (offset === 0 ? r.sessions : [...prev, ...r.sessions.filter((s) => !prev.some((x) => x.id === s.id))])); // araya yeni oturum girince sayfa kayar
         setState({ loading: false, more: r.more, indexing: r.indexing, error: "" });
       })
       .catch((e: Error) => {

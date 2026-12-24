@@ -232,7 +232,7 @@ function PaletteBody() {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<AramaTab>("all");
   const global = useGlobalHits(query, tab);
-  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null); // satır kimliğiyle: geç gelen sonuçlar listeyi kaydırınca seçim değişmez
   const listRef = useRef<HTMLDivElement | null>(null);
   const ran = useRef(false);
   const filtered = useMemo(() => (query.trim() ? fuzzyFilter(commands, query, (c) => c.label) 
@@ -264,7 +264,7 @@ function PaletteBody() {
   const cmdShown = filtered.slice(0, PALETTE_CAP);
   const shown = [...globalCmds, ...cmdShown];
   const firstCommand = globalCmds.length;
-  const active = Math.min(index, Math.max(0, shown.length - 1));
+  const active = Math.max(0, picked === null ? 0 : shown.findIndex((c) => c.id === picked));
   const activeId = shown[active] ? `pc-${shown[active].id}` : undefined;
   const globalTotal = tabCount(tab, global.counts);
 
@@ -284,13 +284,13 @@ function PaletteBody() {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      setIndex((active + (e.key === "ArrowDown" ? 1 : Math.max(1, shown.length) - 1)) % Math.max(1, shown.length));
+      setPicked(shown[(active + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length]?.id ?? null);
     } else if (e.key === "Home") {
       e.preventDefault();
-      setIndex(0);
+      setPicked(null);
     } else if (e.key === "End" && shown.length > 0) {
       e.preventDefault();
-      setIndex(shown.length - 1);
+      setPicked(shown[shown.length - 1].id);
     } else if (e.key === "Enter" && shown[active]) {
       e.preventDefault();
       runCommand(shown[active]);
@@ -306,7 +306,7 @@ function PaletteBody() {
         onChange={(e) => {
           const next = e.target.value;
           setQuery(next);
-          setIndex(0);
+          setPicked(null);
           if (!next.trim()) setTab("all");
         }}
         onKeyDown={onKey}
@@ -316,7 +316,7 @@ function PaletteBody() {
           {ARAMA_TABS.map((k) => (
             <button key={k} type="button" role="tab" className="palette-tab" data-kind={k}
               aria-selected={tab === k} aria-controls="palette-list"
-              onClick={() => { setTab(k); setIndex(0); }}>
+              onClick={() => { setTab(k); setPicked(null); }}>
               <span>{copy.sekmeler[k]}</span>
               <span className="palette-tab-count">{tabCount(k, global.counts)}</span>
             </button>
@@ -340,7 +340,7 @@ function PaletteBody() {
             )}
             {c.res ? (
               <div id={`pc-${c.id}`} role="option" tabIndex={-1} className="palette-item palette-hist"
-                aria-selected={i === active} onMouseMove={() => setIndex(i)} onClick={() => runCommand(c)}>
+                aria-selected={i === active} onMouseMove={() => setPicked(c.id)} onClick={() => runCommand(c)}>
                 <span className="palette-hist-text">
                   <span className="palette-hist-title">
                     {c.res.provider && <ProviderBadge provider={c.res.provider} />}
@@ -355,7 +355,7 @@ function PaletteBody() {
             ) : (
               <div id={`pc-${c.id}`} role="option" tabIndex={-1} className="palette-item"
                 aria-selected={i === active} aria-disabled={c.disabled ? true : undefined} title={c.disabled}
-                onMouseMove={() => setIndex(i)} onClick={() => runCommand(c)}>
+                onMouseMove={() => setPicked(c.id)} onClick={() => runCommand(c)}>
                 <span className="palette-ico" aria-hidden="true"><Icon as={commandIcon(c.id)} size={16} /></span>
                 <span className="palette-label">{c.label}</span>
                 {c.disabled && <span className="meta faint palette-why">{c.disabled}</span>}
