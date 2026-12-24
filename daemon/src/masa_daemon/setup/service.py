@@ -505,7 +505,10 @@ class SetupService:
         finally:
             self.busy = None
             if not self._stopping:  # daemon kapanırken kesilen kurulum sonraki açılışta "yarıda kaldı" diye bildirilir
-                self.marker.unlink(missing_ok=True)
+                try:
+                    self.marker.unlink(missing_ok=True)
+                except OSError:  # dosya o an tutuluyor: sonuç yine bildirilir, ekran "kuruluyor"da kalmaz
+                    LOG.warning("kurulum işareti silinemedi")
         if self._stopping:
             return
         self._emit(target, phase, message)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import signal
 import sys
@@ -70,3 +71,22 @@ def test_dis_mcp_yoklamasi_arkada_surec_kalinca_biter(tmp_path: Path, torunlu: l
                               enabled=True, allowed_tools=(), env_keys=())
     hata = _sureli(lambda: mcp_dis._stdio_probe(kayit, 5.0, 10, tmp_path))
     assert isinstance(hata, mcp_dis.McpDisHatasi) and "geçersiz JSON" in str(hata)
+
+
+def test_kurulum_isareti_silinemezse_sonuc_yine_bildirilir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows'ta virüs tarayıcı işaret dosyasını tutarsa silme PermissionError verir; ekran "kuruluyor"da kalmamalı."""
+    yayin: list[Any] = []
+    hub = SimpleNamespace(publish=lambda _ad, ileti: yayin.append(ileti), register=lambda *_: None)
+    svc = SetupService(hub, tmp_path / "data")
+    monkeypatch.setattr(svc, "_install_blocking", lambda _t: ("bitti", "Kuruldu"))
+    gercek = Path.unlink
+
+    def tutulan(self: Path, missing_ok: bool = False) -> None:
+        if self == svc.marker:
+            raise PermissionError(13, "dosya kullanımda")
+        gercek(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", tutulan)
+    asyncio.run(svc._run("claude"))
+    assert svc.busy is None
+    assert [y.phase for y in yayin] == ["bitti"]
