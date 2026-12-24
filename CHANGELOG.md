@@ -25,10 +25,10 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - Project page: a next step you were editing no longer carries over to another project's card when you switch projects.
 - Accounts: automatic switching uses the same usage figures the app shows, so a full account is no longer picked for a new terminal. Changing the switch no longer deletes your own comments in `masa.local.toml`.
 - Restore: the same Claude conversation is no longer opened twice when one of the tabs was a "continue" tab.
-- Prompt queue: Shift+Tab, Ctrl+O and Ctrl+T no longer count as unsent text, so the queue, "Resume at reset" and automatic switching keep working. A prompt queued for a terminal that is not on screen is sent when the turn ends.
-- Terminals: the Split buttons and shortcut also work while a browser pane has the focus.
-- Chat history: a deleted chat no longer comes back as a Purrdesk copy on the next scan, a chat whose source file came back can be resumed again, and search also finds chats by title.
-- Routines: a routine whose folder, command or profile no longer exists can be turned off. Turning on a one-time routine whose time has passed asks for a new time instead of running it right away.
+- Prompt queue: Shift+Tab, Ctrl+O and Ctrl+T no longer count as unsent text, so the queue, "Resume at reset" and automatic switching keep working. A prompt queued for a terminal that is not on screen is sent when the turn ends. Pressing Resume while the session is still starting no longer leaves the queue stuck.
+- Terminals: the Split buttons and shortcut also work while a browser pane has the focus. If searching the terminal log fails, the search bar says so instead of "No matches".
+- Chat history: a deleted chat no longer comes back as a Purrdesk copy on the next scan, a chat whose source file came back can be resumed again, and search also finds chats by title. Deleting a Codex chat that Codex had moved to its own archive also removes Purrdesk's older copy of it, and "Load more" no longer repeats a chat.
+- Routines: a routine whose folder, command or profile no longer exists can be turned off. Turning on a one-time routine whose time has passed asks for a new time instead of running it right away. A very long agent answer that had to be cut now starts with "[…]".
 - Home: a task whose project is written as a vault link opens that project, and a waiting session opened outside Purrdesk no longer shows a "Go to terminal" button that does nothing.
 - Built-in browser: closing two shared tabs quickly no longer brings the first one back, and the address bar accepts typing when the active tab changes under it.
 - Data import: changing the file or source drops the running preview and the chosen sender, chat and vault approval, so you never save a file you did not preview.

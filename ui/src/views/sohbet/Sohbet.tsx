@@ -291,13 +291,14 @@ export function Sohbet() {
           query: effectiveQuery, provider: provider || undefined, project: project || undefined, since, offset, limit: PAGE,
         });
         if (seq !== requestSeq.current) return;
-        setHits((prev) => [...prev, ...r.hits]); setOffset((o) => o + r.hits.length); setMore(r.more);
+        setHits((prev) => [...prev, ...r.hits.filter((x) => !prev.some((y) => y.session_id === x.session_id && y.idx === x.idx))]); setOffset((o) => o + r.hits.length); setMore(r.more);
       } else {
         const r = await client.request("sohbet.list", {
           provider: provider || undefined, project: project || undefined, since, order, offset, limit: PAGE,
         });
         if (seq !== requestSeq.current) return;
-        setSessions((prev) => [...prev, ...r.sessions]); setOffset((o) => o + r.sessions.length); setMore(r.more);
+        // Bu arada yeni sohbet eklenmişse sayfa kayar: zaten listede olan yinelenmez.
+        setSessions((prev) => [...prev, ...r.sessions.filter((x) => !prev.some((y) => y.id === x.id))]); setOffset((o) => o + r.sessions.length); setMore(r.more);
       }
     } catch (e) {
       if (seq === requestSeq.current) setListError((e as Error).message || copy.hataListe);

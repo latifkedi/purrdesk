@@ -49,6 +49,7 @@ MAX_FAILURES = 3
 TICK_S = 0.5
 OUTPUT_MAX_BYTES = 64 * 1024
 AGENT_OUTPUT_CHARS = 12_000  # ajanın yanıtı rutinin asıl sonucudur; komut çıktısı gibi 1200 karaktere kesilmez
+CUT_MARK = "[…]\n\n"
 
 
 @dataclass
@@ -563,7 +564,7 @@ class RoutineService:
                 with contextlib.suppress(subprocess.TimeoutExpired, OSError):
                     proc.wait(timeout=3)
                 exit_code = proc.poll()
-            output = self._read_output(tmp, AGENT_OUTPUT_CHARS if action == "agent" else MAX_OUTPUT_SUMMARY)
+            output = self._read_answer(tmp) if action == "agent" else self._read_output(tmp, MAX_OUTPUT_SUMMARY)
             with self._lock:
                 cancelled = entry.cancel
                 reason = entry.cancel_reason
@@ -590,6 +591,12 @@ class RoutineService:
                 self._finish(rid, run_id, status, exit_code, duration_ms, output, error, trigger)
             except Exception:  # noqa: BLE001
                 LOG.error("rutin tamamlanma kaydı yazılamadı")
+
+    def _read_answer(self, tmp: Any) -> str:
+        """Ajanın yanıtı; sığmayan uzun yanıtın yalnız sonu kalır ve başındaki "[…]" kesildiğini söyler."""
+        text = self._read_output(tmp, OUTPUT_MAX_BYTES)
+        room = AGENT_OUTPUT_CHARS - len(CUT_MARK)
+        return text if len(text) <= AGENT_OUTPUT_CHARS else CUT_MARK + text[-room:]
 
     def _read_output(self, tmp: Any, limit: int) -> str:
         try:

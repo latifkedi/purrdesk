@@ -726,3 +726,19 @@ def test_rutin_hesabi_varsayilan_ve_otomatik_gecis():
     assert routine_account(st(True, ana, iki, uc), "claude") is iki  # hepsi dolu: seçim değişmez
     assert routine_account(st(True, ana), "claude") is ana
     assert routine_account(st(True, ana), "codex") is None
+
+
+def test_uzun_ajan_yaniti_kesildigini_soyler(tmp_path):
+    """Sığmayan yanıtın yalnız sonu tutuluyordu ama hiçbir yerde yazmıyordu: eksik özet tam sanılırdı."""
+    svc = SimpleNamespace(cfg=None)
+    svc._read_output = lambda tmp, limit: RoutineService._read_output(svc, tmp, limit)
+
+    def oku(metin: str) -> str:
+        with open(tmp_path / "cikti", "w+b") as f:
+            f.write(metin.encode())
+            return RoutineService._read_answer(svc, f)
+
+    assert oku("kısa yanıt") == "kısa yanıt"
+    uzun = oku("ş" * 20_000 + "SON")
+    assert uzun.startswith("[…]\n\n") and uzun.endswith("SON") and len(uzun) == 12_000
+    assert mask_output(uzun, None, 12_000) == uzun  # kayda geçerken işaret kaybolmaz
