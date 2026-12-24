@@ -1,9 +1,10 @@
-"""MCP bağlama katmanı: çökmeden kalan kilit."""
+"""MCP bağlama katmanı: çökmeden kalan kilit ve TOML'da masa bloğunun altındaki kullanıcı satırları."""
 
 from __future__ import annotations
 
 import os
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -40,3 +41,35 @@ def test_suren_yazimin_taze_kilidi_hala_engeller(tmp_path: Path) -> None:
         mb.uygula(mb.hesapla(_hedef(yol), "bagla", PY, BETIK))
     assert hata.value.kod == "confirm_required"
     assert kilit.exists() and yol.read_text(encoding="utf-8") == "{}"
+
+
+@pytest.mark.parametrize("action", ["bagla", "ayir"])
+def test_toml_masa_blogunun_altindaki_kullanici_yorumlari_silinmez(tmp_path: Path, action: str) -> None:
+    yol = tmp_path / "config.toml"
+    yol.write_text(
+        'model = "x"\n\n'
+        "[mcp_servers.masa]\n"
+        'command = "eski"\n'
+        "# masa girdisinin kendi notu\n"
+        'args = ["eski.py"]\n'
+        "\n"
+        "# gecici kapali sunucu\n"
+        "# [mcp_servers.arsiv]\n"
+        '# command = "arsiv.exe"\n'
+        "\n"
+        "[mcp_servers.notlar]\n"
+        'command = "notlar.exe"\n', encoding="utf-8")
+    hedef = _hedef(yol, "codex_toml", "codex")
+    mb.uygula(mb.hesapla(hedef, action, PY, BETIK))
+    metin = yol.read_text(encoding="utf-8")
+    assert '# gecici kapali sunucu\n# [mcp_servers.arsiv]\n# command = "arsiv.exe"\n\n[mcp_servers.notlar]\n' in metin
+    assert "eski.py" not in metin and "kendi notu" not in metin
+    veri = tomllib.loads(metin)
+    assert ("masa" in veri["mcp_servers"]) is (action == "bagla")
+
+
+def test_toml_dosya_sonundaki_masa_blogunun_ardindaki_yorum_silinmez(tmp_path: Path) -> None:
+    yol = tmp_path / "config.toml"
+    yol.write_text('[mcp_servers.masa]\ncommand = "eski"\nargs = []\n\n# kullanicinin son notu\n', encoding="utf-8")
+    mb.uygula(mb.hesapla(_hedef(yol, "codex_toml", "codex"), "ayir", PY, BETIK))
+    assert "# kullanicinin son notu" in yol.read_text(encoding="utf-8")

@@ -581,14 +581,19 @@ def durum(hedef: Hedef, python: str, script: str) -> tuple[str, str]:
 
 # --- TOML düzenleme (yalnız [mcp_servers.masa] ve alt tabloları) ---
 
-def _toml_baslik_indeksleri(satirlar: list[str]) -> list[int]:
-    """Çok satırlı string (\"\"\"/''') ve parantez derinliği (dizi/inline tablo) içindeki satırları başlık saymaz."""
+def _toml_baslik_indeksleri(satirlar: list[str]) -> tuple[list[int], set[int]]:
+    """(başlık satırları, boş/yorum satırları). Çok satırlı string (\"\"\"/''') ve parantez derinliği
+    (dizi/inline tablo) içindeki satırlar ikisine de sayılmaz."""
     basliklar: list[int] = []
+    bos_yorum: set[int] = set()
     coklu: str | None = None
     derinlik = 0
     for no, satir in enumerate(satirlar):
         if coklu is None and derinlik == 0 and _TOML_HERHANGI_BASLIK.match(satir):
             basliklar.append(no)
+            continue
+        if coklu is None and derinlik == 0 and satir.lstrip()[:1] in ("", "#"):
+            bos_yorum.add(no)
             continue
         i, n = 0, len(satir)
         while i < n:
@@ -640,16 +645,23 @@ def _toml_baslik_indeksleri(satirlar: list[str]) -> list[int]:
             elif c in "]}":
                 derinlik = max(0, derinlik - 1)
             i += 1
-    return basliklar
+    return basliklar, bos_yorum
 
 
 def _toml_bloklari(satirlar: list[str]) -> list[tuple[int, int]]:
-    basliklar = _toml_baslik_indeksleri(satirlar)
+    """Masa blokları. Bloğun ardındaki boş/yorum satırları kullanıcınındır (çoğu kez sonraki bölümün notu ya da
+    kapatılmış bir sunucu); ardından yine masa'nın alt tablosu gelmiyorsa bloğa katılmaz."""
+    basliklar, bos_yorum = _toml_baslik_indeksleri(satirlar)
+    masa = [bool(_TOML_MASA_BASLIK.match(satirlar[no].strip())) for no in basliklar]
     bloklar: list[tuple[int, int]] = []
     for idx, start in enumerate(basliklar):
+        if not masa[idx]:
+            continue
         end = basliklar[idx + 1] if idx + 1 < len(basliklar) else len(satirlar)
-        if _TOML_MASA_BASLIK.match(satirlar[start].strip()):
-            bloklar.append((start, end))
+        if idx + 1 == len(basliklar) or not masa[idx + 1]:
+            while end - 1 in bos_yorum:
+                end -= 1
+        bloklar.append((start, end))
     return bloklar
 
 
