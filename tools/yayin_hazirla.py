@@ -108,7 +108,8 @@ SIR_DESENLERI: tuple[tuple[str, re.Pattern[str]], ...] = (
 # CI'da gate adımında .venv/node_modules kurulmuş olur; bağımlılık ağaçları depo içeriği değildir.
 _SIR_ATLA_KLASORLER = frozenset({".git", ".venv", "node_modules", "__pycache__", ".pytest_cache"})
 _GENEL_SIR_RE = re.compile(
-    r"""(?i)\b(?:api_key|apikey|secret_key|private_key|access_token|auth_token|client_secret)\s*[:=]\s*["']([A-Za-z0-9+/=_-]{24,})["']"""
+    r"""(?i)(?<![A-Za-z0-9])(?:api_?key|secret_?key|private_?key|access_?token|auth_?token|client_?secret)["']?\s*[:=]\s*"""
+    r"""["']([A-Za-z0-9+/=_-]{24,})["']"""
 )
 _YASAKLI_DOSYA_DESENLERI: tuple[str, ...] = (
     ".env",
@@ -349,6 +350,30 @@ def _yasakli_dosya_mi(rel: str) -> bool:
     return any(fnmatch.fnmatchcase(low, d.lower()) for d in _YASAKLI_DOSYA_DESENLERI)
 
 
+def _sir_gorunumleri(ham: bytes) -> list[str]:
+    """Taranacak metin görünümleri. UTF-8 olmayan dosya atlanmaz: PowerShell 5 `>` UTF-16, `Set-Content` ANSI yazar."""
+    if ham[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return [ham.decode("utf-16", errors="replace")]
+    if b"\x00" not in ham:
+        try:
+            return [ham.decode("utf-8-sig")]
+        except UnicodeDecodeError:
+            return [ham.decode("latin-1")]  # sır desenleri ASCII'dir; tek baytlık kodlamada aynen görünür
+    return [ham.decode("latin-1"), ham.replace(b"\x00", b"").decode("latin-1")]  # ikili + BOM'suz UTF-16
+
+
+def _satirda_sir(satir: str) -> list[tuple[str, int, str]]:
+    """(kural, başlangıç, değer): satırdaki desen eşleşmeleri; yer tutucudan sonraki gerçek değer de görülür."""
+    out = [(kural, m.start(), m.group(0)) for kural, desen in SIR_DESENLERI if (m := desen.search(satir))]
+    for gm in _GENEL_SIR_RE.finditer(satir):
+        val = gm.group(1)
+        low = val.lower()
+        if not any(s in low for s in ("placeholder", "example", "ornek", "changeme", "replace", "dummy", "test")) \
+                and _shannon_entropi(val) >= 3.5:
+            out.append(("yuksek-entropi-sir", gm.start(), val))
+    return out
+
+
 def sir_tara(kok: Path) -> list[SirBulgu]:
     """Dizin altındaki dosyalarda gitleaks benzeri sır desenleri ve yasaklı sır dosyalarını arar."""
     kok = Path(kok)
@@ -367,24 +392,12 @@ def sir_tara(kok: Path) -> list[SirBulgu]:
         except OSError as exc:
             bulgular.append(SirBulgu(rel, "okunamadi", "-", type(exc).__name__))
             continue
-        if b"\x00" in ham[:8192]:
-            continue
-        try:
-            metin = ham.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            continue
-        for no, satir in enumerate(metin.splitlines(), 1):
-            for kural, desen in SIR_DESENLERI:
-                m = desen.search(satir)
-                if m:
-                    bulgular.append(SirBulgu(rel, kural, f"satir {no}:{m.start() + 1}", iz_kapisi.maskele(m.group(0))))
-            gm = _GENEL_SIR_RE.search(satir)
-            if gm:
-                val = gm.group(1)
-                low = val.lower()
-                if not any(s in low for s in ("placeholder", "example", "ornek", "changeme", "replace", "dummy", "test")):
-                    if _shannon_entropi(val) >= 3.5:
-                        bulgular.append(SirBulgu(rel, "yuksek-entropi-sir", f"satir {no}:{gm.start() + 1}", iz_kapisi.maskele(val)))
+        gorulen: set[str] = set()
+        for metin in _sir_gorunumleri(ham):
+            bu = [(no, *b) for no, satir in enumerate(metin.splitlines(), 1) for b in _satirda_sir(satir)]
+            bulgular += [SirBulgu(rel, kural, f"satir {no}:{bas + 1}", iz_kapisi.maskele(deger))
+                         for no, kural, bas, deger in bu if kural not in gorulen]
+            gorulen |= {kural for _, kural, _, _ in bu}
     return bulgular
 
 
