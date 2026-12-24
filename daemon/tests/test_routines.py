@@ -580,6 +580,7 @@ def test_ajan_rutini_istemi_almayan_kabuk_profilini_kabul_etmez():
     komut, args, _ = validate_agent("claude", "özet çıkar", cfg)
     assert (komut, args) == validate_agent("claude-ilk", "özet çıkar", cfg)[:2]
     assert "& $cl.Source -p $s $env:MASA_FIRST_PROMPT" in args[-1]
+    assert "& $cl.Source -p --permission-mode acceptEdits $s" in validate_agent("claude-duzenle-ilk", "özet", cfg)[1][-1]
     assert "& $cl.Source -p --permission-mode plan $s" in validate_agent("claude-plan-ilk", "özet", cfg)[1][-1]
 
 

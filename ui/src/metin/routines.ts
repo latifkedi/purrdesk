@@ -42,6 +42,8 @@ export interface RoutinesCopy {
   readonly argumanIpucu: string;
   readonly profil: string;
   readonly salt: string;
+  readonly duzenler: string;
+  readonly ajanNotDuzenler: string;
   readonly ajanNot: string;
   readonly ajanYok: string;
   readonly ajanKlasor: string;
@@ -145,7 +147,9 @@ export const ROUTINES_TR: RoutinesCopy = {
   argumanIpucu: "Her satır ayrı bir argüman olarak geçilir",
   profil: "Profil",
   salt: "dosya değiştirmez",
-  ajanNot: "Claude arkada, pencere açmadan varsayılan hesabınla çalışır. Senden izin isteyeceği işleri yapmaz; yanıtı geçmişte görünür.",
+  duzenler: "dosyaları sormadan düzenler",
+  ajanNotDuzenler: "Claude arkada, pencere açmadan varsayılan hesabınla çalışır ve seçtiğin klasördeki dosyaları sana sormadan değiştirir. Komut çalıştırmak gibi başka izin isteyen işleri yapmaz; yanıtı geçmişte görünür.",
+  ajanNot: "Claude arkada, pencere açmadan varsayılan hesabınla çalışır. Senden izin isteyeceği işleri (dosya değiştirmek gibi) yapmaz; yanıtı geçmişte görünür.",
   ajanYok: "Rutinde kullanılabilecek ajan bulunamadı: Claude Code kurulu olmalı.",
   ajanKlasor: "Ajanın çalışacağı klasörü seç",
   istem: "İstem",
@@ -248,7 +252,9 @@ export const ROUTINES_EN: RoutinesCopy = {
   argumanIpucu: "Each line is passed as a separate argument",
   profil: "Profile",
   salt: "doesn't change files",
-  ajanNot: "Claude runs in the background with your default account, without a window. It skips anything it would have to ask you about; its answer appears in the history.",
+  duzenler: "edits files without asking",
+  ajanNotDuzenler: "Claude runs in the background with your default account, without a window, and changes files in the chosen folder without asking you. It skips anything else that needs permission, such as running commands; its answer appears in the history.",
+  ajanNot: "Claude runs in the background with your default account, without a window. It skips anything it would have to ask you about, such as changing files; its answer appears in the history.",
   ajanYok: "No agent can run in a routine: Claude Code must be installed.",
   ajanKlasor: "Choose the folder the agent will work in",
   istem: "Prompt",

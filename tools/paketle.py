@@ -96,6 +96,13 @@ command = "pwsh"
 args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $cl = Get-Command claude.exe -ErrorAction SilentlyContinue; if (-not $cl) { $cl = Get-Command claude.ps1 -ErrorAction SilentlyContinue }; $s = '--'; if ($cl) { & $cl.Source $s $env:MASA_FIRST_PROMPT } else { Write-Error 'Claude exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { claude }"]
 requires = "claude"
 
+# Dosya düzenlemeyi sormadan yapan oturum (`--permission-mode acceptEdits`): penceresiz ajan rutini soru soramadığı için
+# düz profille hiçbir dosyayı değiştiremez. Komut çalıştırma izni bununla verilmez.
+[profiles.claude-duzenle-ilk]
+command = "pwsh"
+args = ["-NoLogo", "-NoExit", "-Command", "if ($env:MASA_FIRST_PROMPT) { $cl = Get-Command claude.exe -ErrorAction SilentlyContinue; if (-not $cl) { $cl = Get-Command claude.ps1 -ErrorAction SilentlyContinue }; $s = '--'; if ($cl) { & $cl.Source --permission-mode acceptEdits $s $env:MASA_FIRST_PROMPT } else { Write-Error 'Claude exe/ps1 bulunamadi; batch shim kullanilmaz' } } else { claude --permission-mode acceptEdits }"]
+requires = "claude"
+
 # 0.5.0 rol profili: plan modu (salt-okunur). Bayrak `claude --help` ile doğrulandı: --permission-mode plan.
 # İlk mesaj MASA_FIRST_PROMPT'tan gelir; .cmd shim reddedilir, `--` sonrası bayrak/alt-komut olamaz.
 [profiles.claude-plan-ilk]

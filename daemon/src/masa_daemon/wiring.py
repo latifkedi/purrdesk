@@ -127,6 +127,7 @@ _PROFILE_LABELS = {
     "claude-surdur": "Claude (başka hesapta sürdür)",
     "claude-ilk": "Claude (ilk mesaj)",
     "claude-plan-ilk": "Claude (plan)",
+    "claude-duzenle-ilk": "Claude (dosya düzenler)",
     "claude-plan-surdur": "Claude (plan, sürdür)",
     "agy": "Antigravity",
     "agy-plan-ilk": "Antigravity (plan)",

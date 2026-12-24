@@ -29,6 +29,7 @@ def _run(coro):
 def test_masa_toml_rol_ve_ilk_profilleri_dogrulanmis_guvenli_bayraklarla():
     for name, call in (("claude-ilk", "& $cl.Source $s $env:MASA_FIRST_PROMPT"),
                        ("claude-plan-ilk", "& $cl.Source --permission-mode plan $s $env:MASA_FIRST_PROMPT"),
+                       ("claude-duzenle-ilk", "& $cl.Source --permission-mode acceptEdits $s $env:MASA_FIRST_PROMPT"),
                        ("claude-plan-surdur", "& $cl.Source --permission-mode plan $s $env:MASA_FIRST_PROMPT")):
         spec = RAW[name]
         text = " ".join(spec["args"])
@@ -267,6 +268,7 @@ def test_claude_ve_agy_profil_komutu_pwsh_ile_bayrak_ve_alt_komut_tasimaz(tmp_pa
     for name, expected in (
         ("claude-ilk", ["ARG:[--]", f"ARG:[{prompt}]"]),
         ("claude-plan-ilk", ["ARG:[--permission-mode]", "ARG:[plan]", "ARG:[--]", f"ARG:[{prompt}]"]),
+        ("claude-duzenle-ilk", ["ARG:[--permission-mode]", "ARG:[acceptEdits]", "ARG:[--]", f"ARG:[{prompt}]"]),
         ("agy-plan-ilk", ["ARG:[--mode]", "ARG:[plan]", "ARG:[--prompt-interactive]", f"ARG:[{prompt}]"]),
     ):
         cmd = RAW[name]["args"][-1]

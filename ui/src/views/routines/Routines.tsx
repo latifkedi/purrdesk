@@ -218,9 +218,9 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
               <span className="meta">{copy.profil}</span>
               <select className="select" aria-label={copy.profil} value={profile} onChange={(e) => setProfile(e.target.value)}>
                 {!profiles.some((p) => p.name === profile) && profile && <option value={profile}>{profile}</option>}
-                {profiles.map((p) => <option key={p.name} value={p.name}>{p.plan_mode ? `Claude (plan, ${copy.salt})` : p.name === "claude-ilk" ? "Claude Code" : p.label}</option>)}
+                {profiles.map((p) => <option key={p.name} value={p.name}>{p.plan_mode ? `Claude (plan, ${copy.salt})` : p.name === "claude-ilk" ? "Claude Code" : p.name === "claude-duzenle-ilk" ? `Claude Code (${copy.duzenler})` : p.label}</option>)}
               </select>
-              <span className="meta faint">{profiles.length > 0 ? copy.ajanNot : copy.ajanYok}</span>
+              <span className="meta faint">{profiles.length === 0 ? copy.ajanYok : profile === "claude-duzenle-ilk" ? copy.ajanNotDuzenler : copy.ajanNot}</span>
             </label>
             <label className="routine-field routine-field-wide">
               <span className="meta">{copy.istem}</span>
