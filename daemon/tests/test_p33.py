@@ -601,3 +601,32 @@ def test_statusline_gercek_stdin_quota_samples_ve_snapshot_official(tmp_path, da
         assert quota_state["pool_configured"] is False and quota_state["antigravity_last_error_at"] is None
     finally:
         srv.stop()
+
+
+# --- otomatik hesap seçimi resmi yüzdeyi görür ---
+
+def test_otomatik_hesap_secimi_resmi_kullanimi_gorur(tmp_path: Path, monkeypatch):
+    """Önbellek (.claude.json) yokken resmi ölçümü dolu olan hesapta yeni terminal açılmaz, dolu hesap hedef seçilmez."""
+    import asyncio
+    import time
+
+    from masa_daemon.app import create_app
+    from masa_daemon.config import AccountSwitchConfig, load_config
+
+    from conftest import write_term_toml
+
+    home = tmp_path / "home"
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    write_term_toml(tmp_path)
+    cfg = load_config(tmp_path, 8770)
+    dirs = {a: tmp_path / a for a in ("a", "b", "c")}
+    object.__setattr__(cfg, "accounts", tuple(acc(k, str(d)) for k, d in dirs.items()))
+    object.__setattr__(cfg, "account_switch", AccountSwitchConfig(auto=True, threshold_pct=95))
+    app = create_app(cfg, "tok")
+    soon = int(time.time()) + H
+    for k, pct in (("a", 98.0), ("b", 99.0), ("c", 5.0)):
+        assert app.state.quota._ingest(payload(dirs[k], five=(pct, soon), week=None)) == 1
+    chosen = asyncio.run(app.state.terminals._auto_account(cfg.accounts[0]))
+    app.state.db.close()
+    assert chosen.id == "c"
