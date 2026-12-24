@@ -8,7 +8,7 @@ import type { Agent } from "../lib/protocol.gen";
 import { isLimitCertain } from "../lib/accounts";
 import { useStore } from "../lib/store";
 import { agentForTerminal, rememberPrompt } from "./chatView";
-import { pinTermInstance, sendPromptToTerminal } from "./termPool";
+import { connectTermInstance, pinTermInstance, sendPromptToTerminal } from "./termPool";
 import type { SendResult } from "./termPool";
 import { clearUnsentInput, hasUnsentInput, onTerminalInput } from "./terminalInput";
 
@@ -93,7 +93,10 @@ function arm(tid: string, ms: number): void {
     void sendPromptToTerminal(tid, head.text).then((result) => {
       if (result === "sent") { rememberPrompt(tid, head.text); return; }
       putBack(tid, q, head, result);
-      if (result === "failed") { cancel(tid); arm(tid, RETRY_MS); }
+      if (result !== "failed") return;
+      cancel(tid);
+      arm(tid, RETRY_MS);
+      void connectTermInstance(tid); // terminal bu oturumda hiç açılmamış ya da budanmış olabilir: yeniden deneme bağlı bulsun
     });
   }, ms));
 }

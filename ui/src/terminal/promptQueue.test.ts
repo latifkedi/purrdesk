@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sent: [string, string][] = [];
 let online = true;
 let noEnter = false;
+let connectable = false;
 const pins = new Map<string, boolean>();
 vi.mock("./termPool", () => ({
+  connectTermInstance: async () => { if (connectable) online = true; return online; },
   pinTermInstance: (tid: string, on: boolean) => { pins.set(tid, on); },
   sendPromptToTerminal: async (tid: string, text: string) => {
     if (!online) return "failed";
@@ -39,6 +41,7 @@ describe("istem kuyruğu", () => {
     sent.length = 0;
     online = true;
     noEnter = false;
+    connectable = false;
     pins.clear();
     resetPromptQueue();
     resetTerminalInput();
@@ -186,6 +189,16 @@ describe("istem kuyruğu", () => {
     online = true;
     await wait(60_000);
     expect(texts()).toEqual(["bir"]);
+  });
+
+  it("ekranda olmayan terminale kendisi bağlanır, istem bir kez gider", async () => {
+    online = false; // havuzda örneği yok (proje sayfasından sıraya girdi)
+    connectable = true;
+    enqueuePrompt("t1", "bir");
+    now("your_turn", 1);
+    await wait(60_000);
+    expect(texts()).toEqual(["bir"]);
+    expect(queue()).toBeUndefined();
   });
 
   it("düzenlerken gitmez; kaydedilen metin gider, silinen gitmez, boş kayıt eskiyi korur", async () => {
