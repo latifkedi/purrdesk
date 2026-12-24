@@ -474,7 +474,7 @@
 .proj-term-head .pane-tools .btn { width: auto; min-width: var(--control-h); padding: 0 var(--sp-2); gap: var(--sp-1); white-space: nowrap; }
 .term-region, .term-region[data-live="true"] { padding: var(--sp-3); }
 .term-strip {
-  display: flex; align-items: center; gap: var(--sp-3); min-height: var(--row-h); padding: 0 var(--sp-3);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-height: var(--row-h); padding: 0 var(--sp-3);
   border-bottom: var(--hairline) solid var(--edge); background: var(--surface); font-size: var(--fs-meta);
 }
 .new-menu { position: relative; flex: none; }

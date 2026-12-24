@@ -11,6 +11,7 @@ A session stopped by the account limit can carry on by itself at the reset time,
 - Accounts: moving a session back to an account it had been on always continues the current conversation; closing the old terminal could make it resume an outdated copy. If that copy has messages of its own, it is kept beside it as a backup.
 - Restore: when a session had moved to another account, the terminal on that account resumes it after a restart; before, the older terminal resumed an outdated copy.
 - Clean start and "Resume session" keep plan mode, and a clean start of a private terminal stays private and opens in the same pane.
+- Changes window: when the agent in that folder finishes a turn while the window is open, the refresh button says so; the list never changes on its own.
 - Commits: a refusal from a Husky hook shows the hook's own message instead of Husky's closing line.
 
 ## 0.7.3 — 2026-12-23 (preview)

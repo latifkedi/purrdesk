@@ -1,6 +1,6 @@
 // Worktree değişiklikleri: dosya listesi + diff, istenirse commit ve ana dala birleştirme. Yol yalnız daemon'un listesinden gelir; diff metni HTML
 // olarak yorumlanmaz. Ekleme/silme yalnız renkle değil "+" / "-" işaretiyle de belli olur.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { commitWorktree, mergeWorktree, worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
 import type { WorktreeScope } from "../app/actions";
 import { parseDiff } from "../lib/diff";
@@ -12,7 +12,7 @@ import { commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBl
 import type { MergePreview } from "../lib/worktrees";
 import { useStore } from "../lib/store";
 import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
-import { agentForTerminal } from "../terminal/chatView";
+import { agentForTerminal, composerState } from "../terminal/chatView";
 import { lineTarget, readNotes, writeNotes } from "../lib/reviewNotes";
 import type { NoteTarget } from "../lib/reviewNotes";
 import { ReviewNotes } from "./ReviewNotes";
@@ -259,7 +259,15 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
   const [notes, setNotes] = useState(() => readNotes(w.path));
   const pane = useRef<HTMLDivElement>(null);
 
-  const refresh = useCallback(() => { setLoading(true); setRound((r) => r + 1); }, []);
+  // Pencere açıkken klasördeki ajan bir tur bitirdiyse görünen liste eskimiştir. Kendiliğinden değişmez: kullanıcı o an
+  // gördüğü dosyaları commit'liyor olabilir.
+  const terminals = useStore((s) => s.terminals);
+  const agents = useStore((s) => s.agents);
+  const agent = agentIn(w, terminals, agents, terminalId);
+  const turn = agent ? `${agent.session_id} ${agent.turns_done ?? 0}` : "";
+  const [seenTurn, setSeenTurn] = useState(turn);
+  const outdated = turn !== "" && turn !== seenTurn && composerState(agent) === "ready";
+  const refresh = () => { setSeenTurn(turn); setLoading(true); setRound((r) => r + 1); };
   const changeScope = (s: WorktreeScope) => {
     if (s === scope) return;
     setScope(s);
@@ -328,7 +336,8 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
         <span className="meta faint wtd-base">{base}</span>
         {selected && <Button variant="ghost" title={t("Satıra not için satır numarasına tıkla", "Click a line number to note a line")}
           onClick={() => setNoteOn({ path: selected, line: null, removed: false, code: "" })}>{t("Dosyaya not", "Note on file")}</Button>}
-        <Button variant="ghost" disabled={loading} onClick={refresh}>{loading ? t("Okunuyor", "Reading") : t("Yenile", "Refresh")}</Button>
+        <Button variant={outdated ? "default" : "ghost"} disabled={loading} onClick={refresh}>{loading ? t("Okunuyor", "Reading")
+          : outdated ? t("Ajan bitirdi, yenile", "The agent finished, refresh") : t("Yenile", "Refresh")}</Button>
         <Button variant="ghost" onClick={onClose}>{t("Kapat", "Close")}</Button>
       </div>
       {merge && (

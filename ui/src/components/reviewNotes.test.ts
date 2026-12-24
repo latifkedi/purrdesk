@@ -134,3 +134,18 @@ it("terminalde yarım yazı varken istem ona eklenmez; ikinci basış gönderir"
   noteTerminalInput("t1", "\r");
   expect(await sendToAgent(agent("t1"), "istem")).toBe("sent");
 });
+
+it("pencere açıkken ajan bir tur bitirirse yenileme önerilir; liste kendiliğinden değişmez", async () => {
+  useStore.setState({ agents: [agent("t1", { turns_done: 1 })] });
+  show();
+  const button = await screen.findByRole("button", { name: "Yenile" });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  const read = m.files.mock.calls.length;
+  act(() => useStore.setState({ agents: [agent("t1", { state: "running", turns_done: 1 })] }));
+  expect(screen.queryByText("Ajan bitirdi, yenile")).toBeNull();
+  act(() => useStore.setState({ agents: [agent("t1", { turns_done: 2 })] }));
+  expect(m.files.mock.calls.length).toBe(read);
+  fireEvent.click(screen.getByText("Ajan bitirdi, yenile"));
+  await waitFor(() => expect(m.files.mock.calls.length).toBe(read + 1));
+  expect(await screen.findByRole("button", { name: "Yenile" })).toBeTruthy();
+});
