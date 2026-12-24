@@ -972,21 +972,29 @@ class KasaService:
             raise ControlError("bad_request", str(e)) from None
 
         def apply(payload: dict[str, Any]) -> tuple[int, int]:
-            seen = {importer.dedupe_key(e) for e in payload["entries"]}
+            seen: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
+            for e in payload["entries"]:
+                seen.setdefault(importer.dedupe_key(e), []).append(e)
             room = importer.MAX_ITEMS - len(payload["entries"])
             added = dup = 0
             now = _ms()
             for e in parsed.entries:
-                k = importer.dedupe_key(e)
-                if k in seen:
-                    dup += 1
-                    continue
-                if added >= room:
-                    raise ControlError("limit_reached", f"kasa en çok {importer.MAX_ITEMS} kayıt tutar")
-                seen.add(k)
-                payload["entries"].append({**e, "id": secrets.token_hex(8), "created": now, "updated": now,
-                                           "source": parsed.source_label})
-                added += 1
+                ayni = seen.setdefault(importer.dedupe_key(e), [])
+                for var in ayni:  # yinelenenin notu/TOTP'si/ek adresi atılmaz: kullanıcı kaynağı sonra siliyor
+                    ek = importer.ek_bilgi(var, e)
+                    if ek is not None:
+                        if ek:
+                            var.update(ek, updated=now)
+                        dup += 1
+                        break
+                else:
+                    if added >= room:
+                        raise ControlError("limit_reached", f"kasa en çok {importer.MAX_ITEMS} kayıt tutar")
+                    kayit = {**e, "id": secrets.token_hex(8), "created": now, "updated": now,
+                             "source": parsed.source_label}
+                    ayni.append(kayit)
+                    payload["entries"].append(kayit)
+                    added += 1
             return added, dup
 
         added, dup = self._mutate(apply)

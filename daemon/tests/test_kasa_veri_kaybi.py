@@ -129,3 +129,26 @@ def test_saat_geri_alininca_kasa_yillarca_kilitli_kalmaz(svc):
     assert e.value.code == "busy"
     simdi[0] += 3
     assert svc.unlock(p.KasaUnlockParams(password=ANA)).unlocked
+
+
+# ---------------------------------------------------------------- içe aktarım: aynı giriş, ek bilgi
+
+def test_yinelenen_giriste_ek_bilgi_kaybolmaz(tmp_path, svc):
+    aktar(svc, tmp_path, [giris("A", ["https://a.example"])])
+    alan = {"name": "kurtarma", "value": "sahte-kod", "type": 1}
+    r = aktar(svc, tmp_path, [giris("A", ["https://a.example", "https://b.example"], notlar="sahte not",
+                                    totp="JBSWY3DPEHPK3PXP", alanlar=[alan])])
+    assert (r.added, r.duplicates) == (0, 1)
+    [k] = kayitlar(svc)
+    assert k["notes"] == "sahte not" and k["totp"] == "JBSWY3DPEHPK3PXP"
+    assert k["hosts"] == ["a.example", "b.example"] and k["urls"] == ["https://a.example", "https://b.example"]
+    assert k["custom_fields"] == [{"name": "kurtarma", "value": "sahte-kod", "type": "hidden"}]
+
+
+def test_celisen_not_ayri_kayit_olur_ve_yeniden_aktarim_cogaltmaz(tmp_path, svc):
+    dosya = [giris("Posta", ["https://a.example"], notlar="birinci"), giris("Video", ["https://a.example"], notlar="ikinci")]
+    r = aktar(svc, tmp_path, dosya)
+    assert (r.added, r.duplicates) == (2, 0)
+    assert {k["notes"] for k in kayitlar(svc)} == {"birinci", "ikinci"}
+    r = aktar(svc, tmp_path, dosya)
+    assert (r.added, r.duplicates) == (0, 2) and len(kayitlar(svc)) == 2

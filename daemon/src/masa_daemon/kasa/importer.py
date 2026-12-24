@@ -678,3 +678,27 @@ def dedupe_key(entry: dict[str, Any]) -> tuple[str, str, str, str]:
         entry.get("username", ""),
         entry.get("password", ""),
     )
+
+
+def ek_bilgi(mevcut: dict[str, Any], yeni: dict[str, Any]) -> dict[str, Any] | None:
+    """Aynı girişin (`dedupe_key`) yeni kopyasından `mevcut` kayda eklenecek alanlar; eklenecek yoksa boş sözlük.
+    Not ya da TOTP çelişiyorsa veya birleşim sınırı aşıyorsa None: yeni kopya ayrı kayıt olarak saklanır."""
+    out: dict[str, Any] = {}
+    for alan in ("notes", "totp", "folder"):
+        eski, gelen = mevcut.get(alan) or "", yeni.get(alan) or ""
+        if gelen and not eski:
+            out[alan] = gelen
+        elif gelen != eski and gelen and alan != "folder":
+            return None
+    eski_listeler = {
+        "urls": mevcut.get("urls") or [u for u in [mevcut.get("url")] if u],
+        "hosts": mevcut.get("hosts") or [h for h in [mevcut.get("host")] if h],
+        "custom_fields": mevcut.get("custom_fields") or [],
+    }
+    for alan, eski_liste in eski_listeler.items():
+        ek = [x for x in yeni.get(alan) or [] if x not in eski_liste]
+        if ek:
+            out[alan] = [*eski_liste, *ek]
+    if len(out.get("urls", [])) > MAX_URLS_PER_ITEM or len(out.get("custom_fields", [])) > MAX_CUSTOM_FIELDS:
+        return None
+    return out
