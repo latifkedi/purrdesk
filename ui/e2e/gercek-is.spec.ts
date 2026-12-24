@@ -203,7 +203,10 @@ test("mühürle ve kapat: kabuk profilinde not yazılınca terminal kapanır, te
   // Sekme "Temiz başlat" için kalır; içindeki süreç kapanmıştır.
   await expect(page.getByText("Mühürlendi ve kapatıldı")).toBeVisible();
   await expect(page.getByText("Bitti · çıkış 0").first()).toBeVisible();
+  const open_ = await tabs.count();
   await page.getByRole("button", { name: "Temiz başlat" }).click();
+  await expect(page.getByText("Mühürlendi ve kapatıldı")).toHaveCount(0, { timeout: 30_000 }); // aynı bölmede yenisi açıldı
+  await expect(tabs).toHaveCount(open_);
   await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("HAZIR startup");
 });
 
