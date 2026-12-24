@@ -2,6 +2,7 @@
 // ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
 // yanıtlanır (onay arayüzü TUI'nin kendisinde).
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardCopy, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
@@ -10,7 +11,7 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems, withoutSent } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
@@ -283,8 +284,10 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       if (more) setTimeout(() => sendRef.current(), 0);
       if (result === "sent") {
         noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true;
-        setDraftState((cur) => (cur === text ? "" : cur));
-        if (readDraft(terminalId) === text) saveDraft(terminalId, "");
+        // Enter'ın hemen ardından yazılmaya başlandıysa kutuda "giden + yeni" durur: giden kısım düşer, yoksa sonraki
+        // istemle ikinci kez giderdi. flushSync: bekleyen Enter (`more`) kutunun yeni hâlini göndersin.
+        flushSync(() => setDraftState((cur) => withoutSent(cur, text)));
+        saveDraft(terminalId, withoutSent(readDraft(terminalId), text));
       } else if (result === "no-enter") setNote(t("Metin terminale yazıldı ama Enter gönderilemedi; terminali kontrol et. İstem kutuda duruyor.", "The text reached the terminal but Enter was not sent; check the terminal. The prompt is still in the box."));
       else if (result === "blocked") setNote(t("Önceki istemin metni terminalde Enter bekliyor; önce onu terminalde gönder ya da sil.", "The previous prompt is still in the terminal waiting for Enter; send or clear it there first."));
       else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
