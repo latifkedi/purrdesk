@@ -12,6 +12,7 @@ geçtiği için 0 varsayımı). Kaynak yoksa değer None = "bilinmiyor"; hiçbir
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -40,6 +41,7 @@ from .ws_control import ControlHub
 
 LOG = logging.getLogger("masa.quota")
 MAX_BODY_BYTES = 16 * 1024
+LOGINS_KEY = "quota_logins"
 STALE_AFTER_MS = 30 * 60 * 1000
 MIN_STORE_GAP_MS = 5_000       # değer değişse de iki kayıt arası en az bu kadar (1 puandan küçük değişimde)
 BIG_JUMP_PCT = 1.0             # bu kadar ya da daha büyük sıçrama aralığı beklemeden kaydedilir
@@ -187,7 +189,10 @@ class QuotaService:
             "SELECT provider, account, window, pct, resets_at, certainty, ts FROM quota_samples q WHERE id = "
             "(SELECT id FROM quota_samples WHERE provider=q.provider AND account=q.account AND window=q.window "
             "ORDER BY ts DESC, id DESC LIMIT 1)").fetchall()) or []
+        since = {k: v["since"] for k, v in self._logins().items()}
         for prov, acc, win, pct, reset, cert, ts in rows:
+            if prov == "claude" and ts < since.get(acc, 0):
+                continue  # o klasörde şimdi başka bir hesap açık
             s = Sample(pct, reset, ts, cert)
             self.latest[(prov, acc, win)] = s
             self._stored[(prov, acc, win)] = s
@@ -281,6 +286,47 @@ class QuotaService:
         return int(res or 0)
 
     # --- giriş ---
+
+    def _logins(self) -> dict[str, dict[str, Any]]:
+        """Hesap klasörü → son görülen girişin özeti ve başladığı an (e-posta yazılmaz)."""
+        try:
+            raw = self.db.settings().get(LOGINS_KEY)
+        except Exception:  # noqa: BLE001 - ayar okunamazsa giriş değişimi bilinmez; kota eskisi gibi çalışır
+            return {}
+        return {k: v for k, v in raw.items() if isinstance(v, dict) and isinstance(v.get("k"), str)
+                and isinstance(v.get("since"), int)} if isinstance(raw, dict) else {}
+
+    def note_logins(self, emails: dict[str, str | None]) -> bool:
+        """Aynı klasörde başka hesaba giriş yapıldıysa (`/login`) eski hesabın yüzdeleri bırakılır: pencere içinde azalmayan
+        kullanım kuralı yeni hesabın düşük yüzdesini günlerce reddederdi. Örnekler silinmez. Değiştiyse True."""
+        with self._lock:
+            known = self._logins()
+            new = dict(known)
+            changed = []
+            for acc, email in emails.items():
+                if not email:
+                    continue  # çıkış yapılmış ya da dosya okunamadı: karar yok
+                key = hashlib.sha256(email.casefold().encode("utf-8")).hexdigest()[:16]
+                old = known.get(acc)
+                if old is None:
+                    new[acc] = {"k": key, "since": 0}
+                elif old["k"] != key:
+                    new[acc] = {"k": key, "since": self.now_fn()}
+                    changed.append(acc)
+            if new == known:
+                return False
+            try:
+                self.db.set_setting(LOGINS_KEY, new)
+            except Exception as e:  # noqa: BLE001 - güvenli kip/kilit: sonraki yoklamada yeniden denenir
+                LOG.warning("giriş özeti yazılamadı (%s)", type(e).__name__)
+                return False
+            for acc in changed:
+                for win in ("5h", "7d"):
+                    self.latest.pop(("claude", acc, win), None)
+                    self._stored.pop(("claude", acc, win), None)
+        if changed:
+            self.changed()
+        return bool(changed)
 
     def ingest_claude(self, payload: Any) -> int:
         """Sarmalayıcı yükü → kabul edilen pencere sayısı. Hesap eşleşmezse hiçbir şey yazılmaz."""

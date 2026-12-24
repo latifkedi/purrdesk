@@ -235,8 +235,9 @@ class AccountWatcher:
     """P26: hesap listesini (e-posta, kullanım yüzdesi, giriş) 30 sn'de bir okur, değişince `accounts.changed`."""
 
     def __init__(self, hub: Any, cfg: Any, home: Any = None, interval: float = ACCOUNTS_POLL_S,
-                 official: Any = None) -> None:
+                 official: Any = None, note_logins: Any = None) -> None:
         self.hub, self.cfg, self.home, self.interval = hub, cfg, home, interval
+        self.note_logins = note_logins  # {hesap_id: e-posta} -> giriş değişti mi (quota)
         self.official = official  # P33: (hesap_id, şimdi_ms) -> AccountUsage | None
         self._last: list[p.AccountSummary] | None = None
         self._task: asyncio.Task | None = None
@@ -254,6 +255,10 @@ class AccountWatcher:
         gen = self._gen
         summaries = await asyncio.to_thread(account_summaries, getattr(self.cfg, "accounts", ()), self.home,
                                             None, self.official)
+        if self.note_logins is not None and await asyncio.to_thread(
+                self.note_logins, {s.id: s.email for s in summaries if s.tool == "claude"}):
+            summaries = await asyncio.to_thread(account_summaries, getattr(self.cfg, "accounts", ()), self.home,
+                                                None, self.official)
         if self._gen != gen:
             return
         if summaries != self._last:
@@ -356,7 +361,7 @@ def wire(app: FastAPI) -> None:
     official = quota.official_usage if quota is not None else None
     hub.register_snapshot("accounts", lambda: account_summaries(getattr(cfg, "accounts", ()), None, None, official), blocking=True)
     hub.register_snapshot("account_switch", lambda: switch_model(cfg))
-    watcher = AccountWatcher(hub, cfg, official=official)
+    watcher = AccountWatcher(hub, cfg, official=official, note_logins=quota.note_logins if quota is not None else None)
     app.state.account_watcher = watcher
     app.router.add_event_handler("startup", watcher.start)
     app.router.add_event_handler("shutdown", watcher.stop)

@@ -630,3 +630,22 @@ def test_otomatik_hesap_secimi_resmi_kullanimi_gorur(tmp_path: Path, monkeypatch
     chosen = asyncio.run(app.state.terminals._auto_account(cfg.accounts[0]))
     app.state.db.close()
     assert chosen.id == "c"
+
+
+def test_ayni_klasorde_baska_hesaba_giris_eski_yuzdeyi_birakir(svc, tmp_path):
+    """/login ile hesap değişince eski hesabın %95'i haftalık sıfırlanmaya dek kalıyor, yeni hesabın yüzdesi reddediliyordu."""
+    assert svc.note_logins({"h2": "bir@example.com", "ana": None}) is False  # ilk görülüş: değişim değil
+    svc.ingest_claude(payload(tmp_path / "h2", five=(95.0, None), week=(80.0, None)))
+    assert svc.note_logins({"h2": "BIR@example.com"}) is False
+    svc.clock["now"] += 60_000
+    assert svc.note_logins({"h2": None}) is False and svc.official_usage("h2").weekly_pct == 80.0
+    assert svc.note_logins({"h2": "iki@example.com"}) is True
+    assert svc.official_usage("h2") is None
+    svc.clock["now"] += 1000
+    erken = NOW // 1000 + 40 * H
+    svc.ingest_claude(payload(tmp_path / "h2", five=None, week=(5.0, erken)))
+    assert svc.official_usage("h2").weekly_pct == 5.0
+    yeniden = quota.QuotaService(svc.db_, Hub(), svc.cfg, svc.home_, now_fn=lambda: svc.clock["now"])
+    kullanim = yeniden.official_usage("h2")
+    assert (kullanim.five_hour_pct, kullanim.weekly_pct) == (None, 5.0)  # yeniden başlayınca da eski hesap dönmez
+    assert "example" not in str(svc.db_.settings())  # e-posta yazılmaz
