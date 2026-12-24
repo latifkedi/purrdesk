@@ -7,6 +7,7 @@ import { AccountBadge, NextAccountButton } from "../../components/AccountBadge";
 import { Dot, Icon } from "../../components/ui";
 import { accountLabelForAgent } from "../../lib/accounts";
 import {
+  attentionGoLabel,
   describeAgentRow,
   isFinishedAgent,
   normalizeTsMs,
@@ -23,7 +24,7 @@ import { useStore } from "../../lib/store";
 import { ContextBadge } from "../../components/ContextBadge";
 import { useNow } from "../../lib/useNow";
 import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
-import { t, t as L } from "../../lib/dil";
+import { t, t as L, uiLocale } from "../../lib/dil";
 
 export interface StripRow {
   key: string;
@@ -92,9 +93,9 @@ const PROVIDER_MARK: Record<string, string> = { claude: "CC", antigravity: "AG",
 
 export const STRIP_LIVE_LIMIT = 50;
 
-const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLabel }: {
+const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLabel, goLabel }: {
   r: StripRow; now: number; index?: number; last?: ActivityItem | null;
-  term: Terminal | undefined; accountLabel: string | null;
+  term: Terminal | undefined; accountLabel: string | null; goLabel: string | null;
 }) {
   const a = r.agent;
   const chatOn = useStore((s) => chatViewEnabled(s.settings));
@@ -141,9 +142,9 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
           <Icon as={MessageSquareText} size={15} />
         </button>
       )}
-      {r.attention && (
+      {goLabel && (
         <button type="button" className="btn attn-go" data-variant="ghost" onClick={open}
-          aria-label={`${r.row.name}: ${t("terminale git", "go to terminal")}`}>{t("Terminale git", "Go to terminal")}<Icon as={ArrowRight} size={14} /></button>
+          aria-label={`${r.row.name}: ${goLabel.toLocaleLowerCase(uiLocale())}`}>{goLabel}<Icon as={ArrowRight} size={14} /></button>
       )}
     </div>
   );
@@ -175,7 +176,9 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
     const term = a?.terminal_id ? termMap.get(a.terminal_id) : undefined;
     const accountLabel = a ? accountLabelForAgent(a, terminals, accounts) : null;
     const last = activity ? lastActivityFor(r.key, activity) : null;
-    return { term, accountLabel, last };
+    // Satır tıklaması a ?? attention ile gider; söz de aynı hedeften.
+    const goLabel = r.attention ? attentionGoLabel(a ?? r.attention, (id) => projMap.has(id)) : null;
+    return { term, accountLabel, last, goLabel };
   };
 
   if (live.length === 0 && finished.length === 0) return null;

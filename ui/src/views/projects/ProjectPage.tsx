@@ -470,7 +470,8 @@ export function ProjectPage() {
       <div className="proj-workspace" id="proj-workspace-panel" role="tabpanel" data-aside={asideOpen} hidden={tab === "history"}>
         {asideOpen && (
           <aside className="proj-aside" aria-label={t("Proje bağlamı", "Project context")}>
-            <HandoffBox project={project} handoff={detail?.handoff} loading={loading}
+            {/* key: proje değişince yazılmakta olan "sıradaki adım" taslağı yeni projenin kartına yazılmasın. */}
+            <HandoffBox key={project.id} project={project} handoff={detail?.handoff} loading={loading}
               error={loadError} onRetry={onRetry} />
             <GitBox projectId={project.id} git={detail?.git} />
             <DecisionsBox decisions={detail?.decisions ?? []} />
