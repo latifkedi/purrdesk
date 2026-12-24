@@ -8,7 +8,7 @@ import type { AccountSummary, Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { agentForTerminal, composerState, rememberPrompt } from "./chatView";
 import { resumeQueue, sendQueuedNow, usePromptQueue } from "./promptQueue";
-import { pinTermInstance, sendPromptToTerminal } from "./termPool";
+import { connectTermInstance, pinTermInstance, sendPromptToTerminal } from "./termPool";
 import { hasUnsentInput } from "./terminalInput";
 
 export const CHECK_MS = 15_000;
@@ -101,7 +101,7 @@ async function fire(tid: string, w: LimitWait): Promise<void> {
   if (hasUnsentInput(tid)) { fail(t("Terminalde yazıp göndermediğin metin var; oturum kendiliğinden sürdürülmedi.", "There is unsent text in the terminal; the session was not resumed.")); return; }
   const head = usePromptQueue.getState().queues[tid]?.items[0];
   const text = t("Limit sıfırlandı, kaldığın yerden devam et.", "The limit has reset, continue where you left off.");
-  const ok = head ? await sendQueuedNow(tid, head.id) : await sendPromptToTerminal(tid, text) === "sent";
+  const ok = !await connectTermInstance(tid) ? false : head ? await sendQueuedNow(tid, head.id) : await sendPromptToTerminal(tid, text) === "sent";
   if (useLimitWait.getState().waits[tid] !== w) return; // gönderilirken vazgeçildi ya da yeniden kuruldu
   if (ok) {
     if (head) setTimeout(() => { if (["limit", "error"].includes(usePromptQueue.getState().queues[tid]?.held ?? "")) resumeQueue(tid); }, QUEUE_RESUME_MS);

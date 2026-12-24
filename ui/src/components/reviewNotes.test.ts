@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ files: vi.fn(), diff: vi.fn(), overview: vi.fn(), send: vi.fn(), queue: vi.fn(), direct: vi.fn(), commit: vi.fn() }));
 vi.mock("../app/actions", () => ({ worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: vi.fn(), commitWorktree: m.commit }));
-vi.mock("../terminal/termPool", () => ({ sendPromptToTerminal: m.send }));
+vi.mock("../terminal/termPool", () => ({ sendPromptAnywhere: m.send }));
 vi.mock("../terminal/promptQueue", () => ({ enqueuePrompt: m.queue, noteDirectSend: m.direct }));
 import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
 import { parseDiff } from "../lib/diff";

@@ -126,6 +126,9 @@ test("çakışma ve commit kancasının reddi değişiklik penceresinden ajana g
   mkdirSync(dirname(hook), { recursive: true });
   writeFileSync(hook, "#!/bin/sh\necho 'kural: imza eksik' >&2\nexit 1\n", { mode: 0o755 });
   writeFileSync(join(work, "yeni.txt"), "yeni\n");
+  // Proje sayfasından: ajanın terminali o an ekranda değildir, istem yine ulaşır.
+  await open(page, "#/proje/alfa");
+  await page.getByRole("button", { name: "ozellik/arama değişikliklerini göster" }).click({ timeout: 30_000 });
   await dlg.getByRole("radio", { name: "Commit'lenmemiş" }).click();
   await dlg.getByLabel("Commit mesajı").fill("Yeni dosya", { timeout: 30_000 });
   await dlg.getByRole("button", { name: "1 dosyayı commit'le" }).click();
@@ -135,7 +138,8 @@ test("çakışma ve commit kancasının reddi değişiklik penceresinden ajana g
   rmSync(hook);
   await dlg.getByRole("button", { name: "1 dosyayı commit'le" }).click();
   await expect(dlg.getByText(/1 dosya ozellik\/arama dalına commit'lendi/)).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press("Escape");
+  await open(page, "#/terminaller");
+  await tab(page, 1).click({ timeout: 30_000 });
   await focusTerm(page);
   await page.keyboard.type("sonraki iş\r");
   await expect.poll(async () => (await screenText(page)).split("Yanit sonraki iş").length, { timeout: 20_000 }).toBe(3);

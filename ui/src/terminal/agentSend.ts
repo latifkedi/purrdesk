@@ -4,7 +4,7 @@ import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { agentForTerminal, chatViewEnabled, composerState } from "./chatView";
 import { enqueuePrompt, noteDirectSend } from "./promptQueue";
-import { sendPromptToTerminal } from "./termPool";
+import { sendPromptAnywhere } from "./termPool";
 import { hasUnsentInput } from "./terminalInput";
 
 /** İstemin gideceği ajan: pencere bir terminalden açıldıysa oradaki ajan (`prefer`); yoksa bu klasörde açık, oturumu
@@ -36,7 +36,7 @@ export async function sendToAgent(agent: Agent, prompt: string): Promise<AgentSe
     return "draft";
   }
   warned.delete(id);
-  const result = await sendPromptToTerminal(id, prompt);
+  const result = await sendPromptAnywhere(id, prompt);
   if (result === "sent") { noteDirectSend(id); return "sent"; }
   return result === "failed" ? "failed" : "stuck";
 }

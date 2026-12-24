@@ -70,7 +70,7 @@ vi.mock("./termSocket", () => ({
 
 const {
   acquireTermInstance, disposeTermInstance, ENTER_DELAY_MS, interruptTerminal, pinTermInstance, pruneTermPool, releaseTermInstance,
-  hasOnlyImage, pasteImageToTerminal, sendPromptToTerminal,
+  hasOnlyImage, pasteImageToTerminal, sendPromptAnywhere, sendPromptToTerminal,
 } = await import("./termPool");
 
 const term = (id: string): Terminal => ({
@@ -122,6 +122,26 @@ describe("termPool temizliği", () => {
     acquireTermInstance(id, host, false).state = "online";
     return host;
   };
+
+  it("ekranda olmayan terminale görünmeden bağlanıp gönderir; iş bitince budanabilir", async () => {
+    vi.useFakeTimers();
+    await expect(sendPromptAnywhere("t7", "istem")).resolves.toBe("failed"); // böyle bir terminal yok
+    useStore.setState({ terminals: [term("t7")] });
+    const sent = sendPromptAnywhere("t7", "istem");
+    expect(sockets).toHaveLength(1);
+    pruneTermPool(new Set()); // görünüm değişince arada kopmaz
+    expect(sockets[0].disposed).toBe(false);
+    sockets[0].handlers.onState!("online");
+    await vi.runAllTimersAsync();
+    await expect(sent).resolves.toBe("sent");
+    expect(sockets[0].writes).toEqual(["istem", "\r"]);
+    pruneTermPool(new Set());
+    expect(sockets[0].disposed).toBe(true);
+    const late = sendPromptAnywhere("t7", "bağlanamıyor");
+    await vi.runAllTimersAsync();
+    await expect(late).resolves.toBe("failed");
+    vi.useRealTimers();
+  });
 
   it("sohbet istemi: Enter gövdeden ayrı ve gecikmeli yazılır; arada ikinci gönderim ve yazma giremez", async () => {
     vi.useFakeTimers();

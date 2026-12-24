@@ -80,6 +80,9 @@ const INPUT_NOTE_MS = 6000;
 const pool = new Map<string, PooledTerm>();
 /** Budanan (terminali hâlâ açık) örneklerin okunan yeri: görünüme dönünce geri verilir. */
 const parkedAnchors = new Map<string, ScrollAnchor>();
+/** Kapatılan örneklerin son boyutu: ekranda olmayan terminale bağlanınca programın ekranı daralmaz. */
+const lastSize = new Map<string, { cols: number; rows: number }>();
+const DAEMON_SIZE = { cols: 120, rows: 30 }; // daemon terminali bu boyutta açar
 /** Enter'ı gidemeyen istem gövdesi: hâlâ girdi satırında duruyorsa ikinci kez yazılmaz. */
 /** Enter'ı gitmeyen istem. `before`: yazılmadan önce ekranda aynı metin kaç kez vardı (eski mesajda da geçebilir);
  *  `touched`: o günden beri terminalde silme tuşuna basıldı, metin artık girdi satırında olmayabilir. */
@@ -195,7 +198,7 @@ export function setTermVisible(id: string, visible: boolean): void {
   webglPool.touch(id, visible);
 }
 
-export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: boolean): PooledTerm {
+export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: boolean, size?: { cols: number; rows: number }): PooledTerm {
   const existing = pool.get(id);
   if (existing) {
     existing.visible = visible;
@@ -211,7 +214,7 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
 
   const { theme, font } = readTheme();
   const term = new Terminal({
-    theme, fontFamily: font, fontSize: 13, lineHeight: 1.15, cursorBlink: true, scrollback: 5000,
+    ...size, theme, fontFamily: font, fontSize: 13, lineHeight: 1.15, cursorBlink: true, scrollback: 5000,
     // Kaydırma çubuğunun genişliği; FitAddon sütun hesabında aynı değeri düşer (varsayılan 14).
     overviewRuler: { width: 10 },
     // ConPTY (1.22+) boyut değişince ekranı yeniden çizmez, kendi tamponunu sarar; imleç satırı da aynı sarılmalı.
@@ -366,6 +369,7 @@ export function disposeTermInstance(id: string): void {
   inst.visible = false;
   inst.mounted = false;
   inst.sock.dispose();
+  if (useStore.getState().terminals.some((t) => t.id === id)) lastSize.set(id, { cols: inst.term.cols, rows: inst.term.rows });
   if (inst.inputTimer) clearTimeout(inst.inputTimer);
   inst.queue.clear();
   webglPool.release(id);
@@ -377,13 +381,14 @@ export function disposeTermInstance(id: string): void {
 
 /** Ekranda olmasa da budanmayacak terminaller (istem kuyruğu olanlar: soket kapanırsa kuyruk ilerleyemez). */
 const pinned = new Set<string>();
-export function pinTermInstance(id: string, on: boolean, owner: "queue" | "limit" = "queue"): void {
+type PinOwner = "queue" | "limit" | "send";
+export function pinTermInstance(id: string, on: boolean, owner: PinOwner = "queue"): void {
   if (on) pinned.add(`${owner} ${id}`); else pinned.delete(`${owner} ${id}`);
 }
 
 export function pruneTermPool(keepIds: ReadonlySet<string>): void {
   for (const [id, inst] of pool) {
-    if (!keepIds.has(id) && !inst.mounted && !inst.pending && !pinned.has(`queue ${id}`) && !pinned.has(`limit ${id}`)) {
+    if (!keepIds.has(id) && !inst.mounted && !inst.pending && !(["queue", "limit", "send"] as const).some((o) => pinned.has(`${o} ${id}`))) {
       const anchor = inst.anchor ?? captureAnchor(inst.term);
       if (anchor) parkedAnchors.set(id, anchor);
       disposeTermInstance(id);
@@ -399,6 +404,7 @@ useStore.subscribe((state, prev) => {
     forgetTerminal(t.id);
     parkedAnchors.delete(t.id);
     stuckPrompts.delete(t.id);
+    lastSize.delete(t.id);
   }
   for (const id of Array.from(pool.keys())) {
     if (!alive.has(id)) disposeTermInstance(id);
@@ -428,6 +434,35 @@ function countOnScreen(term: Terminal, body: string): number {
 /** Deneysel sohbet görünümü: metni terminale yazar, ayrı ve gecikmeli Enter ile gönderir. Çok satırlı metin köşeli
  *  yapıştırma (bracketed paste) ile gider ki ajan satırları tek istem sayar. Arada başka yazım ya da ikinci gönderim
  *  giremez; terminal ya da soket bağlantısı değiştiyse Enter yazılmaz. */
+const CONNECT_MS = 8_000;
+/** Ekranda hiç açılmamış ya da budanmış terminale görünmeden bağlanır. Bağlıysa hemen, ekranı kurulunca true. */
+export async function connectTermInstance(id: string): Promise<boolean> {
+  if (!useStore.getState().terminals.some((t) => t.id === id && t.status === "running")) return false;
+  let inst = pool.get(id);
+  if (!inst) {
+    const park = getParkEl();
+    if (!park) return false;
+    inst = acquireTermInstance(id, park, false, lastSize.get(id) ?? DAEMON_SIZE);
+    inst.mounted = false;
+  }
+  const until = Date.now() + CONNECT_MS;
+  while (pool.get(id) === inst && inst.exitCode === null && Date.now() < until) {
+    if (inst.state === "online" && inst.queue.idle) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
+
+/** `sendPromptToTerminal`, terminal o an ekranda olmasa da (değişiklik penceresi proje sayfasından açılabilir). */
+export async function sendPromptAnywhere(id: string, text: string): Promise<SendResult> {
+  pinTermInstance(id, true, "send");
+  try {
+    return await connectTermInstance(id) ? await sendPromptToTerminal(id, text) : "failed";
+  } finally {
+    pinTermInstance(id, false, "send");
+  }
+}
+
 export function sendPromptToTerminal(id: string, text: string): Promise<SendResult> {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online" || inst.pending) return Promise.resolve("failed");
