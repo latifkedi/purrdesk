@@ -324,6 +324,12 @@ def test_history_continue_dogru_hesapta_resume(db, tmp_path):
     assert sid == SID and item.account_id == "h2" and item.project_id == "alfa" and item.resume
     from masa_daemon.account_info import project_dir_name
     assert (h2 / "projects" / project_dir_name(proj) / f"{SID}.jsonl").is_file()  # --resume klasöründe
+    # Bitmiş terminali plan modundaysa plan modunda sürer; olağan terminalde olağan profil
+    assert item.profile == "claude"
+    for profil, beklenen in (("claude-plan-ilk", "claude-plan-ilk"), ("claude-surdur", "claude")):
+        Terms.terminals = {"t": SimpleNamespace(last_session_id=SID, session=SimpleNamespace(exited=True), project_id="alfa", profile=profil, cwd=proj)}
+        assert asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=SID))) == "TERM"
+        assert opened[-1][0].profile == beklenen
     with pytest.raises(ControlError):
         asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=SID2)))
     asyncio.run(svc.stop())

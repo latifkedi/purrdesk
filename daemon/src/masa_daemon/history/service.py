@@ -1141,7 +1141,9 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
         if not ok:
             raise ControlError("not_found", "oturum dosyası bulunamadı")
         title = (r[4] or "geçmiş")[:60]
-        item = p.RestoreItem(key=sid, profile=provider, project_id=project, worktree_id=worktree,
+        # Plan modunda açılmış terminalin oturumu sürdürülünce tam yetkiye yükselmez.
+        plan = provider == "claude" and src is not None and src.profile.startswith("claude-plan")
+        item = p.RestoreItem(key=sid, profile=src.profile if plan else provider, project_id=project, worktree_id=worktree,
                              account_id=acc.id if acc else None, account_label=acc.label if acc else None,
                              title=f"↺ {title}", cwd=str(cwd), resume=True)
         return await terminals.open_restored(item, sid)

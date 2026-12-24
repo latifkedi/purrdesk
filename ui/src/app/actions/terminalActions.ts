@@ -169,14 +169,9 @@ export async function cancelSeal(id: string): Promise<void> {
   }
 }
 
-/** Mühürlenen terminalin yerine aynı proje + hesapta yeni (temiz) Claude oturumu açar ve eski sekmeyi kaldırır. */
-export async function cleanStart(id: string): Promise<Terminal | null> {
-  const old = useStore.getState().terminals.find((t) => t.id === id);
-  if (!old) return null;
-  const target: LaunchTarget = old.project_id ? { kind: "project", projectId: old.project_id } : { kind: "chief" };
-  const t = await openTerminal("claude", target, { worktreeId: old.worktree_id ?? null, accountId: old.account_id ?? null });
-  await closeTerminal(id);
-  return t;
+/** Mühürlenen terminalin yerine aynı bölmede temiz oturum açar: gizlilik, plan modu, hesap ve klasör korunur. */
+export function cleanStart(id: string): Promise<void> {
+  return reopenTerminal(id, false);
 }
 
 /**

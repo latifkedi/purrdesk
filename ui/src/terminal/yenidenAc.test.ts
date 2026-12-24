@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const request = vi.hoisted(() => vi.fn());
 vi.mock("../app/connection", () => ({ client: { request } }));
-import { reopenTerminal, resumableSession } from "../app/actions";
+import { cleanStart, reopenTerminal, resumableSession } from "../app/actions";
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { onChatPanesChange, openChatPanes, readDraft, saveDraft } from "./chatView";
@@ -64,4 +64,11 @@ it("açılamazsa eski bölme yerinde kalır; çift tıklama ikinci terminal açm
 
 it("replacePane: bilinmeyen kimlik düzeni değiştirmez", () => {
   expect(replacePane(layout, "yok", "z")).toBe(layout);
+});
+
+it("temiz başlatma gizliliği ve plan modunu korur, aynı bölmede açılır", async () => {
+  useStore.setState({ terminals: [term("a"), term("x", { status: "exited", seal: "done", hidden: true, profile: "claude-plan-surdur" }), term("b")] });
+  await cleanStart("x");
+  expect(request).toHaveBeenCalledWith("terminal.open", { profile: "claude-plan-ilk", project_id: "p1", worktree_id: "w1", account_id: "h1", hidden: true });
+  expect(tabs()[0].panes).toEqual(["a", "yeni"]);
 });
