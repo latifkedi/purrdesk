@@ -23,7 +23,10 @@ function GlobalHotkeyRow({ onError }: { onError(text: string): void }) {
     setBusy(true);
     try {
       await applyGlobalHotkey(next);
-      await setSetting(GLOBAL_HOTKEY_KEY, next);
+      await setSetting(GLOBAL_HOTKEY_KEY, next).catch(async (e: unknown) => {
+        await applyGlobalHotkey(value).catch(() => undefined); // ekranda yazan tuş ile çalışan tuş ayrışmasın
+        throw e;
+      });
     } catch (e) {
       onError((e as Error).message || t("Ayar kaydedilemedi", "Could not save the setting"));
     } finally {
