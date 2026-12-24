@@ -217,7 +217,8 @@ def _git_listesi(kok: Path) -> tuple[list[str], list[str]] | None:
     if a.returncode or b.returncode:
         return None
     ayir = lambda ham: [s for s in ham.decode("utf-8", "surrogateescape").split("\0") if s]  # noqa: E731
-    return ayir(a.stdout), [s.rstrip("/") for s in ayir(b.stdout)]
+    # İzlenmeyen iç içe depo `ic/depo/` biçiminde gelir: eğik çizgi kalırsa üye adı `ic/depo//x` olur, geri yükleme reddeder
+    return [s.rstrip("/") for s in ayir(a.stdout)], [s.rstrip("/") for s in ayir(b.stdout)]
 
 
 class Tarayici:
