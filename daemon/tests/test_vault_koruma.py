@@ -11,6 +11,7 @@ from masa_daemon.tanilama import Diagnostics
 from masa_daemon.vault import edits, writer
 from masa_daemon.vault.devir import FIELD_MAX, parse_handoff
 from masa_daemon.vault.pano import parse_pano
+from masa_daemon.vault.poller import Poller
 
 DEV = "projeler/Alfa/Alfa - devir.md"
 FM = "---\ntype: devir\nsensitivity: E2\n---\n"
@@ -119,6 +120,22 @@ def test_acik_baglanti_ve_yol_panoda_kalir():
     row = "| 2026-11-24 09:00 | Alfa | [[projeler/Alfa/Alfa|Kartı]] güncelle | paket/ozel-degil | opus | sırada | |\n"
     [t] = parse_pano(HEAD + TABLE + row)
     assert (t.title, t.path, t.status) == ("Kartı güncelle", "paket/ozel-degil", "sırada")
+
+
+def test_okunamayan_kartin_gorevi_gorunur_projenin_altina_dusmez(tmp_path):
+    """Kart açılamıyorsa (sabit bağ, kilit) gizli olup olmadığı bilinmez: adı, gizli kart adı gibi süzülür."""
+    projects = tmp_path / "vault" / "projeler"
+    for name, sens in (("Alfa", "E2"), ("Alfa Klinik", "E4")):
+        (projects / name).mkdir(parents=True)
+        (projects / name / f"{name}.md").write_text(
+            f"---\ntype: proje\nid: {name.replace(' ', '-').lower()}\nsensitivity: {sens}\n---\n", "utf-8")
+    os.link(projects / "Alfa Klinik" / "Alfa Klinik.md", tmp_path / "ikinci-ad.md")
+    (projects / "Yönetim").mkdir()
+    (projects / "Yönetim" / "Yönetim - devir.md").write_text(
+        FM + HEAD + "- [sırada] Alfa yeni tur · görünür iş\n- [sırada] Alfa Klinik randevu · gizli iş\n", "utf-8")
+    poller = Poller(tmp_path / "vault", SimpleNamespace(publish=lambda *_a: None))
+    assert poller.uncertain_cards() and [x.name for x in poller.projects()] == ["Alfa"]
+    assert [(t.project, t.title) for t in poller.tasks()] == [("Alfa", "görünür iş")]
 
 
 # --- tanılama paketi: hata iletisindeki kaçışlı Windows yolu ---

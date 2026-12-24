@@ -491,6 +491,8 @@ class Poller:
             shown_paths = {path for path, _ in visible}
             hidden = {_name_key(path.stem) for path in self._hidden_stems}
             hidden |= {_name_key(c.name) for path, c in self._cards.items() if path not in shown_paths}
+            # Okunamayan / kapalı (sabit bağ, bağlantı) kartın E4 olup olmadığı bilinmez: adı gizli sayılır
+            hidden |= {_name_key(path.stem) for path in self._uncertain_cards | self._closed_cards}
             hidden -= {_name_key(n) for n in names}  # aynı adlı görünür kart varsa o ad gizli sayılmaz
             hidden.discard("")  # boş anahtar her adayın öneki olur; tüm görevleri yutmasın
             tasks = list(self._tasks)
