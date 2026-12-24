@@ -20,6 +20,7 @@ export function TermFind({ inst, terminalId, projectId, profile, hidden, onClose
   const [idx, setIdx] = useState(-1);
   const [hits, setHits] = useState<TermlogHit[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const idxRef = useRef(-1);
   const term = inst.term;
@@ -40,7 +41,7 @@ export function TermFind({ inst, terminalId, projectId, profile, hidden, onClose
     setIdx(next);
   };
 
-  const onChange = (q: string) => { setQuery(q); setHits(null); idxRef.current = -1; run(q, 0); };
+  const onChange = (q: string) => { setQuery(q); setHits(null); setFailed(false); idxRef.current = -1; run(q, 0); };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
     else if (e.key === "Enter") { e.preventDefault(); run(query, e.shiftKey ? 1 : -1); }
@@ -49,11 +50,13 @@ export function TermFind({ inst, terminalId, projectId, profile, hidden, onClose
   const searchDisk = async () => {
     if (!query.trim()) return;
     setBusy(true);
+    setFailed(false);
     try {
       const r = await client.request("termlog.search", { query, terminal_id: terminalId, limit: 30 });
       setHits(r.hits);
     } catch {
-      setHits([]);
+      setHits(null); // "eşleşme yok" demek yanlış olur: hiç aranamadı
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -83,6 +86,7 @@ export function TermFind({ inst, terminalId, projectId, profile, hidden, onClose
         {hidden && <span className="term-find-note">{TR.kayit.gizliKayitYok}</span>}
       </div>
       {busy && <div className="term-find-note">{TR.kayit.araniyor}</div>}
+      {failed && !busy && <div className="term-find-note" role="alert">{TR.kayit.kayitHata}</div>}
       {hits !== null && !busy && (
         hits.length === 0 ? (
           <div className="term-find-note">{TR.kayit.kayitSonucYok}</div>

@@ -168,6 +168,18 @@ describe("istem kuyruğu", () => {
     expect(texts()).toEqual(["bir"]);
   });
 
+  it("oturum başlarken sürdürülen kuyruk ilk hazır olduğunda gönderilir", async () => {
+    enqueuePrompt("t1", "bir");
+    holdQueue("t1", "stopped");
+    now("starting", 1);
+    resumeQueue("t1");
+    await wait(60_000);
+    expect(sent).toEqual([]);
+    now("your_turn", 1);
+    await wait();
+    expect(texts()).toEqual(["bir"]);
+  });
+
   it("bağlantı kopukken ve mühürlemede bekler", async () => {
     enqueuePrompt("t1", "bir");
     useStore.setState({ loaded: false, terminals: [] });

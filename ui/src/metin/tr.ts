@@ -135,6 +135,7 @@ export const TR_METIN = {
     kayittaAraIpucu: "Diske kaydedilmiş çıktıda ara (kaydırma geçmişinden eski çıktı dahil)",
     araniyor: "Kayıtta aranıyor…",
     kayitSonucYok: "Kayıtta eşleşme yok.",
+    kayitHata: "Kayıtta aranamadı, yeniden dene.",
     kayitSonuc: "Kayıttaki eşleşmeler",
     dunku: "Dünkü çıktı",
     dunkuIpucu: "Bu terminalin dünkü çıktısını salt okunur aç",

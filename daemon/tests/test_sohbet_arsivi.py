@@ -1793,6 +1793,24 @@ def test_codex_ilk_satiri_yazilmadan_taranirsa_kimlik_dogru_kalir(env):
     con.close()
 
 
+def test_codex_arsive_tasinan_oturumun_eski_ham_kopyasi_kalmaz(env):
+    """Codex oturumu `archived_sessions`e taşıyınca eski ham kopya sahipsiz kalıyordu; sohbet silinse de diskte duruyordu."""
+    db, home, cfg, tmp, _ = env
+    _cf, xf = _write_all(home)
+    _index(db, home, cfg)
+    arsiv = db.path.parent / "archive"
+    assert len(list(arsiv.rglob(f"*{CXID}*.jsonl"))) == 1
+    yeni = home / ".codex" / "archived_sessions" / xf.name
+    yeni.parent.mkdir(parents=True)
+    xf.rename(yeni)
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    [(raw, kaynak)] = con.execute("SELECT raw_path, source_path FROM archive_sessions WHERE id=?", (f"codex:{CXID}",)).fetchall()
+    con.close()
+    assert Path(kaynak).parent.name == "archived_sessions"
+    assert [str(x) for x in arsiv.rglob(f"*{CXID}*.jsonl")] == [raw]
+
+
 def test_codex_catal_oturum_ust_oturumu_ezmez(env):
     db, home, cfg, tmp, _ = env
     _write_all(home)

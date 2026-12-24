@@ -767,6 +767,12 @@ class ArchiveIndexer:
             for raw in raws:
                 remove_raw_file(raw, self.archive_dir)
             return
+        if provider == "codex":
+            # Codex arşivlediği oturumun dosyasını taşır: yeni yerden okununca eski ham kopya diskte sahipsiz kalmasın
+            # (sohbet silinince yalnız kayıttaki kopya siliniyordu).
+            ex = self.conn.execute("SELECT source_path, raw_path FROM archive_sessions WHERE id=?", (sid,)).fetchone()
+            if ex is not None and ex[0] and ex[0] != key and not Path(ex[0]).exists():
+                takeover_raw = ex[1]
         raw_target = self._raw_target(provider, key, account, sid.split(":", 1)[1], ".jsonl")
         try:
             raw_path, raw_sha, _ = self._preserve_file(path, raw_target, restart)

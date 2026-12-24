@@ -216,7 +216,7 @@ export function resumeQueue(tid: string): void {
   if (!q || !agent) return;
   const done = agent.turns_done ?? 0;
   clearUnsentInput(tid);
-  write(tid, { ...q, held: null, sessionId: agent.session_id, turns: agent.state === "your_turn" ? done - 1 : done });
+  write(tid, { ...q, held: null, sessionId: agent.session_id, turns: agent.state === "your_turn" || agent.state === "starting" ? done - 1 : done });
 }
 
 /** Kapanan terminalin istemlerini açık bir terminale taşır; taşınan kuyruk "Devam et" denene kadar tutulur. */

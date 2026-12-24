@@ -134,6 +134,7 @@ export const TR_EN: Metin = {
     kayittaAraIpucu: "Search the output saved to disk (including output older than the scrollback)",
     araniyor: "Searching the log…",
     kayitSonucYok: "No matches in the log.",
+    kayitHata: "Couldn't search the log, try again.",
     kayitSonuc: "Matches in the log",
     dunku: "Yesterday's output",
     dunkuIpucu: "Open this terminal's output from yesterday, read-only",
