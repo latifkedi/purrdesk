@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { openAgentTarget } from "../../app/actions";
 import { Dot, Icon, Kbd } from "../../components/ui";
 import { RollNumber } from "../../components/RollNumber";
-import { describeAgentRow, normalizeTsMs, readTabNames, sortAttention } from "../../lib/agents";
+import { attentionGoLabel, describeAgentRow, normalizeTsMs, readTabNames, sortAttention } from "../../lib/agents";
 import { ago, formatPct, isClosedTaskStatus } from "../../lib/format";
 import { limitSummary } from "../../lib/limitView";
 import { comboOf } from "../../lib/shortcuts";
@@ -14,7 +14,7 @@ import { useNow } from "../../lib/useNow";
 import { TR } from "../../metin/tr";
 import { heroDate, homeCounts, lastActivityFor, activityText, liveSentence, ringValue } from "./homeView";
 import type { ActivityItem } from "../../lib/protocol.gen";
-import { t as L } from "../../lib/dil";
+import { t as L, uiLocale } from "../../lib/dil";
 
 function FocusCard({ activity, now }: { activity: readonly ActivityItem[]; now: number }) {
   const attention = useStore((s) => s.attention);
@@ -32,6 +32,7 @@ function FocusCard({ activity, now }: { activity: readonly ActivityItem[]; now: 
   const detail = last && (last.kind === "permission.request" || last.kind === "waiting.user" || last.kind.endsWith("error"))
     ? activityText(last) : row.stateText;
   const more = attention.length - 1;
+  const goLabel = attentionGoLabel(top, (id) => projects.some((p) => p.id === id));
   return (
     <div className="focus-card" data-tone={row.tone} role="group" aria-label={TR.ana.odakEtiket}>
       <div className="focus-main">
@@ -45,10 +46,12 @@ function FocusCard({ activity, now }: { activity: readonly ActivityItem[]; now: 
       </div>
       <div className="focus-actions">
         {more > 0 && <span className="meta faint focus-more">{TR.ana.digerBekleyen(more)}{comboOf("attention") && <> · <Kbd>{comboOf("attention")}</Kbd></>}</span>}
-        <button type="button" className="btn" data-variant="attn" onClick={() => openAgentTarget(top)}
-          aria-label={L(`${row.name}: terminale git`, `${row.name}: go to terminal`)}>
-          {L("Terminale git", "Go to terminal")}<Icon as={ArrowRight} size={15} />
-        </button>
+        {goLabel ? (
+          <button type="button" className="btn" data-variant="attn" onClick={() => openAgentTarget(top)}
+            aria-label={`${row.name}: ${goLabel.toLocaleLowerCase(uiLocale())}`}>
+            {goLabel}<Icon as={ArrowRight} size={15} />
+          </button>
+        ) : <span className="meta">{L("Açtığın pencereden yanıtla", "Reply in the window you opened it from")}</span>}
       </div>
     </div>
   );

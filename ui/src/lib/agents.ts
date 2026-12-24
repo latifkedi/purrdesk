@@ -33,6 +33,15 @@ export function isExternalSession(item: { terminal_id?: string | null; confidenc
   return !item.terminal_id;
 }
 
+/** Bekleyen oturumun düğme sözü (openAgentTarget ile aynı kural); gidecek yer yoksa null, düğme çizilmez. */
+export function attentionGoLabel(
+  item: { terminal_id?: string | null; project_id?: string | null },
+  hasProject: (id: string) => boolean,
+): string | null {
+  if (item.terminal_id) return L("Terminale git", "Go to terminal");
+  return item.project_id && hasProject(item.project_id) ? L("Projeye git", "Go to project") : null;
+}
+
 /** P26: bitmiş ya da kesilmiş oturum (ana listede değil, katlı "Bitenler" altında). */
 export function isFinishedAgent(a: Pick<Agent, "state">): boolean {
   return a.state === "ended" || a.state === "interrupted";
