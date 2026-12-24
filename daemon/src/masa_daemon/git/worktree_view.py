@@ -333,6 +333,12 @@ def _outside(worktree: str, rel: str) -> bool:
     return not (real == root or real.startswith(root.rstrip("\\/") + os.sep))
 
 
+def _work_base(path: str) -> str:
+    """Çalışma klasörünün karşılaştırılacağı yer: HEAD; hiç commit yoksa git'in boş ağacı."""
+    out, _ = _out(path, "rev-parse", "--verify", "--quiet", "HEAD", ok=(0, 1), timeout=gs.TIMEOUT_S)
+    return "HEAD" if out.strip() else _out(path, "hash-object", "-t", "tree", "--stdin", timeout=gs.TIMEOUT_S)[0].strip()
+
+
 def file_diff(worktree: str, f: FileChange, base: str | None, scope: str) -> DiffOut:
     """Tek dosyanın diff'i (kırpılır). `f` daemon'un kendi listesinden gelmelidir."""
     if not safe_rel(f.path):
@@ -352,7 +358,7 @@ def file_diff(worktree: str, f: FileChange, base: str | None, scope: str) -> Dif
             args = [*common, "--no-index", "--", "/dev/null", f.path]
             ok = (0, 1)
         else:
-            args = [*common, "HEAD", "--", f":(literal){f.path}"]
+            args = [*common, _work_base(worktree), "--", f":(literal){f.path}"]
             ok = (0,)
     text, clipped = _out(worktree, *args, timeout=DIFF_TIMEOUT_S, ok=ok, max_bytes=MAX_DIFF_BYTES)
     # Dosya satırları " ", "+", "-" ile başlar; öneksiz satır git'indir (içinde bu sözler geçen metin dosyası ikili sayılmaz).
