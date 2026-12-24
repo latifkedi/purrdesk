@@ -12,6 +12,7 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - Routines: when a scheduled routine fails, runs out of time or is turned off after repeated failures, you get a notification. A scheduled agent routine also tells you when it finishes, once; its session no longer adds a "your turn" notification of its own. Before, you only saw it on the Routines page. A one-time routine that gets a new time while it is running keeps that time.
 - Routines: a running routine has a Stop button. Before, only turning the routine off or the emergency stop ended a run. The list no longer reorders itself each time a routine runs, and a run you stopped is not shown as an error. The page says that routines keep running after "Quit" in the tray, and "Quit and close terminals" asks first when one is running.
 - Search (Ctrl+K): a prompt that is in both the history and the chat archive is listed once.
+- Chat history: a shorter retention time or a smaller size limit asks before it is applied, because older chats are then deleted from the archive for good.
 - Launch templates can be edited, and a built-in one can be copied as a starting point. A new template starts with a profile that takes a first message.
 - Settings, own API keys: the text now says that no feature uses the key yet, so the budget stays at zero.
 - In English, launch profiles have English names in the template editor and Settings.

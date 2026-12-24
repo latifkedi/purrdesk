@@ -11,7 +11,7 @@ import { Button, Dialog, EmptyState, Icon, Input } from "../../components/ui";
 import { RichText } from "../../components/RichText";
 import {
   MESSAGE_PAGE, chatTitle, combineTruncated, formatBytes, formatClock, formatCost, formatTokens, formatWhen, mergeMessages,
-  messagePageStart, messagePreview, prevPageAdvance, prevPageRequest, sinceDays, sohbetCopy,
+  messagePageStart, messagePreview, prevPageAdvance, prevPageRequest, sinceDays, sohbetCopy, tightensLimit,
 } from "../../lib/sohbet";
 import type { PrevGap, SohbetCopy } from "../../lib/sohbet";
 import type {
@@ -168,6 +168,8 @@ export function SohbetEmpty({ title, hint }: { title: string; hint?: string }) {
   return <EmptyState icon={MessageSquareText} title={title} hint={hint} />;
 }
 
+type LimitKey = "sohbet_saklama_gun" | "sohbet_max_gb";
+
 export function Sohbet() {
   const copy = useMemo(() => sohbetCopy(), []);
   const projects = useStore((s) => s.projects);
@@ -208,6 +210,7 @@ export function Sohbet() {
   const [retentionDraft, setRetentionDraft] = useState<string | null>(null);
   const [maxGbDraft, setMaxGbDraft] = useState<string | null>(null);
   const [settingError, setSettingError] = useState("");
+  const [pendingLimit, setPendingLimit] = useState<{ key: LimitKey; value: number } | null>(null);
   const requestSeq = useRef(0);
   const detailSeq = useRef(0);
   const prevIndexing = useRef(false);
@@ -438,10 +441,14 @@ export function Sohbet() {
     catch (e) { setSettingError((e as Error).message || copy.hataDurum); }
   };
 
-  const saveNumberSetting = async (key: string, raw: string) => {
+  const saveNumberSetting = async (key: LimitKey, raw: string, sure = false) => {
     const v = Number(raw);
+    setPendingLimit(null);
     if (!Number.isFinite(v) || v < 0) { setSettingError(copy.hataDurum); return; }
     setSettingError("");
+    const current = Number(settings[key] ?? (key === "sohbet_max_gb" ? durum?.max_gb : durum?.retention_days) ?? 0);
+    if (v === current) return;
+    if (!sure && tightensLimit(current, v)) { setPendingLimit({ key, value: v }); return; }
     try { await setSetting(key, v); await loadDurum(); }
     catch (e) { setSettingError((e as Error).message || copy.hataDurum); }
   };
@@ -498,6 +505,15 @@ export function Sohbet() {
                   <Input type="number" min={0} step="0.5" value={maxGb} onChange={(e) => setMaxGbDraft(e.target.value)}
                     onBlur={() => { void saveNumberSetting("sohbet_max_gb", maxGb); setMaxGbDraft(null); }} />
                 </label>
+                {pendingLimit && (
+                  <div className="stack" role="alert">
+                    <span className="meta error-text">{pendingLimit.key === "sohbet_max_gb" ? copy.sinirGb(pendingLimit.value) : copy.sinirGun(pendingLimit.value)}</span>
+                    <div className="row">
+                      <Button data-variant="danger" onClick={() => void saveNumberSetting(pendingLimit.key, String(pendingLimit.value), true)}>{copy.sinirUygula}</Button>
+                      <Button variant="ghost" onClick={() => setPendingLimit(null)}>{copy.vazgec}</Button>
+                    </div>
+                  </div>
+                )}
                 {settingError && <span className="meta error-text" role="alert">{settingError}</span>}
                 <span className="meta faint">{copy.sirlarMaskeli}</span>
               </div>

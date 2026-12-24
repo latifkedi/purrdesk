@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { hashToRoute, routeToHash } from "../../lib/route";
 import {
   chatTitle, combineTruncated, formatBytes, formatCost, formatTokens, mergeMessages, messagePageStart, prevPageAdvance, prevPageRequest,
-  sinceDays, sohbetCopy, splitCodeBlocks,
+  sinceDays, sohbetCopy, splitCodeBlocks, tightensLimit,
 } from "../../lib/sohbet";
 import type { SohbetHit, SohbetMessage, SohbetSessionSummary } from "../../lib/protocol.gen";
 import { DeleteConfirm, HitRow, MessageCard, SessionRow, Sohbet, SohbetEmpty, providerBadge } from "./Sohbet";
@@ -38,6 +38,8 @@ describe("sohbet yardımcıları", () => {
     expect(formatCost(null)).toBe("");
     const now = 1_000_000_000;
     expect(sinceDays(0, now)).toBeUndefined();
+    // sınır daralınca eski sohbet silinir: yalnız o zaman sorulur
+    expect([[0, 30], [30, 7], [30, 60], [30, 0], [0, 0]].map(([a, b]) => tightensLimit(a, b))).toEqual([true, true, false, false, false]);
     expect(sinceDays(7, now)).toBe(now - 7 * 86_400_000);
   });
 

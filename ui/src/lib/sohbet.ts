@@ -39,6 +39,9 @@ export interface SohbetCopy {
   readonly arsivKapali: string;
   readonly saklamaGun: string;
   readonly enFazlaGb: string;
+  readonly sinirGun: (n: number) => string;
+  readonly sinirGb: (n: number) => string;
+  readonly sinirUygula: string;
   readonly ayarlar: string;
   readonly sil: string;
   readonly silBaslik: string;
@@ -125,6 +128,9 @@ export const SOHBET_TR: SohbetCopy = {
   arsivKapali: "Arşiv kapalı",
   saklamaGun: "Saklama (gün, 0=sınırsız)",
   enFazlaGb: "En fazla (GB, 0=sınırsız)",
+  sinirGun: (n) => `${n} günden eski sohbetler arşivden kalıcı olarak silinir. Emin misin?`,
+  sinirGb: (n) => `Arşiv ${n} GB'ı aşınca en eski sohbetler kalıcı olarak silinir. Emin misin?`,
+  sinirUygula: "Uygula",
   ayarlar: "Arşiv ayarları",
   sil: "Sil",
   silBaslik: "Sohbeti sil",
@@ -211,6 +217,9 @@ export const SOHBET_EN: SohbetCopy = {
   arsivKapali: "Archive off",
   saklamaGun: "Retention (days, 0=unlimited)",
   enFazlaGb: "Max size (GB, 0=unlimited)",
+  sinirGun: (n) => `Chats older than ${n} day${n === 1 ? "" : "s"} will be permanently deleted from the archive. Are you sure?`,
+  sinirGb: (n) => `When the archive is over ${n} GB, the oldest chats will be permanently deleted. Are you sure?`,
+  sinirUygula: "Apply",
   ayarlar: "Archive settings",
   sil: "Delete",
   silBaslik: "Delete chat",
@@ -326,6 +335,11 @@ export function formatClock(ms: number | null | undefined, locale = "tr-TR"): st
 }
 
 /** Gün süzgeci → `since` (ms). 0 = tüm zamanlar. */
+/** Yeni sınır eskisinden sıkıysa kayıt silebilir: önce sorulur (0 = sınırsız). */
+export function tightensLimit(current: number, next: number): boolean {
+  return next > 0 && (current <= 0 || next < current);
+}
+
 export function sinceDays(days: number, now: number = Date.now()): number | undefined {
   return days > 0 ? now - days * 86_400_000 : undefined;
 }
