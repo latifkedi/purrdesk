@@ -9,7 +9,8 @@ import pytest
 
 from masa_daemon import protocol as p
 from masa_daemon.kasa import crypto
-from masa_daemon.kasa.service import KasaService
+from masa_daemon.kasa.alan_adi import registrable
+from masa_daemon.kasa.service import KasaService, verify_fill_origin
 from masa_daemon.ws_control import ControlError
 
 FAST = {"t": 1, "m_kib": 8192, "p": 1}
@@ -152,3 +153,31 @@ def test_celisen_not_ayri_kayit_olur_ve_yeniden_aktarim_cogaltmaz(tmp_path, svc)
     assert {k["notes"] for k in kayitlar(svc)} == {"birinci", "ikinci"}
     r = aktar(svc, tmp_path, dosya)
     assert (r.added, r.duplicates) == (0, 2) and len(kayitlar(svc)) == 2
+
+
+# ---------------------------------------------------------------- site eşleştirme
+
+@pytest.mark.parametrize(("kayit", "sayfa"), [
+    ("kisi.blogspot.com.tr", "baskasi.blogspot.com.tr"),
+    ("kisi.blogspot.de", "baskasi.blogspot.de"),
+    ("kisi.trycloudflare.com", "baskasi.trycloudflare.com"),
+    ("kisi.ngrok-free.dev", "baskasi.ngrok-free.dev"),
+    ("kisi.s3.eu-central-1.amazonaws.com", "baskasi.s3.eu-central-1.amazonaws.com"),
+    ("kisi.blob.core.windows.net", "baskasi.blob.core.windows.net"),
+    ("kisi.s3-website-us-east-1.amazonaws.com", "baskasi.s3-website-us-east-1.amazonaws.com"),
+    ("kisi.z6.web.core.windows.net", "baskasi.z6.web.core.windows.net"),
+    ("kisi-1.a.run.app", "baskasi-1.a.run.app"),
+    ("kisi-1.europe-west1.run.app", "baskasi-1.europe-west1.run.app"),
+])
+def test_paylasimli_barindirmada_baska_kiracinin_sayfasina_sifre_verilmez(kayit, sayfa):
+    with pytest.raises(ControlError):
+        verify_fill_origin(f"https://{sayfa}/giris", kayit)
+    assert verify_fill_origin(f"https://{kayit}/giris", kayit) == (kayit, registrable(kayit))
+
+
+@pytest.mark.parametrize(("kayit", "sayfa"), [
+    ("ornek.com.tr", "giris.ornek.com.tr"), ("ornek.com", "hesap.ornek.com"),
+    ("console.aws.amazon.com", "signin.aws.amazon.com"), ("s3foo.s3.amazonaws.com", "s3foo.s3.amazonaws.com"),
+])
+def test_ayni_sitenin_alt_alani_eslesmeye_devam_eder(kayit, sayfa):
+    assert verify_fill_origin(f"https://{sayfa}/giris", kayit)[0] == sayfa
