@@ -15,7 +15,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const LONG_REQUEST_MS = 120_000;
 const LONG_COMMANDS: ReadonlySet<string> = new Set<keyof Commands>([
   "icerial.preview", "icerial.commit", "sohbet.export", "diag.export", "restore.run", "quota.local", "session.summarize",
-  "setup.scan_code_projects", "setup.wizard_submit", "mcp.external.tools",
+  "setup.scan_code_projects", "setup.wizard_submit", "mcp.external.tools", "kasa.import",
 ]);
 
 /** 0,5 sn'den başlayıp ikiye katlanan, 5 sn'de duran bekleme. */
