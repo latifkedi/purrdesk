@@ -965,6 +965,9 @@ class ArchiveIndexer:
             return
         live: set[str] = set()
         mevcut = {str(x[0]) for x in self.conn.execute("SELECT id FROM archive_sessions WHERE source_kind='masa_db'")}
+        # Boyut sınırıyla temizlenen dosya sohbetleri; "full" tarama onları zaten kaynağından geri doldurur
+        temizlenen = set() if full else {str(x[0]) for x in self.conn.execute(
+            "SELECT session_id FROM archive_cursors WHERE json_extract(state_json, '$.temizlendi')=1")}
         for r in rows:
             old_id, prov, account, project, cwd, transcript, title, _turns, ctx, _hidden, started, ended = r
             sid_m = archive_id("masa", old_id)
@@ -991,6 +994,10 @@ class ArchiveIndexer:
                                               archive_id("opencode", old_id))).fetchone())
             if covered:
                 # Dosya arşive sonradan girdi: eski Masa kopyası listede aynı sohbeti ikinci kez göstermesin
+                if sid_m in mevcut:
+                    self._purge_rows("id=?", (sid_m,), tombstone_it=False)
+                continue
+            if temizlenen and any(archive_id(x, old_id) in temizlenen for x in ("claude", "codex", "opencode")):
                 if sid_m in mevcut:
                     self._purge_rows("id=?", (sid_m,), tombstone_it=False)
                 continue
@@ -1121,6 +1128,9 @@ class ArchiveIndexer:
                 self.conn.execute("BEGIN IMMEDIATE")
                 try:
                     delete_session_rows(self.conn, sid)
+                    # sync_masa aynı sohbeti Masa'nın kısa kopyası olarak geri getirmesin
+                    self.conn.execute("UPDATE archive_cursors SET state_json=json_set(COALESCE(state_json, '{}'), '$.temizlendi', 1)"
+                                      " WHERE session_id=?", (sid,))
                     self.conn.execute("COMMIT")
                 except BaseException:
                     self.conn.execute("ROLLBACK")

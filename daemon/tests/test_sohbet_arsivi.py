@@ -1870,6 +1870,30 @@ def test_silinen_sohbet_masa_kopyasi_olarak_geri_gelmez(env):
         store.close()
 
 
+def test_boyut_siniriyla_temizlenen_sohbet_kisa_kopya_olarak_donmez(env):
+    """Temizlenen sohbetin yerine sonraki taramada Masa'nın kısa kopyası geliyordu: liste yer açmış gibi görünmüyordu."""
+    db, home, cfg, tmp, _ = env
+    db.with_conn(lambda c: c.execute("INSERT INTO sessions(id, provider, transcript_path, title, turns) VALUES (?,?,?,?,?)",
+                                     (SID, "claude", "", "Zemin", 1)), write=True)
+    db.with_conn(lambda c: c.execute("INSERT INTO turns(session_id, seq, ts, prompt, tools_json, files_json, reply_head, norm)"
+                                     " VALUES (?,?,?,?,?,?,?,?)", (SID, 0, 1000, "Istem", "[]", "[]", "Yanıt", "")), write=True)
+    _write_all(home, codex="")
+    _index(db, home, cfg)
+    idx = ArchiveIndexer(db.path, db.path.parent / "archive", lambda c: None, VAULT)
+    try:
+        assert idx.cleanup(max_bytes=1) == 1
+    finally:
+        idx.close()
+    store = ArchiveStore(db.path, db.path.parent / "archive", tmp / "exports")
+    try:
+        _index(db, home, cfg)
+        assert [s.id for s in store.list_sessions(p.SohbetListParams()).sessions] == []
+        _index(db, home, cfg, full=True)  # elle istenen tam tarama kaynağından geri getirir
+        assert [s.id for s in store.list_sessions(p.SohbetListParams()).sessions] == [archive_id("claude", SID)]
+    finally:
+        store.close()
+
+
 def test_geri_gelen_kaynak_dosya_silinmis_gorunmez(env):
     db, home, cfg, tmp, _ = env
     dosyalar = _write_all(home)
