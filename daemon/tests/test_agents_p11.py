@@ -420,6 +420,28 @@ def test_esc_ile_kesilen_tur_calisiyorda_takilmaz(olay):
     assert _get(reg, "s1").state == "running"
 
 
+def test_hooksuz_oturumun_durumu_sureci_izler():
+    """Hook kurulu değilse tek kaynak süreçtir: ilk turdan sonra durum "sıra sende"de, onaylanan izin de listede kalıyordu."""
+    reg = AgentRegistry(_make_hub())
+
+    def tur(ts: int, status: str, **ek) -> tuple[str, bool, int]:
+        reg.reconcile_processes([{"sessionId": "s1", "status": status, **ek}], ts=ts)
+        ag = _get(reg, "s1")
+        return ag.state, ag.attention, len(reg.attention())
+
+    assert tur(1000, "busy") == ("running", False, 0)
+    assert tur(6000, "waiting", waitingFor="permission prompt") == ("permission", True, 1)
+    assert tur(11_000, "busy") == ("running", False, 0)  # izin verildi, ajan sürüyor
+    tur(16_000, "idle")
+    assert tur(25_000, "idle") == ("your_turn", False, 0)
+    assert tur(30_000, "busy") == ("running", False, 0)  # ikinci tur
+    assert tur(35_000, "waiting") == ("your_turn", True, 1)
+    # hook gelmeye başlayınca yine hook kazanır
+    _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, ts=36_000)
+    _send(reg, {"session_id": "s1", "hook_event_name": "Stop"}, ts=37_000)
+    assert tur(40_000, "busy") == ("your_turn", True, 1)
+
+
 def test_istem_bekleyen_yeni_oturum_basliyorda_kalmaz():
     reg = AgentRegistry(_make_hub())
     durumlar: list[str] = []

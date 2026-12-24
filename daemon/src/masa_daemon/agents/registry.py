@@ -642,6 +642,21 @@ class AgentRegistry:
             with contextlib.suppress(Exception):
                 self.on_state(e.terminal_id, e.state, "poll")
 
+    def _follow_process(self, e: _Entry, status: str, target: p.AgentState, now: int) -> bool:
+        """Hiç hook göndermeyen oturum (hook kurulu değil): tek kaynak süreçtir, durum onu izler. Eskiden yalnız ilk
+        durum alınıyordu; oturum yeniden çalışırken "sıra sende"de, onaylanan izin de dikkat listesinde kalıyordu.
+        "idle" burada işlenmez: onu IDLE_CONFIRM_MS bekleyen yol "sıra sende" yapar."""
+        if status not in ("busy", "waiting") or e.state == target:
+            return False
+        e.state, e.updated_at = target, now
+        e.attention = status in _PROC_ATTENTION and target in state.ATTENTION and not e.silent
+        e.attention_since = now if e.attention else None
+        self.hub.publish("agent.updated", e.model())
+        if self.on_state is not None and e.terminal_id:
+            with contextlib.suppress(Exception):
+                self.on_state(e.terminal_id, e.state, "poll")
+        return True
+
     def reconcile_processes(self, items: list[dict] | None, ts: int | None = None,
                             pid_terminals: dict[int, str] | None = None) -> None:
         if items is None:
@@ -692,6 +707,8 @@ class AgentRegistry:
                     e.attention = status in _PROC_ATTENTION and target in state.ATTENTION and not e.silent
                     e.attention_since = now if e.attention else None
                     self.hub.publish("agent.updated", e.model())
+                    published = True
+                elif not e.last_hook_at and self._follow_process(e, status, target, now):
                     published = True
                 elif e.state not in compat and (key := (sid, e.state, status)) not in self._conflicts:
                     if len(self._conflicts) > 1024:
