@@ -619,3 +619,26 @@ def test_oteki_terminale_gecen_oturumu_eski_terminalin_kapanisi_bitirmez():
     _send(reg, {"session_id": "s2", "hook_event_name": "SessionStart", "source": "startup"}, **yeni, ts=600)
     del terms["t2"]
     assert _send(reg, {"session_id": "s2", "hook_event_name": "SessionEnd", "reason": "exit"}, **eski, ts=700).state == "ended"
+
+
+def test_oteki_terminale_gecen_oturum_eski_surecin_durumunu_almaz(monkeypatch):
+    from masa_daemon.agents import registry as r
+
+    reg = AgentRegistry(_make_hub())
+    terms = {"t1": _FakeTerm(id="t1", launch_id="l1", project_id="p1"), "t2": _FakeTerm(id="t2", launch_id="l2", project_id="p1")}
+    reg.get_terminal, reg.terminal_pids = terms.get, lambda: {"t1": 10, "t2": 20}
+    monkeypatch.setattr(r, "_pid_in_tree", lambda pid, root: (pid, root) in ((11, 10), (21, 20)))
+    monkeypatch.setattr(r.psutil, "pid_exists", lambda pid: False)
+    _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, terminal_id="t1", launch_id="l1", ts=100)
+    eski = [{"sessionId": "s1", "pid": 11, "status": "idle"}]
+    reg.reconcile_processes(eski, ts=150)
+    _send(reg, {"session_id": "s1", "hook_event_name": "SessionStart", "source": "resume"}, terminal_id="t2", launch_id="l2", ts=200)
+    _send(reg, {"session_id": "s1", "hook_event_name": "UserPromptSubmit"}, terminal_id="t2", launch_id="l2", ts=300)
+    reg.reconcile_processes(eski, ts=400)
+    reg.reconcile_processes(eski, ts=400 + 10 * r.IDLE_CONFIRM_MS)  # eski süreç boşta: yeni terminaldeki tur sürüyor
+    assert _get(reg, "s1").state == "running"
+    reg.reconcile_processes([], ts=500 + 10 * r.IDLE_CONFIRM_MS)  # eski süreç kapandı
+    assert _get(reg, "s1").state == "running"
+    reg.reconcile_processes([{"sessionId": "s1", "pid": 21, "status": "busy"}], ts=600 + 10 * r.IDLE_CONFIRM_MS)
+    reg.reconcile_processes([], ts=700 + 10 * r.IDLE_CONFIRM_MS)  # kendi süreci ölünce kesilmiş sayılır
+    assert _get(reg, "s1").state == "interrupted"

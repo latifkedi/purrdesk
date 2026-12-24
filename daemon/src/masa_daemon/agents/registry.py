@@ -201,6 +201,7 @@ class AgentRegistry:
         # P27: (terminal kimliği, oturum kimliği) -> oturum jsonl yolu; None = bağlam okunmaz
         self.session_file: Callable[[str, str], Path | None] | None = None
         self._ctx_tasks: set[asyncio.Task] = set()
+        self._pid_elsewhere: dict[tuple[str, int], bool] = {}
 
     def register(self) -> None:
         self.hub.register_snapshot("agents", self.list)
@@ -222,6 +223,8 @@ class AgentRegistry:
             for other in [x.session_id for x in self._agents.values()
                           if x.terminal_id == term.id and x.session_id != e.session_id and x.state in state.FINAL]:
                 self._agents.pop(other, None)
+            if e.terminal_id != term.id:
+                e.pid, e.idle_since = None, None  # öteki hesaptaki terminale geçti: eski sürecin kimliği ona ait değil
             e.terminal_id, e.launch_id, e.project_id, e.confidence = term.id, term.launch_id, term.project_id, "certain"
             if self.on_session is not None:
                 with contextlib.suppress(Exception):
@@ -594,6 +597,17 @@ class AgentRegistry:
                         break
         return found
 
+    def _elsewhere(self, e: _Entry, pid: int, t_pids: dict[str, int]) -> bool:
+        """Süreç, oturumun bağlı olduğu terminalde değil de başka bir Purrdesk terminalinde mi (süreç başına bir kez bakılır)."""
+        if e.terminal_id is None:
+            return False
+        key = (e.terminal_id, pid)
+        if key not in self._pid_elsewhere:
+            if len(self._pid_elsewhere) > 256:
+                self._pid_elsewhere.clear()
+            self._pid_elsewhere[key] = any(_pid_in_tree(pid, r) for t, r in t_pids.items() if t != e.terminal_id)
+        return self._pid_elsewhere[key]
+
     def _watch_start(self, e: _Entry) -> None:
         with contextlib.suppress(RuntimeError):  # olay döngüsü yok (birim test): yoklama turu yine bakar
             asyncio.get_running_loop().call_later(START_CONFIRM_MS / 1000 + 0.05, self._settle_starts)
@@ -646,6 +660,8 @@ class AgentRegistry:
             elif e.state in state.FINAL:
                 continue
             if isinstance(pid := item.get("pid"), int):
+                if pid != e.pid and self._elsewhere(e, pid, t_pids):
+                    continue  # aynı oturum eski terminalde de açık: onun süreci bu terminalin durumunu belirlemez
                 e.pid = pid
                 if e.terminal_id is None:
                     if pid_terminals is None:
