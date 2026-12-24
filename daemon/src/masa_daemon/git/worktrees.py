@@ -127,7 +127,8 @@ def _merged(main: str, main_ref: str | None) -> set[str] | None:
 
 def _changed(path: str) -> int | None:
     try:
-        return parse_status(_g(path, "status", "--porcelain=v2", "--branch"))["changed"]
+        # Depoda `status.showUntrackedFiles=no` varsa git yeni dosyaları söylemez, silerken de saymazdı: açıkça istenir.
+        return parse_status(_g(path, "status", "--porcelain=v2", "--branch", "--untracked-files=normal"))["changed"]
     except GitError:
         return None
 
@@ -326,7 +327,8 @@ def remove_worktree(main: str, path: str, branch: str) -> RemoveOutcome:
             _restore_link(ln, tg, junc, dl)
         raise GitError(f"bağlantı ayrılamadı: {type(e).__name__}") from e
     try:
-        _g(main, "worktree", "remove", "--", path, timeout=REMOVE_TIMEOUT_S)
+        # git son denetimini kendi `status`uyla yapar: depo ayarı izlenmeyen dosyayı gizlerse onu da silerdi
+        _g(main, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", path, timeout=REMOVE_TIMEOUT_S)
     except GitError:
         for ln, tg, junc, dl in dropped:
             _restore_link(ln, tg, junc, dl)

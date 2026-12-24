@@ -652,3 +652,15 @@ def test_yok_sayilan_degerli_dosya_silmeyi_engeller_yeniden_uretilebilir_engelle
     assert wt.valuable_ignored(str(w)) == []
     out = wt.remove_worktree(str(repo), str(w), "paket/e")
     assert out.removed and not w.exists()
+
+
+def test_izlenmeyen_dosyayi_gizleyen_depo_ayariyla_yeni_dosya_silinmez(repo):
+    w = add_wt(repo, "gizli")
+    git(repo, "config", "status.showUntrackedFiles", "no")  # git'in kendi denetimi de bu ayara uyar
+    (w / "yeni iş.txt").write_text("commit'lenmedi", "utf-8")
+    col = wt.collect(repo)
+    item = by_branch(col, "paket/gizli")
+    assert item.changed == 1 and wt.blocked_reason(item, col.items, col.main_ref) == "Değişiklik var (1)"
+    with pytest.raises(gs.GitError):  # denetimden sonra yazılmış olsa da
+        wt.remove_worktree(str(repo), str(w), "paket/gizli")
+    assert (w / "yeni iş.txt").read_text("utf-8") == "commit'lenmedi"

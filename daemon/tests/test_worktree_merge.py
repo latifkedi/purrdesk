@@ -306,3 +306,12 @@ def test_surerken_baska_worktree_islemi_beklemeden_reddedilir(repo, dal, monkeyp
 
 def test_okuma_tokenina_kapali():
     assert "worktree.merge" not in auth.READ_COMMANDS
+
+
+def test_depo_ayari_yeni_dosyayi_gizlese_de_worktree_kirli_sayilir(repo, dal):
+    commit(dal, "a.txt")
+    git(repo, "config", "status.showUntrackedFiles", "no")
+    (dal / "unutulan.txt").write_text("x", "utf-8")
+    once = git(repo, "rev-parse", "HEAD").stdout
+    r = merge(repo)
+    assert (r.state, r.reason) == ("refused", "dirty") and git(repo, "rev-parse", "HEAD").stdout == once
