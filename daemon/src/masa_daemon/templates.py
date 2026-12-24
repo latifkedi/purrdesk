@@ -171,8 +171,8 @@ class TemplateService:
         self._persist(rest)
         return p.TemplateList(items=self.items())
 
-    def render(self, tpl: p.LaunchTemplate, root: Path | None, lang: str = "tr") -> str:
-        vals = {"{proje}": root.name if root else "", "{klasor}": str(root) if root else "",
+    def render(self, tpl: p.LaunchTemplate, root: Path | None, lang: str = "tr", folder: Path | None = None) -> str:
+        vals = {"{proje}": root.name if root else "", "{klasor}": str(folder or root or ""),
                 "{yonetim}": str(self.cfg.chef_cwd)}
         text = tpl.prompt_en if lang == "en" and tpl.prompt_en else tpl.prompt
         for k, v in vals.items():
@@ -192,17 +192,21 @@ class TemplateService:
                 raise ControlError("not_found", "proje yok")
         elif params.project_id is not None:
             raise ControlError("bad_request", "bu şablon projeyle açılmaz (şef klasörü)")
+        elif params.worktree_id is not None:
+            raise ControlError("bad_request", "bu şablon projeyle açılmaz (şef klasörü)")
         spec = self.cfg.profiles.get(tpl.profile)
         if spec is None:
             raise ControlError("forbidden_profile", "profil izinli değil")
         self._check_role(tpl.role, tpl.profile, spec)
-        prompt = self.render(tpl, Path(root) if root else None, params.lang)
+        folder = await self.terminals._cwd(params.project_id, params.worktree_id) if params.worktree_id else None
+        prompt = self.render(tpl, Path(root) if root else None, params.lang, folder)
         if prompt and not supports_prompt(spec):
             raise ControlError("bad_request", "bu profil ilk mesajı desteklemiyor")
         if prompt.startswith("-"):  # yer tutucu (ör. '-x' adlı proje klasörü) sonrası da bayrak olamaz
             raise ControlError("bad_request", "ilk mesaj '-' ile başlayamaz")
         _check_prompt_safe(prompt, tpl.profile, spec)
-        open_params = p.TerminalOpenParams(project_id=params.project_id, profile=tpl.profile, account_id=params.account_id)
+        open_params = p.TerminalOpenParams(project_id=params.project_id, profile=tpl.profile, account_id=params.account_id,
+                                           worktree_id=params.worktree_id, hidden=params.hidden)
         # klasör, hesap, terminal sınırı ve gizlilik denetimleri terminals.open'dadır
         return await self.terminals.open(open_params, extra_env={"MASA_FIRST_PROMPT": prompt} if prompt else None)
 

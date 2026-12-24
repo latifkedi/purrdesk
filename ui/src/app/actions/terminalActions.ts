@@ -381,12 +381,13 @@ export function pruneWorktrees(projectId: string, worktreeIds: string[]) {
 export async function launchTemplate(
   tpl: LaunchTemplate,
   target: LaunchTarget,
-  opts?: { stay?: boolean; accountId?: string | null },
+  opts?: { stay?: boolean; accountId?: string | null; worktreeId?: string | null; hidden?: boolean },
 ): Promise<Terminal> {
   const t = await client.request("template.launch", {
     template_id: tpl.id,
-    ...(tpl.where === "project" && target.kind === "project" ? { project_id: target.projectId } : {}),
+    ...(tpl.where === "project" && target.kind === "project" ? { project_id: target.projectId, ...(opts?.worktreeId ? { worktree_id: opts.worktreeId } : {}) } : {}),
     ...(opts?.accountId ? { account_id: opts.accountId } : {}),
+    ...(opts?.hidden ? { hidden: true } : {}),
     lang: uiLang(),
   });
   useStore.getState().pushEvent("terminal.opened", t);

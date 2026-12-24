@@ -2754,7 +2754,9 @@ export interface TemplateDeleteRequest {
 export interface TemplateLaunchParams {
   template_id: string;
   project_id?: string | null;
+  worktree_id?: string | null;
   account_id?: string | null;
+  hidden?: boolean | null;
   lang?: "tr" | "en";
 }
 

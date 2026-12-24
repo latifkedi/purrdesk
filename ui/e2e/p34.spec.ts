@@ -133,9 +133,10 @@ test("P34: şablon düğmesi template.launch gönderir; yeni şablon ekle/sil", 
   await open(page, "#/terminaller");
   await expect(page.getByRole("button", { name: "Şef notu" })).toBeVisible(); // varsayılan hedef şef
   await page.getByRole("radio", { name: "Bir projede aç" }).click();
+  await page.getByRole("checkbox", { name: "Gizli oturum" }).first().check(); // gizli seçim şablona da geçer
   await page.getByRole("button", { name: "Denetçi" }).first().click();
 
-  await expect.poll(() => calls.find((c) => c.cmd === "template.launch")?.data).toMatchObject({ template_id: "denetci", project_id: "masa" });
+  await expect.poll(() => calls.find((c) => c.cmd === "template.launch")?.data).toMatchObject({ template_id: "denetci", project_id: "masa", hidden: true });
   await open(page, "#/terminaller"); // başlatma terminal görünümüne geçirir; düzenleme penceresi için boş sayfaya dön
   await page.getByRole("button", { name: "Şablonları düzenle" }).first().click();
   const dlg = page.getByRole("dialog", { name: "Başlatma şablonları" });

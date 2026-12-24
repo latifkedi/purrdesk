@@ -284,7 +284,7 @@ export function LaunchPanel({
         {TR.gizli.baslatma}
       </label>
       <div className="launch-templates">
-        <TemplateChips target={target} stay={stay} onOpened={onOpened} compact={row} />
+        <TemplateChips target={target} stay={stay} onOpened={onOpened} compact={row} worktreeId={worktreeId} hidden={hidden} />
       </div>
       {limitedTerminal && (
         <div className="limit-switch-bar" role="region" aria-label={t("Limit geçişi", "Limit switch")}>
@@ -451,7 +451,7 @@ export function NewMenu() {
             })}
           </div>
           <div className="new-section new-section-templates">
-            <TemplateChips target={target} compact manage={false} heading={t("Şablon", "Templates")} onOpened={() => close()} />
+            <TemplateChips target={target} hidden={hidden} compact manage={false} heading={t("Şablon", "Templates")} onOpened={() => close()} />
           </div>
           <div className="new-foot meta faint">{comboOf("terminal.new") && <><Kbd>{comboOf("terminal.new")}</Kbd> {t("açar ·", "opens ·")} </>}{t("Esc kapatır", "Esc closes")}</div>
           {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}

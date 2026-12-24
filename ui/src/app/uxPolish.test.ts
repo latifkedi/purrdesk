@@ -109,6 +109,9 @@ describe("Paket 3: proje sayfasından terminal açma yerinde kalır", () => {
     const t2 = await launchTemplate(tpl, { kind: "project", projectId: "masa" });
     expect(useStore.getState().view).toBe("project");
     expect(useStore.getState().terminalId).toBe(t2.id);
+    expect(calls.find((c) => c.method === "template.launch")?.params).not.toHaveProperty("hidden");
+    await launchTemplate(tpl, { kind: "project", projectId: "masa" }, { worktreeId: "w1", hidden: true });
+    expect(calls.findLast((c) => c.method === "template.launch")?.params).toMatchObject({ project_id: "masa", worktree_id: "w1", hidden: true });
   });
 });
 

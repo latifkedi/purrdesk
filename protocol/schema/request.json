@@ -7025,6 +7025,19 @@
           "default": null,
           "title": "Project Id"
         },
+        "worktree_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worktree Id"
+        },
         "account_id": {
           "anyOf": [
             {
@@ -7037,6 +7050,18 @@
           ],
           "default": null,
           "title": "Account Id"
+        },
+        "hidden": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hidden"
         },
         "lang": {
           "default": "tr",

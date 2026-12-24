@@ -493,6 +493,26 @@ def test_baslatma_proje_klasoru_ve_yer_tutucular(tmp_path):
     assert "\n" not in text and "{" not in text
 
 
+def test_baslatma_gizli_ve_worktree_secimini_tasir(tmp_path):
+    opened = []
+    svc = make_templates(tmp_path, [SEF], opened)
+    agac = tmp_path / ".worktrees" / "alfa-dal"
+
+    async def cwd(project_id, worktree_id):
+        assert (project_id, worktree_id) == ("alfa", "w1")
+        return agac
+
+    svc.terminals._cwd = cwd
+    run(svc.launch(p.TemplateLaunchParams(template_id="sef-ac", project_id="alfa", worktree_id="w1", hidden=True)))
+    params, env = opened[0]
+    assert (params.worktree_id, params.hidden) == ("w1", True)
+    text = env["MASA_FIRST_PROMPT"]
+    assert text.startswith("alfa şefi ol.") and str(agac) in text  # ad projenin, klasör worktree'nin
+    chief = run(svc.save(p.TemplateSaveParams(label="Şef", profile="pwsh", where="chief"))).items[-1]
+    with pytest.raises(ControlError):
+        run(svc.launch(p.TemplateLaunchParams(template_id=chief.id, worktree_id="w1")))
+
+
 def test_yerlesik_sablonlar_iki_dilli_kullanici_sablonu_degismez(tmp_path):
     from masa_daemon.config import load_config
 

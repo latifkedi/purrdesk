@@ -10,6 +10,7 @@ import { useNow } from "../lib/useNow";
 import { keptText, prunable, removedText, removeHint, wtFlags, wtMeta, wtTitle, linkNotes } from "../lib/worktrees";
 import { worktreeEngelText } from "../metin/daemon";
 import { AGENTS, LaunchButton, useLauncher } from "./Launch";
+import { TemplateChips } from "./Templates";
 import { Button, Dialog } from "./ui";
 import { WorktreeCreateDialog } from "./WorktreeCreate";
 import { WorktreeDiffDialog } from "./WorktreeDiff";
@@ -28,6 +29,7 @@ function OpenWith({ projectId, worktreeId, title, onOpened }: { projectId: strin
         <LaunchButton key={a.profile} agent={a} target={{ kind: "project", projectId }} launcher={launcher} variant="chip" onOpened={onOpened} />
       ))}
       {usable.length === 0 && <span className="meta">{t("Kurulu araç bulunamadı. Ayarlar > Araçlar'a bak.", "No installed tool found. See Settings > Tools.")}</span>}
+      <TemplateChips target={{ kind: "project", projectId }} worktreeId={worktreeId} stay compact manage={false} onOpened={onOpened} />
       {launcher.error && <span className="meta error-text" role="alert">{launcher.error}</span>}
     </div>
   );

@@ -1250,7 +1250,9 @@ class TemplateDeleteParams(M):
 class TemplateLaunchParams(M):
     template_id: Id
     project_id: Id | None = None  # where=project için zorunlu, chief için verilmez
+    worktree_id: Id | None = None  # yalnız where=project: şablon projenin bu worktree'sinde açılır
     account_id: Id | None = None
+    hidden: bool | None = None  # terminal.open ile aynı
     lang: Literal["tr", "en"] = "tr"  # yerleşik şablonun istemi (varsa) bu dilde gönderilir
 
 

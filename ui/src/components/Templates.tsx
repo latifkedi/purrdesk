@@ -191,9 +191,10 @@ function TemplateManager({ open, onClose }: { open: boolean; onClose(): void }) 
 
 /** Hedefe uyan şablon düğmeleri + "Şablonlar" penceresi. Daemon şablon bilmiyorsa (eski sürüm) hiçbir şey çizmez. */
 export function TemplateChips({
-  target, stay = false, onOpened, compact = false, manage: canManage = true, heading,
+  target, stay = false, onOpened, compact = false, manage: canManage = true, heading, worktreeId = null, hidden = false,
 }: {
   target: LaunchTarget; stay?: boolean; onOpened?(t: Terminal): void; compact?: boolean; manage?: boolean; heading?: string;
+  worktreeId?: string | null; hidden?: boolean;
 }) {
   const items = useTemplateStore((s) => s.items);
   const loaded = useTemplateStore((s) => s.loaded);
@@ -219,7 +220,7 @@ export function TemplateChips({
     if (blocked) { setError(blocked); return; }
     setBusy(tpl.id);
     try {
-      const opened = await launchTemplate(tpl, target, { stay, accountId: accId });
+      const opened = await launchTemplate(tpl, target, { stay, accountId: accId, worktreeId, hidden });
       onOpened?.(opened);
     } catch (e) {
       setError((e as Error).message || L("Şablon açılamadı", "Could not open template"));
