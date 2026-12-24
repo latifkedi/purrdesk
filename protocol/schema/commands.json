@@ -9766,6 +9766,32 @@
           "default": null,
           "title": "Weekly Pct"
         },
+        "five_hour_resets_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Five Hour Resets At"
+        },
+        "weekly_resets_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weekly Resets At"
+        },
         "measured_at": {
           "anyOf": [
             {

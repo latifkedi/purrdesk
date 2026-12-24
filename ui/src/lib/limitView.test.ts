@@ -169,3 +169,18 @@ describe("Limit sayfası (kök neden: sayfa yalnız limit.json okuyordu)", () =>
     expect(html).toContain("bildirmiyor");
   });
 });
+
+describe("limit.json'a birden çok hesap yazınca", () => {
+  const RESET = NOW + 3 * 24 * 3600_000;
+  const two = (own: number | null) => [acc("a", "Ana", { stale: true, measured_at: NOW - 3 * 3600_000, five_hour_pct: 5, weekly_resets_at: own }, "claude", true), acc("b", "İki", null)];
+  it("başka hesabın ölçümü ana hesabın sayılmaz; aynı hesabınki (önceki haftadan bilinse de) kullanılır", () => {
+    const file = fileLimit({ weekly_resets_at: RESET });
+    expect(limitSummary(two(RESET + 26 * 3600_000), {}, file, NOW)).toMatchObject({ source: "accounts", fivePct: 5, stale: true });
+    expect(limitSummary(two(RESET - 7 * 24 * 3600_000 + 60_000), {}, file, NOW)).toMatchObject({ source: "file", fivePct: 12, ownerUnknown: false });
+    expect(limitSummary(two(null), {}, file, NOW)).toMatchObject({ source: "file", ownerUnknown: true });
+    expect(limitSummary(two(RESET + 26 * 3600_000).slice(0, 1), {}, file, NOW)).toMatchObject({ source: "file", ownerUnknown: false }); // tek hesap
+  });
+  it("sıfırlanma saati geçen pencerenin yüzdesi gösterilmez", () => {
+    expect(limitSummary([], {}, fileLimit({ five_hour_resets_at: NOW - 1000, weekly_resets_at: RESET }), NOW)).toMatchObject({ source: "file", fivePct: null, weekPct: 80 });
+  });
+});

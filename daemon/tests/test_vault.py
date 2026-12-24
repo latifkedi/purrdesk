@@ -140,6 +140,14 @@ def test_limit_bozuk_dosya_uydurmaz(tmp_path, body):
     assert read_limit(tmp_path / "yok.json", 0).stale is True
 
 
+def test_limit_sifirlanma_saatini_tasir(tmp_path):
+    f = tmp_path / "limit.json"
+    f.write_text('{"guncelleme": 1766000000, "five_hour": {"kullanilan": 5, "sifirlanma": 1766009000},'
+                 ' "seven_day": {"kullanilan": 7, "sifirlanma": "x"}}', encoding="utf-8")
+    lim = read_limit(f, 1766000000_000)
+    assert (lim.five_hour_resets_at, lim.weekly_resets_at, lim.weekly_pct) == (1766009000_000, None, 7.0)
+
+
 def test_e4_ve_ozel_hicbir_yanitta_yok(vault, hub):
     pl, _ = make(vault, hub)
     assert pl.detail("projeler-gizli") is None

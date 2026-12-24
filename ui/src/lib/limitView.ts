@@ -25,6 +25,30 @@ export interface LimitSummary {
   measuredAt: number | null;
   /** Kaynak dosya, ama hesap önbelleği de vardı ve bayat/boş olduğu için geçildi: arayüz bunu söyler. */
   accountsStale: boolean;
+  /** Birden çok Claude hesabı var ve dosyadaki ölçümün hangisine ait olduğu doğrulanamadı. */
+  ownerUnknown: boolean;
+}
+
+const WEEK_MS = 7 * 24 * 3600_000;
+const RESET_TOLERANCE_MS = 10 * 60_000;
+/**
+ * limit.json'a bütün Claude hesaplarının oturumları yazar, dosyada hesap adı yoktur: son yazan hesabın yüzdesi ana hesabın
+ * sanılıyordu. Haftalık sıfırlanma saati hesaba özgüdür (hafta hafta aynı saate düşer): tutmuyorsa ölçüm başka hesabındır.
+ */
+export function fileOwner(limit: Limit | null | undefined, main: AccountSummary | undefined, claudeCount: number): "main" | "other" | "unknown" {
+  if (claudeCount < 2) return "main";
+  const file = limit?.weekly_resets_at;
+  const own = main?.usage?.weekly_resets_at;
+  if (file == null || own == null) return "unknown";
+  const off = Math.abs(file - own) % WEEK_MS;
+  return Math.min(off, WEEK_MS - off) <= RESET_TOLERANCE_MS ? "main" : "other";
+}
+
+/** Sıfırlanma saati geçmiş pencerenin yüzdesi artık doğru değildir. */
+function current(limit: Limit | null | undefined, now: number): Limit | null {
+  if (!limit) return null;
+  const past = (at: number | null | undefined) => at != null && at <= now;
+  return { ...limit, five_hour_pct: past(limit.five_hour_resets_at) ? null : limit.five_hour_pct, weekly_pct: past(limit.weekly_resets_at) ? null : limit.weekly_pct };
 }
 
 /** Ölçüm saatine güvenilmez mi: sayı değil (NaN/sonsuz), gelecekte (saat kayması payından fazla) ya da eşikten eski.
@@ -48,7 +72,8 @@ export function limitSummary(
   const mainId = defaultAccountId(accounts, "claude", selected);
   const main = claude.find((a) => a.id === mainId) ?? accounts.find((a) => a.usage);
   const u = main?.usage ?? null;
-  const legacy = readLimitView(limit, now);
+  const owner = fileOwner(limit, main, claude.length);
+  const legacy = readLimitView(owner === "other" ? null : current(limit, now), now);
   const fileAt = limit?.measured_at != null ? normalizeTsMs(limit.measured_at) : null;
   const fileStale = legacy.stale || (fileAt != null && untrustedAt(fileAt, now));
   const accAt = u?.measured_at ?? null;
@@ -65,7 +90,7 @@ export function limitSummary(
       source: "accounts", who: main?.label ?? "", mainId: main?.id ?? null, ...cells,
       fivePct: u?.five_hour_pct ?? null, weekPct: u?.weekly_pct ?? null,
       stale: u != null && accStale, time: clockText(u?.measured_at, now) || "--:--", measuredAt: u?.measured_at ?? null,
-      accountsStale: false,
+      accountsStale: false, ownerUnknown: false,
     };
   }
   return {
@@ -74,5 +99,6 @@ export function limitSummary(
     fivePct: legacy.fiveHourPct, weekPct: legacy.weeklyPct, stale: fileStale, time: legacy.timeText,
     // İleti yalnız ana hesabın önbelleği gerçekten vardı ve bayat/güvenilmez olduğu için geçildiyse
     measuredAt: fileAt, accountsStale: legacy.visible && u != null && accStale,
+    ownerUnknown: legacy.visible && owner === "unknown",
   };
 }

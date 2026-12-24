@@ -4,6 +4,7 @@
 
 - Automatic account switching no longer cuts a running turn because a limit message appeared on the screen (for example in a file the agent was reading). It waits for the turn to end and switches when the turn failed on the limit, or when the account's usage is really full.
 - The prompt queue is no longer put on hold by such a message either.
+- Limits: with several Claude accounts, the shared vault file (`.runtime/limit.json`) no longer shows another account's usage as the main account's. The weekly reset time tells them apart; when it can't, the Limits page says so. A window whose reset time has passed is not shown with its old percentage.
 
 ## 0.7.4 — 2026-12-24 (preview)
 

@@ -65,6 +65,7 @@ export function LimitPage() {
             {SOURCE_TEXT[sum.source]}
             {sum.stale && <span className="stale-tag"> · {t("ölçüm 30 dakikadan eski, güncel olmayabilir", "measured over 30 minutes ago, may be out of date")}</span>}
           </span>
+          {sum.ownerUnknown && <span className="meta faint">{t("Bu dosyaya bütün Claude hesapların yazar; ölçüm başka hesabın olabilir.", "All your Claude accounts write to this file; the measurement may belong to another account.")}</span>}
           {sum.accountsStale && <span className="meta faint" data-testid="limit-hesap-eski">{TR.kota.hesapOnbellekEski}</span>}
         </>
       )}

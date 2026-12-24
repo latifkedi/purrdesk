@@ -1565,6 +1565,8 @@ export interface LaunchTemplate {
 export interface Limit {
   five_hour_pct?: number | null;
   weekly_pct?: number | null;
+  five_hour_resets_at?: number | null;
+  weekly_resets_at?: number | null;
   measured_at?: number | null;
   stale: boolean;
   certainty?: "official" | "measured" | "estimated";

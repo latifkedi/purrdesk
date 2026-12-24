@@ -190,6 +190,8 @@ class Task(M):
 class Limit(M):
     five_hour_pct: Annotated[float, Field(ge=0)] | None = None
     weekly_pct: Annotated[float, Field(ge=0)] | None = None
+    five_hour_resets_at: Ms | None = None
+    weekly_resets_at: Ms | None = None  # dosyada hesap adı yok: ölçümün hangi hesaba ait olduğu ancak bundan anlaşılır
     measured_at: Ms | None = None
     stale: bool
     certainty: QuotaCertainty = "measured"  # P33: limit.json yalnız bir ölçümdür, hesapsızdır
