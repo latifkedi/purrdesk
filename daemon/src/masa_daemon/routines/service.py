@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -102,12 +103,14 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 
 class RoutineService:
     def __init__(self, cfg: Any, db: Any, hub: Any = None, *, now_fn: Any = None, mono_fn: Any = None,
-                 poll_s: float = TICK_S, spawn: Any = None) -> None:
+                 poll_s: float = TICK_S, spawn: Any = None,
+                 account_for: Callable[[str], Any] | None = None) -> None:
         self.cfg, self.db, self.hub = cfg, db, hub
         self._now = now_fn or (lambda: int(time.time() * 1000))
         self._mono = mono_fn or time.monotonic
         self.poll_s = poll_s
         self._spawn = spawn or subprocess.Popen
+        self._account_for = account_for  # araç adı → rutinin açılacağı hesap (yoksa ev dizinindeki hesap)
         self._active: dict[str, ActiveRun] = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()
@@ -495,13 +498,15 @@ class RoutineService:
             action = row.get("action") or "command"
             if action == "agent":
                 cmd, args, extra = validate_agent(row.get("profile"), row.get("prompt"), self.cfg)
-                from ..terminal.profiles import build_argv  # noqa: PLC0415
+                from ..terminal.profiles import build_argv, expand_env, profile_tool  # noqa: PLC0415
                 with contextlib.suppress(Exception):  # Purrdesk açıkken kurulan claude da bulunsun (terminaldeki gibi)
                     from ..setup.pathenv import refresh_process_path  # noqa: PLC0415
                     refresh_process_path()
                 # build_argv: UTF-8 başlangıç satırı; yoksa Türkçe harfler geçmişte bozuk görünürdü
                 exe, *args = [a for a in build_argv({"command": cmd, "args": args}) if a.lower() != "-noexit"]
-                env = clean_env(extra)
+                tool = profile_tool(str(row.get("profile")), self.cfg.profiles.get(row.get("profile")) or {})
+                account = self._account_for(tool) if tool and self._account_for is not None else None
+                env = clean_env(expand_env({**extra, **((account.env or {}) if account is not None else {})}))
                 env["MASA_FIRST_PROMPT"] = str(row.get("prompt") or "")
             else:
                 exe, args = validate_command(row.get("command"), _args_of(row))
@@ -683,9 +688,26 @@ def _args_of(row: dict[str, Any]) -> list[str]:
     return []
 
 
+def routine_account(st: Any, tool: str) -> Any:
+    """Terminal açılırken seçilenle aynı hesap: aracın varsayılanı; otomatik geçiş açıksa ve doluysa sıradaki uygun hesap."""
+    from .. import account_info  # noqa: PLC0415
+
+    accounts = [a for a in getattr(st.config, "accounts", ()) if a.tool == tool]
+    if not accounts:
+        return None
+    first = next((a for a in accounts if getattr(a, "default", False)), accounts[0])
+    switch = getattr(st.config, "account_switch", None)
+    terminals = getattr(st, "terminals", None)
+    if switch is None or not switch.auto or terminals is None or len(accounts) < 2:
+        return first
+    usage, logged = terminals._account_state()
+    picked = account_info.pick_account(accounts, tool, first.id, usage=usage, logged_in=logged, switch=switch)
+    return next((a for a in accounts if a.id == picked), first)
+
+
 def setup_routines(app: Any) -> RoutineService:
     st = app.state
-    svc = RoutineService(st.config, st.db, st.hub)
+    svc = RoutineService(st.config, st.db, st.hub, account_for=lambda tool: routine_account(st, tool))
     st.routines = svc
     st.hub.register("routines.list", svc.list, blocking=True)
     st.hub.register("routines.create", svc.create, blocking=True)

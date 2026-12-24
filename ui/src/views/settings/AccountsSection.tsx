@@ -79,7 +79,7 @@ function AccountRow({ acc, multi }: { acc: AccountSummary; multi: boolean }) {
         <div className="account-usage meta" data-full={full || undefined}>
           {acc.usage ? (
             <>
-              <span>5s <QuotaValue cell={usageCells(acc.usage).five} />
+              <span>{t("5s", "5h")} <QuotaValue cell={usageCells(acc.usage).five} />
                 {acc.usage.five_hour_resets_at != null && <span className="faint"> · {L("sıfırlanma", "resets")} {clockText(acc.usage.five_hour_resets_at, now)}</span>}</span>
               <span>{t("Hft", "Wk")} <QuotaValue cell={usageCells(acc.usage).week} />
                 {acc.usage.weekly_resets_at != null && <span className="faint"> · {clockText(acc.usage.weekly_resets_at, now)}</span>}</span>
@@ -200,7 +200,7 @@ export function AccountsSection() {
           <Input aria-label={t("Hesap adı", "Account name")} placeholder={t("Ad (ör. Okul)", "Name (e.g. School)")} maxLength={40} value={newLabel} disabled={adding}
             onChange={(e) => setNewLabel(e.target.value)} />
           <button type="submit" className="btn" data-variant="default" disabled={adding}>
-            {adding ? "Ekleniyor…" : t("Ekle ve giriş yap", "Add and sign in")}
+            {adding ? t("Ekleniyor…", "Adding…") : t("Ekle ve giriş yap", "Add and sign in")}
           </button>
         </div>
       </form>

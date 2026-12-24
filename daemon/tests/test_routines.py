@@ -22,7 +22,7 @@ from masa_daemon.db import Database
 from masa_daemon.routines import RoutineService, fold_component, is_closed_path, mask_output, validate_command, validate_cwd
 from masa_daemon.routines.security import validate_agent
 from masa_daemon.routines.cron import CronError, next_cron_time, parse_cron
-from masa_daemon.routines.service import _clean_cron
+from masa_daemon.routines.service import _clean_cron, routine_account
 from masa_daemon.ws_control import ControlError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -613,3 +613,38 @@ def test_ajan_yaniti_komut_ciktisi_gibi_kisaltilmaz(tmp_path):
     k = cmd_routine(svc, tmp_path, "-c", "print('BAS ' + 'a' * 5000)")
     assert len(wait_done(svc, svc.run_now(p.RoutineIdParams(id=k.id)).id).output_summary) == 1200
     db.close()
+
+
+def _hesap(kimlik: str, klasor: str | None = None, *, tool: str = "claude", default: bool = False) -> SimpleNamespace:
+    return SimpleNamespace(id=kimlik, tool=tool, default=default, env={"CLAUDE_CONFIG_DIR": klasor} if klasor else {})
+
+
+def test_ajan_rutini_varsayilan_hesapla_calisir(tmp_path):
+    """Terminaldeki gibi: kullanıcının varsayılan yaptığı hesap; önceden hep ev dizinindeki hesap kullanılıyordu."""
+    cfg = make_cfg(tmp_path)
+    cfg.profiles["claude-ilk"] = {"command": sys.executable, "args": ["-c", "import os; print(os.environ.get('CLAUDE_CONFIG_DIR'))"]}
+    db = make_db(tmp_path)
+    secilen: list[str] = []
+    svc = RoutineService(cfg, db, account_for=lambda tool: secilen.append(tool) or _hesap("iki", str(tmp_path / "iki")))
+    r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="claude-ilk", prompt="özet"))
+    done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+    assert (done.status, done.output_summary) == ("ok", str(tmp_path / "iki")) and secilen == ["claude"]
+    db.close()
+
+
+def test_rutin_hesabi_varsayilan_ve_otomatik_gecis():
+    ana, iki, uc = _hesap("ana"), _hesap("iki", "/iki", default=True), _hesap("uc", "/uc")
+    doluluk = {"iki": 97.0, "uc": 10.0, "ana": 100.0}
+    durum = SimpleNamespace(_account_state=lambda: (
+        {k: p.AccountUsage(five_hour_pct=v, stale=False) for k, v in doluluk.items()}, {"ana": True, "iki": True, "uc": True}))
+
+    def st(auto: bool, *hesaplar):
+        return SimpleNamespace(terminals=durum, config=SimpleNamespace(
+            accounts=hesaplar, account_switch=config.AccountSwitchConfig(auto=auto)))
+    assert routine_account(st(False, ana, iki, uc), "claude") is iki
+    assert routine_account(st(True, ana, iki, uc), "claude") is uc  # varsayılan dolu: sıradaki uygun hesap
+    doluluk["uc"] = 100.0
+    assert routine_account(st(True, ana, iki, uc), "claude") is iki  # hepsi dolu: seçim değişmez
+    assert routine_account(st(True, ana), "claude") is ana
+    assert routine_account(st(True, ana), "codex") is None

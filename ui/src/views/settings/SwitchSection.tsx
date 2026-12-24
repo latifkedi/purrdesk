@@ -41,7 +41,7 @@ export function SwitchSection() {
         <div className="setting-copy">
           <span className="launch-name">{t("Limit dolunca sıradaki hesaba otomatik geç", "Switch to the next account automatically when the limit is reached")}</span>
           <span className="meta">
-            {t("Açıkken: eşiği aşan hesapla başlatma sıradaki uygun hesaba gider; çalışan terminalde limit iletisi görülünce onay beklemeden yeni hesapta sürdürülür (konuşma taşınır, olmazsa devir mesajıyla). Dolu, girişsiz ya da aynı zincirde denenmiş hesaba geçilmez; uygun hesap yoksa yalnız bildirim.", "When on: a launch with an account over the threshold goes to the next suitable account; when a running terminal shows a limit message, work continues on a new account without asking (the conversation moves over, or a handoff message is used). Full, signed-out or already-tried accounts are skipped; if none fits, you only get a notification.")}
+            {t("Açıkken: eşiği aşan hesapla başlatma sıradaki uygun hesaba gider; çalışan terminalde tur limite takılıp bitince onay beklemeden yeni hesapta sürdürülür (konuşma taşınır, olmazsa devir mesajıyla). Dolu, girişsiz ya da aynı zincirde denenmiş hesaba geçilmez; uygun hesap yoksa yalnız bildirim.", "When on: a launch with an account over the threshold goes to the next suitable account; when a turn in a running terminal ends at the limit, work continues on a new account without asking (the conversation moves over, or a handoff message is used). Full, signed-out or already-tried accounts are skipped; if none fits, you only get a notification.")}
           </span>
         </div>
         <Switch label={t("Otomatik geçiş", "Automatic switch")} checked={auto} onChange={(v) => setAuto(v)} />
