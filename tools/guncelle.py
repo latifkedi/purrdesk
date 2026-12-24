@@ -509,7 +509,7 @@ BILINEN_SABLON_SHA256: dict[str, frozenset[str]] = {
         "d2161489a1970c8ff3e1b25970c0c6a2ffbb1155fe4c925cbb4776a3e86bcb1f",  # 0.7.0-A sadeleştirme ([daily_brief] ve [notes] kaldırıldı)
         "1d7e3a57f0f3907930cb92feb1a926d30b220cf2085dae260b64ef6223c87744",  # 0.7.0 iki dilli başlatma şablonları (label_en, prompt_en)
         "807690b8813d47a9dc07f91077da832037d57e29f9ab48933f53bc23e07f087b",  # 0.7.1 codex-surdur profili
-        "32328ce9d8a6b3b0874669f548274df4afb9949022f2965f2a1a3fc4055f7c8d",  # 0.7.5 claude-duzenle-ilk profili
+        "b42fb3b636732c8f41903588d6fea10df77acb642fba4aba67f31bdacfae39cf",  # 0.7.5 claude-duzenle-ilk profili
     }),
 }
 
