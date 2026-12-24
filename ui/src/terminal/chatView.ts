@@ -180,6 +180,11 @@ export function saveDraft(terminalId: string, text: string): void {
   else drafts.delete(terminalId);
 }
 
+/** Kutudaki metinden az önce gönderilen kısmı düşer; ardından yazılan yeni metin kalır. */
+export function withoutSent(draft: string, sent: string): string {
+  return draft.startsWith(sent) ? draft.slice(sent.length).trimStart() : draft;
+}
+
 export interface SlashCommand { cmd: string; tr: string; en: string; args?: string }
 
 // Yalnız oturumu bitirmeyen, ajanın kendi TUI'sinde açılan yaygın komutlar (/exit, /quit bilerek yok).
