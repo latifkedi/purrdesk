@@ -98,6 +98,8 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
   const [checkingVault, setCheckingVault] = useState(false);
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [scanningCode, setScanningCode] = useState(false);
+  const codePathRef = useRef("");
+  useEffect(() => { codePathRef.current = draft.codePath.trim(); }, [draft.codePath]);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -187,6 +189,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
     const { projects, error } = await scanCodeProjects(trimmed, vaultRef, dl);
     if (!mounted.current) return;
     setScanningCode(false);
+    if (codePathRef.current !== trimmed) return; // tarama sürerken yol değişti: sonuç artık bu klasörün değil
     if (error) {
       setCodeError(error);
       return;
@@ -413,7 +416,9 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 placeholder={draft.lang === "en" ? "D:/Code" : "D:/Kod"}
                 value={draft.codePath}
                 onChange={(path) => {
-                  edit((d) => ({ ...d, codePath: path }));
+                  // Liste önceki klasöründü: yeni yolla birlikte gönderilirse var olmayan projelere kart açılırdı.
+                  edit((d) => ({ ...d, codePath: path, projects: [] }));
+                  setScannedPath("");
                   setCodeError(null);
                 }}
               />

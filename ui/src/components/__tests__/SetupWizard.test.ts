@@ -179,4 +179,23 @@ describe("kod ve araç adımları", () => {
     expect(box("claude").checked).toBe(false);
     expect(box("agy").checked).toBe(true);
   });
+
+  it("kod klasörü değişince önceki klasörün projeleri listede ve kayıtta kalmaz", async () => {
+    rpc.scanCodeProjects.mockResolvedValue({ projects: [{ id: "eski", name: "Eski Proje", rel_code_path: "eski", selected: true }], error: null });
+    open({ initialStep: "kod" });
+    const input = screen.getByLabelText("Kod klasörü");
+    fireEvent.change(input, { target: { value: "D:/Kod" } });
+    click("Git projelerini bul");
+    expect(await screen.findByText(/Eski Proje/)).toBeTruthy();
+    fireEvent.change(input, { target: { value: "D:/Baska" } });
+    expect(screen.queryByText(/Eski Proje/)).toBeNull();
+    // sürerken yol değişen taramanın geç gelen sonucu da alınmaz
+    let bitir: (v: unknown) => void = () => undefined;
+    rpc.scanCodeProjects.mockReturnValue(new Promise((r) => { bitir = r; }));
+    click("Git projelerini bul");
+    fireEvent.change(input, { target: { value: "D:/Ucuncu" } });
+    await act(async () => bitir({ projects: [{ id: "gec", name: "Geç Proje", rel_code_path: "gec", selected: true }], error: null }));
+    expect(screen.queryByText(/Geç Proje/)).toBeNull();
+    expect(screen.queryByTestId("sihirbaz-proje-yok")).toBeNull();
+  });
 });
