@@ -8,6 +8,7 @@ import {
   accountLabelForTerminal,
   accountsForTool,
   isTerminalRateLimited,
+  showsLimit,
   nextAccountForTerminal,
   profileTool,
   resumeProfileForTerminal,
@@ -155,6 +156,17 @@ describe("accounts yardımcıları", () => {
     expect(
       isTerminalRateLimited(t, mkAgent({ state: "error", error_reason: "rate_limit" })),
     ).toBe(true);
+  });
+
+  it("ekranda geçen limit yazısı, güncel ölçüm dolu değilken ve tur hatasızken uyarı göstermez", () => {
+    const now = Date.now();
+    const t = mkTerminal({ limit_reached: true, account_id: "ana" });
+    const withUsage = (five: number | null, over = {}) => ACCOUNTS.map((a) => (a.id === "ana" ? { ...a, usage: { five_hour_pct: five, weekly_pct: 20, measured_at: now, stale: false, ...over } } : a));
+    const show = (state: Agent["state"], accounts: AccountSummary[]) => showsLimit(t, mkAgent({ state }), accounts, now);
+    expect([show("running", withUsage(40)), show("your_turn", withUsage(40))]).toEqual([false, false]);
+    expect([show("error", withUsage(40)), show("your_turn", withUsage(97)), show("your_turn", withUsage(null))]).toEqual([true, true, true]);
+    expect([show("running", withUsage(40, { stale: true })), show("running", withUsage(40, { measured_at: now - 3_600_000 })), show("running", ACCOUNTS)]).toEqual([true, true, true]);
+    expect(showsLimit(t, undefined, withUsage(40), now)).toBe(true); // ajan izlenmiyor: yalnız ekrana bakılır
   });
 
   it("sıradaki hesabı ve claude-devam profilini seçer", () => {

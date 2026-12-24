@@ -10,7 +10,7 @@ import { limitResetAt, useLimitWait } from "../terminal/limitWait";
 import { LimitResume } from "./LimitResume";
 import type { AgentProfile } from "../app/actions";
 import {
-  accountsForTool, defaultAccountId, isAccountFull, isTerminalRateLimited, nextAccountForTerminal, profileTool,
+  accountsForTool, defaultAccountId, isAccountFull, nextAccountForTerminal, profileTool, showsLimit,
   profileUnavailable, rememberedAccountId,
 } from "../lib/accounts";
 import type { AccountSummary, ProfileSummary, Terminal } from "../lib/protocol.gen";
@@ -252,7 +252,7 @@ export function LaunchPanel({
   const limitWaits = useLimitWait((s) => s.waits);
   const limitedTerminal = terminals.find((t) => {
     const bound = boundAgent(agents, t.id);
-    return !continuesElsewhere(t.id, terminals) && isTerminalRateLimited(t, bound)
+    return !continuesElsewhere(t.id, terminals) && showsLimit(t, bound, accounts)
       && (nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || (t.status === "running" && (limitWaits[t.id] !== undefined || limitResetAt(t, accounts) !== null)));
   });
   const limitedLabel = limitedTerminal

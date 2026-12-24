@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Automatic account switching no longer cuts a running turn because a limit message appeared on the screen (for example in a file the agent was reading). It waits for the turn to end and switches when the turn failed on the limit, or when the account's usage is really full.
-- The prompt queue is no longer put on hold by such a message either.
+- The prompt queue is no longer put on hold by such a message either, and the "limit reached" warning is not shown when the turn did not fail and the account's fresh measurement is not full.
 - Limits: with several Claude accounts, the shared vault file (`.runtime/limit.json`) no longer shows another account's usage as the main account's. The weekly reset time tells them apart; when it can't, the Limits page says so. A window whose reset time has passed is not shown with its old percentage.
 - New worktree: "Copy .env files" brings the git-ignored `.env` files, and files matching the repository's `.worktreeinclude`, into the new folder. An unchanged copy does not block deleting the worktree.
 - Shortcut hints on the home and project pages follow the keys you set in Settings.

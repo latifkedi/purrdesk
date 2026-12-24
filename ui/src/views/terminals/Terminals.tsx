@@ -19,7 +19,7 @@ import { contextLevel, contextText, SEAL_TEXT } from "../../lib/p27";
 import { profileTool } from "../../lib/accounts";
 import { LaunchPanel, NewMenu } from "../../components/Launch";
 import { Button, Icon, TabBar } from "../../components/ui";
-import { isTerminalRateLimited, nextAccountForTerminal } from "../../lib/accounts";
+import { nextAccountForTerminal, showsLimit } from "../../lib/accounts";
 import { boundAgent, terminalAgentDot } from "../../lib/agents";
 import { AGENT_LABEL, ago } from "../../lib/format";
 import { comboHint, comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
@@ -212,7 +212,7 @@ export function Terminals() {
   };
   const limitWaits = useLimitWait((s) => s.waits);
   const limited = terminals.filter((t) => t.status === "running" && !continuesElsewhere(t.id, terminals)
-    && isTerminalRateLimited(t, boundAgent(agents, t.id))
+    && showsLimit(t, boundAgent(agents, t.id), accounts)
     && (limitWaits[t.id] !== undefined || nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || limitResetAt(t, accounts) !== null)).slice(0, 3);
   const split = (dir: SplitDir) => {
     if (!tab) return;

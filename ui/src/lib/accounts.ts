@@ -178,6 +178,26 @@ export function isLimitCertain(
   return peak === null || peak >= 95;
 }
 
+const FRESH_USAGE_MS = 30 * 60_000;
+const NOT_FULL_PCT = 90;
+/**
+ * "Limit doldu" uyarısı gösterilsin mi. Tur limit hatasıyla bitmediyse ve hesabın güncel ölçümü dolu değilse ekranda
+ * geçen yazı limit değildir (ajan dosyada ya da yanıtında yazmıştır). Ölçüm eski ya da yoksa yazıya güvenilir.
+ */
+export function showsLimit(
+  terminal: Pick<Terminal, "limit_reached" | "account_id">,
+  agent: Pick<Agent, "state" | "error_reason"> | undefined,
+  accounts: readonly AccountSummary[],
+  now = Date.now(),
+): boolean {
+  if (!isTerminalRateLimited(terminal, agent)) return false;
+  if (!agent || !["running", "tool", "your_turn"].includes(agent.state)) return true;
+  const usage = accounts.find((a) => a.id === terminal.account_id)?.usage;
+  if (!usage || usage.stale || usage.measured_at == null || now - usage.measured_at > FRESH_USAGE_MS) return true;
+  const pcts = [usage.five_hour_pct, usage.weekly_pct];
+  return pcts.some((x) => x == null || x >= NOT_FULL_PCT);
+}
+
 /** P26: hesabın doluluğu (5 saat ve haftanın büyüğü); veri yoksa null (uydurulmaz). */
 export function usagePeak(usage: AccountUsage | null | undefined): number | null {
   if (!usage) return null;

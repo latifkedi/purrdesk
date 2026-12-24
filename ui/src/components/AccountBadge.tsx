@@ -1,7 +1,7 @@
 // Hesap rozeti ve limit dolunca sıradaki hesaba geçiş düğmesi (P17).
 import { useState } from "react";
 import { continuesElsewhere, continueWithNextAccount } from "../app/actions";
-import { isTerminalRateLimited, nextAccountForTerminal } from "../lib/accounts";
+import { nextAccountForTerminal, showsLimit } from "../lib/accounts";
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { t } from "../lib/dil";
@@ -34,7 +34,7 @@ export function NextAccountButton({
   const [error, setError] = useState("");
   const movedOn = useStore((s) => terminal !== undefined && continuesElsewhere(terminal.id, s.terminals));
 
-  if (!terminal || movedOn || !isTerminalRateLimited(terminal, agent)) return null;
+  if (!terminal || movedOn || !showsLimit(terminal, agent, accounts)) return null;
   // P26: dolu ya da girişsiz hesap önerilmez; uygun hesap yoksa düğme yok
   const nextAcc = nextAccountForTerminal(terminal, accounts, { sw: accountSwitch });
   if (!nextAcc) return null;
