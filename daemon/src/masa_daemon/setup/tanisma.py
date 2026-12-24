@@ -228,18 +228,36 @@ def _read_wizard_hints(data_dir: Path) -> tuple[TanismaLang, str, str | None, st
     return lang, vault_root, vault_mode, raw_data
 
 
-def _read_state_doc(data_dir: Path, *, migrate: bool = False) -> dict[str, Any]:
+def _bozuk_taslagi_sakla(path: Path) -> None:
+    """Çözülemeyen taslağı `tanisma-durum.bozuk-<zaman>.json` adıyla kenara alır (cevaplar elle kurtarılabilsin)."""
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    aday, n = path.with_name(f"{path.stem}.bozuk-{stamp}{path.suffix}"), 1
+    while os.path.lexists(aday):
+        aday, n = path.with_name(f"{path.stem}.bozuk-{stamp}-{n}{path.suffix}"), n + 1
+    os.replace(path, aday)
+    LOG.warning("tanışma: taslak çözülemedi, kenara alındı: %s", aday.name)
+
+
+def _read_state_doc(data_dir: Path, *, migrate: bool = False, yazilacak: bool = False) -> dict[str, Any]:
     """Taslağı okur. `migrate`: eski biçimdeki düz metin E4 cevaplarını şifreli biçime yeniden yazar; yalnız
-    tanışma kilidi (service `_tanisma_lock`) altındaki çağrılar verir (kilitsiz okuyucu dosyayı yazmasın)."""
+    tanışma kilidi (service `_tanisma_lock`) altındaki çağrılar verir (kilitsiz okuyucu dosyayı yazmasın).
+    `yazilacak`: dönen belge dosyanın üzerine yazılacak. Dosya o an okunamıyorsa (virüs tarayıcı, izin) OSError
+    yükselir, bozuksa kenara alınır; yoksa boş taslak kullanıcının bütün cevaplarını sessizce silerdi."""
     hint_lang, _, _, _ = _read_wizard_hints(data_dir)
     path = state_file(data_dir)
     if not path.is_file():
         return _default_doc(hint_lang)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError:
+        if yazilacak:
+            raise
         return _default_doc(hint_lang)
+    except ValueError:
+        raw = None
     if not isinstance(raw, dict):
+        if yazilacak:
+            _bozuk_taslagi_sakla(path)
         return _default_doc(hint_lang)
 
     lang_raw = str(raw.get("lang") or hint_lang).strip().lower()
@@ -837,7 +855,7 @@ def save_draft(
     answers: dict[str, str] | None = None,
     skipped: list[str] | None = None,
 ) -> dict[str, Any]:
-    doc = _read_state_doc(data_dir)
+    doc = _read_state_doc(data_dir, yazilacak=True)
     use_lang = normalize_lang(lang, default=doc["lang"])
     bank = load_question_bank(use_lang)
     doc["lang"] = use_lang
@@ -891,7 +909,7 @@ def finish_tanisma(
     skipped: list[str] | None = None,
     today: str | None = None,
 ) -> dict[str, Any]:
-    doc = _read_state_doc(data_dir)
+    doc = _read_state_doc(data_dir, yazilacak=True)
     use_lang = normalize_lang(lang, default=doc["lang"])
     bank = load_question_bank(use_lang)
     doc["lang"] = use_lang
@@ -975,7 +993,7 @@ def finish_tanisma(
 
 def dismiss_tanisma(data_dir: Path, config: Any = None, *, reason: str | None = None) -> dict[str, Any]:
     _ = reason  # İleride P5 akışında genişletilebilir; cevap/neden loglanmaz.
-    doc = _read_state_doc(data_dir)
+    doc = _read_state_doc(data_dir, yazilacak=True)
     bank = load_question_bank(doc["lang"])
     now = _now_iso()
     doc["status"] = "reddedildi"
