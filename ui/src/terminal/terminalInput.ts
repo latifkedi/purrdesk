@@ -7,6 +7,9 @@ import { agentForTerminal } from "./chatView";
 // eslint-disable-next-line no-control-regex
 const AUTO_REPLY = /\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*[cnRt]|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\/g;
 
+/** Shift+Tab (kip değiştirme), Ctrl+O ve Ctrl+T (döküm, görev listesi): ajanın ekranını değiştirir, kutuya metin yazmaz. */
+const VIEW_KEYS = new Set(["\x1b[Z", "\x0f", "\x14"]);
+
 const dirty = new Set<string>();
 /** submit: yalın Enter (girdi satırı gönderildi). */
 type Listener = (terminalId: string, interrupt: boolean, submit: boolean) => void;
@@ -23,7 +26,7 @@ export function onTerminalInput(fn: Listener): () => void {
 /** xterm `onData`: Esc ve Ctrl+C kesme; yalın Enter ve Ctrl+C girdiyi boşaltır; gerisi gönderilmemiş girdi sayılır. */
 export function noteTerminalInput(terminalId: string, data: string): void {
   const text = data.replace(AUTO_REPLY, "");
-  if (!text) return;
+  if (!text || VIEW_KEYS.has(text)) return;
   const interrupt = text === "\x1b" || text === "\x1b\x1b" || text === "\x03";
   // İzin penceresindeki seçim tuşları (ör. "1") istem kutusuna yazılmaz.
   if (!interrupt && agentForTerminal(useStore.getState().agents, terminalId)?.state === "permission") return;

@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sent: [string, string][] = [];
 let online = true;
 let noEnter = false;
+let connectable = false;
 const pins = new Map<string, boolean>();
 vi.mock("./termPool", () => ({
+  connectTermInstance: async () => { if (connectable) online = true; return online; },
   pinTermInstance: (tid: string, on: boolean) => { pins.set(tid, on); },
   sendPromptToTerminal: async (tid: string, text: string) => {
     if (!online) return "failed";
@@ -16,7 +18,7 @@ vi.mock("./termPool", () => ({
 
 import type { Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
-import { noteTerminalInput, resetTerminalInput } from "./terminalInput";
+import { hasUnsentInput, noteTerminalInput, resetTerminalInput } from "./terminalInput";
 import {
   adoptQueue, enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT, removeQueued, resetPromptQueue, resumeQueue,
   saveQueued, sendQueuedNow, setEditing, SETTLE_MS, usePromptQueue,
@@ -39,6 +41,7 @@ describe("istem kuyruğu", () => {
     sent.length = 0;
     online = true;
     noEnter = false;
+    connectable = false;
     pins.clear();
     resetPromptQueue();
     resetTerminalInput();
@@ -188,6 +191,16 @@ describe("istem kuyruğu", () => {
     expect(texts()).toEqual(["bir"]);
   });
 
+  it("ekranda olmayan terminale kendisi bağlanır, istem bir kez gider", async () => {
+    online = false; // havuzda örneği yok (proje sayfasından sıraya girdi)
+    connectable = true;
+    enqueuePrompt("t1", "bir");
+    now("your_turn", 1);
+    await wait(60_000);
+    expect(texts()).toEqual(["bir"]);
+    expect(queue()).toBeUndefined();
+  });
+
   it("düzenlerken gitmez; kaydedilen metin gider, silinen gitmez, boş kayıt eskiyi korur", async () => {
     enqueuePrompt("t1", "bir");
     enqueuePrompt("t1", "iki");
@@ -262,6 +275,17 @@ describe("istem kuyruğu", () => {
     now("your_turn", 2);
     await wait();
     expect(texts()).toEqual(["bir", "iki"]);
+  });
+
+  it.each(["\x1b[Z", "\x0f", "\x14"])("kip ve görünüm tuşu (%j) gönderilmemiş girdi sayılmaz, var olan yarım yazıyı da silmez", async (tus) => {
+    noteTerminalInput("t1", tus);
+    enqueuePrompt("t1", "bir");
+    now("your_turn", 1);
+    await wait();
+    expect(texts()).toEqual(["bir"]);
+    noteTerminalInput("t1", "yarım");
+    noteTerminalInput("t1", tus);
+    expect(hasUnsentInput("t1")).toBe(true);
   });
 
   it("bekleme süresinde yazmaya başlanırsa gönderilmez; izin tuşu girdi sayılmaz", async () => {
