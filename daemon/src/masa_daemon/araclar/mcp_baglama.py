@@ -965,6 +965,11 @@ def uygula(degisiklik: Degisiklik, *, now: float | None = None) -> Degisiklik:
         beklenen_durum = "bagli" if degisiklik.action == "bagla" else "bagli_degil"
         gercek, neden = durum(degisiklik.hedef, degisiklik.python, degisiklik.script)
         if gercek != beklenen_durum:
+            # Dosya artık bizim yazdığımız değilse ajan araya girip kendi ayarını yazmıştır: eski hal onun üstüne yazılmaz.
+            if _anlik_durum(yol)[1] != hashlib.sha256(degisiklik.yeni_metin.encode("utf-8")).hexdigest():
+                raise McpBaglamaHatasi(
+                    "confirm_required", "dosya yazım sırasında başka bir program tarafından değiştirildi; önizlemeyi yeniden alın"
+                    + (f" (yedek: {yedek})" if yedek is not None else ""))
             if _geri_yukle(yol, raw):
                 if yedek is not None:
                     with contextlib.suppress(OSError):
