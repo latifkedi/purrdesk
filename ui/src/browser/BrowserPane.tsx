@@ -276,7 +276,7 @@ export function BrowserPane({
   const onSubmitUrl = async (e: FormEvent) => {
     e.preventDefault();
     setFormError("");
-    const res = await navigateBrowserPage(activeTabId, draftUrl);
+    const res = await navigateBrowserPage(activeTabId, shownUrl);
     if (!res.ok) {
       setFormError(res.error ?? t("Geçersiz adres.", "Invalid address."));
       return;
@@ -507,6 +507,8 @@ export function BrowserPane({
             }}
             onBlur={() => setUrlFocused(false)}
             onChange={(e) => {
+              // Odak kutudayken sekme değişirse onFocus yeniden gelmez; yazılanın görünmesi için burada da işaretlenir.
+              if (!urlFocused) setUrlFocused(true);
               setDraftUrl(e.target.value);
               if (formError) setFormError("");
             }}

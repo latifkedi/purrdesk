@@ -623,9 +623,7 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
 /** Tarayıcı sekmesini kapatır; bölmede başka sekme kalıyorsa yalnız bu sekmeyi kapatıp komşuya geçer. */
 export async function closeBrowserPage(pageId: string): Promise<void> {
   const s = useStore.getState();
-  const found = findBrowserTab(s.browserPages, pageId);
-  const page = found?.tab;
-  const parentPane = found?.pane;
+  const page = findBrowserTab(s.browserPages, pageId)?.tab;
 
   if (page) {
     if (page.shared) await unshareBrowserPage(pageId, !page.incognito);
@@ -638,6 +636,9 @@ export async function closeBrowserPage(pageId: string): Promise<void> {
   markPageMounted(pageId, false);
   void tryInvokeBrowser("browser_close", { pageId });
 
+  // Bölme beklemeden sonra okunur: bu arada kapanan sekme geri gelmesin, açılan sekme silinmesin.
+  const parentPane = findBrowserTab(useStore.getState().browserPages, pageId)?.pane;
+  if (page && !parentPane) return; // aynı sekmenin ikinci kapatması
   if (parentPane) {
     const siblings = paneTabs(parentPane);
     if (siblings.length > 1) {

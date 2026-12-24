@@ -79,9 +79,21 @@ export function ImportGuideView({
     [filtered, selectedId, data.sources],
   );
 
+  // Kaynak ya da dosya değişince süren önizleme bırakılır: geç gelen yanıt yeni seçimin önizlemesi sanılmasın.
+  const previewSeq = useRef(0);
+  const previewing = useRef(false);
+  const dropPreview = () => {
+    previewSeq.current += 1;
+    if (previewing.current) {
+      previewing.current = false;
+      setBusy(false);
+    }
+    setPreview(null);
+  };
+
   const selectSource = (id: string) => {
     setSelectedId(id);
-    setPreview(null);
+    dropPreview();
     setCommitResult(null);
     setError(null);
     setSelectedSender("");
@@ -95,6 +107,8 @@ export function ImportGuideView({
       if (!activeSource) return;
       const trimmedPath = filePath.trim();
       if (!trimmedPath) return;
+      const seq = ++previewSeq.current;
+      previewing.current = true;
       setBusy(true);
       setError(null);
       setCommitResult(null);
@@ -110,7 +124,8 @@ export function ImportGuideView({
         selected_chat: chat.trim() || undefined,
         include_messages: inc,
       });
-      if (!mounted.current) return;
+      if (!mounted.current || seq !== previewSeq.current) return;
+      previewing.current = false;
       setBusy(false);
       if (res.error || !res.data) {
         setError(res.error || copy.hataOnizleme);
@@ -153,9 +168,10 @@ export function ImportGuideView({
     await onChangeLang(next);
   };
 
-  const resetFile = () => {
-    setFilePath("");
-    setPreview(null);
+  /** Gönderen, sohbet ve vault onayı önceki dosyaya aitti: yeni dosyaya taşınmaz. */
+  const changeFile = (path: string) => {
+    setFilePath(path);
+    dropPreview();
     setCommitResult(null);
     setError(null);
     setSelectedSender("");
@@ -313,7 +329,7 @@ export function ImportGuideView({
                     data-testid="icerial-dosya-yolu"
                     placeholder={copy.dosyaYoluYer}
                     value={filePath}
-                    onChange={(path) => { setFilePath(path); setPreview(null); setCommitResult(null); }}
+                    onChange={changeFile}
                   />
                 </label>
 
@@ -452,7 +468,7 @@ export function ImportGuideView({
                       <span className="meta mono">{copy.vaultYolEtiket}: {commitResult.vault_note_rel}</span>
                     )}
                     <div>
-                      <Button variant="ghost" onClick={resetFile}>{copy.yeniIslem}</Button>
+                      <Button variant="ghost" onClick={() => changeFile("")}>{copy.yeniIslem}</Button>
                     </div>
                   </div>
                 )}
