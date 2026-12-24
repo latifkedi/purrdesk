@@ -146,14 +146,39 @@ class UsageStore:
         self.path, self.now_fn = path, now_fn
         self.lock = threading.RLock()
         self.data: dict[str, Any] = {"accounts": {}}
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict) and isinstance(raw.get("accounts"), dict):
+        self.loaded = False
+        self._dropped: set[str] = set()  # dosya okunamazken silinen hesaplar: okununca düşülür
+        self.load()
+
+    def load(self) -> bool:
+        """Dosya henüz okunamadıysa okur. Başka süreç dosyayı tutarken False: boş sayaç diskteki kaydı ezmez."""
+        with self.lock:
+            if self.loaded:
+                return True
+            try:
+                raw = json.loads(self.path.read_text(encoding="utf-8"))
+                if not isinstance(raw, dict) or not isinstance(raw.get("accounts"), dict):
+                    raise ValueError("biçim")
                 self.data = raw
-        except (OSError, ValueError):
-            pass
+            except FileNotFoundError:
+                pass
+            except OSError:
+                LOG.warning("API kullanım dosyası şu an okunamıyor; sonra yeniden denenecek")
+                return False
+            except ValueError:
+                try:
+                    os.replace(self.path, self.path.with_name(self.path.name + ".bozuk"))
+                except OSError:
+                    return False
+                LOG.warning("API kullanım dosyası bozuk; kopyası .bozuk olarak saklandı")
+            for acc_id in self._dropped:
+                self.data["accounts"].pop(acc_id, None)
+            self.loaded = True
+            return True
 
     def acc(self, acc_id: str) -> dict[str, Any]:
+        if not self.load():
+            raise OSError("kullanım dosyası şu an okunamıyor; biraz sonra tekrar deneyin")
         a = self.data["accounts"].setdefault(acc_id, {})
         a.setdefault("months", {})
         return a
@@ -169,7 +194,9 @@ class UsageStore:
 
     def drop(self, acc_id: str) -> None:
         with self.lock:
-            if self.data["accounts"].pop(acc_id, None) is not None:
+            if not self.load():
+                self._dropped.add(acc_id)
+            elif self.data["accounts"].pop(acc_id, None) is not None:
                 self.save()
 
 
@@ -208,6 +235,7 @@ def info(acc: Any) -> p.ApiInfo:
     a: dict[str, Any] = {}
     if st is not None:
         with st.lock:
+            st.load()
             a = json.loads(json.dumps(st.data["accounts"].get(acc.id, {})))
     m = a.get("months", {}).get(month_key(st.now_fn()) if st else "", {})
     cost = float(m.get("cost", 0.0))
