@@ -1,10 +1,5 @@
 # Değişiklik günlüğü
 
-## Unreleased
-
-- Routines: a finished Claude run can be resumed in a terminal from its answer, with the same account.
-- Routines: when a run is stopped or runs out of time, its Claude session no longer stays "Working" on the home page.
-
 ## 0.7.5 — 2026-12-24 (preview)
 
 Routines can really run Claude for you and tell you when it is done, and limit warnings no longer react to text on the screen or to another account's numbers.
@@ -16,6 +11,8 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - Routines that start an agent now work: the default choices (PowerShell, Claude Code) ignored the prompt, so the run did nothing or failed. Only the Claude profiles that take a prompt are offered, including a new one that edits files without asking (choose it yourself; it can also move or delete files in the chosen folder, but other commands still need permission); Claude runs without a window with your default account (or the next free one when automatic switching is on) and its answer is in the history, formatted, with a copy button. Routines saved with the plain Claude profile are fixed too. The folder can be picked with Browse.
 - Routines: when a scheduled routine fails, runs out of time or is turned off after repeated failures, you get a notification. A scheduled agent routine also tells you when it finishes, once; its session no longer adds a "your turn" notification of its own. Before, you only saw it on the Routines page. A one-time routine that gets a new time while it is running keeps that time.
 - Routines: a running routine has a Stop button. Before, only turning the routine off or the emergency stop ended a run. The list no longer reorders itself each time a routine runs, and a run you stopped is not shown as an error. The page says that routines keep running after "Quit" in the tray, and "Quit and close terminals" asks first when one is running.
+- Routines: a finished Claude run can be resumed in a terminal from its answer, with the same account.
+- Routines: when a run is stopped or runs out of time, its Claude session no longer stays "Working" on the home page.
 - Search (Ctrl+K): a prompt that is in both the history and the chat archive is listed once.
 - Chat history: a shorter retention time or a smaller size limit asks before it is applied, because older chats are then deleted from the archive for good.
 - Launch templates can be edited, and a built-in one can be copied as a starting point. A new template starts with a profile that takes a first message.

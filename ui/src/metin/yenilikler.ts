@@ -5,8 +5,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     version: "0.7.5",
     items: [
-      { tr: "Rutinler artık Claude'u gerçekten çalıştırır: istemini ve klasörünü ver; bitince haber gelir, yanıtı geçmişte okunur. İstersen klasördeki dosyaları sormadan düzenleyebilen (silebilen) seçeneği seç.",
-        en: "Routines now really run Claude: give it a prompt and a folder; you are told when it finishes and its answer is in the history. You can pick the option that edits (and can delete) files in the folder without asking." },
+      { tr: "Rutinler artık Claude'u gerçekten çalıştırır: istemini ve klasörünü ver; bitince haber gelir, yanıtı geçmişte okur, konuşmayı terminalde sürdürürsün. İstersen klasördeki dosyaları sormadan düzenleyebilen (silebilen) seçeneği seç.",
+        en: "Routines now really run Claude: give it a prompt and a folder; you are told when it finishes and its answer is in the history, where you can resume the conversation in a terminal. You can pick the option that edits (and can delete) files in the folder without asking." },
       { tr: "Ekranda geçen \"limit doldu\" sözü artık çalışan işi başka hesaba taşımaz, istem sırasını durdurmaz.",
         en: "Text on the screen saying \"limit reached\" no longer moves a running job to another account or holds the prompt queue." },
       { tr: "Yeni worktree açarken .env dosyalarını kopyalayabilirsin.",
