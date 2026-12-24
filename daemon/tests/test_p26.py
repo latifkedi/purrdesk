@@ -201,6 +201,23 @@ def test_set_switch_yazar_okur_ve_bloklari_korur(tmp_path: Path):
     assert [a.label for a in config.load_config(tmp_path).accounts] == ["A", "Bee"]
 
 
+def test_set_switch_sonraki_bolumun_yorumlarini_silmez(tmp_path: Path):
+    write_term_toml(tmp_path)
+    path = tmp_path / "masa.local.toml"
+    path.write_text("[account_switch]\nauto = false\n[account_switch.caps]\n\"b\" = 60\n\n# iş hesabı: Deniz\n"
+                    + LOCAL.removeprefix("# başlık\n\n") + "\n# en sondaki notum\n", encoding="utf-8")
+    for auto in (True, False, True):
+        accounts.set_switch(tmp_path, auto, 90, {"b": 60})
+    text = path.read_text(encoding="utf-8")
+    assert "# iş hesabı: Deniz\n[[accounts]]" in text and text.count("# en sondaki notum") == 1
+    assert text.count("[account_switch]") == 1 and "\n\n\n" not in text
+    # bölüm dosyanın sonundayken altına yazılan not da kalır
+    path.write_text(text + "\n# sonradan eklenen not\n", encoding="utf-8")
+    accounts.set_switch(tmp_path, False, 80, {})
+    assert "# sonradan eklenen not" in path.read_text(encoding="utf-8")
+    assert [a.id for a in config.load_config(tmp_path).accounts] == ["a", "b"]
+
+
 def test_set_switch_gecersiz_esik_reddi_ve_bozuk_ayar_kapali(tmp_path: Path):
     write_term_toml(tmp_path)
     (tmp_path / "masa.local.toml").write_text(LOCAL, encoding="utf-8")

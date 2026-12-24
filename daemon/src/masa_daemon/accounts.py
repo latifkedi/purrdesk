@@ -974,12 +974,21 @@ def set_switch(root: Path, auto: bool, threshold_pct: int, caps: dict[str, int])
         if lines and not lines[-1].endswith("\n"):
             lines[-1] += "\n"
         kept: list[str] = []
+        notes: list[str] = []  # bölümün sonundaki yorum/boş satırlar sonraki bölüme (kullanıcıya) aittir: silinmez
         skipping = False
         for ln in lines:
             if _HEADER_RE.match(ln):
                 skipping = bool(_SWITCH_HEADER_RE.match(ln))
+                if not skipping:
+                    kept += notes
+                notes = []
             if not skipping:
                 kept.append(ln)
+            elif _SKIP_RE.match(ln):
+                notes.append(ln)
+            else:
+                notes = []
+        kept += notes
         while kept and not kept[-1].strip():
             kept.pop()
         if not kept:
