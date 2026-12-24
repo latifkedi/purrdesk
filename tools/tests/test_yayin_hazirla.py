@@ -274,6 +274,27 @@ def test_public_agac_iz_veya_sir_bulursa_durur_ve_hedefi_siler(tmp_path: Path):
     assert not hedef_sir.exists()
 
 
+def test_temizle_dogrulama_reddederse_onceki_agac_silinmez(tmp_path: Path):
+    repo = _depo_kur(tmp_path, denendi=False)
+    hedef = tmp_path / "public"
+    _yaz(hedef / "onceki.txt", "önceki yayın\n")
+    with pytest.raises(yh.YayinHatasi, match="denendi"):
+        yh.public_agac_uret(repo, hedef, ref="master", kimlik=SAHTE, temizle=True)
+    assert (hedef / "onceki.txt").is_file()
+
+
+def test_temizle_git_kopyasini_silmez(tmp_path: Path):
+    """--hedef yanlışlıkla public deponun kendi klasörü verilirse gönderilmemiş commit'ler geçmişle birlikte silinirdi."""
+    repo = _depo_kur(tmp_path)
+    kopya = tmp_path / "purrdesk"
+    kopya.mkdir()
+    _git(kopya, "init", "-b", "main")
+    _yaz(kopya / "SECURITY.md", "yalnız public\n")
+    with pytest.raises(yh.YayinHatasi, match=r"\.git"):
+        yh.public_agac_uret(repo, kopya, ref="master", kimlik=SAHTE, temizle=True)
+    assert (kopya / ".git" / "HEAD").is_file() and (kopya / "SECURITY.md").is_file()
+
+
 def test_public_agac_hedef_depo_icinde_veya_doluysa_reddedilir(tmp_path: Path):
     repo = _depo_kur(tmp_path)
     with pytest.raises(yh.YayinHatasi, match="kaynak deponun içinde"):

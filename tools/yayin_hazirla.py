@@ -475,9 +475,10 @@ def public_agac_uret(
         raise YayinHatasi(f"hedef klasör kaynak deponun üst klasörü (ya da kendisi) olamaz: {hedef}")
 
     if hedef.exists():
+        if (hedef / ".git").exists():
+            raise YayinHatasi(f"hedef bir git kopyası (.git var); --temizle geçmişi de silerdi, boş bir klasör verin: {hedef}")
         if not temizle and any(hedef.iterdir()):
             raise YayinHatasi(f"hedef klasör boş değil (üzerine yazmak için --temizle verin): {hedef}")
-        shutil.rmtree(hedef)
 
     # Sürüm ve manifest doğrulaması (ref ağacındaki VERSION ile karşılaştır)
     v_res = _git(root, "show", f"{ref}:VERSION")
@@ -511,6 +512,8 @@ def public_agac_uret(
     if ar.returncode != 0:
         raise YayinHatasi(f"git archive başarısız ({ref}): {ar.stderr.decode('utf-8', errors='replace').strip()}")
 
+    if hedef.exists():  # ancak bütün doğrulamalar geçince: reddedilen yayın önceki ağacı silmesin
+        shutil.rmtree(hedef)
     hedef.mkdir(parents=True, exist_ok=True)
     dosya_sayisi = 0
     haric_sayisi = 0
