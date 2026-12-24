@@ -374,8 +374,9 @@ def test_plan_oturumu_geri_yuklemede_ve_surdurmede_plan_modunda_kalir(tmp_path, 
         src.last_session_id = sid
         m3.terminals["t1"] = src
         monkeypatch.setattr(account_info, "copy_session", lambda *a, **k: True)
-        await m3.continue_(p.TerminalContinueParams(id="t1", account_id="b"))
+        yeni = await m3.continue_(p.TerminalContinueParams(id="t1", account_id="b"))
         assert started3[-1] == ("claude-plan-surdur", {"MASA_RESUME_ID": sid})
+        assert m3.terminals[yeni.id].last_session_id == sid  # hook beklenmez: güven sorusu sırasında kapanınca da geri gelir
         # oturum kopyalanamazsa devir mesajı plan modunda açılır
         src.last_session_id = None
         await m3.continue_(p.TerminalContinueParams(id="t1", account_id="b"))

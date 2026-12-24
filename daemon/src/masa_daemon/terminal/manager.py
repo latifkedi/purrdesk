@@ -762,9 +762,14 @@ class TerminalManager:
             raise ControlError("limit_reached", f"en çok {self.cfg.max_terminals} terminal")
         self._starting += 1
         try:
-            return await self._start(open_params, profile, src.cwd, target, extra_env=extra)
+            model = await self._start(open_params, profile, src.cwd, target, extra_env=extra)
         finally:
             self._starting -= 1
+        if (moved := extra.get("MASA_RESUME_ID")) and (term := self.terminals.get(model.id)) is not None:
+            # Hook gelmeden (ör. güven sorusu beklerken) uygulama kapansa da oturum bu terminalle geri gelir.
+            term.last_session_id = moved
+            term.session_ids.add(moved)
+        return model
 
     def _close_run(self, term: Terminal) -> None:
         if not term.run_closed:
