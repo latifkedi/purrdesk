@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ send: vi.fn(), pins: new Map<string, boolean>() }));
-vi.mock("./termPool", () => ({ pinTermInstance: (id: string, on: boolean) => { m.pins.set(id, on); }, sendPromptToTerminal: m.send }));
+vi.mock("./termPool", () => ({ pinTermInstance: (id: string, on: boolean, owner = "queue") => { if (owner === "limit") m.pins.set(id, on); }, sendPromptToTerminal: m.send }));
 
+const elsewhere = vi.hoisted(() => ({ on: false }));
+vi.mock("../app/actions/accountActions", () => ({ continuesElsewhere: () => elsewhere.on }));
 import type { AccountSummary, Agent, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { cancelLimitWait, CHECK_MS, checkLimitWaits, GRACE_MS, limitResetAt, QUEUE_RESUME_MS, useLimitWait, waitForLimit } from "./limitWait";
@@ -74,6 +76,13 @@ it("kullanıcı kendisi sürdürdüyse, oturum değiştiyse ya da terminal kapan
     await checkLimitWaits(AT + GRACE_MS);
     expect(wait()).toBeUndefined();
   }
+  // Öteki hesapta sürdürülen oturum burada ikinci kez sürdürülmez.
+  set({});
+  waitForLimit("t1", AT);
+  elsewhere.on = true;
+  await checkLimitWaits(AT + GRACE_MS);
+  elsewhere.on = false;
+  expect(wait()).toBeUndefined();
   expect(m.send).not.toHaveBeenCalled();
 });
 

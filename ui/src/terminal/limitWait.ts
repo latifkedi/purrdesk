@@ -1,6 +1,7 @@
 // Limit dolan oturumu, hesabın sıfırlanma saati gelince aynı terminalde sürdürme. Kullanıcı düğmeyle kurar; yalnız
 // bellekte durur, yani Purrdesk açık kaldıkça çalışır. Bilgisayar uyursa uyanınca ilk denetimde gönderilir.
 import { create } from "zustand";
+import { continuesElsewhere } from "../app/actions/accountActions";
 import { t } from "../lib/dil";
 import { accountsForTool, profileTool } from "../lib/accounts";
 import type { AccountSummary, Agent, Terminal } from "../lib/protocol.gen";
@@ -51,7 +52,7 @@ function put(tid: string, w: LimitWait | null): void {
 export function waitForLimit(tid: string, at: number): boolean {
   const agent = agentOf(tid);
   if (!agent) return false;
-  pinTermInstance(tid, true); // terminal ekranda değilken de yazılabilsin
+  pinTermInstance(tid, true, "limit"); // terminal ekranda değilken de yazılabilsin
   put(tid, { at, sessionId: agent.session_id, turns: agent.turns_done ?? 0, tries: 0 });
   void checkLimitWaits();
   return true;
@@ -60,14 +61,15 @@ export function waitForLimit(tid: string, at: number): boolean {
 export function cancelLimitWait(tid: string): void {
   if (!useLimitWait.getState().waits[tid]) return;
   put(tid, null);
-  if (!usePromptQueue.getState().queues[tid]) pinTermInstance(tid, false);
+  pinTermInstance(tid, false, "limit");
 }
 
-/** Kullanıcı bu arada kendisi sürdürdü, oturumu değiştirdi ya da kapattı: bekleme sessizce düşer. */
+/** Kullanıcı bu arada kendisi (ya da öteki hesapta) sürdürdü, oturumu değiştirdi ya da kapattı: bekleme sessizce düşer. */
 function moot(tid: string, w: LimitWait): boolean {
-  const term = useStore.getState().terminals.find((x) => x.id === tid);
+  const { terminals } = useStore.getState();
+  const term = terminals.find((x) => x.id === tid);
   const agent = agentOf(tid);
-  return !term || term.status !== "running" || !agent || agent.session_id !== w.sessionId || agent.state === "ended"
+  return !term || term.status !== "running" || continuesElsewhere(tid, terminals) || !agent || agent.session_id !== w.sessionId || agent.state === "ended"
     || agent.state === "interrupted" || agent.state === "running" || agent.state === "tool" || (agent.turns_done ?? 0) > w.turns;
 }
 

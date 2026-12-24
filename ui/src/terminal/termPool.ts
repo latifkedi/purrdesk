@@ -377,13 +377,13 @@ export function disposeTermInstance(id: string): void {
 
 /** Ekranda olmasa da budanmayacak terminaller (istem kuyruğu olanlar: soket kapanırsa kuyruk ilerleyemez). */
 const pinned = new Set<string>();
-export function pinTermInstance(id: string, on: boolean): void {
-  if (on) pinned.add(id); else pinned.delete(id);
+export function pinTermInstance(id: string, on: boolean, owner: "queue" | "limit" = "queue"): void {
+  if (on) pinned.add(`${owner} ${id}`); else pinned.delete(`${owner} ${id}`);
 }
 
 export function pruneTermPool(keepIds: ReadonlySet<string>): void {
   for (const [id, inst] of pool) {
-    if (!keepIds.has(id) && !inst.mounted && !inst.pending && !pinned.has(id)) {
+    if (!keepIds.has(id) && !inst.mounted && !inst.pending && !pinned.has(`queue ${id}`) && !pinned.has(`limit ${id}`)) {
       const anchor = inst.anchor ?? captureAnchor(inst.term);
       if (anchor) parkedAnchors.set(id, anchor);
       disposeTermInstance(id);

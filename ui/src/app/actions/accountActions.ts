@@ -19,6 +19,7 @@ const successors = new Map<string, string>();
 
 /** İş öteki hesaptaki terminalde sürüyor mu: aynı oturum ikinci kez geçirilmesin diye öneri gizlenir. */
 export function continuesElsewhere(terminalId: string, terminals: readonly Pick<Terminal, "id" | "status">[]): boolean {
+  loadHandled();
   const next = successors.get(terminalId);
   return next !== undefined && terminals.some((x) => x.id === next && x.status === "running");
 }
@@ -35,6 +36,7 @@ export async function continueWithNextAccount(
   if (!nextAcc) return null;
   const t = await client.request("terminal.continue", { id: term.id, account_id: nextAcc.id });
   successors.set(term.id, t.id);
+  saveHandled();
   useStore.getState().pushEvent("terminal.opened", t);
   commitLayout(liveLayout());
   if (opts?.stay) useStore.getState().set({ terminalId: t.id });
@@ -60,12 +62,15 @@ function loadHandled(): void {
   handledLoaded = true;
   try {
     const raw: unknown = JSON.parse(window.localStorage.getItem(HANDLED_KEY) ?? "{}");
-    const { handled, chain } = (raw ?? {}) as { handled?: unknown; chain?: unknown };
+    const { handled, chain, next } = (raw ?? {}) as { handled?: unknown; chain?: unknown; next?: unknown };
     if (Array.isArray(handled)) for (const id of handled) if (typeof id === "string") autoHandled.add(id);
     if (Array.isArray(chain)) {
       for (const row of chain) {
         if (Array.isArray(row) && typeof row[0] === "string" && Array.isArray(row[1])) switchChain.set(row[0], row[1].map(String));
       }
+    }
+    if (Array.isArray(next)) {
+      for (const row of next) if (Array.isArray(row) && typeof row[0] === "string" && typeof row[1] === "string") successors.set(row[0], row[1]);
     }
   } catch {
     // depolama yok ya da bozuk: bellek içi koruma sürer
@@ -75,7 +80,7 @@ function loadHandled(): void {
 function saveHandled(): void {
   try {
     window.localStorage.setItem(HANDLED_KEY, JSON.stringify({
-      handled: [...autoHandled].slice(-HANDLED_MAX), chain: [...switchChain].slice(-HANDLED_MAX),
+      handled: [...autoHandled].slice(-HANDLED_MAX), chain: [...switchChain].slice(-HANDLED_MAX), next: [...successors].slice(-HANDLED_MAX),
     }));
   } catch {
     // depolama kapalı: bellek içi koruma sürer

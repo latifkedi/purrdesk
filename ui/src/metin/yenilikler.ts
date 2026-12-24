@@ -3,6 +3,17 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.4",
+    items: [
+      { tr: "Limit dolunca \"Sıfırlanınca sürdür\"e bas: oturum, limit sıfırlanınca aynı terminalde kendiliğinden sürer. Purrdesk açık kalmalı.",
+        en: "When you reach the limit, press \"Resume at reset\": the session continues by itself in the same terminal once the limit resets. Keep Purrdesk open." },
+      { tr: "Değişiklikler penceresinde çakışmayı ya da commit kancasının reddini tek düğmeyle ajana gönder.",
+        en: "In the Changes window, send conflicts or a commit hook's refusal to the agent with one button." },
+      { tr: "Ajana giden istem, terminale yazıp göndermediğin metnin sonuna eklenmez; önce sorulur.",
+        en: "A prompt sent to an agent is not added to unsent text in the terminal; you are asked first." },
+    ],
+  },
+  {
     version: "0.7.3",
     items: [
       { tr: "Worktree birleştirme artık başkasının işine dokunmaz: ajanın o sırada hazırladığı dosyalar ve git'in izlemediği dosyalar (.env gibi) korunur.",

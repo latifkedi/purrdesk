@@ -185,7 +185,7 @@ test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu
   await page.keyboard.press("Control+Shift+M");
   await ask(page, "öteki hesapta devam");
   await expect(chat(page).getByText("Yanıt: öteki hesapta devam")).toBeVisible({ timeout: 40_000 });
-  await expect(chat(page).getByText("Yanıt: sonraki iş")).toBeVisible();
+  await expect(chat(page).getByText("Yanıt: sonraki iş").first()).toBeVisible();
   expect(prompts(join(env.home, ".claude-iki"), sid).at(-1)).toBe("öteki hesapta devam");
 });
 

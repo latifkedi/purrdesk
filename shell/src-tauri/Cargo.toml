@@ -1,6 +1,6 @@
 [package]
 name = "masa-shell"
-version = "0.7.3"
+version = "0.7.4"
 description = "Masa kabuğu: pencere, tepsi, tek örnek, daemon'u bulma/başlatma"
 edition = "2021"
 
