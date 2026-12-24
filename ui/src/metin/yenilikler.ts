@@ -11,6 +11,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
         en: "Text on the screen saying \"limit reached\" no longer moves a running job to another account or holds the prompt queue." },
       { tr: "Yeni worktree açarken .env dosyalarını kopyalayabilirsin.",
         en: "You can copy .env files when you create a worktree." },
+      { tr: "Git yeni dosyaları gizleyecek biçimde ayarlıysa bile worktree silinirken kaydedilmemiş yeni dosyalar korunur.",
+        en: "Uncommitted new files are kept when a worktree is removed, even if Git is set to hide them." },
       { tr: "Başlatma şablonları düzenlenebilir, hazır olanlar kopyalanabilir.",
         en: "Launch templates can be edited, and built-in ones can be copied." },
     ],

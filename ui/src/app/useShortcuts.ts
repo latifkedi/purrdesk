@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { openAgentTarget } from "./actions";
-import { orderedProjects, readPins } from "../lib/projects";
+import { orderedProjects } from "../lib/projects";
 import { eventCombo, resolveShortcut, shortcutAllowed } from "../lib/shortcuts";
 import { isAnyOverlayOpen, nextAttention, useStore } from "../lib/store";
 import { useSideMode } from "../components/side/sideMode";
@@ -46,7 +46,7 @@ export function useShortcuts() {
       })) return;
       if (hit.id === "palette") s.set({ paletteOpen: !s.paletteOpen });
       else if (hit.id === "project") {
-        const p = orderedProjects(s.projects, readPins(s.settings), Date.now())[(hit.arg ?? 1) - 1];
+        const p = orderedProjects(s.projects, s.settings, Date.now())[(hit.arg ?? 1) - 1];
         if (p) s.go("project", { projectId: p.id });
       } else if (hit.id === "terminal.new") s.set({ launchOpen: true });
       else if (hit.id === "aside") s.set({ asideOpen: !s.asideOpen });

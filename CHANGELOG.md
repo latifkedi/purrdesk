@@ -19,7 +19,19 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - Settings, own API keys: the text now says that no feature uses the key yet, so the budget stays at zero.
 - In English, launch profiles have English names in the template editor and Settings.
 - Settings: the automatic account switch is saved as soon as you flip it, like the other switches. Before, it was lost unless you also pressed Save.
-- Shortcut hints on the home and project pages follow the keys you set in Settings.
+- Shortcut hints on the home and project pages follow the keys you set in Settings. Ctrl+1 to Ctrl+9 open the projects in the order shown in the sidebar, pinned ones included.
+- Worktrees: removing or merging a worktree no longer overlooks new, uncommitted files when Git is configured to hide untracked files; removing one could delete them.
+- Changes window: the first commit in a brand-new repository works, and its staged files show their diff.
+- Project page: a next step you were editing no longer carries over to another project's card when you switch projects.
+- Accounts: automatic switching uses the same usage figures the app shows, so a full account is no longer picked for a new terminal. Changing the switch no longer deletes your own comments in `masa.local.toml`.
+- Restore: the same Claude conversation is no longer opened twice when one of the tabs was a "continue" tab.
+- Prompt queue: Shift+Tab, Ctrl+O and Ctrl+T no longer count as unsent text, so the queue, "Resume at reset" and automatic switching keep working. A prompt queued for a terminal that is not on screen is sent when the turn ends.
+- Terminals: the Split buttons and shortcut also work while a browser pane has the focus.
+- Chat history: a deleted chat no longer comes back as a Purrdesk copy on the next scan, a chat whose source file came back can be resumed again, and search also finds chats by title.
+- Routines: a routine whose folder, command or profile no longer exists can be turned off. Turning on a one-time routine whose time has passed asks for a new time instead of running it right away.
+- Home: a task whose project is written as a vault link opens that project, and a waiting session opened outside Purrdesk no longer shows a "Go to terminal" button that does nothing.
+- Built-in browser: closing two shared tabs quickly no longer brings the first one back, and the address bar accepts typing when the active tab changes under it.
+- Data import: changing the file or source drops the running preview and the chosen sender, chat and vault approval, so you never save a file you did not preview.
 
 ## 0.7.4 — 2026-12-24 (preview)
 
