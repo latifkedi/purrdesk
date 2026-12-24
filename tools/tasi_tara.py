@@ -266,7 +266,8 @@ class Tarayici:
                     self.t.baglar.append(Bag(kok.id, r, hedef, g.is_dir(follow_symlinks=False) or _dizin_bag(g)))
                     continue
                 if g.is_dir(follow_symlinks=False):
-                    if haric_klasor and g.name in HARIC_KLASORLER:
+                    # `.git` içinde `refs/heads/build/` derleme çıktısı değil dal klasörüdür: atlanırsa dal kaybolur
+                    if haric_klasor and g.name in HARIC_KLASORLER and ".git" not in rel.split("/"):
                         continue
                     yigin.append((g.path, r))
                 elif g.is_file(follow_symlinks=False):

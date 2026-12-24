@@ -51,3 +51,19 @@ def test_deponun_icindeki_izlenmeyen_depo_geri_yuklenir(tmp_path):
     assert (yeni / "a.txt").is_file()
     assert (yeni / "ic" / "çalışma" / "b.txt").read_text(encoding="utf-8") == "içerik\n"
     assert _git("log", "--format=%s", cwd=yeni / "ic" / "çalışma") == "ilk"
+
+
+def test_build_onekli_dallar_kaybolmaz(tmp_path):
+    """Kod kökü depo değilken içindeki depoların `.git/refs/heads/build/` klasörü derleme çıktısı sayılmamalı."""
+    kok = tmp_path / "eski ev" / "kod"
+    d = _depo(kok / "uygulama")
+    _git("checkout", "-q", "-b", "build/ozellik", cwd=d)
+    (d / "c.txt").write_text("dal\n", encoding="utf-8")
+    _git("add", ".", cwd=d)
+    _git("commit", "-q", "-m", "dal işi", cwd=d)
+    (d / "build").mkdir()
+    (d / "build" / "cikti.bin").write_bytes(b"x")
+    yeni = _tasi(tmp_path, {"kod": [str(kok)]}) / "kod" / "uygulama"
+    assert _git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=yeni).splitlines() == ["build/ozellik", "main"]
+    assert _git("log", "-1", "--format=%s", cwd=yeni) == "dal işi"
+    assert not (yeni / "build").exists()  # gerçek derleme çıktısı yine taşınmaz
