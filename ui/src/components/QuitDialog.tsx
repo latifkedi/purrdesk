@@ -6,6 +6,7 @@ import { Button, Dialog } from "./ui";
 import { t, t as L } from "../lib/dil";
 import { useLimitWait } from "../terminal/limitWait";
 import { usePromptQueue } from "../terminal/promptQueue";
+import { useQuitRoutines } from "../app/useQuitListener";
 
 /** Tepsi "Çık ve terminalleri kapat" onayı: açılırken 5 sn zamanlayıcı iptal edilir; Vazgeç'te de güvenle tekrarlanır. */
 export function QuitDialog() {
@@ -13,6 +14,7 @@ export function QuitDialog() {
   const running = useStore((s) => s.terminals.filter((t) => t.status === "running").length);
   const waits = useLimitWait((s) => Object.values(s.waits).filter((w) => !w.problem).length);
   const queued = usePromptQueue((s) => Object.values(s.queues).reduce((n, q) => n + q.items.length, 0));
+  const routines = useQuitRoutines((s) => s.count);
   const [busy, setBusy] = useState(false);
 
   const onCancel = () => {
@@ -39,6 +41,7 @@ export function QuitDialog() {
         <span className="meta">
           {t(`Açık ${running} terminal ve daemon süreci kapatılacak. Devam etmek istiyor musun?`, `${running} open terminal${running === 1 ? "" : "s"} and the daemon process will be closed. Continue?`)}
         </span>
+        {routines > 0 && <span className="meta">{t(`Çalışan ${routines} rutin durdurulur.`, `${routines} running routine${routines === 1 ? "" : "s"} will be stopped.`)}</span>}
         {/* İkisi de yalnız bellekte durur. */}
         {waits > 0 && <span className="meta">{t(`Limit sıfırlanınca sürmesi beklenen ${waits} oturum kendiliğinden sürmez.`, `${waits} session${waits === 1 ? "" : "s"} waiting for the limit to reset will not resume.`)}</span>}
         {queued > 0 && <span className="meta">{t(`Sırada bekleyen ${queued} istem silinir.`, `${queued} queued prompt${queued === 1 ? "" : "s"} will be lost.`)}</span>}

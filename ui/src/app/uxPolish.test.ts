@@ -9,7 +9,8 @@ import { useStore } from "../lib/store";
 import type { Store } from "../lib/store";
 import { cancelQuitAll } from "../lib/daemon";
 import { TemplateManagerBody, useTemplateStore } from "../components/Templates";
-import { handleQuitEvent } from "./useQuitListener";
+import { client } from "./connection";
+import { handleQuitEvent, useQuitRoutines } from "./useQuitListener";
 
 const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
 let seq = 0;
@@ -270,6 +271,17 @@ describe("Paket 1 uyumu: cancelQuitAll IPC ve tepsi quit_all yarış koruması",
     expect(invoke).not.toHaveBeenCalledWith("cancel_quit_all");
     expect(calls.some((c) => c.method === "daemon.shutdown" && c.params.kill_terminals === true)).toBe(true);
     expect(invoke).toHaveBeenCalledWith("quit_app");
+  });
+
+  it("terminal yokken çalışan rutin varsa çıkmadan önce sorulur", async () => {
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: { invoke: vi.fn().mockResolvedValue(undefined) } });
+    syncStore({ terminals: [], quitConfirmOpen: false } as Partial<Store>);
+    vi.mocked(client.request).mockResolvedValueOnce({ routines: [{ running: true }, { running: false }] } as never);
+    handleQuitEvent();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(useStore.getState().quitConfirmOpen).toBe(true);
+    expect(useQuitRoutines.getState().count).toBe(1);
+    expect(calls.some((c) => c.method === "daemon.shutdown")).toBe(false);
   });
 
   it("QuitDialog açıkken onay ve Vazgeç düğmelerini gösterir", () => {
