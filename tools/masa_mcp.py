@@ -30,7 +30,7 @@ LOG = logging.getLogger("masa.mcp")
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "masa"
-SERVER_VERSION = "0.7.4"
+SERVER_VERSION = "0.7.5"
 # MCP spesifikasyon sürümleri (modelcontextprotocol.io/specification); istemcininki desteklenirse aynısı döner
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)

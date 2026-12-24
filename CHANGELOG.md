@@ -1,6 +1,8 @@
 # Değişiklik günlüğü
 
-## Unreleased
+## 0.7.5 — 2026-12-24 (preview)
+
+Routines can really run Claude for you and tell you when it is done, and limit warnings no longer react to text on the screen or to another account's numbers.
 
 - Automatic account switching no longer cuts a running turn because a limit message appeared on the screen (for example in a file the agent was reading). It waits for the turn to end and switches when the turn failed on the limit, or when the account's usage is really full.
 - The prompt queue is no longer put on hold by such a message either, and the "limit reached" warning is not shown when the turn did not fail and the account's fresh measurement is not full.

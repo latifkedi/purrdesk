@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.5",
+    items: [
+      { tr: "Rutinler artık Claude'u gerçekten çalıştırır: istemini ve klasörünü ver; bitince haber gelir, yanıtı geçmişte okunur. İstersen dosyaları sormadan düzenleyen seçeneği seç.",
+        en: "Routines now really run Claude: give it a prompt and a folder; you are told when it finishes and its answer is in the history. You can pick the option that edits files without asking." },
+      { tr: "Ekranda geçen \"limit doldu\" sözü artık çalışan işi başka hesaba taşımaz, istem sırasını durdurmaz.",
+        en: "Text on the screen saying \"limit reached\" no longer moves a running job to another account or holds the prompt queue." },
+      { tr: "Yeni worktree açarken .env dosyalarını kopyalayabilirsin.",
+        en: "You can copy .env files when you create a worktree." },
+      { tr: "Başlatma şablonları düzenlenebilir, hazır olanlar kopyalanabilir.",
+        en: "Launch templates can be edited, and built-in ones can be copied." },
+    ],
+  },
+  {
     version: "0.7.4",
     items: [
       { tr: "Limit dolunca \"Sıfırlanınca sürdür\"e bas: oturum, limit sıfırlanınca aynı terminalde kendiliğinden sürer. Purrdesk açık kalmalı.",
