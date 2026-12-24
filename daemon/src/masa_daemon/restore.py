@@ -203,6 +203,8 @@ class LayoutKeeper:
             if sid:
                 if sid in seen:
                     notes.append("aynı oturum başka sekmede sürdürülüyor; yeni oturum açılacak")
+                    if profile == "claude-devam" and "claude" in self.cfg.profiles:
+                        profile = "claude"  # `claude -c` aynı konuşmayı ikinci kez açardı
                 elif account_info.find_session(cfg_dir, cwd, sid) is None:
                     notes.append("önceki oturum dosyası bulunamadı; Claude yeni oturumla açılacak")
                 else:
