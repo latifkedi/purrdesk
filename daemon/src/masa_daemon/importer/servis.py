@@ -371,9 +371,13 @@ def commit_import(
     )
 
     # 2) Yalnız temiz özet notu vault'a atomik yaz (ham dosya asla vault'a girmez).
+    # Not zaten varsa dokunulmaz: ham arşiv ya da index silinmiş olsa da kullanıcı notu düzenlemiş olabilir.
     vault_written = False
     written_rel: str | None = None
-    if vault_dest is not None:
+    note_kept = vault_dest is not None and os.path.lexists(vault_init._win_long_str(vault_dest))
+    if note_kept:
+        written_rel = target_rel
+    elif vault_dest is not None:
         md = parsers.render_vault_markdown(
             source_id=source_id,
             source_name=source_meta["name"],
@@ -394,6 +398,12 @@ def commit_import(
             f"Raw file archived outside vault and summary saved to {written_rel} ({parsed.sensitivity})."
             if use_lang == "en"
             else f"Ham dosya vault dışına arşivlendi, özet not {written_rel} ({parsed.sensitivity}) konumuna kaydedildi."
+        )
+    elif note_kept:
+        msg = (
+            f"Raw file archived outside vault; the existing note {written_rel} was kept unchanged."
+            if use_lang == "en"
+            else f"Ham dosya vault dışına arşivlendi; var olan {written_rel} notu değiştirilmeden korundu."
         )
     else:
         msg = (
