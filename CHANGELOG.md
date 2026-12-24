@@ -29,7 +29,8 @@ Routines can really run Claude for you and tell you when it is done, and limit w
 - Terminals: the Split buttons and shortcut also work while a browser pane has the focus. If searching the terminal log fails, the search bar says so instead of "No matches".
 - Chat history: a deleted chat no longer comes back as a Purrdesk copy on the next scan, a chat whose source file came back can be resumed again, and search also finds chats by title. Deleting a Codex chat that Codex had moved to its own archive also removes Purrdesk's older copy of it, and "Load more" no longer repeats a chat.
 - Routines: a routine whose folder, command or profile no longer exists can be turned off. Turning on a one-time routine whose time has passed asks for a new time instead of running it right away. A very long agent answer that had to be cut now starts with "[…]".
-- Home: a task whose project is written as a vault link opens that project, and a waiting session opened outside Purrdesk no longer shows a "Go to terminal" button that does nothing.
+- Home: a task whose project is written as a vault link opens that project, and a waiting session opened outside Purrdesk no longer shows a "Go to terminal" button that does nothing. The shortcut for the next waiting session skips sessions it cannot open.
+- Updates: switching the channel drops the previous channel's result, and the install button says so when there is nothing left to install.
 - Built-in browser: closing two shared tabs quickly no longer brings the first one back, and the address bar accepts typing when the active tab changes under it.
 - Data import: changing the file or source drops the running preview and the chosen sender, chat and vault approval, so you never save a file you did not preview.
 
