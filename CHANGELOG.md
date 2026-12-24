@@ -10,6 +10,7 @@
 - Routines: when a scheduled routine fails, runs out of time or is turned off after repeated failures, you get a notification. A scheduled agent routine also tells you when it finishes. Before, you only saw it on the Routines page. A one-time routine that gets a new time while it is running keeps that time.
 - Search (Ctrl+K): a prompt that is in both the history and the chat archive is listed once.
 - Launch templates can be edited, and a built-in one can be copied as a starting point. A new template starts with a profile that takes a first message.
+- Settings, own API keys: the text now says that no feature uses the key yet, so the budget stays at zero.
 - Shortcut hints on the home and project pages follow the keys you set in Settings.
 
 ## 0.7.4 — 2026-12-24 (preview)

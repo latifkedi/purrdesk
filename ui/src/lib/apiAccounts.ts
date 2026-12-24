@@ -26,10 +26,12 @@ export const PAID_WARNING = t("Bu anahtar ücretli; kullanım faturana yansır."
 
 /** Sınırlama (arayüzde açıkça yazılır): Purrdesk sağlayıcının fatura/kullanım API'sini okumaz. */
 export const USAGE_LIMITATION = t(
-  "Kullanım yalnız Purrdesk üzerinden bildirilen çağrılardan yerel olarak sayılır; anahtarı başka yerde kullanırsan " +
+  "Şu an Purrdesk'in hiçbir özelliği bu anahtarla iş yapmaz; anahtarı yalnız \"Bağlantıyı dene\" kullanır. Bir araç çağrı " +
+  "bildirmedikçe harcama ve bütçe sıfır kalır. Kullanım yalnız Purrdesk üzerinden bildirilen çağrılardan yerel olarak sayılır; anahtarı başka yerde kullanırsan " +
   "(tarayıcı, başka uygulama, sağlayıcı paneli) buraya yansımaz. Gerçek faturan için sağlayıcının panelini kontrol et. " +
   "Fiyatı tabloda olmayan modelde maliyet \"bilinmiyor\" yazılır ve bütçeye katılmaz (tools/api_fiyat.toml).",
-  "Usage is counted locally only from calls reported through Purrdesk; using the key elsewhere (browser, another app, " +
+  "Right now no Purrdesk feature works with this key; only \"Test connection\" uses it. Spending and budget stay at zero " +
+  "unless a tool reports calls. Usage is counted locally only from calls reported through Purrdesk; using the key elsewhere (browser, another app, " +
   "provider dashboard) is not reflected here. Check the provider dashboard for your real bill. Models without a price " +
   "in the table show \"unknown\" and are excluded from the budget (tools/api_fiyat.toml).",
 );
