@@ -1,6 +1,6 @@
 // Gerçek profillerle iş akışı: worktree'de ajan, uzun istem, bol çıktı, limit dolunca öteki hesap, mühürleme.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { skipFirstSetup } from "./daemonRun";
@@ -97,6 +97,46 @@ test("binlerce satır çıktıdan sonra terminal ve sohbet yanıt verir", async 
   await open(page, "#/terminaller");
   await tab(page, 1).click({ timeout: 30_000 });
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sonraki iş");
+});
+
+test("çakışma ve commit kancasının reddi değişiklik penceresinden ajana gider", async ({ page }) => {
+  test.setTimeout(180_000);
+  const work = git(env.repo, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree "))[1].slice(9).trim();
+  for (const [dir, text] of [[env.repo, "ana"], [work, "dal"]]) {
+    writeFileSync(join(dir, "ortak.txt"), `${text}\n`);
+    git(dir, "add", "ortak.txt");
+    git(dir, "commit", "-q", "-m", `Ortak: ${text}`);
+  }
+  await open(page, "#/terminaller");
+  await tab(page, 1).click({ timeout: 30_000 });
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sonraki iş");
+  await page.getByRole("button", { name: "Değişiklikler", exact: true }).click();
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.getByText("main dalına birleşirse 1 dosya çakışır: ortak.txt")).toBeVisible({ timeout: 30_000 });
+  await dlg.getByRole("button", { name: "Çakışmayı ajana çözdür" }).click();
+  await expect(dlg.getByText("Ajana gönderildi.")).toBeVisible();
+  const sid = await sidOf(page);
+  const last = () => String(prompts(join(env.home, ".claude"), sid).at(-1));
+  await expect.poll(last, { timeout: 30_000 }).toMatch(/^main dalını bu dala birleştir \(git merge main\).*ortak\.txt/);
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit main dalını bu dala birleştir");
+
+  const hook = join(env.repo, ".git", "hooks", "pre-commit");
+  mkdirSync(dirname(hook), { recursive: true });
+  writeFileSync(hook, "#!/bin/sh\necho 'kural: imza eksik' >&2\nexit 1\n", { mode: 0o755 });
+  writeFileSync(join(work, "yeni.txt"), "yeni\n");
+  await dlg.getByRole("button", { name: "Yenile" }).click();
+  await dlg.getByLabel("Commit mesajı").fill("Yeni dosya", { timeout: 30_000 });
+  await dlg.getByRole("button", { name: "1 dosyayı commit'le" }).click();
+  await expect(dlg.getByRole("alert").filter({ hasText: "kural: imza eksik" })).toBeVisible({ timeout: 30_000 });
+  await dlg.getByRole("button", { name: "Ajana düzelttir" }).click();
+  await expect.poll(last, { timeout: 30_000 }).toContain('"kural: imza eksik"');
+  rmSync(hook);
+  await dlg.getByRole("button", { name: "1 dosyayı commit'le" }).click();
+  await expect(dlg.getByText(/1 dosya ozellik\/arama dalına commit'lendi/)).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await focusTerm(page);
+  await page.keyboard.type("sonraki iş\r");
+  await expect.poll(async () => (await screenText(page)).split("Yanit sonraki iş").length, { timeout: 20_000 }).toBe(3);
 });
 
 test("limit dolunca öteki hesapta aynı oturum sürer; o hesabın güven sorusu yanıtlanınca istem gider", async ({ page }) => {

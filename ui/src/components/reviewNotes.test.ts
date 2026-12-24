@@ -11,7 +11,8 @@ import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
 import { parseDiff } from "../lib/diff";
 import { lineTarget, makeNote, reviewPrompt, writeNotes } from "../lib/reviewNotes";
 import { useStore } from "../lib/store";
-import { agentIn } from "../terminal/agentSend";
+import { agentIn, sendToAgent } from "../terminal/agentSend";
+import { noteTerminalInput, resetTerminalInput } from "../terminal/terminalInput";
 import { WorktreeDiffDialog } from "./WorktreeDiff";
 
 const w = { id: "w1", path: "C:/k/w1", branch: "is", detached: false, is_main: false, missing: false, prunable: false, locked: false, changed: 1, merged: false, terminals: [] } as unknown as WorktreeInfo;
@@ -119,4 +120,17 @@ it("commit kancası reddederse nedeni ajana gider; başka ret nedeninde düğme 
   expect(m.send).toHaveBeenCalledWith("t1", expect.stringContaining("lint: 2 hata"));
   await commit({ state: "refused", reason: "locked" });
   await waitFor(() => expect(screen.queryByText("Ajana düzelttir")).toBeNull());
+});
+
+it("terminalde yarım yazı varken istem ona eklenmez; ikinci basış gönderir", async () => {
+  resetTerminalInput();
+  m.send.mockResolvedValue("sent");
+  noteTerminalInput("t1", "yarım");
+  expect(await sendToAgent(agent("t1"), "istem")).toBe("draft");
+  expect(m.send).not.toHaveBeenCalled();
+  expect(await sendToAgent(agent("t1"), "istem")).toBe("sent");
+  noteTerminalInput("t1", "yarım");
+  expect(await sendToAgent(agent("t1"), "istem")).toBe("draft"); // her yeni gönderim yeniden sorar
+  noteTerminalInput("t1", "\r");
+  expect(await sendToAgent(agent("t1"), "istem")).toBe("sent");
 });
