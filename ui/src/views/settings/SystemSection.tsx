@@ -1,6 +1,7 @@
 // Ayarlar > Kurulum ve salt-okunur kök/profil özeti.
 import { useStore } from "../../lib/store";
 import { t } from "../../lib/dil";
+import { profileLabel } from "../../metin/profil";
 
 const KNOWN_PROFILES = [
   { id: "claude", label: "Claude Code", note: t("Ajan oturumu", "Agent session") },
@@ -43,7 +44,7 @@ export function SystemSection() {
             <dd className="mono">{codeRoot || t("Tanımlı değil", "Not set")}</dd>
           </div>
           {(profiles.length > 0
-            ? profiles.map((p) => ({ name: p.name, label: p.label, note: t("Profil", "Profile") }))
+            ? profiles.map((p) => ({ name: p.name, label: profileLabel(p), note: t("Profil", "Profile") }))
             : KNOWN_PROFILES.map((p) => ({ name: p.id, label: p.label, note: p.note }))
           ).map((p) => (
             <div key={p.name} className="kv-pair">

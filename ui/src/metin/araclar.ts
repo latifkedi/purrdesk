@@ -110,7 +110,7 @@ const TR: AraclarCopy = {
   obscuraBaslik: "Obscura başsız tarayıcı",
   obscuraAciklama: "Ajan, Purrdesk MCP'sindeki masa_sayfa_oku aracıyla herkese açık bir sayfayı metin/markdown olarak okuyabilir. Yerel ve özel ağ adresleri her zaman reddedilir; gizlenme (stealth) kipi kullanılmaz.",
   okumaIzni: "Ajan başsız tarayıcıyla sayfa okuyabilir",
-  servisNotu: "CDP sunucusu (obscura serve) için masa.local.toml'da [araclar] obscura_serve = true yap; Paneller > Sistem Bileşenleri'nden başlatılır, Purrdesk kapanınca durur.",
+  servisNotu: "CDP sunucusu (obscura serve) için masa.local.toml'da [araclar] obscura_serve = true yap; Rutinler sayfasındaki Sistem Bileşenleri'nden başlatılır, Purrdesk kapanınca durur.",
   pmdBaslik: "PDF dışa aktarma (pmd)",
   pmdAciklama: (ozel) => (ozel
     ? "Notlar sekmesinden PDF alınır. Ayardaki stil dosyası kullanılır."
@@ -195,7 +195,7 @@ const EN: AraclarCopy = {
   obscuraBaslik: "Obscura headless browser",
   obscuraAciklama: "Agents can read a public page as text/markdown with the masa_sayfa_oku tool in Purrdesk MCP. Local and private network addresses are always refused; stealth mode is never used.",
   okumaIzni: "Agents may read pages with the headless browser",
-  servisNotu: "For the CDP server (obscura serve) set [araclar] obscura_serve = true in masa.local.toml; start it from Panels > System Components, it stops when Purrdesk closes.",
+  servisNotu: "For the CDP server (obscura serve) set [araclar] obscura_serve = true in masa.local.toml; start it from System components on the Routines page, it stops when Purrdesk closes.",
   pmdBaslik: "PDF export (pmd)",
   pmdAciklama: (ozel) => (ozel
     ? "Export notes to PDF from the Notes tab. The configured style sheet is used."

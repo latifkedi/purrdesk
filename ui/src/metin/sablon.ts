@@ -2,6 +2,7 @@
 // deseni: arayüzün tek dil ayarı yok; Windows dili Türkçe ise TR, değilse EN.
 import type { LaunchTemplate, ProfileSummary } from "../lib/protocol.gen";
 import { kasaLang } from "./kasa";
+import { profileLabel } from "./profil";
 
 export type SablonRol = NonNullable<LaunchTemplate["role"]>;
 type Lang = "tr" | "en";
@@ -80,7 +81,7 @@ export function sablonProfilEngeli(
       : `"${profile}" profili bu sürümde tanımlı değil`;
   }
   if (p.available === false) {
-    const name = p.label || profile;
+    const name = profileLabel(p, lang);
     return lang === "en"
       ? `${name} command not found (PATH)`
       : `${name} komutu bulunamadı (PATH)`;

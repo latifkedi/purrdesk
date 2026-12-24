@@ -11,6 +11,7 @@ import { useStore } from "../lib/store";
 import type { LaunchTarget } from "../lib/store";
 import { templatesFor } from "../lib/worktrees";
 import { kasaLang } from "../metin/kasa";
+import { profileLabel } from "../metin/profil";
 import {
   SABLON_ROLLER, sablonBaslik, sablonEtiket, sablonGirisGerekli, sablonIstem, sablonPlanProfiliYok, sablonProfilEngeli,
   sablonRolEtiket, sablonRolIpucu, sablonRolPlanGerektirir, sablonRolYok, sablonUygunProfiller, type SablonRol,
@@ -134,7 +135,7 @@ export function TemplateManagerBody({
                   </span>
                 )}
               </span>
-              <span className="meta faint">{WHERE_LABEL[t.where]} · {t.profile}{t.builtin ? L(" · hazır", " · built-in") : ""}</span>
+              <span className="meta faint">{WHERE_LABEL[t.where]} · {profileLabel(profiles.find((p) => p.name === t.profile) ?? { name: t.profile, label: t.profile }, lang)}{t.builtin ? L(" · hazır", " · built-in") : ""}</span>
               {prompt && <span className="meta faint tpl-prompt" title={prompt}>{prompt}</span>}
             </span>
             <Button variant="ghost" disabled={busy} onClick={() => load(t)}
@@ -168,7 +169,7 @@ export function TemplateManagerBody({
           onChange={(e) => setLabel(e.target.value)} />
         <div className="row tpl-selects">
           <select className="select" aria-label={L("Şablon profili", "Template profile")} value={chosen?.name ?? ""} onChange={(e) => setProfile(e.target.value)}>
-            {compatible.map((p) => <option key={p.name} value={p.name}>{p.label}</option>)}
+            {compatible.map((p) => <option key={p.name} value={p.name}>{profileLabel(p, lang)}</option>)}
           </select>
           <select className="select" aria-label={L("Şablon yeri", "Template location")} value={where} onChange={(e) => setWhere(e.target.value as LaunchTemplate["where"])}>
             <option value="project">{WHERE_LABEL.project}</option>

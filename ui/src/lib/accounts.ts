@@ -1,6 +1,7 @@
 // Çoklu AI hesabı ve hız limiti geçiş yardımcıları (P17).
 import type { AccountSummary, AccountSwitch, AccountUsage, Agent, ProfileSummary, Terminal } from "./protocol.gen";
 import { t, uiLocale } from "./dil";
+import { profileLabel } from "../metin/profil";
 
 export type AccountTool = AccountSummary["tool"];
 /** Terminal başlatabilen araçlar (API anahtarı hesapları terminal açmaz; ayrı akış: lib/apiAccounts). */
@@ -90,7 +91,7 @@ export function loginProfileFor(tool: AccountTool, profiles: readonly ProfileSum
  */
 export function profileUnavailable(profiles: readonly ProfileSummary[], profile: string): string | null {
   const p = profiles.find((x) => x.name === profile);
-  if (p?.available === false) return t(`${p.label || profile} komutu bulunamadı (PATH). Kurup Purrdesk'i yeniden başlat.`, `${p.label || profile} command not found (PATH). Install it and restart Purrdesk.`);
+  if (p?.available === false) return t(`${profileLabel(p)} komutu bulunamadı (PATH). Kurup Purrdesk'i yeniden başlat.`, `${profileLabel(p)} command not found (PATH). Install it and restart Purrdesk.`);
   if (!p && profile === "codex") return t("Codex profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.", "No Codex profile defined; update Purrdesk and restart it.");
   if (!p && profile === "opencode") return t("OpenCode profili tanımlı değil; Purrdesk'i güncelleyip yeniden başlat.", "No OpenCode profile defined; update Purrdesk and restart it.");
   return null;
