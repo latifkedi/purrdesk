@@ -956,6 +956,11 @@ class ArchiveIndexer:
         for r in rows:
             old_id, prov, account, project, cwd, transcript, title, _turns, ctx, _hidden, started, ended = r
             sid_m = archive_id("masa", old_id)
+            # Kullanıcı dosya kaydını sildi: aynı sohbet Masa kopyası olarak geri gelmesin
+            if any(is_tombstoned(self.conn, archive_id(x, old_id)) for x in ("claude", "codex", "opencode")):
+                if sid_m in mevcut:
+                    self._purge_rows("id=?", (sid_m,), tombstone_it=False)
+                continue
             # T3-4: E4/gizli ya da özel cwd'li masa_db oturumunu DB+FTS'ten tamamen sil (deleted=1 artığı yok)
             if self._cwd_forbidden(cwd):
                 self._purge_rows("id=?", (sid_m,), tombstone_it=True)

@@ -1833,3 +1833,20 @@ def test_maliyet_tahmini_onbellek_okumasini_tam_fiyattan_saymaz(env):
     assert tin == 206_000
     assert cost == pytest.approx(2 * ((1000 + 2500 + 10_000) * 3 + 500 * 15) / 1_000_000)
     assert cx == pytest.approx(((500 - 90) * 2.5 + 120 * 10) / 1_000_000)
+
+
+def test_silinen_sohbet_masa_kopyasi_olarak_geri_gelmez(env):
+    db, home, cfg, tmp, _ = env
+    db.with_conn(lambda c: c.execute("INSERT INTO sessions(id, provider, transcript_path, title, turns) VALUES (?,?,?,?,?)",
+                                     (SID, "claude", "", "Zemin", 1)), write=True)
+    db.with_conn(lambda c: c.execute("INSERT INTO turns(session_id, seq, ts, prompt, tools_json, files_json, reply_head, norm)"
+                                     " VALUES (?,?,?,?,?,?,?,?)", (SID, 0, 1000, "Istem", "[]", "[]", "Yanıt", "")), write=True)
+    _write_all(home, codex="")
+    _index(db, home, cfg)
+    store = ArchiveStore(db.path, db.path.parent / "archive", tmp / "exports")
+    try:
+        assert store.delete(archive_id("claude", SID)) is True
+        _index(db, home, cfg)
+        assert [s.id for s in store.list_sessions(p.SohbetListParams()).sessions] == []
+    finally:
+        store.close()
