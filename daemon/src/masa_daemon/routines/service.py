@@ -105,13 +105,15 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 class RoutineService:
     def __init__(self, cfg: Any, db: Any, hub: Any = None, *, now_fn: Any = None, mono_fn: Any = None,
                  poll_s: float = TICK_S, spawn: Any = None,
-                 account_for: Callable[[str], Any] | None = None) -> None:
+                 account_for: Callable[[str], Any] | None = None,
+                 on_session_end: Callable[[str], Any] | None = None) -> None:
         self.cfg, self.db, self.hub = cfg, db, hub
         self._now = now_fn or (lambda: int(time.time() * 1000))
         self._mono = mono_fn or time.monotonic
         self.poll_s = poll_s
         self._spawn = spawn or subprocess.Popen
         self._account_for = account_for  # araç adı → rutinin açılacağı hesap (yoksa ev dizinindeki hesap)
+        self._on_session_end = on_session_end  # durdurulan Claude kapanışını kendisi bildiremez
         self._active: dict[str, ActiveRun] = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()
@@ -656,6 +658,9 @@ class RoutineService:
             LOG.warning("rutin geçmişi yazılamadı: %s (%s)", rid, e.message)
             return
         loop = self._loop_ref
+        if self._on_session_end is not None and loop is not None and (sid := repo.run_session_id(run_id)) is not None:
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(self._on_session_end, sid)
         if self.hub is not None and loop is not None and news:
             with contextlib.suppress(RuntimeError):  # döngü kapandı: uygulama kapanıyor
                 loop.call_soon_threadsafe(self.hub.publish, "routine.finished", news[0])
@@ -726,9 +731,18 @@ def routine_account(st: Any, tool: str) -> Any:
     return next((a for a in accounts if a.id == picked), first)
 
 
+def end_session(st: Any, sid: str) -> None:
+    """Durdurulan ya da süresi dolan rutinin oturumu ana ekranda "çalışıyor" kalmasın."""
+    agents = st.agents
+    if any(a.session_id == sid and a.terminal_id is None for a in agents.list()):
+        agents.apply(p.AgentEvent(kind="session.end", session_id=sid, provider="claude", ts=agents.now_fn(), source="hook",
+                                  confidence="external", detail={}))
+
+
 def setup_routines(app: Any) -> RoutineService:
     st = app.state
-    svc = RoutineService(st.config, st.db, st.hub, account_for=lambda tool: routine_account(st, tool))
+    svc = RoutineService(st.config, st.db, st.hub, account_for=lambda tool: routine_account(st, tool),
+                         on_session_end=lambda sid: end_session(st, sid))
     st.routines = svc
     st.hub.register("routines.list", svc.list, blocking=True)
     st.hub.register("routines.create", svc.create, blocking=True)

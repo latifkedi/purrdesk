@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Routines: a finished Claude run can be resumed in a terminal from its answer, with the same account.
+- Routines: when a run is stopped or runs out of time, its Claude session no longer stays "Working" on the home page.
 
 ## 0.7.5 — 2026-12-24 (preview)
 

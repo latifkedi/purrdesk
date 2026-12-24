@@ -18,12 +18,13 @@ import pytest
 from starlette.testclient import TestClient
 
 from masa_daemon import config, protocol as p
+from masa_daemon.agents.registry import AgentRegistry
 from masa_daemon.app import create_app
 from masa_daemon.db import Database
 from masa_daemon.routines import RoutineService, fold_component, is_closed_path, mask_output, validate_command, validate_cwd
 from masa_daemon.routines.security import validate_agent
 from masa_daemon.routines.cron import CronError, next_cron_time, parse_cron
-from masa_daemon.routines.service import _clean_cron, routine_account
+from masa_daemon.routines.service import _clean_cron, end_session, routine_account
 from masa_daemon.ws_control import ControlError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -633,6 +634,32 @@ def test_claude_calismasinin_oturum_kimligi_bellidir(tmp_path):
     assert calistir("ajan-test").session_id is None
     k = cmd_routine(svc, tmp_path, "-c", "print('x')")
     assert wait_done(svc, svc.run_now(p.RoutineIdParams(id=k.id)).id).session_id is None
+    db.close()
+
+
+def test_durdurulan_claude_ana_ekranda_calisiyor_kalmaz(tmp_path):
+    """Öldürülen Claude SessionEnd yollayamaz; kaydı rutin kapatır. Terminalde sürdürülen oturuma dokunulmaz."""
+    svc, db, cfg = make_svc(tmp_path)
+    cfg.profiles["claude-ilk"] = {"command": sys.executable, "args": [
+        "-c", "import time; time.sleep(30)  # & $cl.Source $s $env:MASA_FIRST_PROMPT"]}
+    reg = AgentRegistry(SimpleNamespace(publish=lambda *_: None, register_snapshot=lambda *_: None))
+    st = SimpleNamespace(agents=reg)
+    svc._on_session_end = lambda sid: end_session(st, sid)
+
+    def olay(sid: str, kind: str):
+        reg.apply(p.AgentEvent(ts=reg.now_fn(), provider="claude", kind=kind, source="hook", confidence="external", session_id=sid, detail={}))
+
+    async def go():
+        svc._loop_ref = asyncio.get_running_loop()
+        r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent", profile="claude-ilk", prompt="özet"))
+        sid = svc.run_now(p.RoutineIdParams(id=r.id)).session_id
+        olay(sid, "session.start")
+        olay(sid, "prompt")
+        assert [a.session_id for a in reg.list()] == [sid]
+        await asyncio.to_thread(svc.stop_one, p.RoutineIdParams(id=r.id))
+        await asyncio.sleep(0.05)
+        assert not [a for a in reg.list() if a.state not in ("ended", "interrupted")]
+    asyncio.run(go())
     db.close()
 
 
