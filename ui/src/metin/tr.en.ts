@@ -266,6 +266,7 @@ export const TR_EN: Metin = {
     kuruluyor: "Downloading and installing…",
     guncel: (v: string) => `Up to date (v${v}).`,
     yeniSurum: (v: string) => `New version ready: v${v}`,
+    kurulacakYok: "There is no new version to install any more; check again.",
     kurulumBasladi: (v: string) => `v${v} installation started; follow the setup wizard.`,
     yapilandirilmadi: "Automatic updates are not configured yet (waiting for the release key).",
     hata: "Could not check for updates.",

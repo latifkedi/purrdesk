@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { openAgentTarget } from "./actions";
+import { attentionGoLabel } from "../lib/agents";
 import { orderedProjects } from "../lib/projects";
 import { eventCombo, resolveShortcut, shortcutAllowed } from "../lib/shortcuts";
 import { isAnyOverlayOpen, nextAttention, useStore } from "../lib/store";
@@ -53,7 +54,9 @@ export function useShortcuts() {
       else if (hit.id === "attention") {
         const activeProj = s.view === "project" || s.view === "terminals" ? s.projectId : null;
         const activeTerm = s.view === "terminals" ? s.terminalId : null;
-        const item = nextAttention(s.attention, activeProj, activeTerm);
+        // Purrdesk dışında açılmış ve projesi listede olmayan oturuma gidilemez: kısayol onda takılıp kalmasın.
+        const reachable = s.attention.filter((x) => attentionGoLabel(x, (id) => s.projects.some((p) => p.id === id)) !== null);
+        const item = nextAttention(reachable, activeProj, activeTerm);
         if (!item) return;
         openAgentTarget(item);
       } else return;

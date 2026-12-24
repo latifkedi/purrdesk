@@ -99,6 +99,10 @@ export function AppLogsSection() {
       const res = await installAppUpdate(channel);
       if (res.installed && res.version) {
         setUpdateNotice(uText.kurulumBasladi(res.version));
+      } else {
+        // Bu arada sürüm geri çekilmiş ya da zaten kurulmuş: düğme sessizce hiçbir şey yapmamış gibi durmasın.
+        setUpdateResult(null);
+        setUpdateNotice(uText.kurulacakYok);
       }
     } catch (e) {
       setUpdateError((e as Error).message || uText.kurulumHatasi);
@@ -114,6 +118,8 @@ export function AppLogsSection() {
 
   const onChangeChannel = (next: UpdaterChannel) => {
     setUpdateError("");
+    setUpdateResult(null); // önceki kanalın sonucu yeni kanalda kurulmasın
+    setUpdateNotice("");
     setUpdaterChannel(next).catch((e: Error) => setUpdateError(e.message || uText.ayarKaydedilemedi));
   };
 

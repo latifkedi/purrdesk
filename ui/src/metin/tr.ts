@@ -267,6 +267,7 @@ export const TR_METIN = {
     kuruluyor: "İndiriliyor ve kuruluyor…",
     guncel: (v: string) => `Güncel (v${v}).`,
     yeniSurum: (v: string) => `Yeni sürüm hazır: v${v}`,
+    kurulacakYok: "Kurulacak yeni sürüm kalmamış; yeniden denetle.",
     kurulumBasladi: (v: string) => `v${v} kurulumu başlatıldı; kurulum sihirbazını izle.`,
     yapilandirilmadi: "Otomatik güncelleme henüz yapılandırılmadı (yayın anahtarı bekleniyor).",
     hata: "Güncelleme denetlenemedi.",
