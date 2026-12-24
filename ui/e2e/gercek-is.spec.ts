@@ -125,7 +125,7 @@ test("çakışma ve commit kancasının reddi değişiklik penceresinden ajana g
   mkdirSync(dirname(hook), { recursive: true });
   writeFileSync(hook, "#!/bin/sh\necho 'kural: imza eksik' >&2\nexit 1\n", { mode: 0o755 });
   writeFileSync(join(work, "yeni.txt"), "yeni\n");
-  await dlg.getByRole("button", { name: "Yenile" }).click();
+  await dlg.getByRole("radio", { name: "Commit'lenmemiş" }).click();
   await dlg.getByLabel("Commit mesajı").fill("Yeni dosya", { timeout: 30_000 });
   await dlg.getByRole("button", { name: "1 dosyayı commit'le" }).click();
   await expect(dlg.getByRole("alert").filter({ hasText: "kural: imza eksik" })).toBeVisible({ timeout: 30_000 });
