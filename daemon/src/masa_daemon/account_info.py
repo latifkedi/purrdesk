@@ -188,7 +188,9 @@ def project_dir_name(cwd: str | os.PathLike[str]) -> str:
 def copy_session(src_dir: Path, dst_dir: Path, cwd: str | os.PathLike[str], session_id: str) -> bool:
     """Oturum jsonl'ini hedef hesabın aynı projects/<cwd> klasörüne kopyalar (hedefte eski kopya varsa güncellenir).
 
-    Yalnız tek dosya, yalnız geçerli oturum kimliğiyle; yol dışına çıkamaz. Hedefteki eski kopya kaynağın ön eki ise güncellenir; farklıysa ezilmez. Başarılıysa (ya da zaten varsa) True.
+    Yalnız tek dosya, yalnız geçerli oturum kimliğiyle; yol dışına çıkamaz. Kullanıcı kaynaktaki konuşmayı sürdürdüğü
+    için hedefteki eski kopya hep güncellenir; hedefte kaynakta olmayan bir mesaj varsa önce yanına yedeği alınır
+    (`<kimlik>.masa-yedek-<zaman>`, Claude'un listesine girmez). Başarılıysa True.
     """
     if not isinstance(session_id, str) or not _SESSION_RE.fullmatch(session_id):
         return False
@@ -205,8 +207,8 @@ def copy_session(src_dir: Path, dst_dir: Path, cwd: str | os.PathLike[str], sess
             if found is None:
                 return False
             src = found
-        if dst.is_file() and not _is_prefix(dst, src):
-            return True  # hedefte kaynakta olmayan içerik var: ezilmez
+        if dst.is_file() and not _is_prefix(dst, src) and _has_own_messages(dst, src):
+            shutil.copy2(dst, dst.with_name(f"{session_id}.masa-yedek-{int(dst.stat().st_mtime * 1000)}"))
         dst.parent.mkdir(parents=True, exist_ok=True)
         tmp = dst.with_suffix(".jsonl.masa.tmp")
         try:
@@ -217,6 +219,23 @@ def copy_session(src_dir: Path, dst_dir: Path, cwd: str | os.PathLike[str], sess
         return True
     except OSError:
         return False
+
+
+def _has_own_messages(mine: Path, other: Path) -> bool:
+    """`mine` içinde `other`da olmayan kullanıcı/ajan mesajı var mı (kapanışta yazılan üst veri satırları sayılmaz)."""
+    with open(other, "rb") as f:
+        known = {hash(line.strip()) for line in f}
+    with open(mine, "rb") as f:
+        for line in f:
+            if hash(line.strip()) in known:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                return True  # okunamayan satır: güvenli taraf
+            if not isinstance(row, dict) or row.get("type") in ("user", "assistant"):
+                return True
+    return False
 
 
 def _is_prefix(short: Path, full: Path) -> bool:

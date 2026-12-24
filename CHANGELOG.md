@@ -8,6 +8,7 @@ A session stopped by the account limit can carry on by itself at the reset time,
 - Limits: every terminal that reached its limit gets its own line (only the first one did). After the window reloads, a session already moved to another account is no longer offered again.
 - Changes window: when the branch would conflict, "Let the agent resolve the conflicts" sends the prompt straight to the agent in that folder. When a commit hook refuses the commit, "Let the agent fix it" sends its message.
 - Changes window: prompts and review notes are no longer appended to text you typed in the terminal and did not send; you are asked first.
+- Accounts: moving a session back to an account it had been on always continues the current conversation; closing the old terminal could make it resume an outdated copy. If that copy has messages of its own, it is kept beside it as a backup.
 - Restore: when a session had moved to another account, the terminal on that account resumes it after a restart; before, the older terminal resumed an outdated copy.
 - Clean start and "Resume session" keep plan mode, and a clean start of a private terminal stays private and opens in the same pane.
 - Commits: a refusal from a Husky hook shows the hook's own message instead of Husky's closing line.

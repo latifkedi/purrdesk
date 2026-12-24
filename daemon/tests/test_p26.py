@@ -393,7 +393,7 @@ def test_oturum_kimligi_sonda_satir_sonu_kabul_edilmez(tmp_path: Path):
     assert account_info.copy_session(tmp_path / "s", tmp_path / "d", "C:\k", "3f2b8a1c-1111\n") is False
 
 
-def test_oturum_kopyasi_geri_donuste_guncellenir_ama_ayrisan_hedef_ezilmez(tmp_path: Path):
+def test_oturum_kopyasi_geri_donuste_guncellenir_ayrisan_hedef_yedeklenir(tmp_path: Path):
     src, dst = tmp_path / "src", tmp_path / "dst"
     sid = "3f2b8a1c-1111-2222-3333-444455556666"
     f = src / "projects" / "C--k-p" / f"{sid}.jsonl"
@@ -404,9 +404,17 @@ def test_oturum_kopyasi_geri_donuste_guncellenir_ama_ayrisan_hedef_ezilmez(tmp_p
     f.write_bytes(b'{"x":1}\n{"y":2}\n')  # kaynakta iş sürdü
     assert account_info.copy_session(src, dst, "C:\k\p", sid)
     assert g.read_bytes() == b'{"x":1}\n{"y":2}\n'  # eski kopya güncellendi
-    g.write_bytes(b'{"x":1}\n{"z":9}\n')  # hedef ayrıştı
+    # Eski terminal kapanırken yazılan üst veri satırı geçişi durdurmaz: iş güncel konuşmayla sürer, yedek gerekmez
+    g.write_bytes(b'{"x":1}\n{"type":"last-prompt"}\n')
     assert account_info.copy_session(src, dst, "C:\k\p", sid)
-    assert g.read_bytes() == b'{"x":1}\n{"z":9}\n'  # ezilmedi
+    assert g.read_bytes() == f.read_bytes()
+    assert not list(g.parent.glob("*yedek*"))
+    # Hedefte gerçekten ayrı bir mesaj varsa güncellenir ama kaybolmaz
+    ayri = b'{"x":1}\n{"type":"user","message":{"content":"eski pencerede"}}\n'
+    g.write_bytes(ayri)
+    assert account_info.copy_session(src, dst, "C:\k\p", sid)
+    assert g.read_bytes() == f.read_bytes()
+    assert [x.read_bytes() for x in g.parent.glob(f"{sid}.masa-yedek-*")] == [ayri]
     assert not list(g.parent.glob("*.tmp"))
 
 
