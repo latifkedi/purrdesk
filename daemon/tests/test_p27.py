@@ -156,6 +156,28 @@ def test_kayit_kontrolleri_proje_klasor_hesap_oturum(tmp_path: Path):
     assert "profil" in by["h"].problem
 
 
+def test_oteki_hesapta_suren_oturumu_yeni_terminal_surdurur(tmp_path: Path):
+    """Limit dolunca iş öteki hesaba geçti: iki terminal aynı oturum kimliğini taşır, güncel döküm yeni hesaptadır."""
+    db = _db(tmp_path)
+    cwd, home = str(tmp_path), tmp_path / "home"
+    iki = home / ".claude-iki"
+    for base in (home / ".claude", iki):
+        d = base / "projects" / account_info.project_dir_name(cwd)
+        d.mkdir(parents=True)
+        (d / f"{SID}.jsonl").write_text("{}\n", encoding="utf-8")
+    acc = SimpleNamespace(id="iki", label="İki", tool="claude", env={"CLAUDE_CONFIG_DIR": str(iki)})
+    k = _keeper(tmp_path, db, accounts=(acc,), profiles={"claude": {}})
+    _pending(db, [
+        _item("kimliksiz", "claude", cwd=cwd, started_at=1),
+        _item("eski", "claude", cwd=cwd, session_id=SID, started_at=1000),
+        _item("yeni", "claude", cwd=cwd, session_id=SID, account_id="iki", started_at=2000),
+    ])
+    items = k.offer().items
+    assert [i.key for i in items] == ["kimliksiz", "eski", "yeni"]  # sekme sırası değişmez
+    assert [i.resume for i in items] == [False, False, True]
+    assert "aynı oturum" in items[1].note
+
+
 def test_codex_oturumu_geri_yuklemede_surer(tmp_path: Path):
     db = _db(tmp_path)
     cwd, kimlik = str(tmp_path), "0199a111-2222-7333-8444-555555555555"

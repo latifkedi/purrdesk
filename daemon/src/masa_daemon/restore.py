@@ -236,7 +236,14 @@ class LayoutKeeper:
             return None
         saved_at, clean, raws, layout = got
         seen = self._busy_sessions()  # şu an açık bir terminalde süren oturum ikinci kez sürdürülmez
-        checked = [self._check(r, seen) for r in raws]
+        # Aynı oturum iki terminalde kayıtlıysa (limit dolunca öteki hesapta sürdürülen iş) sonradan açılan sürdürür: eski
+        # terminalin hesabındaki döküm geçiş anında kalmıştır. Kimliği bilinmeyenler en sonda oturum arar; başkasınınkini almaz.
+        def order(i: int) -> tuple[bool, int]:
+            started = raws[i].get("started_at")
+            return not raws[i].get("session_id"), -started if isinstance(started, int) else 0
+
+        done = {i: self._check(raws[i], seen) for i in sorted(range(len(raws)), key=order)}
+        checked = [done[i] for i in range(len(raws))]
         offer = p.RestoreOffer(saved_at=saved_at, clean=clean, items=[c[0] for c in checked])
         return offer, [c[1] for c in checked], layout
 
