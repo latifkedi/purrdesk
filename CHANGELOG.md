@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Automatic account switching no longer cuts a running turn because a limit message appeared on the screen (for example in a file the agent was reading). It waits for the turn to end and switches when the turn failed on the limit, or when the account's usage is really full.
+- The prompt queue is no longer put on hold by such a message either.
 
 ## 0.7.4 — 2026-12-24 (preview)
 

@@ -5,6 +5,7 @@
 // bitişinde kuyruk duraklar: kullanıcı "Devam et" demeden gönderilmez.
 import { create } from "zustand";
 import type { Agent } from "../lib/protocol.gen";
+import { isLimitCertain } from "../lib/accounts";
 import { useStore } from "../lib/store";
 import { agentForTerminal, rememberPrompt } from "./chatView";
 import { pinTermInstance, sendPromptToTerminal } from "./termPool";
@@ -60,8 +61,9 @@ function judge(tid: string, q: PromptQueue): Verdict {
   const term = s.terminals.find((x) => x.id === tid);
   if (!term) return { hold: "terminal" };
   if (term.status !== "running") return { hold: "ended" };
-  if (term.limit_reached) return { hold: "limit" };
   const agent = agentOf(tid);
+  // Ajanın okuduğu bir dosyada geçen limit cümlesi sırayı durdurmasın.
+  if (isLimitCertain(term, agent ?? undefined, s.accounts)) return { hold: "limit" };
   if (!agent) return "wait";
   if (agent.session_id !== q.sessionId) return { hold: "session" };
   if (agent.state === "ended" || agent.state === "interrupted") return { hold: "ended" };

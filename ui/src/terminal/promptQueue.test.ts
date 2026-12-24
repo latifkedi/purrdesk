@@ -33,6 +33,7 @@ const texts = () => sent.map((x) => x[1]);
 const queue = (tid = "t1") => usePromptQueue.getState().queues[tid];
 
 describe("istem kuyruğu", () => {
+  afterEach(() => useStore.setState({ accounts: [] }));
   beforeEach(() => {
     vi.useFakeTimers();
     sent.length = 0;
@@ -44,6 +45,16 @@ describe("istem kuyruğu", () => {
     useStore.setState({ loaded: true, terminals: [term()], agents: [agent("running", 0)] });
   });
   afterEach(() => { resetPromptQueue(); vi.useRealTimers(); });
+
+  it("ajanın okuduğu metinde geçen limit cümlesi sırayı durdurmaz", async () => {
+    useStore.setState({ accounts: [{ id: "a", tool: "claude", label: "A", usage: { five_hour_pct: 30, weekly_pct: 10 } }] as never });
+    enqueuePrompt("t1", "bir");
+    useStore.setState({ terminals: [term({ limit_reached: true, account_id: "a" })] });
+    expect(queue()?.held).toBeNull();
+    now("your_turn", 1);
+    await wait();
+    expect(texts()).toEqual(["bir"]);
+  });
 
   it("tur bitince birer birer gönderir", async () => {
     enqueuePrompt("t1", "bir");
@@ -131,7 +142,7 @@ describe("istem kuyruğu", () => {
     ["oturum değişimi", "session", () => now("your_turn", 5, { session_id: "s2" })],
     ["terminal kapanışı", "terminal", () => useStore.setState({ terminals: [] })],
     ["terminal çıkışı", "ended", () => useStore.setState({ terminals: [term({ status: "exited" })] })],
-    ["limit", "limit", () => useStore.setState({ terminals: [term({ limit_reached: true })] })],
+    ["limit", "limit", () => { useStore.setState({ terminals: [term({ limit_reached: true })] }); now("error", 0); }],
   ])("%s kuyruğu tutar; istem kaybolmaz, sonradan düzelse de kendiliğinden gitmez", async (_ad, neden, olay) => {
     enqueuePrompt("t1", "bir");
     olay();
