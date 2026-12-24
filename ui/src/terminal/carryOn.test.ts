@@ -32,6 +32,20 @@ it("oturum öteki hesapta hazır olunca bir kez sürdürülür; ondan önce yaz�
   expect(m.send).toHaveBeenCalledWith("new", expect.stringContaining("devam et"));
 });
 
+it("limit yazısı hata olayından önce gelse de sürer; tur hatasız bittiyse yazılmaz", async () => {
+  useStore.setState({ agents: [agent({ state: "running" })] });
+  carryOn("old", "new");
+  useStore.setState({ agents: [agent({ state: "error" })] });
+  ready();
+  await settle();
+  expect(m.send).toHaveBeenCalledTimes(1);
+  useStore.setState({ agents: [agent({ state: "your_turn" })] });
+  carryOn("old", "new");
+  ready({ turns_done: 9 });
+  await settle();
+  expect(m.send).toHaveBeenCalledTimes(1);
+});
+
 it("eski terminalin istem kuyruğu taşınır ve ilk istem gider", async () => {
   enqueuePrompt("old", "bir"); enqueuePrompt("old", "iki");
   carryOn("old", "new");
