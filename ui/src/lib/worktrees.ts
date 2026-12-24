@@ -170,6 +170,18 @@ export function updateRefusal(r: WorktreeMergeResult, base: string): string {
   return r.detail ? `${text} (git: ${r.detail})` : text;
 }
 
+const PROMPT_FILES = 40;
+/** İstemdeki dosya listesi; uzun listenin kalanını ajan git'ten görür. */
+const promptFiles = (files: readonly string[]) => files.length <= PROMPT_FILES ? files.join(", ")
+  : t(`${files.slice(0, PROMPT_FILES).join(", ")} ve ${files.length - PROMPT_FILES} dosya daha`, `${files.slice(0, PROMPT_FILES).join(", ")} and ${files.length - PROMPT_FILES} more`);
+
+/** Klasörde yarım kalmış birleştirmenin (ya da rebase'in) çakışmalarını çözdüren istem. */
+export function unmergedPrompt(files: readonly string[]): string {
+  const list = promptFiles(files);
+  return t(`Bu klasörde yarım kalmış bir git işlemi var (git status'a bak: birleştirme, rebase vb.). Şu dosyalardaki çakışmaları iki tarafın amacını koruyarak çöz: ${list}. Testleri çalıştır, sonra işlemi tamamla. İşlemi iptal etme ya da baştan başlatma.`,
+    `This folder has an unfinished git operation (check git status: merge, rebase and so on). Resolve the conflicts in these files, keeping the intent of both sides: ${list}. Run the tests, then complete the operation. Do not abort or restart it.`);
+}
+
 /** Commit'i reddeden kancanın (lint, test vb.) nedenini ajana düzelttiren istem. */
 export function commitFixPrompt(detail: string): string {
   return t(`Bu klasördeki değişiklikleri commit'lerken git reddetti (büyük olasılıkla deponun commit kancası). Git'in son satırı: "${detail}". Kancanın ne istediğini bul, nedenini düzelt ve kancanın çalıştırdığı denetimi yeniden çalıştırıp geçtiğini gör. Kancayı atlama, commit'i ben yapacağım.`,
@@ -226,9 +238,9 @@ export function commitRefusal(r: WorktreeCommitResult): string {
   return r.detail ? `${text} (git: ${r.detail})` : text;
 }
 
-/** Çakışmayı worktree'deki ajana verdirecek istem (panoya kopyalanır; kendiliğinden gönderilmez). */
+/** Çakışmayı worktree'deki ajana verdirecek istem. */
 export function conflictPrompt(base: string, files: readonly string[]): string {
-  const list = files.join(", ");
+  const list = promptFiles(files);
   return t(`${base} dalını bu dala birleştir (git merge ${base}). Şu dosyalardaki çakışmaları iki tarafın amacını koruyarak çöz: ${list}. Testleri çalıştır, sonra birleştirmeyi commit'le.`,
     `Merge ${base} into this branch (git merge ${base}). Resolve the conflicts in these files, keeping the intent of both sides: ${list}. Run the tests, then commit the merge.`);
 }

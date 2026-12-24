@@ -8,7 +8,7 @@ import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
 import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
 import { copyText } from "../lib/buildInfo";
-import { commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
+import { commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, unmergedPrompt, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { useStore } from "../lib/store";
 import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
@@ -226,7 +226,13 @@ function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
       <Button type="submit" disabled={busy || conflicted || !message.trim()}>
         {busy ? t("Commit'leniyor", "Committing") : t(`${files.length} dosyayı commit'le`, files.length === 1 ? "Commit 1 file" : `Commit ${files.length} files`)}
       </Button>
-      {conflicted && <span className="meta">{t("Önce çakışmayı çöz.", "Resolve the conflicts first.")}</span>}
+      {conflicted && (
+        <>
+          <span className="meta">{t("Önce çakışmayı çöz.", "Resolve the conflicts first.")}</span>
+          <AskAgent w={w} terminalId={terminalId} prompt={unmergedPrompt(files.filter((f) => f.status === "U").map((f) => f.path))}
+            label={t("Çakışmayı ajana çözdür", "Let the agent resolve the conflicts")} />
+        </>
+      )}
       {secrets.length > 0 && (
         <span className="meta" role="note">
           {t("Şifre ya da anahtar içerebilir:", "May contain a password or key:")} <span className="mono">{secrets.slice(0, 3).join(", ")}{secrets.length > 3 ? " …" : ""}</span>

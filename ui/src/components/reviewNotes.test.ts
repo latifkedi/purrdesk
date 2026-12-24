@@ -9,6 +9,7 @@ vi.mock("../terminal/termPool", () => ({ sendPromptAnywhere: m.send }));
 vi.mock("../terminal/promptQueue", () => ({ enqueuePrompt: m.queue, noteDirectSend: m.direct }));
 import type { Agent, Terminal, WorktreeInfo } from "../lib/protocol.gen";
 import { parseDiff } from "../lib/diff";
+import { conflictPrompt } from "../lib/worktrees";
 import { lineTarget, makeNote, reviewPrompt, writeNotes } from "../lib/reviewNotes";
 import { useStore } from "../lib/store";
 import { agentIn, sendToAgent } from "../terminal/agentSend";
@@ -148,4 +149,16 @@ it("pencere açıkken ajan bir tur bitirirse yenileme önerilir; liste kendiliğ
   fireEvent.click(screen.getByText("Ajan bitirdi, yenile"));
   await waitFor(() => expect(m.files.mock.calls.length).toBe(read + 1));
   expect(await screen.findByRole("button", { name: "Yenile" })).toBeTruthy();
+});
+
+it("yarım kalmış birleştirmede çakışan dosyalar ajana gider; uzun liste kısalır", async () => {
+  m.files.mockResolvedValue({ files: [{ path: "a.ts", status: "U", additions: 1, deletions: 1, binary: false }, { path: "b.ts", status: "M", additions: 1, deletions: 1, binary: false }], truncated: false });
+  show();
+  m.send.mockResolvedValueOnce("sent");
+  fireEvent.click(await screen.findByText("Çakışmayı ajana çözdür"));
+  await screen.findByText("Ajana gönderildi.");
+  const prompt = m.send.mock.calls[0][1] as string;
+  expect(prompt).toContain("çöz: a.ts. Testleri");
+  expect(prompt).not.toContain("b.ts");
+  expect(conflictPrompt("main", Array.from({ length: 42 }, (_, i) => `d${i}`))).toContain("d39 ve 2 dosya daha.");
 });
