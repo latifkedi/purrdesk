@@ -11,7 +11,7 @@ import unicodedata
 from datetime import datetime
 
 from .cards import is_stale
-from .devir import _ITEM
+from .devir import _ITEM, FIELD_MAX
 from .pano import is_closed, project_key, split_row
 from .writer import EditError, body, ending, nfc, split_lines
 
@@ -199,6 +199,9 @@ def set_next_step(value: str | None):
                 span = _ITEM_SPAN.match(line)
                 if span is None:  # _ITEM ile aynı biçim; olmaz ama güvenli
                     break
+                if len(m.group(2).strip()) > FIELD_MAX:  # arayüz kesik gösterir; yazmak görünmeyen kuyruğu silerdi
+                    raise EditError("bad_request", f"satır {FIELD_MAX} karakterden uzun ve ekranda tamamı görünmüyor; "
+                                                   "sonu silinmesin diye yazılmadı, notu elle düzenleyin")
                 head = span.group(1) if span.group(1)[-1:].isspace() else span.group(1) + " "
                 lines[i] = head + new + ending(lines[i])
                 return "".join(lines)

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from masa_daemon.vault import edits, writer
+from masa_daemon.vault.devir import FIELD_MAX, parse_handoff
 
 DEV = "projeler/Alfa/Alfa - devir.md"
 FM = "---\ntype: devir\nsensitivity: E2\n---\n"
@@ -66,3 +67,22 @@ def test_kilit_kalkinca_degismeyen_not_yazilir(note, monkeypatch):
     assert _apply(note, "yeni adım").status == "written"
     assert calls == ["replace", "read", "replace"]
     assert note.read_bytes() == (FM + "- **Sıradaki Adım:** yeni adım\n").encode()
+
+
+# --- arayüzde kesik görünen satır ---
+
+def test_kesik_gosterilen_siradaki_adim_ustune_yazilmaz(note):
+    tail = "SONDAKİ ÖNEMLİ AYRINTI"
+    raw = (FM + f"- **Sıradaki Adım:** {'uzun adım ' * 220}{tail}\n").encode()
+    note.write_bytes(raw)
+    shown = parse_handoff(raw.decode()).next_step  # arayüzün düzenleme kutusuna koyduğu metin
+    assert len(shown) == FIELD_MAX and tail not in shown
+    with pytest.raises(writer.WriteRefused) as e:
+        _apply(note, shown.replace("uzun", "kısa", 1))
+    assert e.value.code == "bad_request" and note.read_bytes() == raw
+
+
+def test_sinirdaki_siradaki_adim_duzenlenir(note):
+    note.write_bytes((FM + f"- **Sıradaki Adım:** {'a' * FIELD_MAX}\n").encode())
+    assert _apply(note, "kısa").status == "written"
+    assert note.read_bytes() == (FM + "- **Sıradaki Adım:** kısa\n").encode()
