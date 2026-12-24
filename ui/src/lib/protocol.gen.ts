@@ -3204,6 +3204,7 @@ export interface WorktreeCreateParams {
   branch: string;
   base?: string | null;
   link_deps?: boolean;
+  copy_env?: boolean;
 }
 
 export interface WorktreeCreateRequest {
@@ -3221,6 +3222,8 @@ export interface WorktreeCreateResult {
   detail?: string | null;
   linked?: string[];
   link_skipped?: string[];
+  copied?: string[];
+  copy_skipped?: string[];
 }
 
 export interface WorktreeDiff {

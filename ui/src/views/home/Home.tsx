@@ -25,6 +25,7 @@ import {
   writeShowAllProjects,
 } from "../../lib/projects";
 import { useNow } from "../../lib/useNow";
+import { comboOf } from "../../lib/shortcuts";
 import { limitSummary } from "../../lib/limitView";
 import { QuotaValue } from "../../components/QuotaValue";
 import { useStore } from "../../lib/store";
@@ -70,6 +71,7 @@ function Summary({ id }: { id: PanelId }) {
   switch (id) {
     case "agents": {
       const live = s.agents.filter((a) => !isFinishedAgent(a));
+      const newCombo = comboOf("terminal.new");
       const open = s.terminals.filter((t) => t.status === "running").length;
       const termMap = new Map(s.terminals.map((t) => [t.id, t]));
       const projMap = new Map(s.projects.map((p) => [p.id, p]));
@@ -90,7 +92,7 @@ function Summary({ id }: { id: PanelId }) {
                 </span>
               );
             })}
-            {live.length === 0 && <span className="meta faint">{t("Çalışan ajan yok · Ctrl+Shift+T ile başlat", "No agents running · start one with Ctrl+Shift+T")}</span>}
+            {live.length === 0 && <span className="meta faint">{t("Çalışan ajan yok", "No agents running")}{newCombo && t(` · ${newCombo} ile başlat`, ` · start one with ${newCombo}`)}</span>}
           </div>
         </>
       );

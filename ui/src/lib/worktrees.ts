@@ -115,7 +115,7 @@ export function fileStatusText(status: string): string {
 }
 
 /** Oluşturma sonrası bağlanan ve bağlanmayan bağımlılık klasörleri. */
-export function linkNotes(links: { linked: string[]; skipped: string[] }): string[] {
+export function linkNotes(links: { linked: string[]; skipped: string[]; copied?: string[]; notCopied?: string[] }): string[] {
   const out: string[] = [];
   if (links.linked.length > 0) out.push(t(`Bağlandı: ${links.linked.join(", ")}.`, `Linked: ${links.linked.join(", ")}.`));
   if (links.linked.some((x) => /(^|[\\/])node_modules$/.test(x))) {
@@ -125,6 +125,8 @@ export function linkNotes(links: { linked: string[]; skipped: string[] }): strin
     out.push(t(`Bağlanmadı: ${links.skipped.join(", ")} (ana klasörün koduna bağlı ya da bağlantı kurulamadı).`,
       `Not linked: ${links.skipped.join(", ")} (tied to the main folder's code, or the link could not be made).`));
   }
+  if (links.copied?.length) out.push(t(`Kopyalandı: ${links.copied.join(", ")}.`, `Copied: ${links.copied.join(", ")}.`));
+  if (links.notCopied?.length) out.push(t(`Kopyalanamadı: ${links.notCopied.join(", ")}.`, `Not copied: ${links.notCopied.join(", ")}.`));
   return out;
 }
 

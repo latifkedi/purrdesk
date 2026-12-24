@@ -403,3 +403,66 @@ def test_baglama_hatasi_worktree_yi_bozmaz(bagimli, monkeypatch):
     monkeypatch.setattr(wl, "candidates", patla)
     r = _bagla(make(bagimli), "b")
     assert (r.state, r.linked) == ("done", [])
+
+
+# --- .env ve .worktreeinclude dosyalarını kopyalama ---
+
+def _kopyala(svc, branch):
+    async def go():
+        prm = p.WorktreeCreateParams(project_id="Alfa Proje", branch=branch, copy_env=True)
+        while (r := await svc.create(prm)).state == "running":
+            await asyncio.sleep(0.05)
+        return r
+    return asyncio.run(go())
+
+
+@pytest.fixture
+def yerelli(bagimli) -> Path:
+    (bagimli / ".gitignore").write_text("node_modules\n.venv\n.env*\n!.env.example\nyerel/*.json\n", "utf-8")
+    (bagimli / ".worktreeinclude").write_text("yerel/*.json\nui/a.ts\n", "utf-8")
+    (bagimli / ".env.example").write_text("ANAHTAR=", "utf-8")
+    (bagimli / "yerel").mkdir()
+    (bagimli / "yerel" / "not.txt").write_text("1", "utf-8")
+    git(bagimli, "add", "-A")
+    git(bagimli, "commit", "-q", "-m", "uc")
+    (bagimli / ".env").write_text("ANAHTAR=1", "utf-8")
+    (bagimli / "ui" / ".env.local").write_text("B=2", "utf-8")
+    (bagimli / "ui" / "node_modules" / "react" / ".env").write_text("alma", "utf-8")
+    (bagimli / "yerel" / "ayar.json").write_text("{}", "utf-8")
+    return bagimli
+
+
+def test_env_ve_listedeki_dosyalar_kopyalanir_ve_silmeyi_engellemez(yerelli):
+    r = _kopyala(make(yerelli), "a")
+    assert (r.state, r.linked, r.copied, r.copy_skipped) == ("done", [], [".env", "ui/.env.local", "yerel/ayar.json"], [])
+    w = Path(r.path)
+    assert (w / ".env").read_text("utf-8") == "ANAHTAR=1" and not (w / ".env").is_symlink()
+    assert git(w, "status", "--porcelain").stdout == ""
+    # Worktree'de değiştirilen kopya tek nüshadır: silme reddedilir. Ana klasördekiyle aynıysa kayıp yoktur.
+    (w / ".env").write_text("ANAHTAR=2", "utf-8")
+    assert wt.valuable_ignored(str(w), str(yerelli)) == [".env"]
+    with pytest.raises(wt.GitError):
+        wt.remove_worktree(str(yerelli), r.path, "a")
+    (w / ".env").write_text("ANAHTAR=1", "utf-8")
+    assert wt.remove_worktree(str(yerelli), r.path, "a").removed and not w.exists()
+    assert (yerelli / ".env").read_text("utf-8") == "ANAHTAR=1"
+
+
+def test_env_istenmezse_ya_da_yok_sayilmiyorsa_kopyalanmaz(yerelli):
+    r = _bagla(make(yerelli), "a", link=False)
+    assert r.copied == [] and not (Path(r.path) / ".env").exists()
+    (yerelli / ".gitignore").write_text("node_modules\n.venv\n", "utf-8")  # commit'siz: dalda hâlâ yok sayılıyor
+    r = _kopyala(make(yerelli), "b")
+    assert r.copied == [] and not (Path(r.path) / ".env").exists()
+
+
+def test_env_kopyasi_yarida_kalirsa_iz_birakmaz(yerelli, monkeypatch):
+    from masa_daemon.git import worktree_link as wl
+
+    def patla(*_a):
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(wl.shutil, "copyfileobj", patla)
+    r = _kopyala(make(yerelli), "a")
+    assert r.state == "done" and r.copied == [] and ".env" in r.copy_skipped
+    assert not (Path(r.path) / ".env").exists()

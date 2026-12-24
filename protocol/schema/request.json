@@ -8325,6 +8325,11 @@
           "default": false,
           "title": "Link Deps",
           "type": "boolean"
+        },
+        "copy_env": {
+          "default": false,
+          "title": "Copy Env",
+          "type": "boolean"
         }
       },
       "required": [

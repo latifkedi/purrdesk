@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import logoDark from "../assets/logo-beyaz.png";
 import logoLight from "../assets/logo-siyah.png";
 import { panelById } from "../lib/panels";
-import { comboOf } from "../lib/shortcuts";
+import { comboHint, comboOf } from "../lib/shortcuts";
 import { useStore } from "../lib/store";
 import type { ViewId } from "../lib/store";
 import { TR } from "../metin/tr";
@@ -139,7 +139,7 @@ export function TopBar() {
   return (
     <header className="topbar" data-title={!trail && HAS_H1.has(view) ? "scroll" : undefined} data-tauri-drag-region>
       <button type="button" className="icon-btn topbar-side" onClick={toggleHidden} aria-pressed={!sideHidden}
-        aria-label={sideHidden ? TR.kabuk.paneliGoster : TR.kabuk.paneliGizle} title={`${sideHidden ? TR.kabuk.paneliGoster : TR.kabuk.paneliGizle} (Ctrl+B)`}>
+        aria-label={sideHidden ? TR.kabuk.paneliGoster : TR.kabuk.paneliGizle} title={`${sideHidden ? TR.kabuk.paneliGoster : TR.kabuk.paneliGizle}${comboHint("aside")}`}>
         <Icon as={PanelLeft} size={17} />
       </button>
       {view !== "home" && (

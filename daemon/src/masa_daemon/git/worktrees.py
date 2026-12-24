@@ -263,8 +263,22 @@ _YENIDEN_URETILEBILIR = frozenset({
 })
 
 
-def valuable_ignored(path: str) -> list[str]:
-    """Git'in yok saydığı ama yeniden üretilemeyecek dosya/klasörler (göreli yol); en çok 20."""
+def _same_file(a: str, b: str) -> bool:
+    """İki sıradan dosya bayt bayt aynı mı? Okunamayan, bağlantı ya da büyük dosya: değil."""
+    try:
+        if os.path.islink(a) or os.path.islink(b) or not os.path.isfile(a) or not os.path.isfile(b):
+            return False
+        if os.path.getsize(a) != os.path.getsize(b) or os.path.getsize(a) > 5 * 1024 * 1024:
+            return False
+        with open(a, "rb") as x, open(b, "rb") as y:
+            return x.read() == y.read()
+    except OSError:
+        return False
+
+
+def valuable_ignored(path: str, main: str | None = None) -> list[str]:
+    """Git'in yok saydığı ama yeniden üretilemeyecek dosya/klasörler (göreli yol); en çok 20. `main` verilirse ana
+    klasörde birebir aynısı duran dosya sayılmaz (worktree açılırken kopyalanan `.env`): silinince bir şey kaybolmaz."""
     text = _g(path, "status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=normal")
     out: list[str] = []
     for rec in text.split("\0"):
@@ -275,6 +289,8 @@ def valuable_ignored(path: str) -> list[str]:
         if not parts or any(x.lower() in _YENIDEN_URETILEBILIR for x in parts):
             continue
         if parts[-1].lower().endswith((".pyc", ".pyo")):
+            continue
+        if main is not None and _same_file(os.path.join(path, *parts), os.path.join(main, *parts)):
             continue
         out.append(rel)
         if len(out) >= 20:
@@ -293,7 +309,7 @@ def remove_worktree(main: str, path: str, branch: str) -> RemoveOutcome:
     """Önkoşullar (birleşmiş, temiz, kilitsiz, terminalsiz) çağıranda doğrulanmıştır. Sıra: bağlantıları ayır ->
     `git worktree remove` (--force yok) -> `git branch -d` (-D yok). Hata olursa bağlantılar geri konur."""
     links = find_links(path)  # tarama bitmezse OSError: hiçbir şey silinmedi
-    korunacak = valuable_ignored(path)  # git hatasında GitError: hiçbir şey silinmedi
+    korunacak = valuable_ignored(path, main)  # git hatasında GitError: hiçbir şey silinmedi
     if korunacak:
         ornek = ", ".join(korunacak[:3]) + (" …" if len(korunacak) > 3 else "")
         raise GitError(f"Git'in yok saydığı dosyalar silinirdi ({len(korunacak)}): {ornek}. Önce taşı ya da sil.")

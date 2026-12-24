@@ -1070,6 +1070,7 @@ class WorktreeCreateParams(M):
     branch: Annotated[str, Field(min_length=1, max_length=200)]
     base: Annotated[str, Field(min_length=1, max_length=1024)] | None = None  # yerel dal; None = ana klasörün dalı
     link_deps: bool = False  # node_modules / .venv klasörlerini ana klasörden bağla (kopyalanmaz)
+    copy_env: bool = False  # yok sayılan .env dosyalarını (ve .worktreeinclude'a uyanları) kopyala
 
 
 WorktreeCreateReason = Literal[
@@ -1086,6 +1087,8 @@ class WorktreeCreateResult(M):
     detail: str | None = None  # git'in kendi hata satırı (gösterim için)
     linked: list[str] = Field(default_factory=list)  # bağlanan klasörler (köke göreli)
     link_skipped: list[str] = Field(default_factory=list)  # bulundu ama bağlanmadı
+    copied: list[str] = Field(default_factory=list)  # kopyalanan yerel dosyalar (köke göreli)
+    copy_skipped: list[str] = Field(default_factory=list)
 
 
 class WorktreePruneParams(M):

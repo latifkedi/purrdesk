@@ -42,25 +42,38 @@ describe("WorktreeCreateDialog", () => {
     fireEvent.change(screen.getByLabelText("Şu daldan başla"), { target: { value: "gelistirme" } });
     go();
     await flush();
-    expect(sent()).toEqual([{ project_id: "p", branch: "özellik/arama", base: "gelistirme", link_deps: false }]);
-    expect(onCreated).toHaveBeenCalledWith("özellik/arama", "w9", { linked: [], skipped: [] });
+    expect(sent()).toEqual([{ project_id: "p", branch: "özellik/arama", base: "gelistirme", link_deps: false, copy_env: false }]);
+    expect(onCreated).toHaveBeenCalledWith("özellik/arama", "w9", { linked: [], skipped: [], copied: [], notCopied: [] });
   });
 
   it("bağımlılık klasörleri yalnız kutu işaretlenince istenir, sonuç bildirime taşınır", async () => {
     answers = [{ state: "done", worktree_id: "w2", linked: ["ui/node_modules"], link_skipped: [".venv"] }];
     await open();
     type("a");
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: /node_modules/ }));
     go();
     await flush();
-    expect(sent()).toEqual([{ project_id: "p", branch: "a", base: null, link_deps: true }]);
-    expect(onCreated).toHaveBeenCalledWith("a", "w2", { linked: ["ui/node_modules"], skipped: [".venv"] });
+    expect(sent()).toEqual([{ project_id: "p", branch: "a", base: null, link_deps: true, copy_env: false }]);
+    expect(onCreated).toHaveBeenCalledWith("a", "w2", { linked: ["ui/node_modules"], skipped: [".venv"], copied: [], notCopied: [] });
     expect(linkNotes({ linked: ["ui/node_modules"], skipped: [".venv"] })).toEqual([
       "Bağlandı: ui/node_modules.",
       "Burada npm ci çalıştırma: ana klasörün node_modules'ünü boşaltır.",
       "Bağlanmadı: .venv (ana klasörün koduna bağlı ya da bağlantı kurulamadı).",
     ]);
     expect(linkNotes({ linked: [], skipped: [] })).toEqual([]);
+  });
+
+  it(".env kopyalama ayrı kutudur; kopyalananlar ve kopyalanamayanlar yazılır", async () => {
+    answers = [{ state: "done", worktree_id: "w3", copied: [".env"], copy_skipped: ["ui/.env.local"] }];
+    await open();
+    type("a");
+    fireEvent.click(screen.getByRole("checkbox", { name: /\.env/ }));
+    go();
+    await flush();
+    expect(sent()).toEqual([{ project_id: "p", branch: "a", base: null, link_deps: false, copy_env: true }]);
+    const links = { linked: [], skipped: [], copied: [".env"], notCopied: ["ui/.env.local"] };
+    expect(onCreated).toHaveBeenCalledWith("a", "w3", links);
+    expect(linkNotes(links)).toEqual(["Kopyalandı: .env.", "Kopyalanamadı: ui/.env.local."]);
   });
 
   it("uzun süren işi aynı istekle izler, bu sırada ikinci kez gönderilemez", async () => {

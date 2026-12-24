@@ -4,10 +4,14 @@ Kopyalama yok, bağlantı var (Windows'ta junction: yönetici izni istemez). Yal
 klasör olan ve worktree'de bulunmayan yollar bağlanır; hiçbir şeyin üstüne yazılmaz. İçinden ana klasörün kaynağına
 dönen bağlantı/düzenlenebilir kurulum varsa atlanır: worktree sessizce ana klasörün kodunu çalıştırırdı.
 Silme akışı (`worktrees.remove_worktree`) bağlantıları önce ayırır, hedefe dokunmaz. Yol loglanmaz.
+
+`copy_local_files`: git'in yok saydığı `.env`, `.env.*` ve depodaki `.worktreeinclude` listesine uyan dosyalar kopyalanır
+(bağlanmaz: worktree'deki değişiklik ana klasörü bozmasın). İçerik okunup gösterilmez, loglanmaz.
 """
 
 import contextlib
 import os
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,6 +23,9 @@ NAMES = frozenset({"node_modules", ".venv", "venv"})
 MAX_DEPTH = 3  # kök, `ui/`, `packages/web/`
 MAX_ENTRIES = 40_000
 MAX_LINKS = 20
+INCLUDE_FILE = ".worktreeinclude"  # .gitignore söz dizimi; Claude Code da aynı dosyayı kullanır
+MAX_COPIES = 50
+MAX_COPY_BYTES = 5 * 1024 * 1024
 
 
 @dataclass
@@ -53,9 +60,9 @@ def candidates(main: str) -> list[str]:
     return sorted(out)
 
 
-def _ignored(folder: str, rel: str) -> bool:
+def _ignored(folder: str, rel: str, *, is_dir: bool = True) -> bool:
     try:
-        wt._g(folder, "check-ignore", "-q", "--", rel + "/")
+        wt._g(folder, "check-ignore", "-q", "--", rel + "/" if is_dir else rel)
         return True
     except GitError:  # çıkış 1: yok sayılmıyor
         return False
@@ -135,4 +142,74 @@ def link_dependencies(root: str, dest: str) -> LinkOutcome:
             with contextlib.suppress(OSError):
                 wt._drop_link(link)
             out.skipped.append(rel)
+    return out
+
+
+def _is_env(name: str) -> bool:
+    low = name.lower()
+    return low == ".env" or low.startswith(".env.")
+
+
+def local_files(main: str) -> list[str]:
+    """Kopyalanmaya aday dosyalar (göreli yol). Bağımlılık klasörlerinin, gizli klasörlerin ve bağlantıların içine inilmez."""
+    out: set[str] = set()
+    stack = [("", 0)]
+    seen = 0
+    while stack and seen <= MAX_ENTRIES:
+        rel, depth = stack.pop()
+        try:
+            with os.scandir(os.path.join(main, rel)) as it:
+                entries = list(it)
+        except OSError:
+            continue
+        for e in entries:
+            seen += 1
+            child = f"{rel}/{e.name}" if rel else e.name
+            if e.is_symlink() or e.is_junction():
+                continue
+            if e.is_file(follow_symlinks=False):
+                if _is_env(e.name):
+                    out.add(child)
+            elif (depth + 1 < MAX_DEPTH and not e.name.startswith(".") and e.name.lower() not in NAMES
+                  and not os.path.lexists(os.path.join(e.path, ".git"))):
+                stack.append((child, depth + 1))
+    include = os.path.join(main, INCLUDE_FILE)
+    if os.path.isfile(include) and not os.path.islink(include):
+        try:
+            listed = wt._g(main, "ls-files", "--others", "--ignored", f"--exclude-from={include}", "-z")
+        except GitError:
+            listed = ""
+        out.update(r for r in listed.split("\0") if r and not any(x.lower() in NAMES for x in r.split("/")))
+    return sorted(out)
+
+
+def copy_local_files(root: str, dest: str) -> LinkOutcome:
+    """Engelleyici. Var olanın üstüne yazmaz; kopyalanamayan dosya `skipped`e düşer, worktree bozulmaz."""
+    out = LinkOutcome()
+    main = wt.parse_z(wt._g(root, "worktree", "list", "--porcelain", "-z"))[0].path
+    real_dest = paths.real_path(dest)
+    for rel in local_files(main):
+        src, dst = os.path.join(main, *rel.split("/")), os.path.join(dest, *rel.split("/"))
+        if os.path.lexists(dst) or not os.path.isdir(os.path.dirname(dst)):
+            continue  # worktree'de zaten var ya da üst klasör bu dalda yok
+        if not _ignored(main, rel, is_dir=False) or not _ignored(dest, rel, is_dir=False):
+            continue
+        if len(out.linked) >= MAX_COPIES or not wt.is_inside(paths.real_path(os.path.dirname(dst)), real_dest):
+            out.skipped.append(rel)
+            continue
+        made = False
+        try:
+            if os.path.islink(src) or not os.path.isfile(src) or os.path.getsize(src) > MAX_COPY_BYTES:
+                raise OSError("uygun değil")
+            with open(src, "rb") as a, open(dst, "xb") as b:
+                made = True
+                shutil.copyfileobj(a, b)
+            shutil.copymode(src, dst)
+        except OSError:
+            if made:  # yarım kopya bırakma; yalnız az önce bizim açtığımız dosya
+                with contextlib.suppress(OSError):
+                    os.unlink(dst)
+            out.skipped.append(rel)
+            continue
+        out.linked.append(rel)
     return out

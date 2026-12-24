@@ -21,7 +21,7 @@ import { workerStale } from "../../lib/projects";
 import { revealTab, wheelTabs } from "../../lib/tabStrip";
 import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
-import { eventCombo, resolveShortcut } from "../../lib/shortcuts";
+import { comboOf, eventCombo, resolveShortcut } from "../../lib/shortcuts";
 import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
 import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { TerminalView } from "../../terminal/TerminalView";
@@ -459,7 +459,7 @@ export function ProjectPage() {
           <button type="button" className="btn" onClick={() => set({ asideOpen: !asideOpen })}
             aria-pressed={asideOpen} aria-label={asideOpen ? t("Yan sütunu gizle", "Hide sidebar") : t("Yan sütunu göster", "Show sidebar")}>
             {asideOpen ? t("Yan sütunu gizle", "Hide sidebar") : t("Yan sütunu göster", "Show sidebar")}
-            <span className="kbd">Ctrl+B</span>
+            {comboOf("aside") && <span className="kbd">{comboOf("aside")}</span>}
           </button>
           <ObsidianButton note={projectNote(project)} label={t("Obsidian'da aç", "Open in Obsidian")} />
           <PinControl project={project} />

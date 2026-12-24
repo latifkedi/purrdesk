@@ -19109,6 +19109,11 @@
           "default": false,
           "title": "Link Deps",
           "type": "boolean"
+        },
+        "copy_env": {
+          "default": false,
+          "title": "Copy Env",
+          "type": "boolean"
         }
       },
       "required": [
@@ -19236,6 +19241,20 @@
             "type": "string"
           },
           "title": "Link Skipped",
+          "type": "array"
+        },
+        "copied": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Copied",
+          "type": "array"
+        },
+        "copy_skipped": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Copy Skipped",
           "type": "array"
         }
       },

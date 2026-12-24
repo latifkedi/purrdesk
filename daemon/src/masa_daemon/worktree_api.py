@@ -111,7 +111,7 @@ class WorktreeService:
         now = time.monotonic()
         for k in [k for k, (t, end) in self._creates.items() if t.done() and end and now - end[0] > JOB_KEEP_S]:
             del self._creates[k]
-        key = (params.project_id, params.branch, params.base, params.link_deps)
+        key = (params.project_id, params.branch, params.base, params.link_deps, params.copy_env)
         job = self._creates.get(key)
         wait = POLL_WAIT_S
         if job is None:
@@ -141,7 +141,12 @@ class WorktreeService:
             try:
                 wid, path = await asyncio.to_thread(wc.create_worktree, str(root), self.cfg.code_root,
                                                     params.project_id, params.branch, params.base, hold)
-                links = wl.LinkOutcome()
+                links, copies = wl.LinkOutcome(), wl.LinkOutcome()
+                if params.copy_env:
+                    try:
+                        copies = await asyncio.to_thread(wl.copy_local_files, str(root), path)
+                    except Exception as e:  # noqa: BLE001 - worktree hazır; kopyalama yan iş
+                        LOG.warning("yerel dosyalar kopyalanamadı (%s)", type(e).__name__)
                 if params.link_deps:
                     try:
                         links = await asyncio.to_thread(wl.link_dependencies, str(root), path)
@@ -153,9 +158,10 @@ class WorktreeService:
             finally:
                 for lock in held:
                     locks.discard(lock)
-        LOG.info("worktree oluşturuldu (bağlanan klasör: %d)", len(links.linked))
+        LOG.info("worktree oluşturuldu (bağlanan klasör: %d, kopyalanan dosya: %d)", len(links.linked), len(copies.linked))
         return p.WorktreeCreateResult(state="done", worktree_id=wid, path=path, linked=links.linked,
-                                      link_skipped=links.skipped)
+                                      link_skipped=links.skipped,
+                                      copied=copies.linked, copy_skipped=copies.skipped)
 
     async def remove(self, params: p.WorktreeRemoveParams) -> p.WorktreeRemoveResult:
         root = self._root(params.project_id)

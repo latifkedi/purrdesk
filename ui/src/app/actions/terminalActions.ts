@@ -316,10 +316,10 @@ export const CREATE_POLL_MS = 800;
 export const CREATE_GIVE_UP_MS = 90_000;
 
 /** Worktree oluşturur. Yol yollanmaz. Uzun sürerse daemon "running" döner; aynı istek yinelenerek sonuç alınır. */
-export async function createWorktree(projectId: string, branch: string, base: string | null, linkDeps = false): Promise<WorktreeCreateResult> {
+export async function createWorktree(projectId: string, branch: string, base: string | null, linkDeps = false, copyEnv = false): Promise<WorktreeCreateResult> {
   const until = Date.now() + CREATE_GIVE_UP_MS;
   for (;;) {
-    const res = await client.request("worktree.create", { project_id: projectId, branch, base, link_deps: linkDeps });
+    const res = await client.request("worktree.create", { project_id: projectId, branch, base, link_deps: linkDeps, copy_env: copyEnv });
     if (res.state !== "running") return res;
     if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan listeyi yenile.", "Still running. Refresh the list in a moment."));
     await new Promise((r) => setTimeout(r, CREATE_POLL_MS));

@@ -6,7 +6,7 @@ import type { WorktreeBranches } from "../lib/protocol.gen";
 import { createRefusal } from "../lib/worktrees";
 import { Button, Dialog } from "./ui";
 
-export interface WorktreeLinks { linked: string[]; skipped: string[] }
+export interface WorktreeLinks { linked: string[]; skipped: string[]; copied: string[]; notCopied: string[] }
 
 export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
   projectId: string; onClose(): void; onCreated(branch: string, worktreeId: string | null, links: WorktreeLinks): void;
@@ -14,6 +14,7 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
   const [branch, setBranch] = useState("");
   const [base, setBase] = useState("");
   const [linkDeps, setLinkDeps] = useState(false);
+  const [copyEnv, setCopyEnv] = useState(false);
   const [list, setList] = useState<WorktreeBranches | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,9 +33,9 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
     setError("");
     setBusy(true);
     try {
-      const res = await createWorktree(projectId, name, base || null, linkDeps);
+      const res = await createWorktree(projectId, name, base || null, linkDeps, copyEnv);
       if (!alive.current) return;
-      if (res.state === "done") onCreated(name, res.worktree_id ?? null, { linked: res.linked ?? [], skipped: res.link_skipped ?? [] });
+      if (res.state === "done") onCreated(name, res.worktree_id ?? null, { linked: res.linked ?? [], skipped: res.link_skipped ?? [], copied: res.copied ?? [], notCopied: res.copy_skipped ?? [] });
       else setError(createRefusal(res));
     } catch (e) {
       if (alive.current) setError((e as Error).message || t("Worktree oluşturulamadı.", "Could not create the worktree."));
@@ -65,6 +66,13 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
               {t("node_modules ve .venv klasörlerini ana klasörden bağla", "Link node_modules and .venv from the main folder")}
               <span className="meta faint">{t("Yeniden kurulum gerekmez, disk harcanmaz. Bu worktree'de paket kurar ya da silersen ana klasör de değişir.", "No reinstall and no extra disk space. If you install or remove packages in this worktree, the main folder changes too.")}</span>
               {linkDeps && <span className="meta error-text" role="alert">{t("Dikkat: burada sen ya da ajan npm ci çalıştırırsa ana klasörün node_modules'ü boşaltılır. Bu dalda paket değişecekse bağlama.", "Careful: if you or an agent runs npm ci here, the main folder's node_modules is emptied. Don't link if packages will change on this branch.")}</span>}
+            </span>
+          </label>
+          <label className="wtc-check">
+            <input type="checkbox" checked={copyEnv} disabled={busy} onChange={(e) => setCopyEnv(e.target.checked)} />
+            <span>
+              {t(".env dosyalarını kopyala", "Copy .env files")}
+              <span className="meta faint">{t("Git'in yok saydığı .env dosyaları ve depodaki .worktreeinclude listesine uyanlar kopyalanır. Sonradan yapılan değişiklikler birbirine geçmez.", "Copies .env files ignored by git, plus files matching the repository's .worktreeinclude list. Later changes are not shared between the copies.")}</span>
             </span>
           </label>
           <span className="meta faint">{t("Kod klasöründeki .worktrees altında ayrı bir klasör açılır. Ana klasördeki commit'lenmemiş değişiklikler oraya gelmez.", "A separate folder is created under .worktrees in your code folder. Uncommitted changes in the main folder are not copied.")}</span>
