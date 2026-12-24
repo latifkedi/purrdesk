@@ -161,6 +161,8 @@ class TerminalManager:
         self.on_input: Callable[[str], None] = lambda _tid: None
         self.on_focus: Callable[[str], None] = lambda _tid: None
         self.home: Path | None = None  # testler için ev dizini (None = gerçek USERPROFILE)
+        # P33: hesabın resmi kullanımı (hesap kimliği, şimdi ms) -> AccountUsage | None; quota.setup bağlar
+        self.official_usage: Callable[[str, int], p.AccountUsage | None] = lambda _aid, _now: None
         # P27: terminale bağlı Claude ajanının durumu (wiring.py registry'ye bağlar); None = bilinmiyor
         self.agent_state: Callable[[str], str | None] = lambda _tid: None
         self.on_change: Callable[[], None] = lambda: None  # P27: düzen anlık görüntüsü için (açıldı/kapandı/adlandı)
@@ -257,12 +259,15 @@ class TerminalManager:
     def _account_state(self) -> tuple[dict[str, p.AccountUsage | None], dict[str, bool | None]]:
         """Hesap başı kullanım ve giriş durumu (dosya okuması; to_thread içinde çağrılır)."""
         from ..accounts import login_state
+        from ..wiring import merge_usage
 
         now = int(time.time() * 1000)
         usage: dict[str, p.AccountUsage | None] = {}
         logged: dict[str, bool | None] = {}
         for acc in self._accounts():
-            usage[acc.id] = account_info.read_account_info(acc, now, self.home)[1]
+            # arayüzde görünen yüzdeyle aynı kaynak: yalnız önbelleğe bakılırsa dolu hesap boş sanılıp seçilirdi
+            official = self.official_usage(acc.id, now) if acc.tool == "claude" else None
+            usage[acc.id] = merge_usage(official, account_info.read_account_info(acc, now, self.home)[1])
             logged[acc.id] = login_state(acc, home=self.home)
         return usage, logged
 

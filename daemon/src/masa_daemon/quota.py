@@ -492,6 +492,8 @@ def setup(app: FastAPI, hub: ControlHub, token: str, home: Path | None = None) -
     cfg, db = app.state.config, app.state.db
     svc = QuotaService(db, hub, cfg, home)
     app.state.quota = svc
+    if (terminals := getattr(app.state, "terminals", None)) is not None:
+        terminals.official_usage = svc.official_usage  # otomatik hesap seçimi de resmi yüzdeyi görür
     hub.register_snapshot("quota", svc.view, blocking=True)  # pool() dosya okur
 
     @app.post("/hook/quota")

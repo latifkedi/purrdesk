@@ -178,6 +178,24 @@ def test_oteki_hesapta_suren_oturumu_yeni_terminal_surdurur(tmp_path: Path):
     assert "aynı oturum" in items[1].note
 
 
+def test_devam_sekmesi_baska_sekmede_suren_oturumu_ikinci_kez_acmaz(tmp_path: Path):
+    """`claude-devam` = `claude -c`: oturum öteki sekmede sürerken bu profille açmak aynı konuşmayı iki kez açardı."""
+    db = _db(tmp_path)
+    cwd = tmp_path / "proje"
+    f = tmp_path / "home" / ".claude" / "projects" / account_info.project_dir_name(cwd) / f"{SID}.jsonl"
+    f.parent.mkdir(parents=True)
+    f.write_text("{}\n", encoding="utf-8")
+    cwd.mkdir()
+    k = _keeper(tmp_path, db, profiles={"claude": {}, "claude-devam": {}, "claude-surdur": {}})
+    _pending(db, [_item("a", "claude-devam", cwd=str(cwd), session_id=SID, started_at=1_000),
+                  _item("b", "claude-devam", cwd=str(cwd), session_id=SID, started_at=2_000)])
+    offer = k.offer()
+    assert offer is not None
+    a, b = offer.items
+    assert b.resume and not a.resume and "yeni oturum" in (a.note or "")
+    assert a.profile == "claude"
+
+
 def test_codex_oturumu_geri_yuklemede_surer(tmp_path: Path):
     db = _db(tmp_path)
     cwd, kimlik = str(tmp_path), "0199a111-2222-7333-8444-555555555555"
