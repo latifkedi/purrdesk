@@ -595,6 +595,18 @@ def _bag_mi(yol: str) -> bool:
     return os.path.islink(yol) or getattr(os.path, "isjunction", lambda _p: False)(yol)
 
 
+def _bayat_yan_dosyalari_sil(gecici: str, uz: str, hedef: str, yazilan: list[str]) -> None:
+    """--zorla: ezilen SQLite dosyasının hedefte kalan `-wal`/`-journal`'ı yeni veritabanına uygulanmasın.
+
+    Bu geri yüklemenin yazdığı yan dosya (ham kopyalanan, uzantısı farklı veritabanı) kalır."""
+    with open(gecici, "rb") as f:
+        if f.read(16) != b"SQLite format 3\x00":
+            return
+    for ek in ("-wal", "-shm", "-journal"):
+        if os.path.lexists(uz + ek) and hedef + ek not in yazilan:
+            os.remove(uz + ek)
+
+
 def _cikar(akis, yeni: dict[str, Path], dosya_kok: set[str], yazilan: list[str],
            uyarilar: list[str] | None = None) -> None:
     uyarilar = uyarilar if uyarilar is not None else []
@@ -627,6 +639,7 @@ def _cikar(akis, yeni: dict[str, Path], dosya_kok: set[str], yazilan: list[str],
             try:
                 with open(gecici, "wb") as f:
                     shutil.copyfileobj(kaynak, f, 1 << 20)
+                _bayat_yan_dosyalari_sil(gecici, uz, str(hedef), yazilan)
                 if os.path.exists(uz):  # --zorla: salt okunur (git nesneleri) dosyanın üstüne yazılabilsin
                     os.chmod(uz, 0o666)
                 os.replace(gecici, uz)

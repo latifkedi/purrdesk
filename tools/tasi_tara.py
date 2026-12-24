@@ -182,6 +182,13 @@ def sqlite_mi(yol: str) -> bool:
         return False
 
 
+def _sqlite_yan_dosyasi_mi(yol: str) -> bool:
+    """`x.db-wal|-shm|-journal`: x.db anlık görüntüyle (WAL dahil) taşınır; başka anda okunan ham yan dosya geri
+    yüklemede görüntünün üstüne oynatılıp veritabanını bozardı."""
+    ana, tire, ek = yol.rpartition("-")
+    return bool(tire) and ek.lower() in ("wal", "shm", "journal") and sqlite_mi(ana)
+
+
 def sqlite_kopya(yol: str) -> bytes:
     """Çalışan yazıcı varken bile tutarlı anlık görüntü (online backup); diske düz kopya bırakmaz."""
     uri = Path(kisa(yol)).as_uri() + "?mode=ro"
@@ -231,6 +238,8 @@ class Tarayici:
         return any(icinde(yol, h) for h in self.haric)
 
     def _ekle(self, kok: Kok, rel: str, yol: str, boyut: int, zorla_gizli: str = "") -> None:
+        if _sqlite_yan_dosyasi_mi(yol):
+            return
         neden = zorla_gizli or ("hep-gizli" if kok.hep_gizli else "") or ad_gizli_mi(rel)
         sql = sqlite_mi(yol)
         if not neden and self.icerik_tara and git_nesne_dizini(rel) is None:

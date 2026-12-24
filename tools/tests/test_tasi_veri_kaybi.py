@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
 sys.path.insert(0, str(REPO / "daemon" / "src"))
 import tasi  # noqa: E402
+import tasi_tara as tt  # noqa: E402
 
 PAROLA = "sahte-test-parolasi"
 
@@ -67,3 +69,58 @@ def test_build_onekli_dallar_kaybolmaz(tmp_path):
     assert _git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=yeni).splitlines() == ["build/ozellik", "main"]
     assert _git("log", "-1", "--format=%s", cwd=yeni) == "dal işi"
     assert not (yeni / "build").exists()  # gerçek derleme çıktısı yine taşınmaz
+
+
+def _db(yol: Path, deger: str, n: int = 200) -> sqlite3.Connection:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    b = sqlite3.connect(yol)
+    b.execute("PRAGMA journal_mode=WAL")
+    b.execute("PRAGMA wal_autocheckpoint=0")
+    b.execute("CREATE TABLE t(id INTEGER PRIMARY KEY, v TEXT)")
+    b.executemany("INSERT INTO t(v) VALUES(?)", [(deger * 50,)] * n)
+    b.commit()
+    return b
+
+
+def _oku(yol: Path) -> tuple[str, set[str], int]:
+    b = sqlite3.connect(yol)
+    try:
+        durum = b.execute("PRAGMA integrity_check").fetchone()[0]
+        satir = [v for (v,) in b.execute("SELECT v FROM t")]
+        return durum, {v[:1] for v in satir}, len(satir)
+    finally:
+        b.close()
+
+
+def test_calisan_uygulamanin_wal_dosyasi_anlik_goruntuyu_bozmaz(tmp_path, monkeypatch):
+    """Veritabanı anlık görüntüyle taşınır; sonradan okunan ham `-wal` üstüne oynatılırsa iki an karışır."""
+    vt = tmp_path / "eski ev" / "not" / "veri.db"
+    b = _db(vt, "a")
+    asil = tt.sqlite_kopya
+
+    def kopya(yol):
+        veri = asil(yol)
+        b.execute("PRAGMA wal_checkpoint(TRUNCATE)")  # uygulama paketleme sürerken çalışmaya devam ediyor
+        b.execute("DELETE FROM t WHERE id > 20")
+        b.execute("UPDATE t SET v = 'b' WHERE id <= 5")
+        b.commit()
+        return veri
+
+    monkeypatch.setattr(tt, "sqlite_kopya", kopya)
+    try:
+        yeni = _tasi(tmp_path, {"vault": str(vt.parent)}) / "not"
+    finally:
+        b.close()
+    assert _oku(yeni / "veri.db") == ("ok", {"a"}, 200)
+
+
+def test_zorla_geri_yuklemede_hedefteki_bayat_wal_uygulanmaz(tmp_path):
+    vt = tmp_path / "eski ev" / "not" / "veri.db"
+    _db(vt, "a").close()
+    eski_vt = tmp_path / "yeni ev" / "not" / "veri.db"
+    b = _db(eski_vt, "z", 300)
+    wal = Path(f"{eski_vt}-wal").read_bytes()
+    b.close()
+    Path(f"{eski_vt}-wal").write_bytes(wal)  # çökmüş uygulamadan kalan WAL
+    yeni = _tasi(tmp_path, {"vault": str(vt.parent)}, zorla=True) / "not"
+    assert _oku(yeni / "veri.db") == ("ok", {"a"}, 200)
