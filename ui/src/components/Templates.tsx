@@ -26,7 +26,7 @@ let inflight: Promise<void> | null = null;
 
 /** Şablon listesini bir kez okur (daemon eskiyse sessizce boş kalır). */
 export function loadTemplates(force = false): Promise<void> {
-  if (!force && useTemplateStore.getState().loaded) return Promise.resolve();
+  if (!force && useTemplateStore.getState().loaded && !useTemplateStore.getState().failed) return Promise.resolve();
   inflight ??= client.request("template.list", {})
     .then((r) => useTemplateStore.setState(Array.isArray(r?.items) ? { items: r.items, loaded: true, failed: false } : { items: [], loaded: true, failed: true }))
     .catch(() => useTemplateStore.setState({ items: [], loaded: true, failed: true }))
@@ -205,7 +205,8 @@ export function TemplateChips({
   const [manage, setManage] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { void loadTemplates(); }, []);
+  const online = useStore((s) => s.conn === "online");
+  useEffect(() => { void loadTemplates(); }, [online]); // bağlantı yokken okunamayan liste dönünce yeniden istenir
   if (!loaded || failed) return null;
   const list = templatesFor(items, target);
   const noTarget = target.kind === "project" && !target.projectId;

@@ -28,7 +28,7 @@ export function useAutoSwitch() {
     if (!running) return;
     for (const t of terminals) {
       if (!shouldSwitchRunning(t, boundAgent(agents, t.id), accounts, sw, true) || hasUnsentInput(t.id)) continue; // yarım yazı eski terminalle kapanmasın
-      void autoSwitchTerminal(t.id).then((opened) => { if (opened) void closeTerminal(t.id); });
+      void autoSwitchTerminal(t.id, true).then((opened) => { if (opened) void closeTerminal(t.id); });
     }
   }, [running, terminals, agents, accounts, sw]);
   const resume = useStore((s) => s.settings[RESUME_AUTO_KEY] === true);

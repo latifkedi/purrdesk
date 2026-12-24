@@ -38,7 +38,7 @@ function NoteForm({ onDone }: { onDone(): void }) {
           {t("Vault inbox dosyasına tek satır ekler.", "Adds one line to the vault inbox file.")}
         </span>
         <Input aria-label={t("Not metni", "Note text")} placeholder={t("Vault inbox için tek satır not", "One-line note for the vault inbox")} value={text} onChange={(e) => setText(e.target.value)} />
-        {error && <span className="meta error-text" role="alert">Kaydedilemedi: {error}</span>}
+        {error && <span className="meta error-text" role="alert">{t("Kaydedilemedi", "Could not save")}: {error}</span>}
       </div>
       <div className="dialog-actions">
         <Button variant="ghost" onClick={onDone}>{t("Vazgeç", "Cancel")}</Button>

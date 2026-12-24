@@ -92,7 +92,7 @@ function saveHandled(): void {
  * sürdürür. Zincirde denenmiş, dolu ya da girişsiz hesaba geçmez; uygun yoksa yalnız bildirim.
  * Dönen: yeni terminal ya da null (geçiş yok).
  */
-async function runAutoSwitch(terminalId: string): Promise<Terminal | null> {
+async function runAutoSwitch(terminalId: string, early: boolean): Promise<Terminal | null> {
   const s = useStore.getState();
   const term = s.terminals.find((t) => t.id === terminalId);
   if (!term || term.status !== "running") return null;
@@ -100,7 +100,9 @@ async function runAutoSwitch(terminalId: string): Promise<Terminal | null> {
   if (!nextAccountForTerminal(term, s.accounts, { sw: s.accountSwitch, exclude: chain })) {
     if (noAccountNoticed.has(terminalId)) return null;
     noAccountNoticed.add(terminalId);
-    useStore.getState().set({ notice: t("Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz).", "Limit reached; no account left to switch to (all full, tried or signed out).") });
+    useStore.getState().set({ notice: early
+      ? t("Kullanım eşiği aşıldı; geçilecek uygun hesap yok, oturum bu hesapta sürüyor.", "Usage threshold passed; no account to switch to, so the session stays on this one.")
+      : t("Limit doldu; otomatik geçilecek uygun hesap yok (tümü dolu, denenmiş ya da girişsiz).", "Limit reached; no account left to switch to (all full, tried or signed out).") });
     return null;
   }
   try {
@@ -110,7 +112,10 @@ async function runAutoSwitch(terminalId: string): Promise<Terminal | null> {
     autoHandled.add(terminalId);
     switchChain.set(opened.id, chain);
     saveHandled();
-    useStore.getState().set({ notice: bilgi(t(`Limit doldu; ${opened.account_label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${opened.account_label ?? "the next account"}.`)) });
+    const label = opened.account_label;
+    useStore.getState().set({ notice: bilgi(early
+      ? t(`Kullanım eşiği aşıldı; ${label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Usage threshold passed; continued automatically with ${label ?? "the next account"}.`)
+      : t(`Limit doldu; ${label ?? "sıradaki hesap"} ile otomatik devam edildi.`, `Limit reached; continued automatically with ${label ?? "the next account"}.`)) });
     return opened;
   } catch (e) {
     notifyActionError(e, t("Otomatik hesap geçişi başarısız", "Automatic account switch failed"));
@@ -118,12 +123,12 @@ async function runAutoSwitch(terminalId: string): Promise<Terminal | null> {
   }
 }
 
-export function autoSwitchTerminal(terminalId: string): Promise<Terminal | null> {
+export function autoSwitchTerminal(terminalId: string, early = false): Promise<Terminal | null> {
   loadHandled();
   if (autoHandled.has(terminalId)) return Promise.resolve(null);
   const running = inFlight.get(terminalId);
   if (running) return running;
-  const p = runAutoSwitch(terminalId).finally(() => {
+  const p = runAutoSwitch(terminalId, early).finally(() => {
     if (inFlight.get(terminalId) === p) inFlight.delete(terminalId);
   });
   inFlight.set(terminalId, p);

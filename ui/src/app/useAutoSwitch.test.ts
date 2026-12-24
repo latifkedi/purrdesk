@@ -22,6 +22,6 @@ it("eşikte geçiş, terminalde yarım yazı varken bekler; Enter'dan sonra geç
   expect(calls.autoSwitchTerminal).not.toHaveBeenCalled();
   noteTerminalInput("T", "\r");
   await act(async () => useStore.setState({ agents: [{ ...agent, updated_at: 2 }] }));
-  expect(calls.autoSwitchTerminal).toHaveBeenCalledWith("T");
+  expect(calls.autoSwitchTerminal).toHaveBeenCalledWith("T", true);
   hook.unmount();
 });
