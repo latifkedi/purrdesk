@@ -70,6 +70,11 @@ _OZEL_PATH_RE = re.compile(
     r"[\\/][^\r\n\"'<>|,;:()\[\]{}]*"
 )
 _EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Önekli sır adları (`DB_PASSWORD=...`, `"cloud-access-key": "..."`): ortak süzgeç yalnız öneksiz anahtarı tanır.
+_PREFIXED_SECRET_RE = re.compile(
+    r"""(?i)(?<![A-Za-z0-9_-])((?:[A-Za-z0-9]+[_-])+(?:password|passwd|pwd|passphrase|secret|token|"""
+    r"""api[_-]?key|access[_-]?key|private[_-]?key)(?:\\?["'])?\s*[:=]\s*)"""
+    r"""(?:(?P<q>\\?["'])(?:(?!(?P=q))(?:\\.|[^\\\r\n]|\\))*|[^\s,;"'{}]+)""")
 # Terminal kontrol karakterleri (log enjeksiyonu) temizlenir; satır sonu ve sekme korunur
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -110,6 +115,11 @@ def _mask_auth(m: re.Match[str]) -> str:
     return m.group("key") + m.group("kq") + m.group("sep") + q + "***"
 
 
+def maskele_onekli(text: str) -> str:
+    """Günlük ve tanılama raporu için ek süzgeç; sohbet ve geçmiş metni gösterimine uygulanmaz."""
+    return _PREFIXED_SECRET_RE.sub(lambda m: f"{m.group(1)}{m.group('q') or ''}***", text)
+
+
 def maskele(text: str, *, secrets: Iterable[str] = (), vault_root: Path | str | None = None) -> str:
     """Metindeki açık sırları ve yaygın sır desenlerini `***` yapar. Idempotenttir (iki kez çağrılabilir)."""
     if not isinstance(text, str):
@@ -119,7 +129,9 @@ def maskele(text: str, *, secrets: Iterable[str] = (), vault_root: Path | str | 
             text = text.replace(s, "***")
     if vault_root:
         vr = str(vault_root)
-        for variant in sorted({vr, vr.replace("\\", "/"), vr.replace("/", "\\")}, key=len, reverse=True):
+        ters = vr.replace("/", "\\")
+        # OSError iletisi yolu repr ile basar: Windows'ta ters bölüler çifttir ("C:\\\\Users\\\\...")
+        for variant in sorted({vr, vr.replace("\\", "/"), ters, ters.replace("\\", "\\\\")}, key=len, reverse=True):
             if variant and variant != ".":
                 text = re.sub(re.escape(variant), "<vault>", text, flags=re.IGNORECASE)
     for rx, rep in _SECRET_PATTERNS:
@@ -147,7 +159,7 @@ class _Redact(logging.Filter):
         self.vault_root = vault_root
 
     def _mask(self, text: str) -> str:
-        return maskele(text, secrets=self.secrets, vault_root=self.vault_root)
+        return maskele_onekli(maskele(text, secrets=self.secrets, vault_root=self.vault_root))
 
     def filter(self, record: logging.LogRecord) -> bool:
         msg = record.getMessage()
@@ -186,7 +198,7 @@ class JsonlFormatter(logging.Formatter):
         exc = record.exc_text or (logging.Formatter().formatException(record.exc_info) if record.exc_info else "")
         if exc:
             msg = f"{msg}\n{exc}" if msg else exc
-        msg = maskele(msg, secrets=self.secrets, vault_root=self.vault_root)
+        msg = maskele_onekli(maskele(msg, secrets=self.secrets, vault_root=self.vault_root))
         out: dict[str, Any] = {
             "ts": int(record.created * 1000),
             "level": record.levelname,
