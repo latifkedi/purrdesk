@@ -14,6 +14,7 @@ A session stopped by the account limit can carry on by itself at the reset time,
 - Changes window: when the agent in that folder finishes a turn while the window is open, the refresh button says so; the list never changes on its own.
 - Notifications: a session's error was announced only once, ever; a new error after a finished turn (such as the next limit) is announced again.
 - Terminals: after `/clear`, the bar under the terminal kept showing the finished old session ("Done", its context use) instead of the new one, and automatic account switching at the threshold stopped working for that terminal.
+- Switching a running terminal at the usage threshold waits while there is unsent text in it; the old terminal used to close with the text.
 - History and chat history: a session that is still open offers "Go to its terminal" instead of a resume button that only gave an error.
 - Quitting: the confirmation says when queued prompts or sessions waiting for the limit to reset would be lost.
 - Commits: a refusal from a Husky hook shows the hook's own message instead of Husky's closing line.

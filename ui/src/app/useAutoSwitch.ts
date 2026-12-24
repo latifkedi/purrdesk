@@ -6,6 +6,7 @@ import { boundAgent } from "../lib/agents";
 import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
 import { autoWaitForLimit, RESUME_AUTO_KEY } from "../terminal/limitWait";
+import { hasUnsentInput } from "../terminal/terminalInput";
 import { autoSwitchTerminal, closeTerminal } from "./actions";
 
 export function useAutoSwitch() {
@@ -26,7 +27,7 @@ export function useAutoSwitch() {
   useEffect(() => {
     if (!running) return;
     for (const t of terminals) {
-      if (!shouldSwitchRunning(t, boundAgent(agents, t.id), accounts, sw, true)) continue;
+      if (!shouldSwitchRunning(t, boundAgent(agents, t.id), accounts, sw, true) || hasUnsentInput(t.id)) continue; // yarım yazı eski terminalle kapanmasın
       void autoSwitchTerminal(t.id).then((opened) => { if (opened) void closeTerminal(t.id); });
     }
   }, [running, terminals, agents, accounts, sw]);
