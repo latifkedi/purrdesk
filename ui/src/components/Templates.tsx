@@ -66,6 +66,7 @@ export function TemplateManagerBody({
   const [where, setWhere] = useState<LaunchTemplate["where"]>("project");
   const [role, setRole] = useState<SablonRol | "">("");
   const [prompt, setPrompt] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const labelRef = useRef<HTMLInputElement>(null);
@@ -74,7 +75,8 @@ export function TemplateManagerBody({
   const usable = profiles.filter((p) => p.available !== false);
   // plan/incele rolü yalnız plan modlu profille eşleşir; uyumsuz profil seçilemez, uygun olan otomatik seçilir
   const compatible = sablonUygunProfiller(role, usable);
-  const chosen = compatible.find((p) => p.name === profile) ?? compatible[0];
+  // Seçilmemişse istemi alan ilk profil: listenin başındaki PowerShell ilk mesaj yazdırmıyordu.
+  const chosen = compatible.find((p) => p.name === profile) ?? compatible.find((p) => p.first_prompt) ?? compatible[0];
   const canPrompt = chosen?.first_prompt === true;
   const roleBlocked = sablonRolPlanGerektirir(role) && compatible.length === 0;
 
@@ -95,12 +97,24 @@ export function TemplateManagerBody({
       setBusy(false);
     }
   };
+  const clear = () => { setEditId(null); setLabel(""); setPrompt(""); setRole(""); setProfile(""); };
+  /** Şablonu forma taşır: kendi şablonun düzenlenir, hazır şablon kopyalanır (hazırlar değiştirilemez). */
+  const load = (t: LaunchTemplate) => {
+    setError("");
+    setEditId(t.builtin ? null : t.id);
+    setLabel(sablonEtiket(t, lang));
+    setProfile(t.profile);
+    setWhere(t.where);
+    setRole(t.role ?? "");
+    setPrompt(sablonIstem(t, lang) ?? "");
+    labelRef.current?.focus();
+  };
   const add = async () => {
     if (!chosen) return;
     const params: TemplateSaveParams = {
-      label, profile: chosen.name, where, prompt: canPrompt ? prompt : "", role: role || null,
+      ...(editId ? { id: editId } : {}), label, profile: chosen.name, where, prompt: canPrompt ? prompt : "", role: role || null,
     };
-    if (await run(() => client.request("template.save", params))) { setLabel(""); setPrompt(""); setRole(""); }
+    if (await run(() => client.request("template.save", params))) clear();
   };
 
   return (
@@ -123,9 +137,13 @@ export function TemplateManagerBody({
               <span className="meta faint">{WHERE_LABEL[t.where]} · {t.profile}{t.builtin ? L(" · hazır", " · built-in") : ""}</span>
               {prompt && <span className="meta faint tpl-prompt" title={prompt}>{prompt}</span>}
             </span>
+            <Button variant="ghost" disabled={busy} onClick={() => load(t)}
+              aria-label={t.builtin ? L(`${label} şablonunu kopyala`, `Copy template ${label}`) : L(`${label} şablonunu düzenle`, `Edit template ${label}`)}>
+              {t.builtin ? L("Kopyala", "Copy") : L("Düzenle", "Edit")}
+            </Button>
             {!t.builtin && (
               <Button variant="ghost" disabled={busy} aria-label={L(`${label} şablonunu sil`, `Delete template ${label}`)}
-                onClick={() => void run(() => client.request("template.delete", { id: t.id }))}>{L("Sil", "Delete")}</Button>
+                onClick={() => void run(() => client.request("template.delete", { id: t.id })).then((ok) => { if (ok && editId === t.id) clear(); })}>{L("Sil", "Delete")}</Button>
             )}
           </li>
           );
@@ -144,8 +162,8 @@ export function TemplateManagerBody({
           </li>
         )}
       </ul>
-      <form className="tpl-form stack" onSubmit={(e) => { e.preventDefault(); void add(); }} aria-label={L("Yeni şablon", "New template")}>
-        <span className="section-label">{L("Yeni şablon", "New template")}</span>
+      <form className="tpl-form stack" onSubmit={(e) => { e.preventDefault(); void add(); }} aria-label={editId ? L("Şablonu düzenle", "Edit template") : L("Yeni şablon", "New template")}>
+        <span className="section-label">{editId ? L("Şablonu düzenle", "Edit template") : L("Yeni şablon", "New template")}</span>
         <input ref={labelRef} className="input" aria-label={L("Şablon adı", "Template name")} placeholder={L("Şablon adı (ör. Hızlı inceleme)", "Template name (e.g. Quick review)")} maxLength={60} value={label}
           onChange={(e) => setLabel(e.target.value)} />
         <div className="row tpl-selects">
@@ -171,8 +189,9 @@ export function TemplateManagerBody({
           value={canPrompt ? prompt : ""} onChange={(e) => setPrompt(e.target.value)} />
         {error && <span className="meta error-text" role="alert">{error}</span>}
         <div className="row tpl-actions">
-          <Button variant="ghost" onClick={onClose}>{L("Kapat", "Close")}</Button>
-          <Button variant="primary" type="submit" disabled={busy || !label.trim() || !chosen}>{L("Ekle", "Add")}</Button>
+          {editId ? <Button variant="ghost" disabled={busy} onClick={clear}>{L("Vazgeç", "Cancel")}</Button>
+            : <Button variant="ghost" onClick={onClose}>{L("Kapat", "Close")}</Button>}
+          <Button variant="primary" type="submit" disabled={busy || !label.trim() || !chosen}>{editId ? L("Kaydet", "Save") : L("Ekle", "Add")}</Button>
         </div>
       </form>
     </div>

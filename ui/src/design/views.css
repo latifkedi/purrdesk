@@ -735,7 +735,7 @@ button.wt-term:hover { color: var(--text); border-color: var(--line-strong); }
 .tpl-empty { display: grid; gap: var(--sp-2); padding: var(--sp-3); background: var(--raised); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control); }
 .tpl-empty-title { color: var(--text-strong); font-weight: var(--fw-semibold); }
 .tpl-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); min-width: 0; }
-.tpl-info { display: grid; gap: var(--sp-1); min-width: 0; }
+.tpl-info { display: grid; gap: var(--sp-1); min-width: 0; flex: 1; }
 .tpl-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
 .tpl-label { color: var(--text); }
 .tpl-role { display: inline-flex; align-items: center; padding: 0 var(--sp-2); border: var(--hairline) solid var(--edge-strong); border-radius: 999px; background: var(--raised); color: var(--text-2); font-size: var(--fs-meta); line-height: 1.55; white-space: nowrap; }
