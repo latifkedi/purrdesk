@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import json
 import logging
 import os
@@ -22,6 +23,7 @@ from ..paths import under
 from ..project_dirs import project_matcher
 from ..vault.fs_safety import fold_part, is_hardlink, is_reparse_or_link, long_path
 from ..ws_control import ControlError
+from ..history.ingest import fold, strip_marks
 from ..history.service import HistoryStore, fts_query, snippet, terms_of
 from .ingest import ArchiveIndexer, delete_session_rows, remove_raw_file, safe_component, tombstone
 from .redact import mask_secrets
@@ -265,6 +267,13 @@ class ArchiveStore:
         if params.session_id:
             where.append("s.id=?")
             args.append(params.session_id)
+        # Başlığı eşleşip hiçbir mesajı eşleşmeyen oturumlar (elle verilen ad, özet başlığı) önce gelir
+        baslik_sql = ("SELECT s.id, 0, COALESCE(s.ended_at, s.started_at), 'user', 'text', s.title, NULL, NULL, NULL,"
+                      " s.title, s.project, s.provider, s.account_id, s.source_path, json_extract(s.meta_json, '$.cwd')"
+                      " FROM archive_sessions s WHERE s.title IS NOT NULL AND " + " AND ".join(where)
+                      + " AND s.id NOT IN (SELECT m.session_id FROM archive_messages_fts JOIN archive_messages m"
+                      " ON m.id = archive_messages_fts.rowid WHERE archive_messages_fts MATCH ?)"
+                      " ORDER BY COALESCE(s.ended_at, s.started_at, 0) DESC, s.id DESC")
         sql = ("SELECT s.id, m.idx, m.ts, m.role, m.kind, m.text, m.tool_name, m.tool_output_text, m.tool_input_json,"
                " s.title, s.project, s.provider, s.account_id, s.source_path, json_extract(s.meta_json, '$.cwd')"
                " FROM archive_messages_fts"
@@ -275,9 +284,12 @@ class ArchiveStore:
         skipped = 0
         with self.lock:
             try:
+                basliklar = [] if params.session_id else [
+                    r for r in self.conn.execute(baslik_sql, [*args, fts_query(terms)])
+                    if all(x in strip_marks(fold(r[9])) for x in terms)]
                 cur = self.conn.execute(sql, [fts_query(terms), *args])
                 try:
-                    for r in cur:
+                    for r in itertools.chain(basliklar, cur):
                         if self._row_hidden(r, 10, 14, 13):
                             continue
                         if skipped < params.offset:

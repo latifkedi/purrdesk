@@ -1833,3 +1833,58 @@ def test_maliyet_tahmini_onbellek_okumasini_tam_fiyattan_saymaz(env):
     assert tin == 206_000
     assert cost == pytest.approx(2 * ((1000 + 2500 + 10_000) * 3 + 500 * 15) / 1_000_000)
     assert cx == pytest.approx(((500 - 90) * 2.5 + 120 * 10) / 1_000_000)
+
+
+def test_silinen_sohbet_masa_kopyasi_olarak_geri_gelmez(env):
+    db, home, cfg, tmp, _ = env
+    db.with_conn(lambda c: c.execute("INSERT INTO sessions(id, provider, transcript_path, title, turns) VALUES (?,?,?,?,?)",
+                                     (SID, "claude", "", "Zemin", 1)), write=True)
+    db.with_conn(lambda c: c.execute("INSERT INTO turns(session_id, seq, ts, prompt, tools_json, files_json, reply_head, norm)"
+                                     " VALUES (?,?,?,?,?,?,?,?)", (SID, 0, 1000, "Istem", "[]", "[]", "Yanıt", "")), write=True)
+    _write_all(home, codex="")
+    _index(db, home, cfg)
+    store = ArchiveStore(db.path, db.path.parent / "archive", tmp / "exports")
+    try:
+        assert store.delete(archive_id("claude", SID)) is True
+        _index(db, home, cfg)
+        assert [s.id for s in store.list_sessions(p.SohbetListParams()).sessions] == []
+    finally:
+        store.close()
+
+
+def test_geri_gelen_kaynak_dosya_silinmis_gorunmez(env):
+    db, home, cfg, tmp, _ = env
+    dosyalar = _write_all(home)
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    durum = "SELECT id, deleted, message_count FROM archive_sessions ORDER BY id"
+    once = con.execute(durum).fetchall()
+    assert len(once) == 2 and all(r[1] == 0 for r in once)
+    for f in dosyalar:
+        f.rename(tmp / f.name)
+    _index(db, home, cfg)
+    assert [r[1] for r in con.execute(durum)] == [1, 1]
+    for f in dosyalar:  # aynı boyut ve zamanla geri konur
+        (tmp / f.name).rename(f)
+    _index(db, home, cfg)
+    assert con.execute(durum).fetchall() == once
+    assert _index(db, home, cfg).sessions == 0  # her taramada yeniden okunmaz
+    con.close()
+
+
+def test_arama_basligi_da_bulur(env):
+    db, home, cfg, tmp, _ = env
+    _write_all(home)
+    _index(db, home, cfg)
+    store = ArchiveStore(db.path, db.path.parent / "archive", tmp / "exports")
+    try:
+        # "Zemin testi" yalnız başlıkta geçer; hiçbir mesajda iki sözcük birden yok
+        r = store.search(p.SohbetAraParams(query="zemin testi"))
+        assert [(h.session_id, h.idx) for h in r.hits] == [(archive_id("claude", SID), 0)] and r.more is False
+        assert any(x.hit for x in r.hits[0].snippet)
+        assert store.search(p.SohbetAraParams(query="zemin testi", offset=1)).hits == []
+        assert store.search(p.SohbetAraParams(query="zemin testi", provider="codex")).hits == []
+        # mesajı da eşleşen oturum başlık yüzünden ikinci kez gelmez
+        assert [h.idx for h in store.search(p.SohbetAraParams(query="zemin")).hits] == [0]
+    finally:
+        store.close()
