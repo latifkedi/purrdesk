@@ -92,3 +92,28 @@ it("ajan rutini: yalnız istemi alan Claude profilleri sunulur, klasör istenir,
   await save();
   expect(saved()[0]).toMatchObject({ action: "agent", profile: "claude-ilk", prompt: "günü özetle", cwd: "C:\\kod\\alfa", timeout_s: 1800 });
 });
+
+it("saati geçmiş tek seferlik rutini açmak onu hemen çalıştırmaz, yeni saat ister", async () => {
+  const once = { id: "r-1", name: "Tek", schedule: "once", action: "command", command: "git", args: [], enabled: false, next_run_at: null, created_at: 1 };
+  list = [{ ...once, run_at: Date.now() - 60_000 }];
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Aç: Tek" }));
+  await flush();
+  expect(saved()).toHaveLength(0);
+  expect(screen.getByRole("alert").textContent).toBe("Çalışma zamanı geçmişte kalmış, ileri bir saat seç");
+  const later = new Date(Date.now() + 86_400_000);
+  set("Çalışma zamanı (yerel saat)", `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, "0")}-${String(later.getDate()).padStart(2, "0")}T09:00`);
+  await save();
+  expect(saved()[0]).toMatchObject({ id: "r-1", enabled: true, schedule: "once" });
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("saati gelmemiş tek seferlik rutin tek tıkla açılır", async () => {
+  list = [{ id: "r-1", name: "Tek", schedule: "once", action: "command", command: "git", args: [], enabled: false, next_run_at: null, created_at: 1, run_at: Date.now() + 3_600_000 }];
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Aç: Tek" }));
+  await flush();
+  expect(saved()).toEqual([{ id: "r-1", enabled: true }]);
+});
