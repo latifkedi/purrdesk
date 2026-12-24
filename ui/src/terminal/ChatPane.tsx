@@ -16,6 +16,8 @@ import type { SlashCommand } from "./chatView";
 import type { ChatItem } from "./chatView";
 import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
+import { hasUnsentInput } from "./terminalInput";
+import { sendProblem } from "./agentSend";
 import { EndedActions } from "./EndedActions";
 import { PromptQueueList } from "./PromptQueueList";
 import { copyText } from "../lib/buildInfo";
@@ -111,6 +113,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const histPos = useRef(-1);
   const sending = useRef(false);
   const again = useRef(false); // gönderim sürerken Enter'a basıldı
+  const joinOk = useRef(false); // terminaldeki gönderilmemiş yazıyı kullanıcı biliyor: istem onun sonuna eklenebilir
   const sendRef = useRef<() => void>(() => undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // loadNote: dökümün yüklenme durumu (her yoklamada yenilenir). note: kullanıcının yaptığı işin sonucu; yoklama silmez.
@@ -274,6 +277,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     }
     // Önceki istemin Enter'ı henüz yazılıyor: bu basış unutulmaz, o bitince kutudaki yeni metin gönderilir.
     if (sending.current) { again.current = true; return; }
+    // Terminalde yarım yazı varsa istem ona yapışıp tek mesaj olarak giderdi: önce söylenir, ikinci basış onaydır.
+    if (hasUnsentInput(terminalId) && !joinOk.current) { joinOk.current = true; setNote(sendProblem("draft") ?? ""); return; }
     sending.current = true;
     const text = draft;
     // Kutu yalnız Enter de yazılınca boşalır; o arada yazılan yeni metne dokunulmaz.
@@ -283,7 +288,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       again.current = false;
       if (more) setTimeout(() => sendRef.current(), 0);
       if (result === "sent") {
-        noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true;
+        joinOk.current = false; noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true;
         // Enter'ın hemen ardından yazılmaya başlandıysa kutuda "giden + yeni" durur: giden kısım düşer, yoksa sonraki
         // istemle ikinci kez giderdi. flushSync: bekleyen Enter (`more`) kutunun yeni hâlini göndersin.
         flushSync(() => setDraftState((cur) => withoutSent(cur, text)));
@@ -457,7 +462,10 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             if (!hasOnlyImage(e.clipboardData)) return;
             e.preventDefault();
             // Meşgul ya da onay bekleyen ajanın ekranına tuş gönderilmez.
-            setNote(state === "ready" && pasteImageToTerminal(terminalId)
+            const clean = !hasUnsentInput(terminalId);
+            const added = state === "ready" && pasteImageToTerminal(terminalId);
+            if (added && clean) joinOk.current = true; // terminalde bekleyen yalnız bu görsel: istemle birlikte gitmesi istenen şey
+            setNote(added
               ? t("Görsel ajanın kutusuna eklendi; sonraki istemle birlikte gider.", "The image was added to the agent's box; it goes with your next prompt.")
               : t("Görsel şu an eklenemedi. Ajan beklerken yeniden dene ya da dosyayı buraya sürükle.", "The image could not be added now. Try again when the agent is waiting, or drag the file here."));
           }}
