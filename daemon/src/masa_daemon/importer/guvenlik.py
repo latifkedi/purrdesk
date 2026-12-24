@@ -369,15 +369,27 @@ def decode_bytes_safe(data: bytes) -> str:
             return data.decode("latin-1", errors="replace")
 
 
-def _load_json_dict(path: Path) -> dict[str, Any]:
+def _load_json_dict(path: Path, *, yazilacak: bool = False) -> dict[str, Any]:
+    """index/manifest kaydını okur. Dosya var ama okunamıyorsa (kilit, izin) boş saymaz, durur: çağıran boş kaydı
+    üstüne yazıp önceki tüm içe aktarma kayıtlarını silerdi. İçerik bozuksa `yazilacak` iken önce yanına yedeklenir."""
     win = vault_init._win_long_str(path)
     if not os.path.isfile(win):
         return {}
     try:
-        doc = json.loads(Path(win).read_text(encoding="utf-8"))
-        return doc if isinstance(doc, dict) else {}
-    except (OSError, ValueError):
-        return {}
+        data = Path(win).read_bytes()
+    except OSError as exc:
+        raise ImporterError("Ham veri klasöründeki kayıt dosyası okunamadı (başka bir program kullanıyor olabilir); "
+                            "biraz sonra yeniden dene") from exc
+    try:
+        doc = json.loads(data.decode("utf-8-sig"))  # Not Defteri/PowerShell BOM ekleyebilir
+    except (ValueError, RecursionError):
+        doc = None
+    if isinstance(doc, dict):
+        return doc
+    if yazilacak:
+        yedek = path.with_name(f"{path.stem}.bozuk-{hashlib.sha256(data).hexdigest()[:8]}{path.suffix}")
+        Path(vault_init._win_long_str(yedek)).write_bytes(data)
+    return {}
 
 
 @dataclass(frozen=True)
@@ -406,7 +418,7 @@ def archive_raw_file(
     index_path = raw_data_dir / "index.json"
     manifest_path = day_dir / "manifest.json"
 
-    index_doc = _load_json_dict(index_path)
+    index_doc = _load_json_dict(index_path, yazilacak=True)
     by_sha: dict[str, Any] = index_doc.get("by_sha256") if isinstance(index_doc.get("by_sha256"), dict) else {}
     by_key: dict[str, Any] = index_doc.get("by_import_key") if isinstance(index_doc.get("by_import_key"), dict) else {}
 
@@ -451,7 +463,7 @@ def archive_raw_file(
 
     # Günlük manifest.json güncelle
     os.makedirs(vault_init._win_long_str(manifest_path.parent), exist_ok=True)
-    manifest_doc = _load_json_dict(manifest_path)
+    manifest_doc = _load_json_dict(manifest_path, yazilacak=True)
     items: list[dict[str, Any]] = manifest_doc.get("items") if isinstance(manifest_doc.get("items"), list) else []
     item_record = {
         "source_id": source_id,

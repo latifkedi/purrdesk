@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from masa_daemon.importer import guvenlik as sec
 from masa_daemon.importer import servis
 from masa_daemon.setup import vault_init
 
@@ -55,3 +56,52 @@ def test_ham_arsiv_silinmisse_duzenlenen_not_ezilmez(ortam) -> None:
     assert sonuc["vault_note_rel"] == ilk["vault_note_rel"]
     assert sonuc["raw_copied"] is True and Path(sonuc["raw_archive_path"]).is_file()
     assert "korundu" in sonuc["message"]
+
+
+@pytest.mark.parametrize("bozuk", [b'{"surum": 1, "by_sha256": {', b"\x00\x00\x00\x00"])
+def test_bozuk_dizin_kaydi_ustune_yazilmadan_yedeklenir(ortam, bozuk: bytes) -> None:
+    data_dir, _vault, raw_dir, indirilen = ortam
+    _aktar(data_dir, _yer_imi(indirilen, "a.html", "https://a.example.org"))
+    index = raw_dir / "index.json"
+    manifest = raw_dir / "bookmarks" / GUN / "manifest.json"
+    index.write_bytes(bozuk)
+    manifest.write_bytes(bozuk)
+
+    _aktar(data_dir, _yer_imi(indirilen, "b.html", "https://b.example.org"))
+
+    for f in (index, manifest):
+        assert isinstance(json.loads(f.read_text(encoding="utf-8")), dict)
+        assert [y.read_bytes() for y in f.parent.glob(f"{f.stem}.bozuk-*.json")] == [bozuk]
+
+
+def test_bom_ile_kaydedilen_dizin_kayitlari_korunur(ortam) -> None:
+    data_dir, _vault, raw_dir, indirilen = ortam
+    ilk_dosya = _yer_imi(indirilen, "a.html", "https://a.example.org")
+    _aktar(data_dir, ilk_dosya)
+    index = raw_dir / "index.json"
+    index.write_bytes(b"\xef\xbb\xbf" + index.read_bytes())  # Not Defteri "UTF-8 (BOM)" ile kaydetti
+
+    _aktar(data_dir, _yer_imi(indirilen, "b.html", "https://b.example.org"))
+
+    assert len(json.loads(index.read_text(encoding="utf-8"))["by_import_key"]) == 2
+    assert _aktar(data_dir, ilk_dosya)["duplicate"] is True
+
+
+def test_dizin_okunamiyorsa_kayitlar_silinmeden_durulur(ortam, monkeypatch: pytest.MonkeyPatch) -> None:
+    data_dir, _vault, raw_dir, indirilen = ortam
+    _aktar(data_dir, _yer_imi(indirilen, "a.html", "https://a.example.org"))
+    index = raw_dir / "index.json"
+    once = index.read_bytes()
+    asil = Path.read_bytes
+
+    def kilitli(self: Path) -> bytes:
+        if self.name == "index.json":
+            raise PermissionError(13, "dosya kullanımda")
+        return asil(self)
+
+    monkeypatch.setattr(Path, "read_bytes", kilitli)
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: kilitli(self).decode("utf-8"))
+    with pytest.raises(sec.ImporterError):
+        _aktar(data_dir, _yer_imi(indirilen, "b.html", "https://b.example.org"))
+    monkeypatch.undo()
+    assert index.read_bytes() == once
