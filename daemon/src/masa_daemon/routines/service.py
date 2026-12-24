@@ -622,7 +622,7 @@ class RoutineService:
                     repo.prune_runs(c, rid)
                     if status != "overlap":
                         news.append(p.RoutineFinished(
-                            routine_id=rid, name=cur["name"], trigger=trigger, status=status, failures=new_failures,
+                            routine_id=rid, name=cur["name"], action=cur["action"], trigger=trigger, status=status, failures=new_failures,
                             disabled=failed and not is_once and patch.get("enabled") is False))
                 c.execute("COMMIT")
             except sqlite3.Error:

@@ -12437,6 +12437,14 @@
           "title": "Name",
           "type": "string"
         },
+        "action": {
+          "enum": [
+            "command",
+            "agent"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
         "trigger": {
           "enum": [
             "schedule",
@@ -12472,6 +12480,7 @@
       "required": [
         "routine_id",
         "name",
+        "action",
         "trigger",
         "status"
       ],

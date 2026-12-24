@@ -545,9 +545,9 @@ def test_biten_calisma_olay_olarak_yayilir(tmp_path):
                     break
                 await asyncio.sleep(0.05)
     asyncio.run(go())
-    assert [(a, v.name, v.trigger, v.status, v.failures, v.disabled) for a, v in olaylar] == [
-        ("routine.finished", "yedek", "schedule", "error", 1, False),
-        ("routine.finished", "yedek", "schedule", "error", 2, True)]
+    assert [(a, v.name, v.action, v.trigger, v.status, v.failures, v.disabled) for a, v in olaylar] == [
+        ("routine.finished", "yedek", "command", "schedule", "error", 1, False),
+        ("routine.finished", "yedek", "command", "schedule", "error", 2, True)]
     assert "gizli" not in str([v.model_dump() for _, v in olaylar])
     db.close()
 

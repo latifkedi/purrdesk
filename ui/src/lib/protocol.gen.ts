@@ -2027,6 +2027,7 @@ export interface RoutineDeleteResult {
 export interface RoutineFinished {
   routine_id: string;
   name: string;
+  action: "command" | "agent";
   trigger: "schedule" | "manual";
   status: "running" | "ok" | "error" | "timeout" | "cancelled" | "overlap";
   failures?: number;
