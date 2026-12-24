@@ -2683,6 +2683,7 @@ class RoutineRun(M):
     duration_ms: Ms | None = None
     output_summary: str = ""
     error: str | None = None
+    session_id: Id | None = None  # ajan çalışmasının oturumu; `history.continue` ile terminalde sürdürülür
 
 
 class RoutineFinished(M):

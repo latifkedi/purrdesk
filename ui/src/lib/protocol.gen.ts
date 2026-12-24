@@ -2061,6 +2061,7 @@ export interface RoutineRun {
   duration_ms?: number | null;
   output_summary?: string;
   error?: string | null;
+  session_id?: string | null;
 }
 
 export interface RoutineRunsParams {

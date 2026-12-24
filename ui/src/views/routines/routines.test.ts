@@ -12,7 +12,7 @@ import { routineHataText } from "../../metin/daemon";
 import { ROUTINES_EN, ROUTINES_TR, routinesCopy } from "../../metin/routines";
 
 vi.mock("../../app/connection", () => ({ client: { request: vi.fn(() => Promise.resolve({ routines: [], kill_switch: false })) } }));
-vi.mock("../../app/actions", () => ({ setSetting: vi.fn(() => Promise.resolve()) }));
+vi.mock("../../app/actions", () => ({ continueHistory: vi.fn(), setSetting: vi.fn(() => Promise.resolve()) }));
 vi.mock("../../terminal/TerminalView", () => ({ TerminalView: () => null }));
 const { Routines, RunHistory } = await import("./Routines");
 
@@ -112,6 +112,8 @@ describe("yönlendirme ve görünüm", () => {
     const answer = renderToStaticMarkup(createElement(RunHistory, { runs: [run({ status: "ok", output_summary: "## Özet\n- **bir**\n- iki" })], copy: ROUTINES_TR, agent: true }));
     expect(answer).toContain("<strong>bir</strong>");
     expect(answer).toContain("Kopyala");
+    expect(answer).not.toContain("Terminalde sürdür");
+    expect(renderToStaticMarkup(createElement(RunHistory, { runs: [run({ status: "ok", output_summary: "tamam", session_id: "550e8400-e29b-41d4-a716-446655440000" })], copy: ROUTINES_TR, agent: true }))).toContain("Terminalde sürdür");
     expect(answer).not.toContain("**bir**");
     expect(renderToStaticMarkup(createElement(RunHistory, { runs: [], copy: ROUTINES_EN }))).toContain("No run history yet.");
   });

@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+- Routines: a finished Claude run can be resumed in a terminal from its answer, with the same account.
+
 ## 0.7.5 — 2026-12-24 (preview)
 
 Routines can really run Claude for you and tell you when it is done, and limit warnings no longer react to text on the screen or to another account's numbers.

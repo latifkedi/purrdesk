@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import time
+import uuid
 import tomllib
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
@@ -592,9 +593,9 @@ def test_ajan_rutini_istemi_almayan_kabuk_profilini_kabul_etmez():
     # Eskiden `claude` ile kaydedilmiş rutin istemli eşine geçer; Claude penceresiz (`-p`) çalışır.
     komut, args, _ = validate_agent("claude", "özet çıkar", cfg)
     assert (komut, args) == validate_agent("claude-ilk", "özet çıkar", cfg)[:2]
-    assert "& $cl.Source -p $s $env:MASA_FIRST_PROMPT" in args[-1]
-    assert "& $cl.Source -p --permission-mode acceptEdits $s" in validate_agent("claude-duzenle-ilk", "özet", cfg)[1][-1]
-    assert "& $cl.Source -p --permission-mode plan $s" in validate_agent("claude-plan-ilk", "özet", cfg)[1][-1]
+    assert "& $cl.Source -p --session-id $env:MASA_SESSION_ID $s $env:MASA_FIRST_PROMPT" in args[-1]
+    assert "& $cl.Source -p --session-id $env:MASA_SESSION_ID --permission-mode acceptEdits $s" in validate_agent("claude-duzenle-ilk", "özet", cfg)[1][-1]
+    assert "& $cl.Source -p --session-id $env:MASA_SESSION_ID --permission-mode plan $s" in validate_agent("claude-plan-ilk", "özet", cfg)[1][-1]
 
 
 def test_ajan_rutini_gercek_profil_komutuyla_istemi_claude_a_iletir(tmp_path, monkeypatch):
@@ -613,7 +614,25 @@ def test_ajan_rutini_gercek_profil_komutuyla_istemi_claude_a_iletir(tmp_path, mo
     done = wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id, 60)
     assert done.status == "ok", done
     assert [x.strip() for x in done.output_summary.splitlines() if x.strip()] == [
-        "ARG:[-p]", "ARG:[--]", "ARG:[günlük özet & plan çıkar]"], done
+        "ARG:[-p]", "ARG:[--session-id]", f"ARG:[{done.session_id}]", "ARG:[--]", "ARG:[günlük özet & plan çıkar]"], done
+    db.close()
+
+
+def test_claude_calismasinin_oturum_kimligi_bellidir(tmp_path):
+    """Kimlik önceden verilir ve çalışma kaydından türetilir; istemi `-p` ile almayan profilde ve komutta yoktur."""
+    svc, db, cfg = make_svc(tmp_path)
+    cfg.profiles["claude-ilk"] = {"command": sys.executable, "args": [
+        "-c", "import os; print(os.environ['MASA_SESSION_ID'])  # & $cl.Source $s $env:MASA_FIRST_PROMPT"]}
+
+    def calistir(profil: str):
+        r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent", profile=profil, prompt="özet"))
+        return wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+    ilk, ikinci = calistir("claude-ilk"), calistir("claude-ilk")
+    assert ilk.output_summary == ilk.session_id and str(uuid.UUID(ilk.session_id)) == ilk.session_id
+    assert ikinci.output_summary == ikinci.session_id != ilk.session_id
+    assert calistir("ajan-test").session_id is None
+    k = cmd_routine(svc, tmp_path, "-c", "print('x')")
+    assert wait_done(svc, svc.run_now(p.RoutineIdParams(id=k.id)).id).session_id is None
     db.close()
 
 

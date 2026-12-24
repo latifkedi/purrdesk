@@ -32,6 +32,7 @@ from ..ws_control import ControlError
 from . import repo
 from .cron import CronError, next_cron_time, validate_cron
 from .security import (
+    HEADLESS,
     MAX_OUTPUT_SUMMARY,
     clean_env,
     mask_output,
@@ -442,7 +443,7 @@ class RoutineService:
         with self._lock:
             if rid in self._active:
                 raise ControlError("busy", "rutin zaten çalışıyor")
-        run_id = f"run-{secrets.token_hex(8)}"
+        run_id = f"{repo.SESSION_RUN if self._has_session(row) else 'run-'}{secrets.token_hex(8)}"
         run_rec = {
             "id": run_id, "routine_id": rid, "trigger_kind": trigger, "status": "running", "started_at": now,
             "finished_at": None, "exit_code": None, "duration_ms": None, "output_summary": "", "error": None,
@@ -474,6 +475,15 @@ class RoutineService:
         t = threading.Thread(target=self._execute, args=(row, entry, trigger), daemon=True, name=f"rutin-{rid[:12]}")
         t.start()
         return run_model
+
+    def _has_session(self, row: dict[str, Any]) -> bool:
+        if row.get("action") != "agent":
+            return False
+        try:
+            _cmd, args, _env = validate_agent(row.get("profile"), row.get("prompt"), self.cfg)
+        except ControlError:
+            return False  # çalışma aynı hatayla biter
+        return any(HEADLESS in a for a in args)
 
     def _insert_start(self, c: sqlite3.Connection, run_id: str, run_rec: dict[str, Any], rid: str,
                       patch: dict[str, Any]) -> p.RoutineRun:
@@ -517,6 +527,7 @@ class RoutineService:
                 account = self._account_for(tool) if tool and self._account_for is not None else None
                 env = clean_env(expand_env({**extra, **((account.env or {}) if account is not None else {})}))
                 env["MASA_FIRST_PROMPT"] = str(row.get("prompt") or "")
+                env["MASA_SESSION_ID"] = repo.run_session_id(run_id) or ""
                 env["MASA_ROUTINE"] = "1"  # oturum "sıra sende" bildirimi üretmesin; bitişi rutin bildirir
             else:
                 exe, args = validate_command(row.get("command"), _args_of(row))

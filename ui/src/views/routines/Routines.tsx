@@ -4,7 +4,7 @@ import { ComponentCard } from "../panels/ComponentCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, History, Pencil, Play, Plus, Power, Square, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
-import { setSetting } from "../../app/actions";
+import { continueHistory, setSetting } from "../../app/actions";
 import { PathInput } from "../../components/PathInput";
 import { RichText } from "../../components/RichText";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
@@ -261,16 +261,30 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
 }
 
 /** Ajanın yanıtı: sohbet görünümündeki gibi biçimli, tek tıkla kopyalanır. */
-function AgentAnswer({ text, copy }: { text: string; copy: RoutinesCopy }) {
+function AgentAnswer({ run, copy }: { run: RoutineRun; copy: RoutinesCopy }) {
+  const text = run.output_summary ?? "";
+  const [resume, setResume] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" });
   const [state, setState] = useState<"" | "ok" | "fail">("");
   return (
     <div className="routine-output-wrap">
       <div className="routine-answer-head">
         <span className="meta faint">{copy.yanit}</span>
+        <span className="note-spacer" />
+        {run.session_id && run.status === "ok" && (
+          <Button variant="ghost" disabled={resume.busy} title={copy.surdurIpucu} onClick={() => {
+            setResume({ busy: true, error: "" });
+            continueHistory(run.session_id!).catch((e: unknown) => setResume({
+              busy: false,
+              // Geçmiş dakikada bir taranır: yeni biten oturum henüz listede olmayabilir.
+              error: Date.now() - (run.finished_at ?? 0) < 120_000 && (e as { code?: string }).code === "not_found" ? copy.surdurErken : errMessage(e, copy.hataSurdur),
+            }));
+          }}>{copy.surdur}</Button>
+        )}
         <Button variant="ghost" onClick={() => void copyText(text).then((ok) => { setState(ok ? "ok" : "fail"); setTimeout(() => setState(""), 1400); })}>
           {state === "ok" ? copy.kopyalandi : state === "fail" ? copy.kopyalanamadi : copy.kopyala}
         </Button>
       </div>
+      {resume.error && <p className="meta error-text routine-run-error" role="alert">{resume.error}</p>}
       <div className="routine-answer" tabIndex={0} role="group" aria-label={copy.yanit}><RichText text={text} /></div>
     </div>
   );
@@ -293,7 +307,7 @@ export function RunHistory({ runs, copy, agent }: { runs: readonly RoutineRun[];
               {typeof run.exit_code === "number" && run.exit_code !== 0 && <span className="meta faint">· {copy.cikisKodu(run.exit_code)}</span>}
             </div>
             {run.error && run.status !== "cancelled" && <p className="meta error-text routine-run-error">{copy.hata}: {routineHataText(run.error, copy.dil === "en" ? "en" : "tr")}</p>}
-            {run.output_summary && (agent ? <AgentAnswer text={run.output_summary} copy={copy} /> : (
+            {run.output_summary && (agent ? <AgentAnswer run={run} copy={copy} /> : (
               <div className="routine-output-wrap">
                 <span className="meta faint">{copy.cikti}</span>
                 <pre className="routine-output">{run.output_summary}</pre>

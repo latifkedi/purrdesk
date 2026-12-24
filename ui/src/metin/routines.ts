@@ -67,6 +67,10 @@ export interface RoutinesCopy {
   readonly gecmisKapat: string;
   readonly cikti: string;
   readonly yanit: string;
+  readonly surdur: string;
+  readonly surdurIpucu: string;
+  readonly surdurErken: string;
+  readonly hataSurdur: string;
   readonly kopyala: string;
   readonly kopyalandi: string;
   readonly kopyalanamadi: string;
@@ -179,6 +183,10 @@ export const ROUTINES_TR: RoutinesCopy = {
   gecmisKapat: "Geçmişi kapat",
   cikti: "Çıktı özeti",
   yanit: "Yanıt",
+  surdur: "Terminalde sürdür",
+  surdurIpucu: "Bu konuşmayı aynı hesapla yeni bir terminalde sürdürür",
+  surdurErken: "Bu oturum henüz geçmişe eklenmedi; bir dakika sonra yeniden dene.",
+  hataSurdur: "Oturum sürdürülemedi",
   kopyala: "Kopyala",
   kopyalandi: "Kopyalandı",
   kopyalanamadi: "Kopyalanamadı",
@@ -291,6 +299,10 @@ export const ROUTINES_EN: RoutinesCopy = {
   gecmisKapat: "Hide history",
   cikti: "Output summary",
   yanit: "Answer",
+  surdur: "Resume in terminal",
+  surdurIpucu: "Resumes this conversation in a new terminal with the same account",
+  surdurErken: "This session is not in the history yet; try again in a minute.",
+  hataSurdur: "Could not resume the session",
   kopyala: "Copy",
   kopyalandi: "Copied",
   kopyalanamadi: "Copy failed",

@@ -174,8 +174,8 @@ test("ajan habersiz çökerse çalışıyor görünmez; kabukta elle açılan ye
   await expect(chat(page).getByText("Yanıt: elle açılan oturum")).toBeVisible({ timeout: 40_000 });
 });
 
-test("zamanı gelen ajan rutini penceresiz çalışır: tek bildirim, biçimli yanıt; dosya düzenleyen seçenek dosyayı yazar", async ({ page }) => {
-  test.setTimeout(180_000);
+test("zamanı gelen ajan rutini penceresiz çalışır: tek bildirim, biçimli yanıt; dosya düzenleyen seçenek dosyayı yazar, oturum terminalde sürer", async ({ page }) => {
+  test.setTimeout(240_000);
   await open(page, "#/rutinler");
   await page.getByRole("button", { name: "Yeni rutin" }).first().click({ timeout: 30_000 });
   const form = page.locator(".routine-form");
@@ -196,4 +196,11 @@ test("zamanı gelen ajan rutini penceresiz çalışır: tek bildirim, biçimli y
   await expect(answer.locator("strong")).toHaveText("istem:");
   await expect(answer.getByText("--permission-mode acceptEdits")).toBeVisible();
   expect(readFileSync(join(env.repo, "rutin.txt"), "utf8")).toBe("rutin yazdı\n");
+  await page.getByRole("button", { name: /: Sabah özeti$/ }).filter({ hasText: "Etkin" }).click(); // yeni çalışma listeyi kaydırmasın
+  const sid = /--session-id ([0-9a-f-]{36})/.exec(await answer.innerText())![1];
+  await expect(async () => { // geçmiş dakikada bir taranır
+    await page.locator(".routine-output-wrap").last().getByRole("button", { name: "Terminalde sürdür" }).click({ timeout: 2_000 });
+    await expect(page).toHaveURL(/terminaller/, { timeout: 4_000 });
+  }).toPass({ timeout: 90_000, intervals: [3_000] });
+  await expect.poll(() => screenText(page), { timeout: 40_000 }).toContain(`HAZIR resume ${sid}`);
 });

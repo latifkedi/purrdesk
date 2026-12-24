@@ -44,7 +44,15 @@ if "-p" in args:  # penceresiz çalışma (rutin): istemi alır, yanıtı yazar,
     text = args[args.index("--") + 1]
     root = Path(CWD).parents[1]
     env = {**os.environ, "MASA_DAEMON_JSON": str(root / "data" / "runtime" / "daemon.json")}
-    base = {"session_id": str(uuid.uuid4()), "cwd": CWD}
+    base = {"session_id": args[args.index("--session-id") + 1], "cwd": CWD}
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    now = datetime.datetime.now(datetime.UTC).isoformat().replace("+00:00", "Z")
+    rows, parent = [], None
+    for role, content in (("user", text), ("assistant", [{"type": "text", "text": "Özet hazır"}])):
+        rows.append({"type": role, "uuid": str(uuid.uuid4()), "parentUuid": parent, "isSidechain": False, "cwd": CWD, "sessionId": base["session_id"],
+                     "version": "2.0.0", "timestamp": now, "message": {"role": role, "content": content}})
+        parent = rows[-1]["uuid"]
+    (FOLDER / f"{base['session_id']}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
     for name, extra in (("SessionStart", {"source": "startup"}), ("UserPromptSubmit", {"prompt": text}), ("Stop", {}), ("SessionEnd", {"reason": "other"})):
         subprocess.run([sys.executable, str(Path(__file__).resolve().parents[2] / "tools" / "masa_hook.py")], env=env, capture_output=True,
                        input=json.dumps({"hook_event_name": name, **base, **extra}).encode(), timeout=10)

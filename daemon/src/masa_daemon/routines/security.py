@@ -222,6 +222,10 @@ def validate_command(command: Any, args: list[Any] | None) -> tuple[str, list[st
     return resolved, clean_args
 
 
+# Oturum kimliği önceden verilir: çalışma bitince aynı oturum terminalde sürdürülebilsin.
+HEADLESS = "-p --session-id $env:MASA_SESSION_ID"
+
+
 def _takes_prompt(spec: dict[str, Any]) -> bool:
     args = spec.get("args")
     return isinstance(args, list) and any("MASA_FIRST_PROMPT" in str(a) for a in args)
@@ -259,7 +263,7 @@ def validate_agent(profile: Any, prompt: Any, cfg: Any) -> tuple[str, list[str],
     env = spec.get("env") if isinstance(spec.get("env"), dict) else {}
     clean_env = {str(k): str(v) for k, v in env.items() if isinstance(k, str) and isinstance(v, (str, int, float))}
     # Penceresiz çalışır: `-p` ile Claude yanıtı yazıp çıkar, soru sormaz (soracağı işi yapmaz).
-    return cmd, [str(a).replace("& $cl.Source ", "& $cl.Source -p ") for a in args], clean_env
+    return cmd, [str(a).replace("& $cl.Source ", f"& $cl.Source {HEADLESS} ") for a in args], clean_env
 
 
 def mask_output(text: str | None, cfg: Any = None, limit: int = MAX_OUTPUT_SUMMARY) -> str:

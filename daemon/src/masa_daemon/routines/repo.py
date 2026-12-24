@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import uuid
 from typing import Any
 
 from .. import protocol as p
@@ -35,9 +36,19 @@ def _routine_from_row(row: tuple, *, running: bool = False) -> p.Routine:
     return p.Routine.model_validate(rec)
 
 
+SESSION_RUN = "run-s"  # oturum kimliği verilerek başlatılan ajan çalışmasının kimlik öneki
+_SESSION_NS = uuid.UUID("6f0b9a52-6f0e-4c1d-9a53-0d6d2c1f7b11")
+
+
+def run_session_id(run_id: str) -> str | None:
+    """Claude oturum kimliği çalışma kimliğinden türer (ayrı sütun yok); öneksiz eski çalışmalarda None."""
+    return str(uuid.uuid5(_SESSION_NS, run_id)) if run_id.startswith(SESSION_RUN) else None
+
+
 def _run_from_row(row: tuple) -> p.RoutineRun:
     rec = dict(zip(RUN_COLS, row, strict=True))
     rec["trigger"] = rec.pop("trigger_kind")
+    rec["session_id"] = run_session_id(rec["id"])
     return p.RoutineRun.model_validate(rec)
 
 
