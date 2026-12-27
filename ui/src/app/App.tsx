@@ -10,7 +10,7 @@ import { NoteDialog } from "../components/NoteDialog";
 import { SetupDialog } from "../components/SetupDialog";
 import { Palette } from "../components/Palette";
 import { LaunchDialog } from "../components/Launch";
-import { QuitDialog } from "../components/QuitDialog";
+import { PlainQuitDialog, QuitDialog } from "../components/QuitDialog";
 import { Bildirimler } from "../components/Bildirimler";
 import { Sidebar, TopBar } from "../components/Shell";
 import { useSideMode } from "../components/side/sideMode";
@@ -27,7 +27,7 @@ import { client } from "./connection";
 import { shouldAutoOpen } from "../lib/setup";
 import { NotificationWatcher } from "./useNotifications";
 import { useFileDrop } from "./useFileDrop";
-import { useQuitListener } from "./useQuitListener";
+import { usePlainQuit, useQuitListener } from "./useQuitListener";
 import { useShortcuts } from "./useShortcuts";
 import { AutoSwitchWatcher } from "./useAutoSwitch";
 import { useSeenWatcher } from "./useSeen";
@@ -281,6 +281,7 @@ export function App() {
       <DialogBoundary label={t("Terminal kaydı", "Terminal log")} onClose={() => setUi({ termlogViewer: null })}><TermLogViewer /></DialogBoundary>
       <DialogBoundary label={t("Ajan başlat", "Start agent")} onClose={() => setUi({ launchOpen: false })}><LaunchDialog /></DialogBoundary>
       <DialogBoundary label={t("Çıkış onayı", "Quit confirmation")} onClose={() => setUi({ quitConfirmOpen: false })}><QuitDialog /></DialogBoundary>
+      <DialogBoundary label={t("Çıkış onayı", "Quit confirmation")} onClose={() => usePlainQuit.setState({ open: false })}><PlainQuitDialog /></DialogBoundary>
     </div>
   );
 }

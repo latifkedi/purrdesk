@@ -10,7 +10,7 @@ import type { Store } from "../lib/store";
 import { cancelQuitAll } from "../lib/daemon";
 import { TemplateManagerBody, useTemplateStore } from "../components/Templates";
 import { client } from "./connection";
-import { handleQuitEvent, useQuitRoutines } from "./useQuitListener";
+import { handlePlainQuit, handleQuitEvent, usePlainQuit, useQuitRoutines } from "./useQuitListener";
 
 const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
 let seq = 0;
@@ -38,7 +38,7 @@ const { LaunchPanel, NewMenu } = await import("../components/Launch");
 const { LimitPill } = await import("../components/LimitPill");
 const { NoteDialog } = await import("../components/NoteDialog");
 const { SetupDialog } = await import("../components/SetupDialog");
-const { QuitDialog } = await import("../components/QuitDialog");
+const { PlainQuitDialog, QuitDialog } = await import("../components/QuitDialog");
 const { TopBar } = await import("../components/Shell");
 const { Home } = await import("../views/home/Home");
 const { LimitPage } = await import("../views/panel/LimitPage");
@@ -282,6 +282,28 @@ describe("Paket 1 uyumu: cancelQuitAll IPC ve tepsi quit_all yarış koruması",
     expect(useStore.getState().quitConfirmOpen).toBe(true);
     expect(useQuitRoutines.getState().count).toBe(1);
     expect(calls.some((c) => c.method === "daemon.shutdown")).toBe(false);
+  });
+
+  it("tepsinin düz Çık'ı bekleyen istem yoksa hemen çıkar, varsa çıkışı durdurup sorar", async () => {
+    const { usePromptQueue } = await import("../terminal/promptQueue");
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: { invoke } });
+    handlePlainQuit();
+    expect([invoke.mock.calls.map((c) => c[0]), usePlainQuit.getState().open]).toEqual([["quit_app"], false]);
+
+    invoke.mockClear();
+    usePromptQueue.setState({ queues: { t1: { items: [{ id: 1, text: "a" }], sessionId: null, turns: 0, held: null, editing: null } } });
+    handlePlainQuit();
+    expect(invoke.mock.calls.map((c) => c[0])).toEqual(["cancel_quit_all"]);
+    Object.assign(usePlainQuit.getInitialState(), usePlainQuit.getState());
+    Object.assign(usePromptQueue.getInitialState(), usePromptQueue.getState());
+    const html = renderToStaticMarkup(createElement(PlainQuitDialog));
+    expect(html).toContain("Sırada bekleyen 1 istem silinir.");
+    expect(html).toContain("Yine de çık");
+    usePlainQuit.setState({ open: false });
+    usePromptQueue.setState({ queues: {} });
+    Object.assign(usePlainQuit.getInitialState(), usePlainQuit.getState());
+    Object.assign(usePromptQueue.getInitialState(), usePromptQueue.getState());
   });
 
   it("QuitDialog açıkken onay ve Vazgeç düğmelerini gösterir", () => {

@@ -50,11 +50,16 @@ fn quit_app(caller: Webview, app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Arayüz, "Çık ve terminalleri kapat" onayını reddedince bekleyen 5 sn'lik zorla-çıkışı iptal eder.
+/// Arayüz çıkışı onaya bağlayınca ya da kullanıcı vazgeçince bekleyen zorla-çıkışı iptal eder. Bekleyen varsa pencere
+/// öne gelir: onay, tepsiye gizli pencerede görünmeden kalmasın.
 #[tauri::command]
-fn cancel_quit_all(caller: Webview) -> Result<bool, String> {
+fn cancel_quit_all(caller: Webview, app: AppHandle) -> Result<bool, String> {
     ensure_main_webview(caller.label())?;
-    Ok(cancel_pending_quit())
+    let pending = cancel_pending_quit();
+    if pending {
+        show_main(&app);
+    }
+    Ok(pending)
 }
 
 /// Arayüzün "Günlüğü aç" düğmesi: sabit hedef (data/logs), arayüz yol veremez.

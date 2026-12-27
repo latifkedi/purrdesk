@@ -4,6 +4,8 @@ import { cancelQuitAll, quitApp } from "../lib/daemon";
 import { useStore } from "../lib/store";
 import { quitAndCloseTerminals } from "./actions";
 import { client } from "./connection";
+import { useLimitWait } from "../terminal/limitWait";
+import { usePromptQueue } from "../terminal/promptQueue";
 
 /** Kabuk tepsisinin "Çık ve terminalleri kapat" olayı. Tauri dışında (tarayıcı) sessizce devre dışı. */
 export const QUIT_EVENT = "masa://quit-and-close-terminals";
@@ -46,14 +48,28 @@ export function handleQuitEvent(): void {
   });
 }
 
+/** Tepsinin düz "Çık" olayı: terminaller arka planda sürer, ama yalnız bu pencerenin belleğindeki işler gider. */
+export const PLAIN_QUIT_EVENT = "masa://quit";
+export const usePlainQuit = create<{ open: boolean }>(() => ({ open: false }));
+
+export const queuedPrompts = (s: ReturnType<typeof usePromptQueue.getState>) => Object.values(s.queues).reduce((n, q) => n + q.items.length, 0);
+export const limitWaits = (s: ReturnType<typeof useLimitWait.getState>) => Object.values(s.waits).filter((w) => !w.problem).length;
+
+/** Bekleyen istem ya da limit bekleyişi varsa kabuğun çıkışını durdurup sorar, yoksa hemen çıkar. */
+export function handlePlainQuit(): void {
+  if (queuedPrompts(usePromptQueue.getState()) + limitWaits(useLimitWait.getState()) === 0) { void quitApp(); return; }
+  usePlainQuit.setState({ open: true });
+  void cancelQuitAll();
+}
+
 export function useQuitListener() {
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     let stop: (() => void) | undefined;
     let gone = false;
     import("@tauri-apps/api/event")
-      .then(({ listen }) => listen(QUIT_EVENT, handleQuitEvent))
-      .then((un) => { if (gone) un(); else stop = un; })
+      .then(({ listen }) => Promise.all([listen(QUIT_EVENT, handleQuitEvent), listen(PLAIN_QUIT_EVENT, handlePlainQuit)]))
+      .then((uns) => { stop = () => uns.forEach((un) => un()); if (gone) stop(); })
       .catch(() => undefined);
     return () => { gone = true; stop?.(); };
   }, []);

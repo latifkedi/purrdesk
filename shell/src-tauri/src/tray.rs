@@ -97,7 +97,14 @@ pub(crate) fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
                 if let Some(w) = main_window(app) {
                     save_state(&w);
                 }
-                app.exit(0); // daemon kopuk yaşar (K6); tarayıcı sekmeleri ExitRequested'te kapanır
+                // Daemon kopuk yaşar (K6). Yalnız arayüzün belleğinde duran iş (istem sırası, limit bekleyişi) varsa arayüz
+                // `cancel_quit_all` ile durdurup sorar; yoksa hemen çıkar. Yanıt vermezse yine çıkılır.
+                let cancel = begin_quit();
+                let _ = app.emit_to("main", "masa://quit", ());
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    wait_then_exit(&cancel, Duration::from_millis(1500), || app.exit(0));
+                });
             }
             // Onayı arayüz alır ve `daemon.shutdown` çağırır; kabuk yalnız olayı yollar.
             "quit_all" => {
