@@ -1690,6 +1690,29 @@ def test_mesajsiz_ek_satir_arsivdeki_oturumu_silmez(env):
     con.close()
 
 
+@pytest.mark.parametrize("bozuk", ["bos", "sifir_bayt"])
+@pytest.mark.parametrize("full", [False, True])
+def test_bosalan_kaynak_arsivdeki_oturumu_silmez(env, bozuk, full):
+    """Elektrik kesintisi ya da dolu disk oturum dosyasını boş veya sıfır baytlı bırakabilir; arşiv tek nüshayı siliyordu."""
+    db, home, cfg, tmp, _ = env
+    cf, xf = _write_all(home)
+    _index(db, home, cfg)
+    con = sqlite3.connect(tmp / "masa.db")
+    say = "SELECT COUNT(*) FROM archive_messages WHERE session_id=?"
+    kimlikler = (archive_id("claude", SID), f"codex:{CXID}")
+    once = {a: con.execute(say, (a,)).fetchone()[0] for a in kimlikler}
+    hamlar = {a: Path(con.execute("SELECT raw_path FROM archive_sessions WHERE id=?", (a,)).fetchone()[0]) for a in kimlikler}
+    icerik = {a: hamlar[a].read_bytes() for a in kimlikler}
+    for f in (cf, xf):
+        f.write_bytes(b"" if bozuk == "bos" else b"\0" * f.stat().st_size)
+    _index(db, home, cfg, full=full)
+    _index(db, home, cfg)
+    for a in kimlikler:
+        assert once[a] > 0 and con.execute(say, (a,)).fetchone()[0] == once[a]
+        assert hamlar[a].read_bytes() == icerik[a]
+    con.close()
+
+
 def test_temizlikle_silinen_oturum_buyuyunce_butun_doner(env):
     db, home, cfg, tmp, _ = env
     cf, _xf = _write_all(home)

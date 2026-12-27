@@ -756,6 +756,8 @@ class ArchiveIndexer:
                 rows = self.conn.execute("SELECT id, raw_path FROM archive_sessions WHERE id=? OR source_path=?",
                                          (sid, key)).fetchall()
                 for aid, raw in rows:
+                    if raw and _icerik_kayip(Path(raw), path):
+                        continue  # kaynak boşalmış ya da bozulmuş: sohbetin tek nüshası arşivde, silinmez
                     delete_session_rows(self.conn, str(aid))
                     raws.append(raw)
                 self._set_cursor(key, provider, key, size, end if end else 0, mtime, sid, skip=0,
@@ -1265,6 +1267,17 @@ class ArchiveIndexer:
         finally:
             self.stats.duration_ms = int((time.time() - t0) * 1000)
         return self.stats
+
+
+def _icerik_kayip(raw: Path, source: Path) -> bool:
+    """Arşivdeki ham kopyanın baytları kaynağın başında artık yok mu (kısalmış, sıfırlanmış, üzerine yazılmış dosya)."""
+    n = _safe_size(raw)
+    if n <= 0:
+        return False
+    try:
+        return _safe_size(source) < n or _sha256_prefix(source, n) != _sha256_file(raw)
+    except OSError:
+        return True
 
 
 def _safe_size(p: Path) -> int:
