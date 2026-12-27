@@ -13,7 +13,7 @@ export const QUIT_EVENT = "masa://quit-and-close-terminals";
 /** Çıkışta kesilecek, o an çalışan rutin sayısı (onay penceresinde yazar). */
 export const useQuitRoutines = create<{ count: number }>(() => ({ count: 0 }));
 
-async function countRunningRoutines(): Promise<number> {
+export async function countRunningRoutines(): Promise<number> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 1000); }); // kabuk 5 sn sonra kendisi çıkar
   try {
@@ -24,6 +24,12 @@ async function countRunningRoutines(): Promise<number> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Onay açılırken kesilecek rutinleri sayar; bilgi sonradan gelir, onay beklemez. */
+export function refreshQuitRoutines(): void {
+  useQuitRoutines.setState({ count: 0 });
+  void countRunningRoutines().then((count) => useQuitRoutines.setState({ count }));
 }
 
 /**

@@ -20,6 +20,17 @@ function MemoryOnly() {
   );
 }
 
+/** Daemon kapanırken kesilecek işler: çalışan rutinler ve yalnız bellekte duranlar. */
+export function ShutdownLosses() {
+  const routines = useQuitRoutines((s) => s.count);
+  return (
+    <>
+      {routines > 0 && <span className="meta">{t(`Çalışan ${routines} rutin durdurulur.`, `${routines} running routine${routines === 1 ? "" : "s"} will be stopped.`)}</span>}
+      <MemoryOnly />
+    </>
+  );
+}
+
 /** Tepsinin düz "Çık"ı: bekleyen istem ya da limit bekleyişi varken sorar. */
 export function PlainQuitDialog() {
   const open = usePlainQuit((s) => s.open);
@@ -42,7 +53,6 @@ export function PlainQuitDialog() {
 export function QuitDialog() {
   const open = useStore((s) => s.quitConfirmOpen);
   const running = useStore((s) => s.terminals.filter((t) => t.status === "running").length);
-  const routines = useQuitRoutines((s) => s.count);
   const [busy, setBusy] = useState(false);
 
   const onCancel = () => {
@@ -69,8 +79,7 @@ export function QuitDialog() {
         <span className="meta">
           {t(`Açık ${running} terminal ve daemon süreci kapatılacak. Devam etmek istiyor musun?`, `${running} open terminal${running === 1 ? "" : "s"} and the daemon process will be closed. Continue?`)}
         </span>
-        {routines > 0 && <span className="meta">{t(`Çalışan ${routines} rutin durdurulur.`, `${routines} running routine${routines === 1 ? "" : "s"} will be stopped.`)}</span>}
-        <MemoryOnly />
+        <ShutdownLosses />
       </div>
       <div className="dialog-actions">
         <Button variant="ghost" disabled={busy} onClick={onCancel}>{t("Vazgeç", "Cancel")}</Button>

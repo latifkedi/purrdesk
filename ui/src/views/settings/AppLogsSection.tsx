@@ -7,7 +7,11 @@ import {
   setAutoUpdateCheck,
   setUpdaterChannel,
 } from "../../app/actions/updaterActions";
+import { countRunningRoutines, limitWaits, queuedPrompts, refreshQuitRoutines, useQuitRoutines } from "../../app/useQuitListener";
+import { ShutdownLosses } from "../../components/QuitDialog";
 import { Segmented } from "../../components/ui";
+import { useLimitWait } from "../../terminal/limitWait";
+import { usePromptQueue } from "../../terminal/promptQueue";
 import { WhatsNewButton } from "../../components/WhatsNew";
 import { BUILD, copyText, formatBuildDate, unknownText, versionText } from "../../lib/buildInfo";
 import { cancelQuitAll, insideTauri, openLogs, quitApp } from "../../lib/daemon";
@@ -63,6 +67,7 @@ export function AppLogsSection() {
   const [logError, setLogError] = useState("");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [confirmInstall, setConfirmInstall] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
   const [updateNotice, setUpdateNotice] = useState("");
   const [updateError, setUpdateError] = useState("");
@@ -92,7 +97,20 @@ export function AppLogsSection() {
     }
   };
 
+  const running = useStore((s) => s.terminals.filter((x) => x.status === "running").length);
+  const queued = usePromptQueue(queuedPrompts);
+  const waits = useLimitWait(limitWaits);
+
+  // Kurulum daemon'u kapatır: açık terminaller, çalışan rutinler ve bekleyen istemler sorulmadan kesilmesin.
+  const askInstall = async () => {
+    const routines = await countRunningRoutines();
+    useQuitRoutines.setState({ count: routines });
+    if (running + routines + queued + waits > 0) setConfirmInstall(true);
+    else await onInstallUpdate();
+  };
+
   const onInstallUpdate = async () => {
+    setConfirmInstall(false);
     setInstallingUpdate(true);
     setUpdateError("");
     try {
@@ -152,7 +170,7 @@ export function AppLogsSection() {
         </div>
         <div className="row">
           {updateResult?.available && updateResult.version && (
-            <button type="button" className="btn" data-variant="primary" disabled={!tauri || installingUpdate} onClick={() => void onInstallUpdate()}>
+            <button type="button" className="btn" data-variant="primary" disabled={!tauri || installingUpdate} onClick={() => void askInstall()}>
               {installingUpdate ? uText.kuruluyor : uText.indirVeKur}
             </button>
           )}
@@ -161,6 +179,16 @@ export function AppLogsSection() {
           </button>
         </div>
       </div>
+      {confirmInstall && !installingUpdate && (
+        <div className="warn-box" role="alert">
+          {running > 0 && <span className="meta">{t(`Kurulum açık ${running} terminali kapatır; içlerinde çalışan işler kesilir.`, `Installing closes ${running} open terminal${running === 1 ? "" : "s"} and stops the work running in them.`)}</span>}
+          <ShutdownLosses />
+          <div className="row">
+            <button type="button" className="btn" data-variant="ghost" onClick={() => setConfirmInstall(false)}>{t("Vazgeç", "Cancel")}</button>
+            <button type="button" className="btn" data-variant="primary" onClick={() => void onInstallUpdate()}>{t("Yine de kur", "Install anyway")}</button>
+          </div>
+        </div>
+      )}
       {updateError && <span className="meta error-text" role="alert">{updateError}</span>}
 
       <div className="setting-row">
@@ -206,7 +234,7 @@ export function AppLogsSection() {
           <span className="meta">{t(`Açık ${terminalCount} terminali ve daemon sürecini güvenli şekilde kapatır.`, `Safely closes ${terminalCount} open terminal${terminalCount === 1 ? "" : "s"} and the daemon process.`)}</span>
         </div>
         {!confirmQuit ? (
-          <button type="button" className="btn" data-variant="danger" onClick={() => setConfirmQuit(true)}>
+          <button type="button" className="btn" data-variant="danger" onClick={() => { refreshQuitRoutines(); setConfirmQuit(true); }}>
             {t("Çık ve terminalleri kapat", "Quit and close terminals")}
           </button>
         ) : (
@@ -220,6 +248,7 @@ export function AppLogsSection() {
           </div>
         )}
       </div>
+      {confirmQuit && <div className="stack"><ShutdownLosses /></div>}
     </section>
   );
 }
