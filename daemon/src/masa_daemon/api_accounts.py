@@ -158,7 +158,7 @@ class UsageStore:
             try:
                 raw = json.loads(self.path.read_text(encoding="utf-8"))
                 if not isinstance(raw, dict) or not isinstance(raw.get("accounts"), dict):
-                    raise ValueError("biçim")
+                    raise ValueError
                 self.data = raw
             except FileNotFoundError:
                 pass

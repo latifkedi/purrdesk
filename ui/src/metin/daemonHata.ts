@@ -10,6 +10,7 @@ const EN: Record<string, string> = {
   "masa_mcp.py bulunamadı": "masa_mcp.py not found",
   "önce plan önizlemesini alın (plan yok ya da süresi doldu)": "get the plan preview first (there is no plan, or it expired)",
   "başka bir MCP bağlama işlemi sürüyor": "another MCP connection task is running",
+  "dosya yazım sırasında başka bir program tarafından değiştirildi; önizlemeyi yeniden alın": "another program changed the file during the write; get the preview again",
   "dosya aşırı iç içe değer içeriyor; dokunulmadı": "the file has values nested too deeply; it was not changed",
   "önce ayırma planı alın (bağlama planı remove ile çalışmaz)": "get a disconnect plan first (a connect plan does not work for removal)",
   "adreste boşluk, denetim karakteri ya da ters eğik çizgi olamaz": "the address cannot contain spaces, control characters or backslashes",
@@ -46,6 +47,8 @@ const EN: Record<string, string> = {
   "Veri kaynakları rehberi okunamadı": "The data sources guide could not be read",
   "Dosya önizlemesi üretilemedi": "The file preview could not be created",
   "İçe aktarma tamamlanamadı": "The import could not be completed",
+  "Ham veri klasöründeki kayıt dosyası okunamadı (başka bir program kullanıyor olabilir); biraz sonra yeniden dene": "The record file in the raw data folder could not be read (another program may be using it); try again in a moment",
+  "kasa dosyası şu an okunamıyor (başka bir program açık tutuyor olabilir); biraz sonra tekrar deneyin": "the password safe file cannot be read right now (another program may have it open); try again in a moment",
   "Başka bir kurulum sürüyor": "Another installation is running",
   "Yapılandırma yazılamıyor": "The configuration cannot be written",
   "masa.local.toml yazılamadı": "masa.local.toml could not be written",
@@ -348,6 +351,7 @@ const ACCOUNT_EN: [RegExp, string][] = [
   [/^özel sağlayıcıda http\(s\):\/\/ ile başlayan geçerli bir adres gerekli$/, "a custom provider needs a valid address starting with http(s)://"],
   [/^adres kullanıcı bilgisi, sorgu ya da parça içeremez$/, "the address cannot contain user information, a query or a fragment"],
   [/^API kullanım deposu hazır değil$/, "the API usage store is not ready"],
+  [/^kullanım dosyası şu an okunamıyor; biraz sonra tekrar deneyin$/, "the usage file cannot be read right now; try again in a moment"],
 ];
 const ACCOUNT_ACTION_EN: Record<string, string> = {
   "eklenemedi": "the account could not be added", "silinemedi": "the account could not be deleted",
@@ -398,6 +402,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^yazım sonrası doğrulama başarısız \((.*)\); dosya yedekten geri yüklendi$/, "the check after writing failed ($1); the file was restored from the backup"],
   [/^yazım sonrası doğrulama başarısız; geri yükleme başarısız$/, "the check after writing failed and the backup could not be restored"],
   [/^yazım sonrası doğrulama başarısız; geri yükleme başarısız \(yedek: (.*)\)$/, "the check after writing failed and the backup could not be restored (backup: $1)"],
+  [/^dosya yazım sırasında başka bir program tarafından değiştirildi; önizlemeyi yeniden alın \(yedek: (.*)\)$/, "another program changed the file during the write; get the preview again (backup: $1)"],
   [/^(.+) bölümü nesne değil; dokunulmadı$/, "the $1 section is not an object; it was not changed"],
   [/^(.+) girdisi nesne değil; dokunulmadı$/, "the $1 entry is not an object; it was not changed"],
   [/^(.+) \(JSONC\) desteklenmiyor; dokunulmadı$/, "$1 (JSONC) is not supported; it was not changed"],
