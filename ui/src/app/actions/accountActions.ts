@@ -1,6 +1,6 @@
 // AI hesap yönetimi ve otomatik hesap geçişi eylemleri (P20/P23/P26).
 import { client } from "../connection";
-import { loginProfileFor, nextAccountForTerminal, PROJECT_ACCOUNTS_KEY, readProjectAccounts, withoutProjectAccount } from "../../lib/accounts";
+import { limitResetAt, loginProfileFor, nextAccountForTerminal, PROJECT_ACCOUNTS_KEY, readProjectAccounts, withoutProjectAccount } from "../../lib/accounts";
 import type { AccountTool, NextAccountOpts, TerminalTool } from "../../lib/accounts";
 import type { AccountSwitch, Terminal } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
@@ -46,6 +46,9 @@ export async function continueWithNextAccount(
 
 /** P26: otomatik geçiş zinciri — yeni terminal, kaynağın denediği hesapları devralır (döngü koruması). */
 const switchChain = new Map<string, string[]>();
+/** Otomatik geçişte bırakılan hesap -> dolan penceresinin sıfırlanma saati: o saat geçince zincirde olsa da yeniden denenir. */
+const freeAgainAt = new Map<string, number>();
+const RESET_GRACE_MS = 60_000;
 const autoHandled = new Set<string>();
 /** Aynı terminal için eşzamanlı geçiş istekleri tek isteğe katılır; ikinci çağıran da sonucu alır. */
 const inFlight = new Map<string, Promise<Terminal | null>>();
@@ -62,12 +65,15 @@ function loadHandled(): void {
   handledLoaded = true;
   try {
     const raw: unknown = JSON.parse(window.localStorage.getItem(HANDLED_KEY) ?? "{}");
-    const { handled, chain, next } = (raw ?? {}) as { handled?: unknown; chain?: unknown; next?: unknown };
+    const { handled, chain, next, free } = (raw ?? {}) as { handled?: unknown; chain?: unknown; next?: unknown; free?: unknown };
     if (Array.isArray(handled)) for (const id of handled) if (typeof id === "string") autoHandled.add(id);
     if (Array.isArray(chain)) {
       for (const row of chain) {
         if (Array.isArray(row) && typeof row[0] === "string" && Array.isArray(row[1])) switchChain.set(row[0], row[1].map(String));
       }
+    }
+    if (Array.isArray(free)) {
+      for (const row of free) if (Array.isArray(row) && typeof row[0] === "string" && typeof row[1] === "number") freeAgainAt.set(row[0], row[1]);
     }
     if (Array.isArray(next)) {
       for (const row of next) if (Array.isArray(row) && typeof row[0] === "string" && typeof row[1] === "string") successors.set(row[0], row[1]);
@@ -80,7 +86,7 @@ function loadHandled(): void {
 function saveHandled(): void {
   try {
     window.localStorage.setItem(HANDLED_KEY, JSON.stringify({
-      handled: [...autoHandled].slice(-HANDLED_MAX), chain: [...switchChain].slice(-HANDLED_MAX), next: [...successors].slice(-HANDLED_MAX),
+      handled: [...autoHandled].slice(-HANDLED_MAX), chain: [...switchChain].slice(-HANDLED_MAX), next: [...successors].slice(-HANDLED_MAX), free: [...freeAgainAt],
     }));
   } catch {
     // depolama kapalı: bellek içi koruma sürer
@@ -89,15 +95,19 @@ function saveHandled(): void {
 
 /**
  * Otomatik geçiş açıkken limit dolan terminal bir kez geçirilir: onay beklemeden sıradaki uygun hesapta
- * sürdürür. Zincirde denenmiş, dolu ya da girişsiz hesaba geçmez; uygun yoksa yalnız bildirim.
+ * sürdürür. Zincirde denenmiş (sıfırlanma saati geçmedikçe), dolu ya da girişsiz hesaba geçmez; uygun yoksa yalnız bildirim.
  * Dönen: yeni terminal ya da null (geçiş yok).
  */
 async function runAutoSwitch(terminalId: string, early: boolean): Promise<Terminal | null> {
   const s = useStore.getState();
   const term = s.terminals.find((t) => t.id === terminalId);
   if (!term || term.status !== "running") return null;
-  const chain = [...(switchChain.get(terminalId) ?? []), ...(term.account_id ? [term.account_id] : [])];
-  if (!nextAccountForTerminal(term, s.accounts, { sw: s.accountSwitch, exclude: chain })) {
+  const tried = (switchChain.get(terminalId) ?? []).filter((id) => id !== term.account_id && !(Date.now() >= (freeAgainAt.get(id) ?? Infinity) + RESET_GRACE_MS));
+  const chain = [...tried, ...(term.account_id ? [term.account_id] : [])];
+  const resetAt = limitResetAt(term, s.accounts);
+  const next = () => nextAccountForTerminal(term, useStore.getState().accounts, { sw: useStore.getState().accountSwitch, exclude: chain });
+  if (!next() && freeAgainAt.size > 0) await refreshAccounts(); // sıfırlanan hesabın yüzdesi listede henüz eski olabilir
+  if (!next()) {
     if (noAccountNoticed.has(terminalId)) return null;
     noAccountNoticed.add(terminalId);
     useStore.getState().set({ notice: early
@@ -111,6 +121,9 @@ async function runAutoSwitch(terminalId: string, early: boolean): Promise<Termin
     // Koruma yalnız gerçekten geçiş yapıldıktan sonra kalıcı olur: hata sonrası yeniden denenebilir.
     autoHandled.add(terminalId);
     switchChain.set(opened.id, chain);
+    if (term.account_id) {
+      if (resetAt === null) freeAgainAt.delete(term.account_id); else freeAgainAt.set(term.account_id, resetAt);
+    }
     saveHandled();
     const label = opened.account_label;
     useStore.getState().set({ notice: bilgi(early
@@ -138,6 +151,7 @@ export function autoSwitchTerminal(terminalId: string, early = false): Promise<T
 /** Testler için zincir durumunu sıfırlar. */
 export function resetAutoSwitchState(): void {
   switchChain.clear();
+  freeAgainAt.clear();
   successors.clear();
   autoHandled.clear();
   inFlight.clear();

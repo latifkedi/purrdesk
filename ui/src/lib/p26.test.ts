@@ -118,6 +118,21 @@ describe("otomatik geçiş: eşik, tavan, giriş, döngü", () => {
     expect(useStore.getState().notice).toContain("uygun hesap yok");
   });
 
+  it("bırakılan hesabın limiti sıfırlandıysa zincirde olsa da ona dönülür (iki hesaplı uzun oturum)", async () => {
+    const now = Date.now();
+    vi.useFakeTimers({ now });
+    const two = (a: AccountUsage, b: AccountUsage) => [{ ...ACC[0], usage: a }, { ...ACC[1], usage: b }];
+    syncStore({ accounts: two(mkUse(100, 40, { five_hour_resets_at: now + 3_600_000 }), mkUse(1)) });
+    const first = await actions.autoSwitchTerminal("t1");
+    expect(first?.account_id).toBe("b");
+    // b, a sıfırlanmadan dolarsa geri dönülmez; sıfırlanınca dönülür
+    syncStore({ accounts: two(mkUse(0), mkUse(100, 40, { five_hour_resets_at: now + 9_000_000 })), terminals: [mkTerminal(), { ...first!, limit_reached: true }] });
+    expect(await actions.autoSwitchTerminal(first!.id)).toBeNull();
+    vi.setSystemTime(now + 3_600_000 + 61_000);
+    expect((await actions.autoSwitchTerminal(first!.id))?.account_id).toBe("a");
+    vi.useRealTimers();
+  });
+
   it("arayüz yeniden yüklenince limiti dolu eski terminal ikinci kez geçirilmez", async () => {
     const store = new Map<string, string>();
     Object.assign(window, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } });

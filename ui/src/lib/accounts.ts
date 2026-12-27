@@ -299,3 +299,21 @@ export function resumeProfileForTerminal(
   }
   return terminal.profile;
 }
+
+/** Limit iletisi geldiğinde son ölçüm biraz geride kalabilir; daha düşükse hangi pencerenin dolduğu bilinmez. */
+const FULL_PCT = 90;
+
+/** Dolan pencerenin sıfırlanma saati; ölçüm bunu göstermiyorsa null (uydurulmaz). İkisi de sınırdaysa en dolu olan
+ *  (eşitse geç olan) alınır: 5 saat %100 iken %92'deki hafta oturumu günlerce bekletmesin.
+ *  Saat geçmişte de olabilir: limit o arada sıfırlanmıştır. */
+export function limitResetAt(terminal: Pick<Terminal, "profile" | "account_id">, accounts: readonly AccountSummary[]): number | null {
+  const list = accountsForTool(accounts, profileTool(terminal.profile));
+  const usage = (terminal.account_id ? list.find((a) => a.id === terminal.account_id) : list.find((a) => a.uses_home_config))?.usage;
+  if (!usage) return null;
+  const full = ([[usage.five_hour_pct, usage.five_hour_resets_at], [usage.weekly_pct, usage.weekly_resets_at]] as const)
+    .filter(([pct]) => typeof pct === "number" && pct >= FULL_PCT);
+  const peak = Math.max(...full.map(([pct]) => pct as number));
+  const hit = full.filter(([pct]) => pct === peak);
+  if (hit.length === 0 || hit.some(([, at]) => at == null)) return null;
+  return Math.max(...hit.map(([, x]) => x as number));
+}
