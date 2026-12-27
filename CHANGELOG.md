@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+- Changes window: you can save a command per project (tests, lint, build) and run it in the worktree before merging. The result and the end of the output stay visible, a failure can be sent to the agent, and the merge confirmation says so. It only runs when you press the button.
+- Agents: a permission request no longer disappears when another tool running in parallel finishes or its start event arrives late. A session opened with a first message no longer shows "your turn" while it is working, and its first finished turn is announced.
+- Requests rejected as invalid (for example a quick note that is too long) show the reason at once instead of "No answer" after 10 seconds.
+- Project page: history no longer keeps the previous project's sessions when you switch projects, and the page refreshes on its own after the connection comes back.
+- New menu: if a sign-in terminal can't open, the reason is shown; double-clicking no longer opens two.
+
 ## 0.7.6 — 2026-12-27 (preview)
 
 Mostly fixes: files, notes and records that could be lost when another program held a file for a moment are now kept, and the built-in browser recovers after a crash.
