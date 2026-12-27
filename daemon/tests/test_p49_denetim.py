@@ -324,6 +324,28 @@ def test_share_dropped_when_visit_id_update_carries_other_url(svc: BrowserServic
     assert svc.page_shared().pages == []
 
 
+def test_duration_update_does_not_bring_back_deleted_visit(svc: BrowserService):
+    """Geçmiş silindikten sonra açık sekme kapanınca gelen süre güncellemesi kaydı geri getirmez."""
+    first = rec(svc, "https://ornek.com/a", title="A")
+    assert first.visit is not None
+    svc.visit_clear(p.BrowserVisitClearParams(all=True))
+    late = rec(svc, "https://ornek.com/a", title="A", visit_id=first.visit.id, duration_ms=5000)
+    assert late.recorded is False
+    assert svc.visit_recent(p.BrowserVisitRecentParams()).visits == []
+
+
+def test_duration_update_does_not_overwrite_reused_visit_id(svc: BrowserService):
+    """Silinen kaydın kimliği yeni sayfaya verilir; eski sekmenin güncellemesi yeni sayfanın başlığını ezmez."""
+    old = rec(svc, "https://ornek.com/a", title="A")
+    assert old.visit is not None
+    svc.visit_clear(p.BrowserVisitClearParams(visit_id=old.visit.id))
+    new = rec(svc, "https://baska.example.com/b", title="B")
+    assert new.visit is not None and new.visit.id == old.visit.id
+    rec(svc, "https://ornek.com/a", title="A", visit_id=old.visit.id, duration_ms=5000)
+    row = svc.visit_recent(p.BrowserVisitRecentParams()).visits[0]
+    assert (row.url, row.title, row.duration_ms) == ("https://baska.example.com/b", "B", 0)
+
+
 def test_share_other_tab_navigation_keeps_share(svc: BrowserService):
     """DÜŞÜK-2: B sekmesi gezinince A sekmesinin paylaşımı düşmez (UI ile daemon durumu tutarlı)."""
     svc.page_share(p.BrowserPageShareParams(page_id="a", shared=True, url="https://docs.example.com/a", text="icerik"))

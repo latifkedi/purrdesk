@@ -740,15 +740,18 @@ class BrowserService:
                     "SELECT id, url, host, title, visited_at, duration_ms FROM browser_visits WHERE id = ?",
                     (params.visit_id,),
                 ).fetchone()
-                if existing is not None:
-                    new_title = title if title else str(existing[3])
-                    norm = _norm_visit(str(existing[1]), str(existing[2]), new_title)
-                    row = conn.execute(
-                        "UPDATE browser_visits SET title = ?, duration_ms = ?, norm = ? "
-                        "WHERE id = ? RETURNING id, url, host, title, visited_at, duration_ms",
-                        (new_title, duration_ms, norm, params.visit_id),
-                    ).fetchone()
-                    return p.BrowserVisitRecordResult(recorded=True, visit=_row_to_visit(row), reason="ok")
+                # Kayıt silinmişse güncelleme onu geri getirmez; silinen kimlik başka sayfaya verilmişse (adres farklı)
+                # o sayfanın başlığı ve süresi ezilmez.
+                if existing is None or str(existing[1]) != san.url:
+                    return p.BrowserVisitRecordResult(recorded=False, visit=None, reason="ok")
+                new_title = title if title else str(existing[3])
+                norm = _norm_visit(str(existing[1]), str(existing[2]), new_title)
+                row = conn.execute(
+                    "UPDATE browser_visits SET title = ?, duration_ms = ?, norm = ? "
+                    "WHERE id = ? RETURNING id, url, host, title, visited_at, duration_ms",
+                    (new_title, duration_ms, norm, params.visit_id),
+                ).fetchone()
+                return p.BrowserVisitRecordResult(recorded=True, visit=_row_to_visit(row), reason="ok")
 
             if not self._check_rate_limit():
                 return p.BrowserVisitRecordResult(recorded=False, visit=None, reason="rate_limited")
