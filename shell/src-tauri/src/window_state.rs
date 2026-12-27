@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Window};
+use tauri::{window::Monitor, AppHandle, Manager, PhysicalPosition, PhysicalSize, Window};
 
 use crate::daemon::env;
 
@@ -83,6 +83,24 @@ fn load_state() -> Option<WinState> {
     Some(st)
 }
 
+/// Büyütülmüş pencerenin saklanan normal dikdörtgeni: pencere başka monitöre taşındıysa dikdörtgen de oraya ortalanır,
+/// yoksa sonraki açılış eski monitörde olurdu.
+fn follow_monitor(st: WinState, now: Option<Area>) -> WinState {
+    let Some(a) = now else { return st };
+    let (w, h) = (st.w as i32, st.h as i32);
+    let (cx, cy) = (st.x + w / 2, st.y + h / 2);
+    if cx >= a.x && cx < a.x + a.w && cy >= a.y && cy < a.y + a.h {
+        return st;
+    }
+    WinState { x: a.x + ((a.w - w) / 2).max(0), y: a.y + ((a.h - h) / 2).max(0), ..st }
+}
+
+fn area_of(m: &Monitor) -> Area {
+    let r = m.work_area();
+    let (p, z) = (r.position, r.size);
+    Area { x: p.x, y: p.y, w: z.width as i32, h: z.height as i32, scale: m.scale_factor() }
+}
+
 /// Konum/boyut kaydı. Küçültülmüşken yazılmaz; büyütülmüşken son normal dikdörtgen korunur.
 pub(crate) fn save_state(w: &Window) {
     if w.is_minimized().unwrap_or(true) {
@@ -91,7 +109,12 @@ pub(crate) fn save_state(w: &Window) {
     let (Ok(p), Ok(s), Some(path)) = (w.outer_position(), w.inner_size(), state_path()) else { return };
     let max = w.is_maximized().unwrap_or(false);
     let cur = WinState { x: p.x, y: p.y, w: s.width, h: s.height, max, scale: w.scale_factor().ok() };
-    let st = if max { load_state().map(|o| WinState { max, ..o }).unwrap_or(cur) } else { cur };
+    let st = if max {
+        let here = w.current_monitor().ok().flatten().as_ref().map(area_of);
+        load_state().map(|o| follow_monitor(WinState { max, ..o }, here)).unwrap_or(cur)
+    } else {
+        cur
+    };
     let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
     if let Ok(json) = serde_json::to_string(&st) {
         // Atomik: önce geçici dosya, sonra yer değiştirme (yarım window.json görünmez).
@@ -110,11 +133,7 @@ pub(crate) fn restore_state(w: &Window) {
         .available_monitors()
         .unwrap_or_default()
         .iter()
-        .map(|m| {
-            let r = m.work_area();
-            let (p, z) = (r.position, r.size);
-            Area { x: p.x, y: p.y, w: z.width as i32, h: z.height as i32, scale: m.scale_factor() }
-        })
+        .map(area_of)
         .collect();
     let frame = match (w.outer_size(), w.inner_size()) {
         (Ok(o), Ok(i)) => (o.width.saturating_sub(i.width) as i32, o.height.saturating_sub(i.height) as i32),
@@ -190,5 +209,18 @@ mod tests {
         let (a, b) = (area(0, 1920, 1040, 1.0), area(1920, 1920, 1040, 1.5));
         assert_eq!(fit(&s, &[a, b], FRAME), Some((2000, 0, 1500, 1009)));
         assert_eq!(fit(&s, &[a], FRAME), None);
+    }
+
+    #[test]
+    fn buyutulmus_pencere_tasindigi_monitorde_acilir() {
+        let (a, b) = (area(0, 1920, 1040, 1.0), area(1920, 1920, 1040, 1.0));
+        let kayit = || WinState { max: true, ..st(100, 50, 1000, 700, Some(1.0)) };
+        let s = follow_monitor(kayit(), Some(b));
+        assert_eq!((s.x, s.y, s.w, s.h, s.max), (2380, 170, 1000, 700, true));
+        assert_eq!(fit(&s, &[a, b], FRAME).map(|r| r.0), Some(2380));
+        // Aynı monitörde ya da monitör bilinmiyorsa dikdörtgen değişmez; ekrandan büyük pencere dışarı taşmaz.
+        assert_eq!((follow_monitor(kayit(), Some(a)).x, follow_monitor(kayit(), None).x), (100, 100));
+        let buyuk = follow_monitor(WinState { max: true, ..st(0, 0, 3000, 2000, Some(1.0)) }, Some(b));
+        assert_eq!((buyuk.x, buyuk.y), (1920, 0));
     }
 }
