@@ -10,6 +10,15 @@
 - Installing an update from Settings asks first when open terminals, running routines or queued prompts would be stopped. "Quit and close terminals" in Settings lists them too.
 - Setup wizard: the background service no longer restarts itself while a routine is running.
 - Changing the language also asks first when a session is waiting for a limit to reset.
+- Chat archive and history: opening a hidden terminal no longer deletes the conversations of a normal terminal in the same folder. Conversations whose terminal isn't known are still left out.
+- Accounts: when a running terminal switches at the usage threshold, a prompt you were typing in the chat view, and the chat view itself, move to the new terminal instead of being lost.
+- Accounts: a terminal you renamed keeps its name when its work continues on another account.
+- Limits: a "Resume at reset" you cancelled no longer comes back by itself after the next usage measurement.
+- Limits: after a session continued on another account and you closed that terminal, the old terminal no longer resumes the same work when its limit resets.
+- Changes window: a review note you have not added yet is kept when you close and reopen the window, and a note added while the others are being sent is no longer deleted.
+- Notifications: a permission request or finished turn within a minute of the previous notification is announced when the minute is up, if it is still waiting. Before, it was never announced.
+- Notifications: clicking the notification of a closed terminal opens its project instead of another terminal.
+- Terminals: a tab that also shows a private browser page no longer splits in two after the connection comes back.
 
 ## 0.7.8 — 2026-12-27 (preview)
 
