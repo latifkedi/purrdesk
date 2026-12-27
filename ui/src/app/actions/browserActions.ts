@@ -11,6 +11,7 @@ import type { SplitDir } from "../../terminal/layout";
 import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvokeBrowser } from "../../browser/bridge";
 import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
+import { lastTabNumber } from "../../browser/reloadTabs";
 import {
   containsForbiddenLocalPath, isAuthPath, isHostExcluded, normalizeAddressInput, originOf, sanitizeSharedText,
   sanitizeTitle, stripQueryFragment,
@@ -26,7 +27,7 @@ export const BROWSER_HOMEPAGE_KEY = "browser_homepage";
 export const BROWSER_SHARE_AUTO_OFF_KEY = "browser_share_auto_off_on_nav";
 export const BROWSER_AGENT_CONTROL_KEY = "browser_agent_control_enabled";
 
-let browserPageSeq = 0;
+let browserPageSeq = lastTabNumber(useStore.getState().browserPages);
 let hadSyncedTabs = false;
 let agentAbortGen = 0;
 const lastRecordedUrlByPage = new Map<string, string>();

@@ -11,6 +11,7 @@ import {
   refreshBrowserExclusions, resyncBrowserAfterReconnect, unshareBrowserPage,
 } from "../app/actions";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
+import { stashTabs, takeDroppedTabs } from "./reloadTabs";
 import { listMountedPages, listenBrowserEvent, tryInvokeBrowser } from "./bridge";
 import {
   BROWSER_EVENT_BLOCKED, BROWSER_EVENT_CRASHED, BROWSER_EVENT_NEW_TAB, BROWSER_EVENT_RELAYOUT,
@@ -44,6 +45,14 @@ export function useBrowserBridge(): void {
   const agentRequest = useStore((s) => s.browserAgentRequest);
   const agentActivity = useStore((s) => s.browserAgentActivity);
   const agentControlEnabled = useStore((s) => s.settings[BROWSER_AGENT_CONTROL_KEY] === true);
+
+  // Pencere yenilenirse (dil değişimi) açık sekmeler geri gelsin; geri gelmeyenler kabukta sahipsiz kalmasın
+  useEffect(() => {
+    for (const pageId of takeDroppedTabs()) void tryInvokeBrowser("browser_close", { pageId });
+    const onHide = () => stashTabs(useStore.getState().browserPages);
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, []);
 
   // v0.3 (6): Daemon'dan gelen ajan tarayıcı işlem isteğini yürüt
   useEffect(() => {
