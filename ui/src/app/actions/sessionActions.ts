@@ -8,6 +8,7 @@ import { toUiState, UI_STATE_KEY } from "../../lib/route";
 import type { Route } from "../../lib/route";
 import { useStore } from "../../lib/store";
 import { paneIdForPage, reconcile, removePane } from "../../terminal/layout";
+import { movePaneSizes } from "../../terminal/paneSizes";
 import { notifyActionError } from "./errorNotice";
 import { commitLayout, liveLayout } from "./terminalActions";
 import { t } from "../../lib/dil";
@@ -29,6 +30,7 @@ export async function restoreLayout(): Promise<{ opened: number; failed: string[
     // açılan terminaller canlı düzende kendi sekmelerine düşmüştür: önce çıkarılır, sonra kayıtlı bölme düzeniyle eklenir
     const base = res.opened.reduce((l, o) => removePane(l, o.terminal.id), liveLayout());
     const after = useStore.getState();
+    movePaneSizes(res.layout);
     const aliveIds = [...after.terminals.map((t) => t.id), ...after.browserPages.map((p) => paneIdForPage(p.id))];
     commitLayout(reconcile(mergeRestoredLayout(base, res.layout), aliveIds));
     const offerItems = new Map((s.restore?.items ?? []).map((i) => [i.key, i.title]));

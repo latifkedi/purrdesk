@@ -44,11 +44,36 @@ export function readPaneSizes(): Record<string, number[]> {
   }
 }
 
+/** Kapanan sekmelerin en yeni oranları da durur: "Son düzeni geri yükle" onları yeni sekmelere taşır. */
+const KEEP_CLOSED = 30;
 export function writePaneSizes(all: Record<string, number[]>, liveTabs: readonly string[]): void {
   try {
-    const keep = Object.fromEntries(Object.entries(all).filter(([k]) => liveTabs.includes(k)));
+    const entries = Object.entries(all);
+    const closed = entries.filter(([k]) => !liveTabs.includes(k)).slice(-KEEP_CLOSED);
+    const keep = Object.fromEntries([...closed, ...entries.filter(([k]) => liveTabs.includes(k))]);
     if (typeof localStorage !== "undefined") localStorage.setItem(PANE_SIZES_KEY, JSON.stringify(keep));
   } catch {
     /* özel kip ya da dolu: oranlar yalnız bu oturumda kalır */
   }
+}
+
+const listeners = new Set<(moved: Record<string, number[]>) => void>();
+/** Geri yüklenen sekmelerin oranları (açık Terminaller sayfası da alsın). */
+export function onPaneSizesMoved(fn: (moved: Record<string, number[]>) => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/** `restore.run` sekmelere yeni kimlik verir (`old_id` eskisidir): kullanıcının ayarladığı bölme oranları yenisine geçer. */
+export function movePaneSizes(restored: unknown): void {
+  const tabs = (restored as { tabs?: unknown } | null)?.tabs;
+  if (!Array.isArray(tabs)) return;
+  const all = readPaneSizes();
+  const moved: Record<string, number[]> = {};
+  for (const x of tabs as { id?: unknown; old_id?: unknown }[]) {
+    if (typeof x?.id === "string" && typeof x.old_id === "string" && all[x.old_id]) moved[x.id] = all[x.old_id];
+  }
+  if (!Object.keys(moved).length) return;
+  writePaneSizes({ ...all, ...moved }, Object.keys(moved));
+  for (const fn of listeners) fn(moved);
 }

@@ -40,7 +40,8 @@ def remap_layout(layout: Any, ids: dict[str, str]) -> Any:
         if not panes:
             continue
         focus = ids.get(tab.get("focus")) if isinstance(tab.get("focus"), str) else None
-        out.append({**tab, "id": f"tab-r-{panes[0]}", "panes": panes, "focus": focus if focus in panes else panes[0]})
+        # old_id: arayüz bölme oranlarını eski sekme kimliğiyle saklar, yenisine taşır
+        out.append({**tab, "id": f"tab-r-{panes[0]}", "old_id": tab.get("id"), "panes": panes, "focus": focus if focus in panes else panes[0]})
     return {"tabs": out}
 
 

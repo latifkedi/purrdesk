@@ -38,7 +38,7 @@ import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { pruneTermPool } from "../../terminal/termPool";
 import { TerminalView } from "../../terminal/TerminalView";
 import { PaneDivider } from "../../terminal/PaneDivider";
-import { gridTemplate, normalizeSizes, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
+import { gridTemplate, normalizeSizes, onPaneSizesMoved, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
 import { t as L } from "../../lib/dil";
 import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
 import { chatViewEnabled, onChatPanesChange, openChatPanes } from "../../terminal/chatView";
@@ -85,6 +85,7 @@ export function Terminals() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   // v3: sekme başına bölme oranları (sürüklenebilir ayraç); yerelde saklanır.
   const [paneSizes, setPaneSizes] = useState<Record<string, number[]>>(readPaneSizes);
+  useEffect(() => onPaneSizesMoved((moved) => setPaneSizes((all) => ({ ...all, ...moved }))), []);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const aliveIds = useMemo(
     () => [...terminals.map((t) => t.id), ...browserPages.map((p) => paneIdForPage(p.id))],

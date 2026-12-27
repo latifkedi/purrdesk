@@ -233,7 +233,7 @@ def test_remap_duzen():
     layout = {"tabs": [{"id": "t1", "name": "İki", "dir": "rows", "panes": ["a", "b"], "focus": "b"},
                        {"id": "t2", "name": "", "dir": "cols", "panes": ["c"], "focus": "c"}, "bozuk", {"panes": 3}]}
     out = remap_layout(layout, {"a": "A", "b": "B"})
-    assert out == {"tabs": [{"id": "tab-r-A", "name": "İki", "dir": "rows", "panes": ["A", "B"], "focus": "B"}]}
+    assert out == {"tabs": [{"id": "tab-r-A", "old_id": "t1", "name": "İki", "dir": "rows", "panes": ["A", "B"], "focus": "B"}]}
     assert remap_layout(None, {"a": "A"}) == {"tabs": []}
 
 
@@ -257,7 +257,7 @@ def test_kismi_hata_kalanlar_acilir_ve_kayit_silinir(tmp_path: Path):
     res = asyncio.run(k.run())
     assert opened == ["a"] and [o.terminal.id for o in res.opened] == ["Na"]
     assert {f.key: f.reason for f in res.failed}.keys() == {"b", "c", "d"}
-    assert res.layout == {"tabs": [{"id": "tab-r-Na", "name": "", "dir": "cols", "panes": ["Na"], "focus": "Na"}]}
+    assert res.layout == {"tabs": [{"id": "tab-r-Na", "old_id": "x", "name": "", "dir": "cols", "panes": ["Na"], "focus": "Na"}]}
     assert db.get_layout("pending") is None
     with pytest.raises(ControlError):
         asyncio.run(k.run())  # ikinci kez: geri yüklenecek düzen yok
