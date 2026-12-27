@@ -55,15 +55,17 @@ function collectCandidates(agents: Agent[], attention: AttentionItem[]): Candida
   return [...byId.values()];
 }
 
+interface EvaluateArgs {
+  agents: Agent[];
+  attention: AttentionItem[];
+  projects: Project[];
+  terminals?: readonly Pick<Terminal, "id" | "user_title">[];
+  settings: Record<string, unknown>;
+}
+
 export interface NotificationController {
   seed(agents: Agent[], attention: AttentionItem[]): void;
-  evaluate(args: {
-    agents: Agent[];
-    attention: AttentionItem[];
-    projects: Project[];
-    terminals?: readonly Pick<Terminal, "id" | "user_title">[];
-    settings: Record<string, unknown>;
-  }): DesktopNotice[];
+  evaluate(args: EvaluateArgs): DesktopNotice[];
   reset(): void;
 }
 
@@ -82,8 +84,38 @@ export function createNotificationController(deps: {
   const lastSentAt = new Map<string, number>();
   // reset() (yeniden bağlanma) temizlemez: aynı hata ikinci kez bildirilmez.
   const errorSent = new Set<string>();
+  /** 60 sn sınırına takılan bildirim düşmez: süre dolunca ajan hâlâ aynı durumda bekliyorsa gönderilir. */
+  const delayed = new Map<string, ReturnType<typeof setTimeout>>();
+  let latest: EvaluateArgs | null = null;
   const now = deps.now ?? (() => Date.now());
   let seeded = false;
+
+  const clearDelayed = (sid: string) => {
+    clearTimeout(delayed.get(sid));
+    delayed.delete(sid);
+  };
+  const send = (c: Candidate, state: NotifyState, { projects, terminals }: EvaluateArgs): DesktopNotice => {
+    clearDelayed(c.session_id);
+    lastSentAt.set(c.session_id, now());
+    const notice: DesktopNotice = {
+      sessionId: c.session_id,
+      state,
+      title: `Purrdesk · ${projectDisplayName(c.project_id, new Map(projects.map((p) => [p.id, p])), !c.terminal_id)}`,
+      body: noticeBody(c, terminals?.find((x) => x.id === c.terminal_id)?.user_title, state),
+      terminalId: c.terminal_id ?? null,
+      projectId: c.project_id ?? null,
+    };
+    deps.emit(notice);
+    return notice;
+  };
+  const sendLater = (sid: string, state: NotifyState, ms: number) => {
+    delayed.set(sid, setTimeout(() => {
+      delayed.delete(sid);
+      if (!latest || latest.settings.notifications === false || deps.isFocused()) return;
+      const c = collectCandidates(latest.agents, latest.attention).find((x) => x.session_id === sid);
+      if (c && !c.quiet && c.state === state) send(c, state, latest);
+    }, ms));
+  };
 
   return {
     seed(agents, attention) {
@@ -93,17 +125,19 @@ export function createNotificationController(deps: {
       }
       seeded = true;
     },
-    evaluate({ agents, attention, projects, terminals, settings }) {
+    evaluate(args) {
+      const { agents, attention, settings } = args;
+      latest = args;
       const candidates = collectCandidates(agents, attention);
       const enabled = settings.notifications !== false;
       const focused = deps.isFocused();
-      const projMap = new Map(projects.map((p) => [p.id, p]));
       const sent: DesktopNotice[] = [];
       const ts = now();
 
       for (const c of candidates) {
         const prev = prevStates.get(c.session_id);
         prevStates.set(c.session_id, c.state);
+        if (prev !== c.state) clearDelayed(c.session_id);
         // Araya tamamlanmış bir tur girdiyse sonraki hata yenidir (ör. sabahki limit ile akşamki limit).
         if (c.state === "your_turn" && prev !== undefined && prev !== "error") errorSent.delete(c.session_id);
         if (!seeded || !enabled || focused) continue;
@@ -114,26 +148,19 @@ export function createNotificationController(deps: {
           errorSent.add(c.session_id);
         } else {
           const last = lastSentAt.get(c.session_id);
-          if (last !== undefined && ts - last < NOTIFY_COOLDOWN_MS) continue;
+          if (last !== undefined && ts - last < NOTIFY_COOLDOWN_MS) {
+            sendLater(c.session_id, c.state, NOTIFY_COOLDOWN_MS - (ts - last));
+            continue;
+          }
         }
-
-        lastSentAt.set(c.session_id, ts);
-        const proj = projectDisplayName(c.project_id, projMap, !c.terminal_id);
-        const notice: DesktopNotice = {
-          sessionId: c.session_id,
-          state: c.state,
-          title: `Purrdesk · ${proj}`,
-          body: noticeBody(c, terminals?.find((x) => x.id === c.terminal_id)?.user_title, c.state),
-          terminalId: c.terminal_id ?? null,
-          projectId: c.project_id ?? null,
-        };
-        deps.emit(notice);
-        sent.push(notice);
+        sent.push(send(c, c.state, args));
       }
       seeded = true;
       return sent;
     },
     reset() {
+      for (const sid of [...delayed.keys()]) clearDelayed(sid);
+      latest = null;
       prevStates.clear();
       lastSentAt.clear();
       seeded = false;

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createNotificationController, type DesktopNotice } from "./notify";
+import { describe, expect, it, vi } from "vitest";
+import { createNotificationController, NOTIFY_COOLDOWN_MS, type DesktopNotice } from "./notify";
 import type { Agent, Terminal } from "./protocol.gen";
 
 const agent = (state: Agent["state"], over: Partial<Agent> = {}): Agent => ({
@@ -46,6 +46,46 @@ describe("hata bildirimi ve bildirim metni", () => {
     step(agent("your_turn"));
     step(agent("error"));
     expect(sent.map((n) => n.state)).toEqual(["your_turn", "error"]);
+  });
+
+  it("60 sn içinde gelen izin isteği kaybolmaz: süre dolunca hâlâ bekliyorsa bildirilir", () => {
+    vi.useFakeTimers();
+    try {
+      const sent: DesktopNotice[] = [];
+      let focused = false;
+      const ctrl = createNotificationController({ isFocused: () => focused, emit: (n) => sent.push(n) });
+      const step = (a: Agent) => ctrl.evaluate({ agents: [a], attention: [], projects: [], terminals: [term({})], settings: {} });
+      const states = () => sent.map((n) => n.state);
+      ctrl.seed([agent("running")], []);
+      step(agent("your_turn"));
+      vi.advanceTimersByTime(20_000);
+      step(agent("running")); // sıradaki istem gitti
+      step(agent("permission"));
+      expect(states()).toEqual(["your_turn"]);
+      vi.advanceTimersByTime(40_000);
+      expect(states()).toEqual(["your_turn", "permission"]);
+
+      // Süre dolmadan yanıtlandı, görüldü ya da pencere önde: sonradan bildirim gelmez.
+      step(agent("running"));
+      step(agent("permission"));
+      step(agent("tool"));
+      vi.advanceTimersByTime(NOTIFY_COOLDOWN_MS);
+      step(agent("your_turn"));
+      step(agent("running"));
+      step(agent("your_turn"));
+      step(agent("your_turn", { attention: false }));
+      vi.advanceTimersByTime(NOTIFY_COOLDOWN_MS);
+      expect(states()).toEqual(["your_turn", "permission", "your_turn"]);
+      step(agent("running"));
+      step(agent("your_turn"));
+      step(agent("running"));
+      step(agent("permission"));
+      focused = true;
+      vi.advanceTimersByTime(NOTIFY_COOLDOWN_MS);
+      expect(states()).toEqual(["your_turn", "permission", "your_turn", "your_turn"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("gövdede araç adı + kullanıcının verdiği ad; otomatik başlık ve hata nedeni yok", () => {
