@@ -161,6 +161,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
   const [items, setItems] = useState<HistorySessionSummary[]>([]);
   const [state, setState] = useState<ListState>({ loading: true, more: false, indexing: false, error: "" });
   const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
   const [provider, setProvider] = useState<HistoryProviderFilter>("");
   const snapshotSeq = useStore((s) => s.snapshotSeq); // yeniden bağlanınca hata takılı kalmasın
 
@@ -175,14 +176,15 @@ export function HistoryList({ projectId }: { projectId: string }) {
         setState({ loading: false, more: r.more, indexing: r.indexing, error: "" });
       })
       .catch((e: Error) => {
-        if (!cancelled) setState({ loading: false, more: false, indexing: false, error: e.message || t("Geçmiş okunamadı", "Could not read history") });
+        if (!cancelled) setState({ loading: false, more: offset > 0, indexing: false, error: e.message || t("Geçmiş okunamadı", "Could not read history") });
       });
     return () => { cancelled = true; };
-  }, [projectId, offset, provider, snapshotSeq]);
+  }, [projectId, offset, provider, snapshotSeq, retry]);
 
   const more = () => {
-    setState((st) => ({ ...st, loading: true }));
+    setState((st) => ({ ...st, loading: true, error: "" }));
     setOffset(items.length);
+    setRetry((n) => n + 1); // önceki sayfa isteği düştüyse sıra değişmez: yine istenir
   };
 
   const changeProvider = (next: HistoryProviderFilter) => {

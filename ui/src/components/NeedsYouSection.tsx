@@ -78,7 +78,7 @@ export function NeedsYouSection({
           <h2 className="section-label">{t("Senden bekleyenler", "Waiting for you")}</h2>
           <span className="meta">
             {approvals.length > 0 ? `${approvals.length} ${L("onay", approvals.length === 1 ? "approval" : "approvals")} · ` : ""}
-            {approvals.length + others.length} {t("öğe", "items")}
+            {approvals.length + others.length} {t("öğe", approvals.length + others.length === 1 ? "item" : "items")}
           </span>
         </span>
       </div>

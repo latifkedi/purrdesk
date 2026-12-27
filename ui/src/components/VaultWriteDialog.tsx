@@ -1,6 +1,6 @@
 // P30 (Ö12): vault'a her yazmadan önce fark önizlemesi; "Onayla" ile yazar, çakışmada ezmez ve güncel farkı gösterir.
 // Metinler düz metin düğümü (HTML yorumlanmaz).
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import { client } from "../app/connection";
 import { TR } from "../metin/tr";
 import type { VaultEditParams, VaultProposal } from "../lib/protocol.gen";
@@ -29,12 +29,15 @@ export function VaultWriteDialog({ edit, onClose, onDone }: {
   edit: VaultEditParams | null; onClose(): void; onDone?(): void;
 }) {
   const [state, dispatch] = useReducer(writeReducer, { phase: "loading" });
+  // Yalnız son isteğin yanıtı işlenir: pencere kapanıp başka düzenlemeyle açıldıysa eskinin farkı ya da "yazıldı"sı görünmez.
+  const turn = useRef(0);
   const load = useCallback(() => {
+    const mine = ++turn.current;
     if (!edit) return;
     dispatch({ type: "reload" });
     client.request("vault.propose", edit)
-      .then((proposal) => dispatch({ type: "proposed", proposal }))
-      .catch((e: Error) => dispatch({ type: "failed", message: e.message || t("Fark hazırlanamadı", "Could not prepare the diff") }));
+      .then((proposal) => { if (mine === turn.current) dispatch({ type: "proposed", proposal }); })
+      .catch((e: Error) => mine === turn.current && dispatch({ type: "failed", message: e.message || t("Fark hazırlanamadı", "Could not prepare the diff") }));
   }, [edit]);
   useEffect(load, [load]);
 
@@ -42,12 +45,13 @@ export function VaultWriteDialog({ edit, onClose, onDone }: {
   const confirm = () => {
     if (state.phase !== "ready") return;
     dispatch({ type: "apply" });
+    const mine = turn.current;
     client.request("vault.apply", applyParams(edit, state.proposal))
       .then((result) => {
-        dispatch({ type: "applied", result });
+        if (mine === turn.current) dispatch({ type: "applied", result });
         if (result.status === "written") onDone?.();
       })
-      .catch((e: Error) => dispatch({ type: "failed", message: e.message || t("Yazılamadı", "Could not write") }));
+      .catch((e: Error) => mine === turn.current && dispatch({ type: "failed", message: e.message || t("Yazılamadı", "Could not write") }));
   };
   const proposal = "proposal" in state ? state.proposal : undefined;
   return (

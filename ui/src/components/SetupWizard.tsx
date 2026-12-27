@@ -234,7 +234,10 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
       agent_isolation: isolationOn,
       tanisma_aktar: tanismaPending && draft.inspection?.mode === "taninan_vault" && draft.tanismaAktar === true,
     });
-    if (!mounted.current) return;
+    if (!mounted.current) { // kaydedilirken pencere kapandı: kurulum yine tamamlandı, taslak bir daha açılmasın
+      if (!err) storeWizardDraft(null);
+      return;
+    }
     setSubmitting(false);
     if (err) {
       onSubmitting?.(false);

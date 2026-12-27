@@ -70,3 +70,19 @@ it("koparken okunamayan geçmiş bağlantı dönünce kendiliğinden gelir", asy
   expect(titles(el)).toEqual(["s1"]);
   await done();
 });
+
+it("ikinci sayfa okunamazsa Daha fazla durur ve yeniden denenir", async () => {
+  let ok = false;
+  request.mockImplementation((cmd, p) => cmd !== "history.sessions" ? never()
+    : p.offset === 0 || ok ? Promise.resolve({ sessions: [session(`s${p.offset}`)], more: p.offset === 0, indexing: false }) : Promise.reject(new Error("Yanıt gelmedi")));
+  const { el, done } = await mount();
+  await openHistory(el);
+  const more = () => act(async () => [...el.querySelectorAll<HTMLButtonElement>(".hist-list .btn")].find((b) => b.textContent === "Daha fazla")?.click());
+  await more();
+  expect(el.querySelector(".hist-list [role=alert]")?.textContent).toBe("Yanıt gelmedi");
+  ok = true;
+  await more();
+  expect(titles(el)).toEqual(["s0", "s1"]);
+  expect(el.querySelector(".hist-list [role=alert]")).toBeNull();
+  await done();
+});

@@ -190,7 +190,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
             <span className="row">
               <h2 className="section-label">{TR.ana.ajanlar}</h2>
               <span className="meta">
-                {live.length} {t("etkin ajan", "active agents")}{attnCount > 0 ? ` · ${attnCount} ${t("senden bir şey bekliyor", "need something from you")}` : ""}
+                {live.length} {t("etkin ajan", live.length === 1 ? "active agent" : "active agents")}{attnCount > 0 ? ` · ${attnCount} ${t("senden bir şey bekliyor", attnCount === 1 ? "needs something from you" : "need something from you")}` : ""}
               </span>
             </span>
           </div>

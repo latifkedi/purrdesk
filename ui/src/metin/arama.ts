@@ -16,6 +16,8 @@ export interface AramaCopy {
   readonly komutlar: string;
   readonly dizinleniyor: string;
   readonly sonucYok: string;
+  readonly sonucYokHenuz: string;
+  readonly aramaHatasi: string;
   readonly komutYok: string;
   readonly dahaFazla: (gosterilen: number, toplam: number) => string;
   readonly sablonUygunYok: string;
@@ -30,6 +32,8 @@ const TR: AramaCopy = {
   komutlar: "Komutlar",
   dizinleniyor: "dizinleniyor",
   sonucYok: "Eşleşen sonuç yok",
+  sonucYokHenuz: "Henüz sonuç yok; geçmiş dizinleniyor, birazdan yeniden dene",
+  aramaHatasi: "Arama yapılamadı; yeniden dene",
   komutYok: "Eşleşen komut yok",
   dahaFazla: (gosterilen, toplam) => `${gosterilen} / ${toplam} sonuç · daraltmak için yaz`,
   sablonUygunYok: "Şablon için uygun proje ya da profil yok",
@@ -44,6 +48,8 @@ const EN: AramaCopy = {
   komutlar: "Commands",
   dizinleniyor: "indexing",
   sonucYok: "No matching results",
+  sonucYokHenuz: "No results yet; history is being indexed, try again in a moment",
+  aramaHatasi: "The search failed; try again",
   komutYok: "No matching command",
   dahaFazla: (gosterilen, toplam) => `${gosterilen} / ${toplam} results · type to narrow`,
   sablonUygunYok: "No suitable project or profile for this template",

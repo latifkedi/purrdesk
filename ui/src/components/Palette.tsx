@@ -196,11 +196,11 @@ export function Palette() {
 
 /** #14: palet sorgusunu birleşik küresel aramada arar (gecikmeli; eski yanıt yenisini ezmez). */
 function useGlobalHits(query: string, tab: AramaTab): {
-  results: SearchGlobalResult[]; counts: Record<string, number>; more: boolean; indexing: boolean;
+  results: SearchGlobalResult[]; counts: Record<string, number>; more: boolean; indexing: boolean; failed: boolean;
 } {
   const [res, setRes] = useState<{
-    key: string; results: SearchGlobalResult[]; counts: Record<string, number>; more: boolean; indexing: boolean;
-  }>({ key: "", results: [], counts: {}, more: false, indexing: false });
+    key: string; results: SearchGlobalResult[]; counts: Record<string, number>; more: boolean; indexing: boolean; failed: boolean;
+  }>({ key: "", results: [], counts: {}, more: false, indexing: false, failed: false });
   const ok = globalSearchQueryOk(query);
   const key = `${query}\u0000${tab}`;
   useEffect(() => {
@@ -215,15 +215,15 @@ function useGlobalHits(query: string, tab: AramaTab): {
             setRes({
               key, results: Array.isArray(r?.results) ? r.results : [],
               counts: r?.counts && typeof r.counts === "object" ? r.counts : {},
-              more: Boolean(r?.more), indexing: Boolean(r?.indexing),
+              more: Boolean(r?.more), indexing: Boolean(r?.indexing), failed: false,
             });
           }
         })
-        .catch(() => { if (!cancelled) setRes({ key, results: [], counts: {}, more: false, indexing: false }); });
+        .catch(() => { if (!cancelled) setRes({ key, results: [], counts: {}, more: false, indexing: false, failed: true }); });
     }, GLOBAL_SEARCH_DEBOUNCE_MS);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query, tab, ok, key]);
-  return ok && res.key === key ? res : { results: [], counts: {}, more: false, indexing: false };
+  return ok && res.key === key ? res : { results: [], counts: {}, more: false, indexing: false, failed: false };
 }
 
 function PaletteBody() {
@@ -366,7 +366,7 @@ function PaletteBody() {
         ))}
       </div>
       {shown.length === 0 && (
-        <div className="empty palette-item" role="status">{showGlobal ? copy.sonucYok : copy.komutYok}</div>
+        <div className="empty palette-item" role="status">{!showGlobal ? copy.komutYok : global.failed ? copy.aramaHatasi : global.indexing ? copy.sonucYokHenuz : copy.sonucYok}</div>
       )}
       {showGlobal && global.more && (
         <div className="meta faint palette-item" role="status">
