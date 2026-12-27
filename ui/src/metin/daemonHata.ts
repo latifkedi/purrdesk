@@ -403,6 +403,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^yazım sonrası doğrulama başarısız; geri yükleme başarısız$/, "the check after writing failed and the backup could not be restored"],
   [/^yazım sonrası doğrulama başarısız; geri yükleme başarısız \(yedek: (.*)\)$/, "the check after writing failed and the backup could not be restored (backup: $1)"],
   [/^dosya yazım sırasında başka bir program tarafından değiştirildi; önizlemeyi yeniden alın \(yedek: (.*)\)$/, "another program changed the file during the write; get the preview again (backup: $1)"],
+  [/^metin çok uzun \(en çok (\d+) karakter\)$/, "the text is too long (at most $1 characters)"],
   [/^(.+) bölümü nesne değil; dokunulmadı$/, "the $1 section is not an object; it was not changed"],
   [/^(.+) girdisi nesne değil; dokunulmadı$/, "the $1 entry is not an object; it was not changed"],
   [/^(.+) \(JSONC\) desteklenmiyor; dokunulmadı$/, "$1 (JSONC) is not supported; it was not changed"],
