@@ -5,6 +5,7 @@ import contextlib
 import logging
 import shutil
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -325,7 +326,11 @@ def register_account_add(hub: Any, cfg: Any, home: Any = None, terminals: Any = 
 
     async def account_remove(params: p.AccountIdParams) -> p.AccountList:
         # açık terminaller kendi hesap ortamıyla çalışmaya devam eder; yalnız yeni açılışlar hesabı görmez
-        return _list(await _apply(await _run("silinemedi", accmod.remove_account, cfg.root, params.id)))
+        accounts = await _run("silinemedi", accmod.remove_account, cfg.root, params.id)
+        sw = getattr(cfg, "account_switch", None)
+        if sw is not None:  # tavanı dosyadan da silindi
+            object.__setattr__(cfg, "account_switch", replace(sw, caps=tuple(c for c in sw.caps if c[0] != params.id)))
+        return _list(await _apply(accounts))
 
     async def account_rename(params: p.AccountRenameParams) -> p.AccountList:
         accounts = await _run("adlandırılamadı", accmod.rename_account, cfg.root, params.id, params.label)

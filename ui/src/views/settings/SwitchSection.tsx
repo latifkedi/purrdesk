@@ -16,9 +16,9 @@ export function SwitchSection() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const legal = (v: string) => /^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= 100;
-  const capsOk = Object.values(caps).every((v) => v === "" || legal(v));
+  const capsOk = accounts.every((a) => !caps[a.id] || legal(caps[a.id]));
   const ok = legal(threshold) && capsOk;
-  const clean = Object.fromEntries(Object.entries(caps).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)]));
+  const clean = Object.fromEntries(Object.entries(caps).filter(([k, v]) => v !== "" && accounts.some((a) => a.id === k)).map(([k, v]) => [k, Number(v)]));
   const savedCaps = current?.caps ?? {};
   const dirty = threshold !== String(current?.threshold_pct ?? 95)
     || Object.keys({ ...savedCaps, ...clean }).some((k) => savedCaps[k] !== clean[k]);

@@ -192,6 +192,18 @@ def test_sil_blogu_kaldirir_dizine_dokunmaz_ve_bicim_korunur(env):
         accounts.remove_account(root, "codex-ana")
 
 
+def test_silinen_hesabin_tavani_ayni_kimlikli_yeni_hesaba_kalmaz(env):
+    root, _ = env
+    accounts.set_switch(root, True, 90, {"hesap2": 50, "codex2": 70})
+    cfg, client = _session(root)
+    with client, client.websocket_connect("/ws/control", headers=HDR) as ws:
+        _hello(ws)
+        res = _call(ws, "2", "account.remove", {"id": "hesap2"})
+        assert res["ok"], res
+        assert res["data"]["switch"] == {"auto": True, "threshold_pct": 90, "caps": {"codex2": 70}}
+    assert dict(config.load_config(root).account_switch.caps) == {"codex2": 70}
+
+
 def test_sil_son_blok_dosya_sonu(env):
     root, _ = env
     path = root / "masa.local.toml"

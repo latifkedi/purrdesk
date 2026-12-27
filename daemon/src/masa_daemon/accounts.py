@@ -476,6 +476,7 @@ LOCAL_TOML_LOCK = threading.Lock()
 FILE_LOCK_TIMEOUT = 10.0
 ANA_LABEL = "Ana"
 _HEADER_RE = re.compile(r"^\s*\[")
+_CAPS_HEADER_RE = re.compile(r"^\s*\[\s*account_switch\s*\.\s*caps\s*\]\s*(#.*)?$")
 _ACC_HEADER_RE = re.compile(r"^\s*\[\[\s*accounts\s*\]\]\s*(#.*)?$")
 _ACC_SUB_RE = re.compile(r"^\s*\[\[?\s*accounts\s*\.")
 _LABEL_LINE_RE = re.compile(r"^\s*label\s*=")
@@ -652,6 +653,19 @@ def _is_main(item: dict[str, Any]) -> bool:
     return item.get("tool") != "api" and not item.get("env")
 
 
+def _drop_cap(lines: list[str], acc_id: str) -> list[str]:
+    """Silinen hesabın geçiş tavanı satırını çıkarır: kimlikler yeniden kullanılır (hesap2…), kalan tavan sonradan eklenen
+    hesaba sessizce uygulanırdı."""
+    out, in_caps = [], False
+    for ln in lines:
+        if _HEADER_RE.match(ln):
+            in_caps = bool(_CAPS_HEADER_RE.match(ln))
+        elif in_caps and ln.split("=", 1)[0].strip().strip("\"'") == acc_id:
+            continue
+        out.append(ln)
+    return out
+
+
 def remove_account(root: Path, acc_id: str) -> tuple[Any, ...]:
     """Hesabın TOML bloğunu kaldırır; hesap dizinine dokunmaz. Ana hesap silinemez."""
     with _locked(root):
@@ -667,6 +681,7 @@ def remove_account(root: Path, acc_id: str) -> tuple[Any, ...]:
             del lines[s]
         elif s == len(lines) and s > 0 and not lines[s - 1].strip():
             del lines[s - 1]
+        lines = _drop_cap(lines, acc_id)
         text = "".join(lines)
         accounts = validate_text(root, text)  # önce doğrula: geçersizse anahtara ve kullanıma dokunulmaz
         if not is_api:
