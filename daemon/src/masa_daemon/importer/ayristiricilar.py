@@ -10,6 +10,7 @@ Güvenlik ve gizlilik sınırları:
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import datetime
 import io
@@ -138,9 +139,14 @@ def _parse_iso_day(raw: str) -> str | None:
         cand = s[:10]
         try:
             datetime.date.fromisoformat(cand)
-            return cand
         except ValueError:
             return None
+        # Saat dilimi yazılıysa (YouTube geçmişi UTC verir) kullanıcının günü: gece izlenen önceki güne yazılmasın.
+        with contextlib.suppress(ValueError, OverflowError, OSError):
+            when = datetime.datetime.fromisoformat(s)
+            if when.tzinfo is not None:
+                return when.astimezone().date().isoformat()
+        return cand
     return None
 
 
