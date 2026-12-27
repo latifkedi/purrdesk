@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { VaultWriteDialog } from "../../components/VaultWriteDialog";
 import { TR } from "../../metin/tr";
-import type { VaultEditParams } from "../../lib/protocol.gen";
+import type { Task, VaultEditParams } from "../../lib/protocol.gen";
 import { panelById } from "../../lib/panels";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
@@ -19,13 +19,15 @@ function Tasks() {
   const now = useNow();
   const { fresh, old } = splitTasks(open, now);
   const [edit, setEdit] = useState<VaultEditParams | null>(null);
-  const [pick, setPick] = useState<Record<string, string>>({});
+  // Seçim, yapıldığı andaki duruma bağlıdır: durum yazılınca ya da panoda değişince düşer; yoksa kutu başka bir durumu seçili gösterirdi.
+  const [pick, setPick] = useState<Record<string, { from: string; to: string }>>({});
+  const picked = (task: Task) => (pick[task.id]?.from === task.status ? pick[task.id].to : "");
   return (
     <div className="group">
       <VaultWriteDialog edit={edit} onClose={() => setEdit(null)} />
       <div className="group-head">
         <h2 className="section-label">{t("Açık görevler", "Open tasks")}</h2>
-        <span className="meta faint">{fresh.length}{old.length > 0 ? ` · ${old.length} eski` : ""}</span>
+        <span className="meta faint">{fresh.length}{old.length > 0 ? ` · ${old.length} ${t("eski", "old")}` : ""}</span>
       </div>
       <div className="box">
         <TaskBoard tasks={open} now={now}
@@ -33,13 +35,13 @@ function Tasks() {
           actions={(t) => t.editable === false ? null : (
             // yalnız tablo satırının durumu yazılabilir; alıntı/kısa madde girdisi panoda elle güncellenir
             <span className="row vw-task">
-              <select className="select" aria-label={`${TR.yazma.durum}: ${t.title}`} value={pick[t.id] ?? ""}
-                onChange={(e) => setPick((p) => ({ ...p, [t.id]: e.target.value }))}>
+              <select className="select" aria-label={`${TR.yazma.durum}: ${t.title}`} value={picked(t)}
+                onChange={(e) => setPick((p) => ({ ...p, [t.id]: { from: t.status, to: e.target.value } }))}>
                 <option value="" disabled>{TR.yazma.durum}…</option>
                 {TR.yazma.durumlar.filter((d) => d !== t.status).map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
-              <button type="button" className="btn" data-variant="ghost" disabled={!pick[t.id]}
-                onClick={() => setEdit({ kind: "task.status", target: t.id, value: pick[t.id] })}>{TR.yazma.durumDegistir}</button>
+              <button type="button" className="btn" data-variant="ghost" disabled={!picked(t)}
+                onClick={() => setEdit({ kind: "task.status", target: t.id, value: picked(t) })}>{TR.yazma.durumDegistir}</button>
             </span>
           )} />
       </div>
