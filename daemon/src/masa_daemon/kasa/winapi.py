@@ -128,13 +128,14 @@ class WinClipboard:
         hwnd = self._open()
         try:
             self.u.EmptyClipboard()
-            self._put(CF_UNICODETEXT, (text + "\0").encode("utf-16-le"))
             zero = (0).to_bytes(4, "little")
             for name, data in (("ExcludeClipboardContentFromMonitorProcessing", b"\0"),
                                ("CanIncludeInClipboardHistory", zero), ("CanUploadToCloudClipboard", zero)):
                 fmt = self.u.RegisterClipboardFormatW(name)
                 if fmt:
                     self._put(fmt, data)
+            # Metin en son: işaretlerden biri yazılamazsa hata dönülür ve temizleme sayacı kurulmaz, şifre panoda kalırdı
+            self._put(CF_UNICODETEXT, (text + "\0").encode("utf-16-le"))
         finally:
             self._close(hwnd)
         return int(self.u.GetClipboardSequenceNumber())
