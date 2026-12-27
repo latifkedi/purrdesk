@@ -430,6 +430,12 @@ class RoutineService:
 
     # --- kill-switch / durdurma ---
 
+    @property
+    def running(self) -> bool:
+        """Şu an çalışan rutin var mı (daemon'un kendini yeniden başlatması bunu bekler)?"""
+        with self._lock:
+            return bool(self._active)
+
     def is_kill_switch(self) -> bool:
         try:
             return self.db.settings().get(KILL_SWITCH_KEY) is True

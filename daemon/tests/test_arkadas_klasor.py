@@ -90,6 +90,20 @@ def test_sihirbaz_sonrasi_kendini_yeniden_baslatma(tmp_path: Path, managed: bool
     assert bool(exits) is beklenen
 
 
+def test_calisan_rutin_varken_daemon_kendini_yeniden_baslatmaz(tmp_path: Path) -> None:
+    from masa_daemon.setup.service import setup_setup
+
+    kayit = SimpleNamespace(managed=True, register=lambda *a, **k: None, publish=lambda *a, **k: None)
+    rutinler = SimpleNamespace(running=True)
+    app = SimpleNamespace(state=SimpleNamespace(hub=kayit, config=SimpleNamespace(data_dir=tmp_path),
+                                                terminals=SimpleNamespace(terminals={}), routines=rutinler),
+                          router=SimpleNamespace(add_event_handler=lambda *a: None))
+    svc = setup_setup(app)
+    assert svc.terminals_running() is True and svc._schedule_self_restart() is False
+    rutinler.running = False
+    assert svc.terminals_running() is False
+
+
 def test_sihirbaz_sonrasi_exit_aninda_terminal_acilinca_ertelenir(tmp_path: Path) -> None:
     exits: list[int] = []
     running = False

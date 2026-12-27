@@ -519,7 +519,9 @@ def setup_setup(app: Any) -> SetupService:
     app.state.setup = svc
     terms = getattr(app.state, "terminals", None)
     if terms is not None:
-        svc.terminals_running = lambda: any(not t.session.exited for t in list(terms.terminals.values()))
+        # Çalışan rutin de iştir: sihirbaz sonrası yeniden başlatma onu yarıda keserdi.
+        svc.terminals_running = lambda: (any(not t.session.exited for t in list(terms.terminals.values()))
+                                         or bool(getattr(getattr(app.state, "routines", None), "running", False)))
     hub = app.state.hub
     hub.register("setup.status", svc.cmd_status)
     hub.register("setup.install", svc.cmd_install)
