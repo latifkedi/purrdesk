@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+- Quit from the tray asks first when queued prompts, or sessions waiting for a limit to reset, would be lost. Terminals keep running in the background as before.
+- History: a very long session shows its latest 2,000 turns instead of its first, and says how many earlier turns are hidden.
+- Agents' Purrdesk MCP tools find the local service when `paths.data_dir` is set to another folder.
+
 ## 0.7.8 — 2026-12-27 (preview)
 
 Fixes for routines, the chat archive and text you have not saved yet.
