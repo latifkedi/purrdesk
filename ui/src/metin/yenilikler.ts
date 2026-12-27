@@ -3,6 +3,21 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.6",
+    items: [
+      { tr: "Başka bir program dosyayı o an tutuyorsa kasa, not, içe aktarma ve kurulum kayıtların eski ya da boş hâliyle ezilmez.",
+        en: "If another program holds a file at that moment, your passwords, notes, imports and setup answers are not overwritten with an old or empty copy." },
+      { tr: "Her ajan rutinine kendi hesabını seçebilirsin.",
+        en: "You can choose an account for each agent routine." },
+      { tr: "Çöken tarayıcı sekmesinde Yenile sayfayı gerçekten yeniden açar; silinen geçmiş geri gelmez.",
+        en: "Reload on a crashed browser tab really opens the page again, and deleted history does not come back." },
+      { tr: "Sohbet görünümünden giden istem, terminalde göndermediğin yazıya sessizce eklenmez.",
+        en: "A prompt sent from the chat view is not added silently to unsent text in the terminal." },
+      { tr: "Son düzen geri yüklenince ayarladığın bölme boyutları da geri gelir.",
+        en: "Restoring the last layout also brings back the pane sizes you set." },
+    ],
+  },
+  {
     version: "0.7.5",
     items: [
       { tr: "Rutinler artık Claude'u gerçekten çalıştırır: istemini ve klasörünü ver; bitince haber gelir, yanıtı geçmişte okur, konuşmayı terminalde sürdürürsün. İstersen klasördeki dosyaları sormadan düzenleyebilen (silebilen) seçeneği seç.",

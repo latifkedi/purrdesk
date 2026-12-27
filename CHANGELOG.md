@@ -1,5 +1,29 @@
 # Değişiklik günlüğü
 
+## 0.7.6 — 2026-12-27 (preview)
+
+Mostly fixes: files, notes and records that could be lost when another program held a file for a moment are now kept, and the built-in browser recovers after a crash.
+
+- Routines: each agent routine can have its own account. Without one, it keeps using the default account (or the next free one when automatic switching is on).
+- Limits: after you sign in to another account in the same folder, the previous account's percentages are no longer shown as the new one's.
+- Chat view: a prompt is no longer added silently to text you typed in the terminal and did not send; you are told first, and a second Enter sends it. Text typed right after Enter no longer sends the previous prompt again.
+- Sessions: when you answer a question an agent asked in the middle of a turn, the session shows as working again and you are told when it finishes. A session without hooks follows its process instead of staying at its first state.
+- Restore: "Restore the last layout" keeps the pane sizes you set. A Claude terminal restored without its old conversation takes the title of the new one.
+- Terminals: coming back to the Terminals page no longer squeezes background terminals to 80 columns. A reply the terminal sends by itself no longer counts as unsent text, which could hold the prompt queue, "Resume at reset" and automatic switching.
+- Built-in browser: Reload on a crashed tab loads the page again, and a page that only hangs for a moment is no longer treated as crashed. Deleted history no longer comes back when you close a tab that was open at the time. When the exclusion list could not be read, adding a domain no longer replaces the saved list.
+- Built-in browser, for agents: open and shared tabs are visible to agents again after the background service restarts, and an agent that does not name a tab navigates the active one instead of the first one.
+- Passwords: when the vault file is held by another program, an older backup is no longer written over it. Turning the clock back no longer locks the vault for a long time. Importing a duplicate entry keeps its note, one-time code and address. On shared hosting, different customers' sites are no longer treated as the same site. A copied password can no longer stay on the clipboard without being cleared when marking it as private fails.
+- Notes: a note saved in another editor while Purrdesk waits for the file is not overwritten, and a "next step" longer than the screen shows is not cut when you save it.
+- Task board: names under private folders and tasks of a card that could not be read are no longer shown.
+- Data import: importing the same data again keeps a note you edited, and a record file that could not be read is not treated as empty.
+- Setup: answers you gave in the introduction are kept when the draft can't be read at that moment, a profile that is not UTF-8 no longer stops the setup, and an installer that leaves a process in the background no longer hangs. A setup that changes the code folder clears the old project list.
+- Tool connections: a lock left by a crash no longer blocks connecting MCP forever, your comments in `config.toml` are kept, and a setting an agent wrote meanwhile is not overwritten.
+- History and usage: archived Codex sessions and transcripts over 128 MB are counted, an interruption no longer counts as a turn, and an OpenCode session that was locked during a scan is picked up later. A chat cleaned up by the size limit does not come back as a short copy. A damaged API usage file is kept aside instead of being reset.
+- Updates and moving: one locked file no longer stops the rest from being rolled back, and a moved copy keeps databases, nested repositories and branches whose names start with `build/`. A failed database backup no longer pushes out a good one.
+- Uninstall: if the settings file can't be read, a vault inside the data folder is not deleted, even with the option that removes data.
+- Diagnostics and logs: secrets with a prefix (such as `DB_PASSWORD`) and Windows paths with doubled backslashes are masked.
+- Settings: a global shortcut that could not be saved goes back to the previous one. Long jobs no longer say "No answer" after 10 seconds. An unfinished quick note is kept.
+
 ## 0.7.5 — 2026-12-24 (preview)
 
 Routines can really run Claude for you and tell you when it is done, and limit warnings no longer react to text on the screen or to another account's numbers.
