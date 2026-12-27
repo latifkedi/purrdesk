@@ -202,6 +202,33 @@ def test_karantina_pencere_oncesi_dokume_dokunmaz(tmp_path):
     db.close()
 
 
+def test_hide_window_gorunur_terminalin_oturumunu_birakir(tmp_path):
+    db = Database(tmp_path / "masa.db", MIGRATIONS)
+    cfg = tmp_path / "claude"
+    _transcript(cfg, SID, "görünür konuşma")
+    idx = Indexer(db.path)
+    idx.run([Root(cfg, None)])
+    idx.close()
+    db.open_run("l1", "claude", "C:\\code\\alfa")
+    db.set_run_session("l1", SID)
+    store = HistoryStore(db.path)
+    assert store.hide_window("C:\\code\\alfa", 0) == 0
+    db.add_hidden_mark("session", SID)  # aynı oturum gizli terminalde sürerse yine silinir
+    assert store.hide_window("C:\\code\\alfa", 0) == 1
+    store.close()
+    db.close()
+
+
+def test_isareti_yazilamayan_gizli_oturum_gorunur_sayilmaz(tmp_path):
+    db = Database(tmp_path / "masa.db", MIGRATIONS)
+    db.open_run("l1", "claude", "C:\\code\\alfa")
+    db._write_hidden = lambda store: None  # DB kilitli: işaret yalnız bellekte
+    db.add_hidden_mark("session", SID)
+    db.set_run_session("l1", SID)
+    assert db.with_conn(lambda c: c.execute("SELECT last_session_id FROM terminal_runs").fetchone())[0] is None
+    db.close()
+
+
 def test_hook_gelmeyen_gizli_terminalin_penceresi_ve_sonradan_gizleme(app_client):
     _client, app = app_client
     mgr = app.state.terminals

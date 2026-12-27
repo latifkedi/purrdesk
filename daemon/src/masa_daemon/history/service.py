@@ -29,7 +29,7 @@ from .. import protocol as p
 from ..git.worktree_create import slug
 from ..project_dirs import container_parts, project_matcher, worktree_main
 from ..vault.gate import fold_part
-from .ingest import Indexer, Root, _claude_encode, fold, is_private, is_private_cwd, strip_marks
+from .ingest import Indexer, Root, _claude_encode, fold, in_visible_terminal, is_private, is_private_cwd, strip_marks
 from .ozet import SummaryTurn, ozet_cikar
 
 LOG = logging.getLogger("masa.history")
@@ -573,7 +573,8 @@ class HistoryStore:
         with self.lock:
             rows = self.conn.execute("SELECT id, cwd FROM sessions WHERE hidden=0 AND cwd IS NOT NULL AND started>=?",
                                      (since_ms - 2000,)).fetchall()
-        ids = [sid for sid, c in rows if os.path.normcase(os.path.normpath(c)) == want]
+            ids = [sid for sid, c in rows if os.path.normcase(os.path.normpath(c)) == want
+                   and not in_visible_terminal(self.conn, sid)]  # görünür terminalin konuşması kalır
         for sid in ids:
             self.hide(sid)
         return len(ids)

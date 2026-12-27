@@ -22,8 +22,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..history.ingest import (MAX_LINE, _claude_encode, clean, clean_title, fold, head_matches, head_of, is_private,
-                              is_private_cwd)
+from ..history.ingest import (MAX_LINE, _claude_encode, clean, clean_title, fold, head_matches, head_of,
+                              in_visible_terminal, is_private, is_private_cwd)
 from ..paths import under
 from ..vault.fs_safety import fold_part, is_hardlink, is_reparse_or_link, long_path
 from .adapters import (ArcMsg, ClaudeParser, CodexParser, ParsedSession, PROVIDERS, _clamp, codex_uses_event_messages,
@@ -549,7 +549,7 @@ class ArchiveIndexer:
             return
         # B1: gizli terminal penceresi (hidden_windows) karantinası
         qstate = self._quarantine_state(path, st)
-        if qstate is not None:
+        if qstate is not None and not in_visible_terminal(self.conn, raw_sid):
             # Yalnız kapanmış pencere kalıcı tombstone'dur; açık pencereden miras kalan karantina geçicidir.
             if qstate == "closed":
                 self._skip_private_file(key, provider, size, mtime, sid_guess, permanent=True)
@@ -730,7 +730,8 @@ class ArchiveIndexer:
             return
         if cwd and provider == "codex":
             born = getattr(st, "st_birthtime", st.st_ctime)
-            if self._quarantined_dir(_claude_encode(cwd), born):
+            if self._quarantined_dir(_claude_encode(cwd), born) \
+                    and not in_visible_terminal(self.conn, sid.split(":", 1)[-1]):
                 self._skip_private_file(key, provider, size, mtime, sid, permanent=True)
                 return
         # Y8: saklama eşiğinden eski dosya oturumunu normal taramada geri yazma (full=True hariç)
@@ -877,7 +878,8 @@ class ArchiveIndexer:
             # Y5 benzeri: cwd için hidden_windows karantinası
             if cwd:
                 created_s = (row.get("time_created") or 0) / 1000.0
-                if created_s and self._quarantined_dir(_claude_encode(cwd), created_s):
+                if created_s and self._quarantined_dir(_claude_encode(cwd), created_s) \
+                        and not in_visible_terminal(self.conn, sid.split(":", 1)[-1]):
                     continue
             src_updated = row.get("time_updated")
             if not full and src_updated is not None:

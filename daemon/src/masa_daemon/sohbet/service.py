@@ -23,7 +23,7 @@ from ..paths import under
 from ..project_dirs import project_matcher
 from ..vault.fs_safety import fold_part, is_hardlink, is_reparse_or_link, long_path
 from ..ws_control import ControlError
-from ..history.ingest import fold, strip_marks
+from ..history.ingest import fold, in_visible_terminal, strip_marks
 from ..history.service import HistoryStore, fts_query, snippet, terms_of
 from .ingest import ArchiveIndexer, delete_session_rows, remove_raw_file, safe_component, tombstone
 from .redact import mask_secrets
@@ -461,6 +461,8 @@ class ArchiveStore:
                             continue
                     except ValueError:
                         continue
+                    if in_visible_terminal(self.conn, str(aid).split(":", 1)[-1]):
+                        continue  # görünür terminalin konuşması kalır
                     raw, _src = delete_session_rows(self.conn, str(aid))
                     raws.append(raw)
                     tombstone(self.conn, str(aid))

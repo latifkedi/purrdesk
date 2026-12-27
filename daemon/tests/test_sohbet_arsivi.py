@@ -707,6 +707,49 @@ def test_codex_ve_opencode_hidden_kontrolu(tmp_path):
         db.close()
 
 
+def test_ayni_klasordeki_gorunur_terminalin_sohbeti_arsivde_kalir(tmp_path):
+    """Gizli terminal penceresi (açık, sonra kapalı) aynı klasördeki görünür terminalin Claude, Codex ve OpenCode
+    sohbetini silmez; sahibi bilinmeyen ya da gizli işaretli oturum yine arşive girmez."""
+    from masa_daemon.history.ingest import _claude_encode
+    db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
+    home = tmp_path / "home"
+    cfg = SimpleNamespace(accounts=(), data_dir=tmp_path / "data", vault_root=tmp_path / "ornek-vault")
+    hooksuz = "77777777-2222-3333-4444-555555555555"
+    gorunur = {archive_id("claude", SID), archive_id("codex", CXID), "opencode:ses_1"}
+    try:
+        _write_all(home)
+        _opencode_db(home / ".local" / "share" / "opencode" / "opencode.db")
+        _write_claude_file(home / ".claude", SID2, "C:\\code\\alfa", "gizli konuşma")
+        _write_claude_file(home / ".claude", hooksuz, "C:\\code\\alfa", "sahibi bilinmeyen")
+        for n, sid in enumerate((SID, CXID, "ses_1")):
+            db.open_run(f"l{n}", "claude", "C:\\code\\alfa")
+            db.set_run_session(f"l{n}", sid)
+        db.open_run("l-gizli", "claude", "C:\\code\\alfa")
+        db.add_hidden_mark("session", SID2)
+        db.set_run_session("l-gizli", SID2)
+        for until in (None, 4e9):  # pencere açıkken, sonra kapandığında
+            for klasor in ("C--code-alfa", _claude_encode("C:\\code\\alfa")):
+                db.set_hidden_window(f"t-{klasor}", klasor, 0.0, until)
+            _index(db, home, cfg, full=True)
+            store = ArchiveStore(db.path, db.path.parent / "archive", tmp_path / "exports")
+            try:
+                assert {x.id for x in store.list_sessions(p.SohbetListParams()).sessions} == gorunur
+                assert store.hide_window("C:\\code\\alfa", 0) == 0
+                assert {x.id for x in store.list_sessions(p.SohbetListParams()).sessions} == gorunur
+            finally:
+                store.close()
+        # kayıt yoksa eski davranış: klasördeki her şey silinir
+        db.with_conn(lambda c: c.execute("UPDATE terminal_runs SET last_session_id=NULL"), write=True)
+        store = ArchiveStore(db.path, db.path.parent / "archive", tmp_path / "exports")
+        try:
+            assert store.hide_window("C:\\code\\alfa", 0) >= 1
+            assert archive_id("claude", SID) not in {x.id for x in store.list_sessions(p.SohbetListParams()).sessions}
+        finally:
+            store.close()
+    finally:
+        db.close()
+
+
 def test_safe_export_dir_guvenlik(tmp_path):
     db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
     home = tmp_path / "home"

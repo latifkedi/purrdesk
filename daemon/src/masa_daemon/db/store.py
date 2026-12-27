@@ -342,6 +342,9 @@ class Database:
                    (ended_at if ended_at is not None else _now(), exit_code, launch_id), quiet=True)
 
     def set_run_session(self, launch_id: str, session_id: str) -> None:
+        with self._lock:
+            if session_id in self._hidden_pending.get("session", set()):
+                return  # gizlilik işareti daha yazılamadı: oturum görünür terminalinki sanılmasın
         self._exec("UPDATE terminal_runs SET last_session_id = ? WHERE launch_id = ?", (session_id, launch_id), quiet=True)
 
     def _close_orphans(self) -> None:
