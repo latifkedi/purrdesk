@@ -114,6 +114,29 @@ def test_migration_ve_promote(tmp_path: Path):
     assert db.get_layout("current") is None and db.get_layout("pending") == (5, True, "[]", None)
 
 
+def test_yanitlanmamis_oneri_bir_acilis_daha_kalir(tmp_path: Path):
+    db = _db(tmp_path)
+
+    def onerilen() -> list[str]:
+        got = db.get_layout("pending")
+        return [x["key"] for x in json.loads(got[2])] if got else []
+
+    _pending(db, [_item("a", session_id="s-a"), _item("b"), _item("c")])
+    # a'nın oturumu yeni terminalde elle sürdürüldü; b ve c hâlâ önerilir
+    db.save_layout("current", 5, True, json.dumps([_item("yeni", session_id="s-a")]), '{"tabs": []}')
+    db.promote_layout()
+    assert onerilen() == ["yeni", "b", "c"] and db.get_layout("pending")[3] == '{"tabs": []}'
+    # ikinci kez de yanıtlanmazsa eskiler birikmez
+    db.save_layout("current", 6, True, json.dumps([_item("son")]), None)
+    db.promote_layout()
+    assert onerilen() == ["son", "yeni"]
+    # bozuk eski öneri yenisini etkilemez
+    db.save_layout("pending", 1, False, "{bozuk", None)
+    db.save_layout("current", 7, True, json.dumps([_item("x")]), None)
+    db.promote_layout()
+    assert onerilen() == ["x"]
+
+
 def test_bozuk_ve_bos_kayit_oneri_vermez_ve_silinir(tmp_path: Path):
     db = _db(tmp_path)
     k = _keeper(tmp_path, db)

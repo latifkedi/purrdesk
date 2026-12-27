@@ -25,6 +25,7 @@ PRUNE_EVERY_MS = 24 * 3600 * 1000
 # vazgeçilen quiet yazımlar düşer, sayılır ve loglanır. (sqlite3.connect varsayılanı 5 sn idi.)
 BUSY_TIMEOUT_MS = 1000
 HIDDEN_MARK_RETRY_S = 0.5
+LAYOUT_MAX = 64
 
 
 class SafeModeError(Exception):
@@ -369,9 +370,29 @@ class Database:
         self._exec("DELETE FROM session_layouts WHERE slot = ?", (slot,), quiet=True)
 
     def promote_layout(self) -> None:
-        """Açılış: önceki çalışmanın son anlık görüntüsü (varsa) geri yükleme önerisi olur."""
+        """Açılış: önceki çalışmanın son anlık görüntüsü (varsa) geri yükleme önerisi olur. Yanıtlanmamış eski önerinin
+        sekmeleri bir açılış daha taşınır (`carried`); yoksa tek terminal açıp yeniden başlatan kullanıcı ötekileri yitirirdi."""
         with self._lock:
-            if self.get_layout("current") is None:
+            current = self.get_layout("current")
+            if current is None:
                 return
+            pending = self.get_layout("pending")
+            if pending is not None:
+                saved_at, clean, tjson, ljson = current
+                items = _layout_items(tjson)
+                seen = {x.get("session_id") for x in items} - {None} | {x.get("key") for x in items}
+                old = [{**x, "carried": True} for x in _layout_items(pending[2])
+                       if not x.get("carried") and x.get("key") not in seen and x.get("session_id") not in seen]
+                if items and old:
+                    self.save_layout("current", saved_at, clean, json.dumps((items + old)[:LAYOUT_MAX]), ljson)
             self.delete_layout("pending")
             self._exec("UPDATE session_layouts SET slot = 'pending' WHERE slot = 'current'", quiet=True)
+
+
+def _layout_items(raw: str) -> list[dict[str, Any]]:
+    try:
+        items = json.loads(raw)
+    except ValueError:
+        return []
+    return [x for x in items if isinstance(x, dict) and isinstance(x.get("key"), str) and isinstance(x.get("profile"), str)] \
+        if isinstance(items, list) else []
