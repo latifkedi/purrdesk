@@ -1,9 +1,10 @@
-"""Vault kartları: İngilizce kurulumun devir notu."""
+"""Vault kartları: İngilizce kurulumun devir notu ve adında " - " geçen depo."""
 
 import hashlib
 
 from masa_daemon.setup import project_scan as ps
 from masa_daemon.vault import edits
+from masa_daemon.vault.cards import parse_card, read_note, walk_notes
 from masa_daemon.vault.devir import parse_handoff
 from masa_daemon.vault.writer import VaultWriter
 
@@ -34,3 +35,10 @@ def test_iki_dilde_madde_varsa_ekranda_gorunen_satir_yazilir():
     metin = "- **Next Step:** a\n- **Sıradaki Adım:** b\n"
     assert parse_handoff(metin).next_step == "a"
     assert edits.set_next_step("c")(metin) == "- **Next Step:** c\n- **Sıradaki Adım:** b\n"
+
+
+def test_adinda_tire_gecen_deponun_karti_projelerde_gorunur(tmp_path):
+    kod, vault = _kur(tmp_path, "Ödev - 1", "tr")
+    kartlar = [c for q in walk_notes(vault) if (c := parse_card(q, read_note(q, vault_root=vault)))]
+    assert [(c.name, c.folder) for c in kartlar] == [("Ödev-1", "Ödev - 1")]
+    assert ps.scan_git_projects(kod, vault)[0].already_in_vault is True

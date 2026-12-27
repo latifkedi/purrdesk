@@ -42,6 +42,7 @@ def _slugify(text: str) -> str:
 def _safe_card_name(name: str) -> str:
     clean = unicodedata.normalize("NFC", name).strip()
     clean = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", clean).strip(". ")
+    clean = re.sub(r"\s+(?:-\s+)+", "-", clean)  # " - " ek not ayracıdır (`<Ad> - devir.md`): adında geçen kart hiç görünmezdi
     if (not clean or not safe_name(clean) or fold_part(clean) in CLOSED_DIRS
             or clean.split(".")[0].strip().upper() in _RESERVED_DEVICE_NAMES):
         raise VaultInitError(f"Geçersiz proje kartı adı: {name!r}", code="project_card_bad_name", params={"name": str(name)})
