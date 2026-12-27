@@ -19,6 +19,17 @@
 - Notifications: a permission request or finished turn within a minute of the previous notification is announced when the minute is up, if it is still waiting. Before, it was never announced.
 - Notifications: clicking the notification of a closed terminal opens its project instead of another terminal.
 - Terminals: a tab that also shows a private browser page no longer splits in two after the connection comes back.
+- Changes window: a commit message you are typing is kept when you switch to "Branch commits" or close and reopen the window.
+- A commit, merge, new worktree, note write, launch or template that fails after you closed its window or menu now says why in the top bar. Before, nothing was shown.
+- Project page: a "next step" you kept editing while the previous one was being saved is no longer deleted, and a launch or pin error from one project no longer shows under the next.
+- Project page: handoff notes from an English setup show their fields, and the next step can be edited.
+- Vault: a next step with a hidden line break (pasted from Word or the web) no longer loses its rest when edited, and board tasks containing one are listed.
+- Task board: after you change a task's status, the box no longer shows a different status as selected.
+- Setup: a repository with " - " in its folder name gets a project card that is actually listed ("Work - 1" becomes "Work-1").
+- Worktrees: when another program holds the folder during removal, Purrdesk says the worktree was deleted, removes its branch and names the leftover folder. Before, it said it could not be removed.
+- Routines: a routine you turn off while its edit form is open is no longer turned back on when you save.
+- Routines: a routine interrupted by a shutdown runs again even if the database was busy at the next start.
+- Routines: run history shows the error instead of "No run history yet" when it could not be read.
 
 ## 0.7.8 — 2026-12-27 (preview)
 
