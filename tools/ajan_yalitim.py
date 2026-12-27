@@ -144,9 +144,9 @@ def uygula(yol: Path, yeni_kurallar: list[str], *, kuru: bool = False) -> str:
             ozgun_var = kayit["ozgun_var"]
             bayt_geri = kayit.get("bayt_geri", True) and _sha(ham) == kayit["sonra_sha"]
         talimat._atomik_yaz(yol, cikti)
-        yan.write_text(json.dumps({"surum": SURUM, "kurallar": eklenen, "istenen": yeni_kurallar,
+        talimat._atomik_yaz(yan, json.dumps({"surum": SURUM, "kurallar": eklenen, "istenen": yeni_kurallar,
                                    "olusturulan": olusturulan, "ozgun_var": ozgun_var, "bayt_geri": bayt_geri,
-                                   "sonra_sha": _sha(cikti)}, ensure_ascii=False, indent=1), encoding="utf-8")
+                                   "sonra_sha": _sha(cikti)}, ensure_ascii=False, indent=1).encode("utf-8"))
     return "eklendi"
 
 
