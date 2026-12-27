@@ -11,6 +11,7 @@ vi.mock("../app/actions", async (importOriginal) => ({
   worktreeFiles: m.files, worktreeDiff: m.diff, worktreeOverview: m.overview, mergeWorktree: m.merge, commitWorktree: m.commit,
 }));
 
+import { useStore } from "../lib/store";
 import { WorktreeDiffDialog } from "./WorktreeDiff";
 
 const wt = (over: Partial<WorktreeInfo> = {}): WorktreeInfo => ({
@@ -210,6 +211,28 @@ describe("WorktreeDiffDialog", () => {
     cleanup();
     show();
     expect((await box()).value).toBe("");
+  });
+
+  it("commit ya da birleştirme sürerken pencere kapanırsa hata üst çubukta söylenir", async () => {
+    useStore.setState({ notice: "" });
+    let fail: (e: Error) => void = () => undefined;
+    let done: (v: unknown) => void = () => undefined;
+    m.commit.mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+    show();
+    fireEvent.change(await screen.findByLabelText("Commit mesajı"), { target: { value: "x" } });
+    fireEvent.click(screen.getByText("3 dosyayı commit'le"));
+    cleanup();
+    await act(async () => fail(new Error("Bağlantı koptu")));
+    expect(useStore.getState().notice).toBe("Bağlantı koptu");
+    m.merge.mockImplementationOnce(() => new Promise((ok) => { done = ok; }));
+    const temiz = wt({ changed: 0 });
+    m.overview.mockResolvedValue({ project_id: "p1", available: true, base_branch: "master", items: [{ info: temiz, ahead: 2, behind: 0 }] });
+    show(temiz);
+    fireEvent.click(await screen.findByText("master dalına birleştir"));
+    fireEvent.click(screen.getByText("Birleştir"));
+    cleanup();
+    await act(async () => done({ state: "refused", reason: "main_dirty" }));
+    expect(useStore.getState().notice).toContain("Ana klasörde commit'lenmemiş değişiklik var");
   });
 
   it("commit: sır taşıyabilecek dosyada uyarır, çakışmada kapalı, kesik listede ve ayrık HEAD'de yok", async () => {

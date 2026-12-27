@@ -11,6 +11,7 @@ import { copyText } from "../lib/buildInfo";
 import { checkFixPrompt, checkText, commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, readChecks, secretLooking, unmergedPrompt, updateBlock, updateRefusal, WORKTREE_CHECKS_KEY, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { useStore } from "../lib/store";
+import { useShownError } from "../lib/useShownError";
 import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
 import { agentForTerminal, composerState } from "../terminal/chatView";
 import { lineTarget, readNotes, writeNotes } from "../lib/reviewNotes";
@@ -141,7 +142,7 @@ function MergeAction({ projectId, w, base, count, why, hideWhy = false, update =
   projectId: string; w: WorktreeInfo; base: string; count: number; why: string; hideWhy?: boolean; update?: boolean; agents?: number; checkFailed?: boolean; onDone(commits: number): void;
 }) {
   const [step, setStep] = useState<"idle" | "ask" | "busy">("idle");
-  const [error, setError] = useState("");
+  const [error, setError] = useShownError();
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const run = async () => {
@@ -150,9 +151,9 @@ function MergeAction({ projectId, w, base, count, why, hideWhy = false, update =
     try {
       const res = await mergeWorktree(projectId, w.id, base, update ? "from_base" : "into_base");
       if (res.state === "done") { onDone(res.commits ?? count); return; }
-      if (alive.current) setError((update ? updateRefusal : mergeRefusal)(res, base));
+      setError((update ? updateRefusal : mergeRefusal)(res, base));
     } catch (e) {
-      if (alive.current) setError((e as Error).message || t("Birleştirilemedi.", "Could not merge."));
+      setError((e as Error).message || t("Birleştirilemedi.", "Could not merge."));
     }
     if (alive.current) setStep("idle");
   };
@@ -292,7 +293,7 @@ function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
     setMessage(text);
   };
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useShownError();
   const [refused, setRefused] = useState(""); // git'in ret satırı (kanca)
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -311,13 +312,14 @@ function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
         if (commitDrafts.get(w.path) === message) commitDrafts.delete(w.path);
         if (alive.current) setMessage("");
         onDone(res.files ?? files.length);
-      } else if (alive.current) {
+      } else {
         setError(commitRefusal(res));
+        if (!alive.current) return;
         setRefused(res.reason === "failed" ? res.detail ?? "" : "");
         if (res.reason === "changed" || res.reason === "nothing") onStale();
       }
     } catch (err) {
-      if (alive.current) setError((err as Error).message || t("Commit yapılamadı.", "Could not commit."));
+      setError((err as Error).message || t("Commit yapılamadı.", "Could not commit."));
     }
     if (alive.current) setBusy(false);
   };

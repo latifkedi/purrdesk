@@ -169,7 +169,10 @@ function HandoffBox({
         </div>
       )}
       <VaultWriteDialog edit={edit} onClose={() => setEdit(null)}
-        onDone={() => { if (edit?.kind === "handoff.next_step") closeDraft(); }} />
+        onDone={() => {
+          // Yazma sürerken pencere kapanıp taslak değiştirildiyse yeni metin kalır.
+          if (edit?.kind === "handoff.next_step" && (nextDrafts.get(project.id) ?? edit.value) === edit.value) closeDraft();
+        }} />
     </section>
   );
 }

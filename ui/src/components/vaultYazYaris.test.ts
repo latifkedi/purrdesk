@@ -4,8 +4,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ wait: [] as { cmd: string; done: (v: unknown) => void }[] }));
-vi.mock("../app/connection", () => ({ client: { request: (cmd: string) => new Promise((done) => m.wait.push({ cmd, done })) } }));
+const m = vi.hoisted(() => ({ wait: [] as { cmd: string; done: (v: unknown) => void; fail: (e: Error) => void }[] }));
+vi.mock("../app/connection", () => ({ client: { request: (cmd: string) => new Promise((done, fail) => m.wait.push({ cmd, done, fail })) } }));
+const { useStore } = await import("../lib/store");
 const { VaultWriteDialog } = await import("./VaultWriteDialog");
 afterEach(() => { cleanup(); m.wait.length = 0; });
 
@@ -28,4 +29,18 @@ it("geç gelen fark ve yazma sonucu yeni düzenlemeye karışmaz", async () => {
   await act(async () => m.wait[2].done(oneri("b.md")));
   expect(screen.getByText("c.md")).toBeTruthy();
   expect(screen.queryByText("b.md")).toBeNull();
+});
+
+it("yazma sürerken pencere kapanırsa yazılamadığı üst çubukta söylenir", async () => {
+  for (const [sonuc, metin] of [[new Error("Bağlantı koptu"), "Bağlantı koptu"], [{ status: "conflict", proposal: oneri("a.md") }, "Nota yazılamadı"]] as const) {
+    useStore.setState({ notice: "" });
+    m.wait.length = 0;
+    const ui = render(el(edit("a")));
+    await act(async () => m.wait[0].done(oneri("a.md")));
+    fireEvent.click(screen.getByRole("button", { name: /Onayla/ }));
+    ui.rerender(el(null));
+    await act(async () => (sonuc instanceof Error ? m.wait[1].fail(sonuc) : m.wait[1].done(sonuc)));
+    expect(useStore.getState().notice).toContain(metin);
+    ui.unmount();
+  }
 });

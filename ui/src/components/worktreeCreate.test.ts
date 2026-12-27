@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { client } from "../app/connection";
 import { CREATE_POLL_MS } from "../app/actions/terminalActions";
 import type { WorktreeCreateResult } from "../lib/protocol.gen";
+import { useStore } from "../lib/store";
 import { createRefusal, linkNotes } from "../lib/worktrees";
 import { WorktreeCreateDialog } from "./WorktreeCreate";
 
@@ -103,6 +104,18 @@ describe("WorktreeCreateDialog", () => {
     go();
     await flush();
     expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it("\"Kapat, arkada sürsün\" sonrası oluşturulamazsa neden üst çubukta söylenir", async () => {
+    useStore.setState({ notice: "" });
+    answers = [{ state: "running" }, { state: "refused", reason: "timeout" }];
+    await open();
+    type("a");
+    go();
+    await flush();
+    cleanup(); // pencere kapandı, iş sürüyor
+    await flush(CREATE_POLL_MS + 10);
+    expect(useStore.getState().notice).toBe("Git 60 saniyede bitirmedi; değişiklik geri alındı.");
   });
 
   it("yarım kalan işte silinmediği söylenir, git satırı eklenir", () => {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createWorktree, worktreeBranches } from "../app/actions";
 import { t } from "../lib/dil";
 import type { WorktreeBranches } from "../lib/protocol.gen";
+import { useShownError } from "../lib/useShownError";
 import { createRefusal } from "../lib/worktrees";
 import { Button, Dialog } from "./ui";
 
@@ -17,7 +18,7 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
   const [copyEnv, setCopyEnv] = useState(false);
   const [list, setList] = useState<WorktreeBranches | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useShownError();
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -25,7 +26,7 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
       .then((b) => { if (alive.current) setList(b); })
       .catch((e: Error) => { if (alive.current) setError(e.message || t("Dal listesi alınamadı", "Could not load the branches")); });
     return () => { alive.current = false; };
-  }, [projectId]);
+  }, [projectId, setError]);
 
   const name = branch.trim();
   const submit = async () => {
@@ -34,11 +35,10 @@ export function WorktreeCreateDialog({ projectId, onClose, onCreated }: {
     setBusy(true);
     try {
       const res = await createWorktree(projectId, name, base || null, linkDeps, copyEnv);
-      if (!alive.current) return;
-      if (res.state === "done") onCreated(name, res.worktree_id ?? null, { linked: res.linked ?? [], skipped: res.link_skipped ?? [], copied: res.copied ?? [], notCopied: res.copy_skipped ?? [] });
-      else setError(createRefusal(res));
+      if (res.state !== "done") setError(createRefusal(res));
+      else if (alive.current) onCreated(name, res.worktree_id ?? null, { linked: res.linked ?? [], skipped: res.link_skipped ?? [], copied: res.copied ?? [], notCopied: res.copy_skipped ?? [] });
     } catch (e) {
-      if (alive.current) setError((e as Error).message || t("Worktree oluşturulamadı.", "Could not create the worktree."));
+      setError((e as Error).message || t("Worktree oluşturulamadı.", "Could not create the worktree."));
     } finally {
       if (alive.current) setBusy(false);
     }

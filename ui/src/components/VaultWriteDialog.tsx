@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import { client } from "../app/connection";
 import { TR } from "../metin/tr";
 import type { VaultEditParams, VaultProposal } from "../lib/protocol.gen";
+import { useStore } from "../lib/store";
 import { applyParams, DIFF_SIGN, writeReducer } from "../lib/vaultWrite";
 import { Button, Dialog } from "./ui";
 import { t } from "../lib/dil";
@@ -40,18 +41,25 @@ export function VaultWriteDialog({ edit, onClose, onDone }: {
       .catch((e: Error) => mine === turn.current && dispatch({ type: "failed", message: e.message || t("Fark hazırlanamadı", "Could not prepare the diff") }));
   }, [edit]);
   useEffect(load, [load]);
+  useEffect(() => () => { turn.current += 1; }, []);
 
   if (!edit) return null;
   const confirm = () => {
     if (state.phase !== "ready") return;
     dispatch({ type: "apply" });
     const mine = turn.current;
+    // Pencere bu arada kapandıysa sonuç görünmez: yazılamadığı üst çubukta söylenir.
+    const lost = (why: string) => useStore.getState().set({ notice: why });
     client.request("vault.apply", applyParams(edit, state.proposal))
       .then((result) => {
         if (mine === turn.current) dispatch({ type: "applied", result });
+        else if (result.status === "conflict") lost(t("Nota yazılamadı: dosya bu arada değişti. Yeniden dene.", "The note was not updated: the file changed in the meantime. Try again."));
         if (result.status === "written") onDone?.();
       })
-      .catch((e: Error) => mine === turn.current && dispatch({ type: "failed", message: e.message || t("Yazılamadı", "Could not write") }));
+      .catch((e: Error) => {
+        const message = e.message || t("Yazılamadı", "Could not write");
+        if (mine === turn.current) dispatch({ type: "failed", message }); else lost(message);
+      });
   };
   const proposal = "proposal" in state ? state.proposal : undefined;
   return (

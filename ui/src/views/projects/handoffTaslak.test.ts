@@ -8,7 +8,8 @@ import { useStore } from "../../lib/store";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const handoff = (next: string) => ({ active_goal: null, last_step: null, next_step: next, open_question: null, raw: null });
-vi.mock("../../app/connection", () => ({ client: { request: vi.fn(() => new Promise(() => undefined)) } }));
+const bekleyen = vi.hoisted((): { cmd: string; done: (v: unknown) => void }[] => []);
+vi.mock("../../app/connection", () => ({ client: { request: (cmd: string) => new Promise((done) => bekleyen.push({ cmd, done })) } }));
 vi.mock("../../terminal/TerminalView", () => ({ TerminalView: () => null }));
 
 const { ProjectPage } = await import("./ProjectPage");
@@ -63,6 +64,29 @@ it("yazılan taslak proje değişince, sayfadan çıkınca ve yan sütun gizleni
   await act(async () => useStore.setState({ projectId: "b" }));
   await act(async () => useStore.setState({ projectId: "a" }));
   expect(field()).toBeNull();
+  await act(async () => root.unmount());
+  el.remove();
+});
+
+it("yazma sürerken pencere kapanıp taslak değiştirildiyse yeni metin silinmez", async () => {
+  const el = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(el);
+  const field = () => el.querySelector<HTMLTextAreaElement>("#vw-next");
+  const yaz = (text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), text);
+    field()!.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const yanit = (cmd: string, v: unknown) => act(async () => bekleyen.filter((x) => x.cmd === cmd).at(-1)!.done(v));
+  await act(async () => root.render(createElement(ProjectPage)));
+  await act(async () => el.querySelector<HTMLButtonElement>(".kv .vw-inline")?.click());
+  await yaz("ilk hâli");
+  await act(async () => el.querySelector<HTMLButtonElement>('.vw-edit .btn[data-variant="primary"]')?.click());
+  await yanit("vault.propose", { path: "a.md", sha256: "x", diff: [], truncated: false });
+  await act(async () => document.querySelector<HTMLButtonElement>('.vw-actions .btn[data-variant="primary"]')?.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('.vw-actions .btn[data-variant="ghost"]')?.click());
+  await yaz("sonradan eklenen");
+  await yanit("vault.apply", { status: "written" });
+  expect(field()?.value).toBe("sonradan eklenen");
   await act(async () => root.unmount());
   el.remove();
 });
