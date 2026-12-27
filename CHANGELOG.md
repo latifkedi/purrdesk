@@ -7,6 +7,9 @@
 - Agents' Purrdesk MCP tools find the local service when `paths.data_dir` is set to another folder.
 - Accounts: deleting an account also deletes its automatic switching limit. Before, an account added later could silently start with the deleted one's limit.
 - Data import: times written in UTC (YouTube history) count toward your own day instead of the UTC day.
+- Installing an update from Settings asks first when open terminals, running routines or queued prompts would be stopped. "Quit and close terminals" in Settings lists them too.
+- Setup wizard: the background service no longer restarts itself while a routine is running.
+- Changing the language also asks first when a session is waiting for a limit to reset.
 
 ## 0.7.8 — 2026-12-27 (preview)
 
