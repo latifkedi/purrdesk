@@ -130,7 +130,7 @@ def maskele(text: str, *, secrets: Iterable[str] = (), vault_root: Path | str | 
     if vault_root:
         vr = str(vault_root)
         ters = vr.replace("/", "\\")
-        # OSError iletisi yolu repr ile basar: Windows'ta ters bölüler çifttir ("C:\\\\Users\\\\...")
+        # OSError iletisi yolu repr ile basar: Windows'ta ters bölüler çifttir
         for variant in sorted({vr, vr.replace("\\", "/"), ters, ters.replace("\\", "\\\\")}, key=len, reverse=True):
             if variant and variant != ".":
                 text = re.sub(re.escape(variant), "<vault>", text, flags=re.IGNORECASE)

@@ -632,7 +632,7 @@ class Diagnostics:
                 if len(root) <= 3:
                     continue
                 back = root.replace("/", "\\")
-                # OSError iletisi yolu repr ile basar: Windows'ta ters bölüler çifttir ("C:\\Users\\...")
+                # OSError iletisi yolu repr ile basar: Windows'ta ters bölüler çifttir
                 variants = {root, root.replace("\\", "/"), back, back.replace("\\", "\\\\")}
                 for variant in sorted(variants, key=len, reverse=True):
                     text = re.sub(re.escape(variant), mark, text, flags=re.IGNORECASE)
