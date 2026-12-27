@@ -847,6 +847,15 @@ export function abortAgentBrowserAction(reason = "kullanıcı durdurdu (Esc)"): 
 }
 
 /** v0.3 (6): Daemon'dan gelen ajan tarayıcı isteğini güvenlik kapılarıyla yürütüp yanıtlar. */
+/** Ajan hedef sekme vermediğinde: odaktaki tarayıcı bölmesinin (odak terminaldeyse ilk bölmenin) etkin normal sekmesi. */
+function focusedBrowserTab(): BrowserPageState | null {
+  const cur = useStore.getState();
+  const focusedPaneId = cur.terminalId ? pageIdOf(cur.terminalId) : null;
+  const pane = focusedPaneId ? cur.browserPages.find((p) => p.id === focusedPaneId) : cur.browserPages[0];
+  const tab = pane ? activeTabOfPane(pane) : null;
+  return tab && !tab.incognito && !tab.crashed ? tab : null;
+}
+
 export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promise<void> {
   const reply = async (payload: {
     ok: boolean;
@@ -918,7 +927,8 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
           await reply({ ok: false, message: "hedef sekme açık değil veya kayıtsız sekme" });
           return;
         }
-        const tab = found?.tab ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed);
+        // Kimlik verilmediyse ajanın öteki eylemleri gibi etkin sekme; o kullanılamıyorsa ilk normal sekme.
+        const tab = found?.tab ?? focusedBrowserTab() ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed);
         if (!tab) {
           await reply({ ok: false, message: "açık normal tarayıcı sekmesi yok" });
           return;
@@ -953,10 +963,7 @@ export async function executeAgentBrowserRequest(req: BrowserAgentPrompt): Promi
         const hit = findBrowserTab(cur.browserPages, req.page_id)?.tab ?? null;
         return hit && !hit.incognito && !hit.crashed ? hit : null;
       }
-      const focusedPaneId = cur.terminalId ? pageIdOf(cur.terminalId) : null;
-      const focusedPane = focusedPaneId ? cur.browserPages.find((p) => p.id === focusedPaneId) : cur.browserPages[0];
-      const tab = focusedPane ? activeTabOfPane(focusedPane) : null;
-      return tab && !tab.incognito && !tab.crashed ? tab : null;
+      return focusedBrowserTab();
     };
 
     const tab = resolveTarget();

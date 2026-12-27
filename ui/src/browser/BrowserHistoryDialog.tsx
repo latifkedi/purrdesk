@@ -139,7 +139,10 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
     }
     setExBusy(true);
     try {
-      await saveBrowserExclusions([...custom, norm]);
+      // Liste okunamadıysa boş sanılıp üstüne yazılırdı: önce okunur, yine okunamazsa eklenmez.
+      const saved = exclusions ?? (await refreshBrowserExclusions());
+      if (!saved) throw new Error(t("Kayıtlı liste okunamadı; biraz sonra yeniden dene.", "The saved list could not be read; try again in a moment."));
+      if (!saved.custom.includes(norm)) await saveBrowserExclusions([...saved.custom, norm]);
       setPatternDraft("");
     } catch (e) {
       setExError((e as Error).message || t("Hariç tutma kaydedilemedi", "Could not save the exclusion"));
