@@ -629,3 +629,25 @@ def test_open_restored_surdurme_profili_yoksa_veya_sid_yoksa_claude_ile_acar(tmp
         assert started[-1] == ("claude", {})
 
     asyncio.run(go())
+
+
+@pytest.mark.parametrize("user_title", [None, "Ödev"])
+def test_oturumsuz_geri_gelen_claude_basligi_yalniz_kullanici_adinda_sabit_kalir(tmp_path: Path, user_title):
+    """Konuşması olmadan geri gelen Claude terminali yeni konuşmanın başlığını alabilmeli."""
+    cfg = SimpleNamespace(profiles={"claude": {"command": "pwsh"}}, accounts=(), max_terminals=8, max_exited=8,
+                          host="127.0.0.1", port=1, vault_root=tmp_path, chef_cwd=tmp_path)
+    m = TerminalManager(cfg, Hub())
+
+    async def fake_start(params, _profile, cwd, _acc, extra_env=None):
+        term = Terminal("t-new", "l-new", params.project_id, params.profile, cwd, FakeSession())  # type: ignore[arg-type]
+        m.terminals[term.id] = term
+        return term.model()
+
+    m._start = fake_start  # type: ignore[method-assign]
+    item = p.RestoreItem(key="k1", profile="claude", title="Claude · Şef", user_title=user_title, cwd=str(tmp_path),
+                         resume=False)
+    model = asyncio.run(m.open_restored(item, None))
+    term = m.terminals["t-new"]
+    term.last_session_id = SID  # kullanıcı yazınca hook yeni oturumu bağlar
+    assert model.title == (user_title or "Claude · Şef")
+    assert m._can_auto_title(term) is (user_title is None)

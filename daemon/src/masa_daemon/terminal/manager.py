@@ -696,9 +696,7 @@ class TerminalManager:
                 self._notify(lambda a: self.on_hidden_mark(*a), ("session", resume_sid), "gizlilik işareti")
                 self._notify(self.on_hidden_session, resume_sid, "gizli oturum")
         if item.title and item.title != item.profile and not term.hidden:
-            term.title = item.title[:80]
-            if not resume_sid:
-                term.user_renamed = True
+            term.title = item.title[:80]  # kullanıcının verdiği ad `user_title`dadır: bu ad otomatik başlığa açık kalır
             model = term.model()
             self.hub.publish("terminal.updated", model)
         if item.user_title and not term.hidden:
