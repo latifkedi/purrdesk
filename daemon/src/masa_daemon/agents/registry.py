@@ -57,6 +57,9 @@ IDLE_CONFIRM_MS = 8_000
 # bekliyordur. Süreç taraması bunu yalnız varsayılan hesapta görüyordu: başka hesapta oturum "başlıyor"da kalıyordu.
 START_CONFIRM_MS = 3_000
 MAX_ACCOUNT_PROBES = 3
+# İlk mesajla açılan oturumda SessionStart ile istem aynı anda çıkar; hook'lar ayrı süreçler olduğundan istem önce
+# gelebilir. İlk hook'tan bu kadar sonrasına dek gelen SessionStart geç kalmıştır, süren turu başa almaz.
+LATE_START_MS = 5_000
 
 
 def _now_ms() -> int:
@@ -165,6 +168,7 @@ class _Entry:
     context_read_at: float = 0.0
     provider: p.Provider = "claude"
     last_hook_at: int = 0
+    unstarted_at: int = 0  # SessionStart gelmeden görülen ilk hook'un zamanı; 0 = başlangıç görüldü ya da hook yok
     idle_since: int | None = None
     turns_done: int = 0
     asked: bool = False  # "sıra sende" tur bitmeden sorulan sorudan (ör. MCP form isteği) geldi: tur hâlâ sürüyor
@@ -292,6 +296,11 @@ class AgentRegistry:
         elif ev.kind == "tool.start" and cur == "permission" and ev.ts - e.permission_at < CONTINUE_AFTER_MS:
             state_detail = {**ev.detail, "_permission_fresh": True}
         new_state, att_delta = state.step(cur, ev.kind, state_detail)
+        late_start = (e is not None and ev.kind == "session.start" and bool(e.unstarted_at)
+                      and cur not in ("unknown", "starting") and ev.ts - e.unstarted_at < LATE_START_MS
+                      and (terminal_id or ev.terminal_id) in (None, e.terminal_id))  # başka terminalde yeni başlangıçtır
+        if late_start:
+            new_state, att_delta = cur, None
         continued = (e is not None and ev.kind == "tool.start" and not ev.detail.get("agent_id")
                      and cur in ("your_turn", "error") and ev.ts - e.updated_at >= CONTINUE_AFTER_MS)
         if continued:
@@ -335,7 +344,7 @@ class AgentRegistry:
             self._prune(ev.ts)
             e = _Entry(session_id=sid, started_at=ev.ts, updated_at=ev.ts, provider=ev.provider, headless=sid in self.headless)
             self._agents[sid] = e
-        elif ev.kind == "session.start" and ev.detail.get("source") != "compact":
+        elif ev.kind == "session.start" and ev.detail.get("source") != "compact" and not late_start:
             e.subagents, e.error_reason = 0, None
             e.subagent_ids.clear()
             e.seen_tools.clear()
@@ -379,6 +388,10 @@ class AgentRegistry:
             LOG.debug("ajan durumu: %s %s→%s (%s)", ev.provider, prev_state, new_state, ev.kind,
                       extra={"category": "agent", "diag_name": f"{ev.provider}.state"})
         if ev.source == "hook":
+            if ev.kind == "session.start":
+                e.unstarted_at = 0
+            elif not e.last_hook_at:
+                e.unstarted_at = ev.ts
             e.last_hook_at = ev.ts
             if new_state == "starting":
                 self._watch_start(e)

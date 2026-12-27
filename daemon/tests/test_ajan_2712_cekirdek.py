@@ -1,6 +1,7 @@
 """27.12 taraması: paralel/sırasız hook olayları ve kontrol soketinde geçersiz istek."""
 
 from masa_daemon.agents import AgentRegistry, claude
+from masa_daemon.agents.registry import START_CONFIRM_MS
 from masa_daemon.ws_control import ControlHub
 
 HOST = "127.0.0.1:8770"
@@ -43,3 +44,21 @@ def test_izinden_sonra_gelen_ayni_anin_pretooluse_olayi_izni_dusurmez():
     # izin reddedilip ajan başka araca geçince eskisi gibi çözülür
     assert _send(reg, 9000, "PreToolUse", tool_name="Read", tool_use_id="t2") == "tool"
     assert reg.attention() == []
+
+
+# --- ilk mesajla açılan oturum: istem SessionStart'tan önce gelir ---
+
+def test_gec_gelen_session_start_suren_turu_basa_almaz():
+    reg = _reg()
+    now = [0]
+    reg.now_fn = lambda: now[0]
+    assert _send(reg, 1000, "UserPromptSubmit") == "running"
+    assert _send(reg, 1060, "SessionStart", source="startup") == "running"
+    now[0] = 1060 + START_CONFIRM_MS + 100
+    reg._settle_starts()  # eskiden burada "sıra sende" oluyor, ardından gelen Stop haber vermiyordu
+    assert reg.list()[0].state == "running"
+    assert _send(reg, 9000, "Stop") == "your_turn"
+    assert [x.state for x in reg.attention()] == ["your_turn"]
+    assert reg.list()[0].turns_done == 1
+    # aynı oturum sonradan yeniden başlatılırsa (devam) durum yine başa döner
+    assert _send(reg, 60_000, "SessionStart", source="resume") == "starting"
