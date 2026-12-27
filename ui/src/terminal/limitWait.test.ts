@@ -34,6 +34,9 @@ it("sıfırlanma saati: dolu pencerenin saati, ikisi doluysa geç olan; bilinmiy
   expect(limitResetAt(term(), u(100, AT, 40, AT + 9))).toBe(AT);
   expect(limitResetAt(term(), u(99, AT, 100, AT + 9))).toBe(AT + 9);
   expect(limitResetAt(term(), u(99, AT, 100, null))).toBeNull(); // hafta da dolu, saati belli değil
+  expect(limitResetAt(term(), u(100, AT, 92, AT + 4 * 86_400_000))).toBe(AT); // dolan 5 saatlik; hafta dolmadı, günlerce beklenmez
+  expect(limitResetAt(term(), u(100, AT, 92, null))).toBe(AT);
+  expect(limitResetAt(term(), u(100, AT, 100, AT + 9))).toBe(AT + 9);
   expect(limitResetAt(term(), u(60, AT, 40, AT))).toBeNull();
   expect(limitResetAt(term(), u(100, T0 - 1, 40, AT))).toBe(T0 - 1);
   expect(limitResetAt(term({ account_id: "b" }), u(100, AT, 1, AT))).toBeNull(); // başka hesabın ölçümü kullanılmaz

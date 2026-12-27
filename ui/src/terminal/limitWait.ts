@@ -23,7 +23,8 @@ export const QUEUE_RESUME_MS = 10_000;
 export interface LimitWait { at: number; sessionId: string; turns: number; tries: number; problem?: string; busyUntil?: number }
 export const useLimitWait = create<{ waits: Record<string, LimitWait> }>(() => ({ waits: {} }));
 
-/** Dolan pencerenin sıfırlanma saati (ikisi de doluysa geç olan); ölçüm bunu göstermiyorsa null (uydurulmaz).
+/** Dolan pencerenin sıfırlanma saati; ölçüm bunu göstermiyorsa null (uydurulmaz). İkisi de sınırdaysa en dolu olan
+ *  (eşitse geç olan) alınır: 5 saat %100 iken %92'deki hafta oturumu günlerce bekletmesin.
  *  Saat geçmişte de olabilir: limit o arada sıfırlanmıştır. */
 export function limitResetAt(terminal: Pick<Terminal, "profile" | "account_id">, accounts: readonly AccountSummary[]): number | null {
   const list = accountsForTool(accounts, profileTool(terminal.profile));
@@ -31,8 +32,10 @@ export function limitResetAt(terminal: Pick<Terminal, "profile" | "account_id">,
   if (!usage) return null;
   const full = ([[usage.five_hour_pct, usage.five_hour_resets_at], [usage.weekly_pct, usage.weekly_resets_at]] as const)
     .filter(([pct]) => typeof pct === "number" && pct >= FULL_PCT);
-  if (full.length === 0 || full.some(([, at]) => at == null)) return null;
-  return Math.max(...full.map(([, x]) => x as number));
+  const peak = Math.max(...full.map(([pct]) => pct as number));
+  const hit = full.filter(([pct]) => pct === peak);
+  if (hit.length === 0 || hit.some(([, at]) => at == null)) return null;
+  return Math.max(...hit.map(([, x]) => x as number));
 }
 
 /** Bilgisayar uykudan yeni uyandıysa (denetimler arası uzun boşluk) ağ gelsin diye bu kadar beklenir. */
