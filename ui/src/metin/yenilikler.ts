@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.8",
+    items: [
+      { tr: "Hesabın limiti doldu diye zamanlanmış ajan rutini artık kapanmaz; limit sıfırlanınca sürer.",
+        en: "A scheduled agent routine is no longer turned off because the account's limit was full; it carries on after the reset." },
+      { tr: "Ajanın oturum dosyası boşalsa ya da bozulsa da arşivdeki sohbet silinmez.",
+        en: "Archived chats stay even if the agent's own session file is emptied or corrupted." },
+      { tr: "Yarım yazdığın rutin, şablon ve sıradaki adım metni sayfa değişince kaybolmaz.",
+        en: "Half-written routines, templates and next steps are kept when you switch pages." },
+      { tr: "Yanıtlamadığın geri yükleme önerisindeki sekmeler bir açılış daha önerilir.",
+        en: "Tabs from a restore offer you did not answer are offered once more after the next restart." },
+    ],
+  },
+  {
     version: "0.7.7",
     items: [
       { tr: "Değişiklikler penceresine projenin test komutunu ekle: worktree'yi birleştirmeden önce tek düğmeyle çalıştır, düşerse ajana düzelttir.",

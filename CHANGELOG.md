@@ -1,6 +1,8 @@
 # Değişiklik günlüğü
 
-## Unreleased
+## 0.7.8 — 2026-12-27 (preview)
+
+Fixes for routines, the chat archive and text you have not saved yet.
 
 - Routines: a scheduled agent is no longer turned off because its account's usage limit was full; it carries on after the limit resets.
 - Routines: if a run's result could not be written for a moment, it is saved on the next try. Before, the output was lost and the routine did not run again until Purrdesk restarted.
@@ -10,6 +12,8 @@
 - Chat export reports an error instead of saving an incomplete file when the archive can't be read.
 - Restore: tabs from an unanswered restore offer are offered once more after the next restart instead of disappearing.
 - Changing the language asks first when queued prompts would be lost.
+- A half-written launch template is kept when you close and reopen the templates window.
+- Intro: "Start over" shows an error and can be retried when the old answers could not be cleared, instead of opening with them.
 - Agents are told when the text of a long web page was cut.
 
 ## 0.7.7 — 2026-12-27 (preview)
