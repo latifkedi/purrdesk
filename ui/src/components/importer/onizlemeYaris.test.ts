@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import type { IcerialPreviewParams, IcerialPreviewResult, IcerialSourcesResult } from "../../lib/protocol.gen";
+import type { IcerialCommitParams, IcerialPreviewParams, IcerialPreviewResult, IcerialSourcesResult } from "../../lib/protocol.gen";
 
 vi.mock("../../app/connection", () => ({ client: { request: vi.fn(async () => ({})) } }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,11 +19,12 @@ const result = {
   available_senders: [{ id: "s1", label: "Ali", count: 1 }],
 } as unknown as IcerialPreviewResult;
 
-async function setup(onPreview: (p: IcerialPreviewParams) => Promise<{ data: IcerialPreviewResult | null; error: string | null }>) {
+async function setup(onPreview: (p: IcerialPreviewParams) => Promise<{ data: IcerialPreviewResult | null; error: string | null }>,
+  onCommit: (p: IcerialCommitParams) => Promise<{ data: null; error: null }> = async () => ({ data: null, error: null })) {
   const el = document.body.appendChild(document.createElement("div"));
   const root = createRoot(el);
   await act(async () => root.render(createElement(ImportGuideView, {
-    data, onPreview, onChangeLang: async () => undefined, onCommit: async () => ({ data: null, error: null }), onClose: () => undefined,
+    data, onPreview, onChangeLang: async () => undefined, onCommit, onClose: () => undefined,
   })));
   const path = () => el.querySelector<HTMLInputElement>("input[data-testid='icerial-dosya-yolu'], [data-testid='icerial-dosya-yolu'] input")!;
   const type = (v: string) => act(async () => {
@@ -59,5 +60,36 @@ it("seçilen gönderen yeni dosyanın önizlemesine taşınmaz", async () => {
   await act(async () => v.previewBtn().click());
   expect(asked.at(-1)?.file_path).toBe("D:/b.txt");
   expect(asked.at(-1)?.selected_sender).toBeUndefined();
+  await v.close();
+});
+
+it("arama kaynağı listeden düşürünce dosya başka kaynağın adıyla kaydedilmez", async () => {
+  const onCommit = vi.fn<(p: IcerialCommitParams) => Promise<{ data: null; error: null }>>(async () => ({ data: null, error: null }));
+  const v = await setup(async () => ({ data: result, error: null }), onCommit);
+  await v.type("D:/a.txt");
+  await act(async () => v.previewBtn().click());
+  const search = v.el.querySelector<HTMLInputElement>(".importer-sidebar input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "bookmarks");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(v.el.querySelector("[data-testid='icerial-kaynak-whatsapp']")).toBeNull();
+  await act(async () => v.el.querySelector<HTMLButtonElement>("[data-testid='icerial-onizleme-kutu'] .importer-toolbar button")!.click());
+  expect(onCommit).toHaveBeenCalledTimes(1);
+  expect(onCommit.mock.calls[0][0]).toMatchObject({ source_id: "whatsapp", file_path: "D:/a.txt" });
+  await v.close();
+});
+
+it("aramayla ekrana gelen kaynağa dosya yazınca eski seçime geri dönülmez", async () => {
+  const asked: IcerialPreviewParams[] = [];
+  const v = await setup(async (p) => { asked.push(p); return { data: result, error: null }; });
+  const search = v.el.querySelector<HTMLInputElement>(".importer-sidebar input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "bookmarks");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await v.type("D:/b.html");
+  await act(async () => v.previewBtn().click());
+  expect(asked.at(-1)?.source_id).toBe("bookmarks");
   await v.close();
 });

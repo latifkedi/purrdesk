@@ -74,9 +74,12 @@ export function ImportGuideView({
     () => filterSources(data.sources, filter, query),
     [data.sources, filter, query],
   );
+  // Dosya yazıldıysa kaynak sabittir: arama/filtre onu listeden düşürünce dosya başka kaynağın kaydına yazılmasın.
+  const hasFile = filePath !== "";
   const activeSource: IcerialGuideSource | undefined = useMemo(
-    () => filtered.find((s) => s.id === selectedId) ?? filtered[0] ?? data.sources[0],
-    [filtered, selectedId, data.sources],
+    () => filtered.find((s) => s.id === selectedId)
+      ?? (hasFile ? data.sources.find((s) => s.id === selectedId) : undefined) ?? filtered[0] ?? data.sources[0],
+    [filtered, selectedId, data.sources, hasFile],
   );
 
   // Kaynak ya da dosya değişince süren önizleme bırakılır: geç gelen yanıt yeni seçimin önizlemesi sanılmasın.
@@ -170,6 +173,7 @@ export function ImportGuideView({
 
   /** Gönderen, sohbet ve vault onayı önceki dosyaya aitti: yeni dosyaya taşınmaz. */
   const changeFile = (path: string) => {
+    if (activeSource) setSelectedId(activeSource.id); // dosya, o an ekranda duran kaynağındır
     setFilePath(path);
     dropPreview();
     setCommitResult(null);
