@@ -63,3 +63,16 @@ def test_uzun_web_metninin_kesildigi_ajana_yazilir():
     uzun = masa_mcp.format_untrusted_web_data("https://ornek.com/", "ornek.com", "a" * (masa_mcp._BROWSER_TEXT_MAX + 7))
     assert "[kesildi: 7 karakter daha]" in uzun and uzun.endswith("</untrusted-web-data>")
     assert "kesildi" not in masa_mcp.format_untrusted_web_data("https://ornek.com/", "ornek.com", "kısa")
+
+
+def test_ozel_veri_klasorundeki_daemon_bulunur(tmp_path, monkeypatch):
+    monkeypatch.delenv("MASA_DAEMON_JSON", raising=False)
+    monkeypatch.setattr(masa_mcp, "ROOT", tmp_path)
+    son = Path("runtime") / "daemon.json"
+    assert masa_mcp.daemon_json_path() == (tmp_path / "data").resolve() / son
+    (tmp_path / "masa.toml").write_text('[paths]\ndata_dir = "veri"\n', encoding="utf-8")
+    assert masa_mcp.daemon_json_path() == (tmp_path / "veri").resolve() / son
+    (tmp_path / "masa.local.toml").write_text(f"[paths]\ndata_dir = '{tmp_path / 'baska'}'\n", encoding="utf-8")
+    assert masa_mcp.daemon_json_path() == (tmp_path / "baska").resolve() / son
+    (tmp_path / "masa.local.toml").write_text("bozuk [", encoding="utf-8")
+    assert masa_mcp.daemon_json_path() == (tmp_path / "veri").resolve() / son

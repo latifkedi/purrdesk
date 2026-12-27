@@ -3,7 +3,7 @@
 Taşıma: stdio, satır başına bir JSON-RPC 2.0 mesajı (MCP stdio transport). Yöntemler: initialize,
 notifications/initialized, ping, tools/list, tools/call. Resmi SDK bağımlılığı yok (bilinçli: küçük yüzey).
 
-Daemon'a `data/runtime/daemon.json` içindeki `read_token` ('oku' kapsamı) ile /ws/control üzerinden
+Daemon'a `<data_dir>/runtime/daemon.json` içindeki `read_token` ('oku' kapsamı) ile /ws/control üzerinden
 bağlanır; bu token yazma komutlarını çağıramaz (daemon reddeder). Yazma token'ı hiç kullanılmaz.
 
 Filtre (sunucu tarafı): vault içindeki ozel altı ve `sensitivity: E4` frontmatter'lı notlar asla dönmez;
@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -58,7 +59,18 @@ class ImageResult(NamedTuple):
 
 def daemon_json_path() -> Path:
     env = os.environ.get("MASA_DAEMON_JSON")
-    return Path(env) if env else ROOT / "data" / "runtime" / "daemon.json"
+    if env:
+        return Path(env)
+    data_dir = "data"  # masa.toml [paths] data_dir ile değiştirilebilir (daemon ve masa_hook aynı yeri okur)
+    for name in ("masa.toml", "masa.local.toml"):
+        try:
+            paths = tomllib.loads((ROOT / name).read_text(encoding="utf-8")).get("paths")
+        except (OSError, ValueError):
+            continue
+        raw = paths.get("data_dir") if isinstance(paths, dict) else None
+        if isinstance(raw, str) and raw.strip():
+            data_dir = raw.strip()
+    return (ROOT / data_dir).resolve() / "runtime" / "daemon.json"
 
 
 def _read_daemon_json() -> tuple[int, str]:
