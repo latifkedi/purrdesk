@@ -992,6 +992,8 @@ class TerminalManager:
                 LOG.exception("terminal arka plan kapatma başarısız: %s", term.id)
             finally:
                 self._closing_sessions.discard(session)
+                if term.id not in self.terminals:  # kapanırken gelen son çıktı (^C, exit) kaydı yeniden açmıştır
+                    self._record_end(term.id)
 
         task = asyncio.create_task(_runner())
         self._closing_tasks.add(task)
