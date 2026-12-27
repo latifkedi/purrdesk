@@ -20,7 +20,9 @@ DECISIONS = 5
 
 
 def _body(text: str) -> list[str]:
-    lines = text.lstrip("﻿").splitlines()
+    # Yalnız \n'de bölünür (yazan edits gibi): splitlines Word/webden yapışan U+2028 ve \x0b'de de böler, düzenleme kutusuna
+    # satırın başı gelir, kaydedince görünmeyen devamı silinirdi.
+    lines = [x.rstrip("\r") for x in text.lstrip("﻿").split("\n")]
     if lines and lines[0].strip() == "---":
         for i, line in enumerate(lines[1:], 1):
             if line.strip() == "---":

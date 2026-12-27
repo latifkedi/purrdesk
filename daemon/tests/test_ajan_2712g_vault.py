@@ -1,11 +1,14 @@
-"""Vault kartları: İngilizce kurulumun devir notu ve adında " - " geçen depo."""
+"""Vault kartları: İngilizce kurulumun devir notu, adında " - " geçen depo, yapışan yumuşak satır sonları."""
 
 import hashlib
+
+import pytest
 
 from masa_daemon.setup import project_scan as ps
 from masa_daemon.vault import edits
 from masa_daemon.vault.cards import parse_card, read_note, walk_notes
 from masa_daemon.vault.devir import parse_handoff
+from masa_daemon.vault.pano import parse_pano
 from masa_daemon.vault.writer import VaultWriter
 
 
@@ -42,3 +45,16 @@ def test_adinda_tire_gecen_deponun_karti_projelerde_gorunur(tmp_path):
     kartlar = [c for q in walk_notes(vault) if (c := parse_card(q, read_note(q, vault_root=vault)))]
     assert [(c.name, c.folder) for c in kartlar] == [("Ödev-1", "Ödev - 1")]
     assert ps.scan_git_projects(kod, vault)[0].already_in_vault is True
+
+
+@pytest.mark.parametrize("ayrac", ["\u2028", "\x0b", "\x85"])
+def test_yumusak_satir_sonu_olan_satirin_devami_gorunur(ayrac):
+    metin = f"- **Sıradaki Adım:** önce test yaz{ayrac}sonra sürümü çıkar\r\n- **Açık Soru:** yok\r\n"
+    h = parse_handoff(metin)
+    assert h.next_step == f"önce test yaz{ayrac}sonra sürümü çıkar" and h.open_question == "yok"
+
+    pano = ("## Açık görevler\r\n| Tarih | Proje | Görev | Yol | Model | Durum | Sonuç |\r\n|---|---|---|---|---|---|---|\r\n"
+            f"| 2026-12-27 09:00 | Alfa | ilk{ayrac}iki | w | opus | sırada | |\r\n\r\n## Biten görevler\r\n")
+    gorev, = parse_pano(pano)
+    assert [gorev.id] == [tid for _satir, tid in edits.task_ids(pano)] and "iki" in gorev.title
+    assert "| bitti |" in edits.set_task_status(gorev.id, "bitti")(pano)

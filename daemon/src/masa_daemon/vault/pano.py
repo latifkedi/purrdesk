@@ -317,7 +317,7 @@ def _parse_entries(sec: str, now: int) -> list[list[str] | _Entry]:
     """Bölümü dosya sırasıyla dolaşır: tablo satırları (ham hücreler) ve alıntı / kısa madde girdileri."""
     entries: list[list[str] | _Entry] = []
     cur: _Entry | None = None
-    for raw in sec.splitlines():
+    for raw in sec.split("\n"):  # splitlines değil: U+2028 geçen tablo satırı bölünür, görev panoda görünmezdi
         line = raw.rstrip()
         stripped = line.strip()
         if not stripped:
@@ -398,7 +398,7 @@ def parse_pano(text: str, now_ms: int | None = None) -> list[p.Task]:
 def _section(text: str) -> str:
     """cards.section gibi, ama başlık NFC karşılaştırılır (NFD yazılmış "Açık görevler" de bulunur; edits._heading
     ile tutarlı). Gövde olduğu gibi döner: tablo kimliği edits.task_ids ile aynı ham hücrelerden üretilir."""
-    lines = text.splitlines(keepends=True)
+    lines = [x + "\n" for x in text.split("\n")]
     for i, line in enumerate(lines):
         if re.match(r"^##\s+Açık görevler\s*$", unicodedata.normalize("NFC", line.rstrip("\r\n"))):
             body = []

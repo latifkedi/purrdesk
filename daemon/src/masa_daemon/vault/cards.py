@@ -201,7 +201,7 @@ def parse_card(path: Path, text: str) -> Card | None:
         return None
     workers = tuple(
         line.strip().removeprefix("- ")[:300]
-        for line in section(res.body, "Şu an çalışan").splitlines()
+        for line in section(res.body, "Şu an çalışan").split("\n")
         if line.strip() and not line.strip().startswith("<!--")
     )
     return Card(
