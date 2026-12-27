@@ -11,6 +11,7 @@ vi.mock("./actions", () => calls);
 const term = vi.hoisted(() => ({ send: vi.fn(async () => "sent") }));
 vi.mock("../terminal/termPool", () => ({ pinTermInstance: () => undefined, sendPromptToTerminal: term.send, connectTermInstance: async () => true }));
 const { useAutoSwitch } = await import("./useAutoSwitch");
+const { openChatPanes, readDraft, saveDraft } = await import("../terminal/chatView");
 const { enqueuePrompt, resetPromptQueue, SETTLE_MS, usePromptQueue } = await import("../terminal/promptQueue");
 
 afterEach(() => resetTerminalInput());
@@ -79,5 +80,21 @@ it("eşikte geçiş sürerken eski terminalde yeni tur başladıysa o terminal k
   await act(async () => open({ id: "N" }));
   expect(calls.closeTerminal).not.toHaveBeenCalled();
   expect(usePromptQueue.getState().queues).toEqual({});
+  hook.unmount();
+});
+
+it("eşikte geçince sohbet kutusundaki yarım istem ve sohbet görünümü yeni terminale geçer", async () => {
+  const agent = { session_id: "S", terminal_id: "T", tool: "claude", state: "your_turn", turns_done: 1, updated_at: 1 } as unknown as Agent;
+  const full = { id: "a", tool: "claude", label: "A", logged_in: true, usage: { five_hour_pct: 96, weekly_pct: 10, measured_at: Date.now() } } as unknown as AccountSummary;
+  calls.autoSwitchTerminal.mockReset().mockResolvedValueOnce({ id: "N" }).mockResolvedValue(null);
+  calls.closeTerminal.mockReset().mockResolvedValue(undefined);
+  saveDraft("T", "yarım istem");
+  openChatPanes.add("T");
+  useStore.setState({ terminals: [{ id: "T", profile: "claude", status: "running", account_id: "a" } as Terminal], agents: [agent], accounts: [full], accountSwitch: { auto: false, threshold_pct: 90 } as never, settings: { [SWITCH_RUNNING_KEY]: true } });
+  const hook = renderHook(() => useAutoSwitch());
+  await act(async () => undefined);
+  expect(calls.closeTerminal).toHaveBeenCalledWith("T");
+  expect(readDraft("N")).toBe("yarım istem");
+  expect(openChatPanes.has("N")).toBe(true);
   hook.unmount();
 });

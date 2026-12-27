@@ -8,6 +8,7 @@ import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
 import { autoWaitForLimit, RESUME_AUTO_KEY } from "../terminal/limitWait";
 import { carryOn } from "../terminal/carryOn";
+import { carryChat } from "../terminal/chatView";
 import { beginQueueMove, endQueueMove, usePromptQueue } from "../terminal/promptQueue";
 import { hasUnsentInput } from "../terminal/terminalInput";
 import { autoSwitchTerminal, closeTerminal } from "./actions";
@@ -21,6 +22,7 @@ function leaveIdle(from: string, to: string, turns: number): void {
   }
   const queue = usePromptQueue.getState().queues[from];
   if (queue && !queue.held) carryOn(from, to, true);
+  carryChat(from, to); // sohbet kutusundaki yarım istem kapanan terminalle silinmesin
   void closeTerminal(from);
 }
 
