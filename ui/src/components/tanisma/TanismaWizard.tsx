@@ -701,24 +701,33 @@ export function TanismaDialog() {
     setData(res.data);
   }, []);
 
+  const begin = useCallback(async () => {
+    setData(null); // yeniden açılışta eski oturumun cevapları bir an bile görünmesin
+    if (intent === "restart") {
+      // Baştan başla: yalnız taslak (cevaplar/ilerleme) sıfırlanır; tamamlanmış kayıt durumu ve vault notu korunur.
+      // Daemon kısmi birleştirir: boş nesne hiçbir şeyi silmez, her kayıtlı cevap "" ile gönderilmeli.
+      setLoading(true);
+      setLoadError(null);
+      const saved = await fetchTanisma();
+      let error = saved.error;
+      if (!error) {
+        const cleared = Object.fromEntries(Object.keys(saved.data?.state.answers ?? {}).map((k) => [k, ""]));
+        error = (await saveTanismaDraft({ mode: "hizli", current_index: 0, answers: cleared, skipped: [] })).error;
+      }
+      if (error) { // silinmemiş cevaplar "baştan" diye açılmaz; Tekrar dene yeniden siler
+        if (mounted.current) { setLoading(false); setLoadError(error); }
+        return;
+      }
+      useStore.setState({ tanismaIntent: "resume" });
+    }
+    await load();
+  }, [intent, load]);
+
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => {
-      void (async () => {
-        setData(null); // yeniden açılışta eski oturumun cevapları bir an bile görünmesin
-        if (intent === "restart") {
-          // Baştan başla: yalnız taslak (cevaplar/ilerleme) sıfırlanır; tamamlanmış kayıt durumu ve vault notu korunur.
-          // Daemon kısmi birleştirir: boş nesne hiçbir şeyi silmez, her kayıtlı cevap "" ile gönderilmeli.
-          const saved = (await fetchTanisma()).data?.state.answers ?? {};
-          const cleared = Object.fromEntries(Object.keys(saved).map((k) => [k, ""]));
-          await saveTanismaDraft({ mode: "hizli", current_index: 0, answers: cleared, skipped: [] });
-          useStore.setState({ tanismaIntent: "resume" });
-        }
-        await load();
-      })();
-    }, 0);
+    const t = setTimeout(() => void begin(), 0);
     return () => clearTimeout(t);
-  }, [open, load, intent]);
+  }, [open, begin]);
 
   // Yeniden açılışta eski içerik yüklemeyle değişince odak <body>'ye düşer; Esc/klavye çalışsın diye diyaloğa geri al.
   useLayoutEffect(() => {
@@ -751,7 +760,7 @@ export function TanismaDialog() {
             <span className="meta error-text" role="alert">{loadError}</span>
           </div>
           <div className="dialog-actions">
-            <Button variant="default" disabled={loading} onClick={() => void load()}>{copy.tekrarDene}</Button>
+            <Button variant="default" disabled={loading} onClick={() => void begin()}>{copy.tekrarDene}</Button>
             <Button variant="primary" onClick={closeTanisma}>{copy.kapat}</Button>
           </div>
         </>

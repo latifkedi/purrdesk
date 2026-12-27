@@ -86,6 +86,23 @@ describe("B1: silinen ve atlanan cevap", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     expect(rpc.saveTanismaDraft.mock.calls[0][0].answers).toEqual({ q01_hitap: "" });
   });
+
+  it("Baştan başla cevapları silemezse hatayı gösterir, Tekrar dene yeniden siler", async () => {
+    vi.useFakeTimers();
+    rpc.fetchTanisma.mockResolvedValue({ data: makeData("tr", { answers: { q01_hitap: "Deniz" } }), error: null });
+    rpc.saveTanismaDraft.mockResolvedValueOnce({ data: null, error: "Yanıt gelmedi" });
+    useStore.setState({ tanismaOpen: true, tanismaIntent: "restart", tanismaStatus: "tamamlandi" });
+    Object.assign(useStore.getInitialState(), useStore.getState());
+    render(createElement(TanismaDialog));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByRole("alert").textContent).toBe("Yanıt gelmedi");
+    expect(screen.queryByTestId("tanisma-sihirbazi")).toBeNull();
+    const before = rpc.saveTanismaDraft.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Tekrar dene" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(rpc.saveTanismaDraft.mock.calls.length).toBe(before + 1);
+    expect(screen.getByTestId("tanisma-sihirbazi")).toBeTruthy();
+  });
 });
 
 describe("B2: dil değişimi seçimleri korur", () => {

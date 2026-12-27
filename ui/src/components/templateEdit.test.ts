@@ -21,7 +21,14 @@ beforeEach(() => {
   vi.spyOn(client, "request").mockResolvedValue({ items } as never);
   render(createElement(TemplateManagerBody, { items, profiles, onClose: () => undefined }));
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+const ac = () => render(createElement(TemplateManagerBody, { items, profiles, onClose: () => undefined }));
+afterEach(async () => {
+  cleanup(); ac(); // yarım form bellekte kalır: sonraki teste geçmesin
+  const vazgec = screen.queryByRole("button", { name: "Vazgeç" });
+  if (vazgec) fireEvent.click(vazgec);
+  fireEvent.change(screen.getByLabelText("Şablon adı"), { target: { value: "" } });
+  cleanup(); vi.restoreAllMocks();
+});
 
 it("yeni şablon istemi alan profille başlar", () => {
   expect(field("Şablon profili")).toBe("claude-ilk");
@@ -51,4 +58,17 @@ it("düzenlenen şablon silinince form yeni şablona döner", async () => {
   await click("Benimki şablonunu sil");
   expect(screen.getByRole("button", { name: "Ekle" })).toBeTruthy();
   expect(field("Şablon adı")).toBe("");
+});
+
+it("yarım kalan form pencere kapanıp açılınca durur; vazgeçince gider", async () => {
+  await click("Benimki şablonunu düzenle");
+  fireEvent.change(screen.getByLabelText("İlk mesaj"), { target: { value: "uzun yeni istem" } });
+  cleanup();
+  ac();
+  expect([field("Şablon adı"), field("İlk mesaj")]).toEqual(["Benimki", "uzun yeni istem"]);
+  await click("Kaydet");
+  expect(sent()[0][1]).toMatchObject({ id: "u-1", prompt: "uzun yeni istem" });
+  cleanup();
+  ac();
+  expect([field("Şablon adı"), field("İlk mesaj")]).toEqual(["", ""]);
 });

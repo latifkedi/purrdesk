@@ -53,6 +53,11 @@ export function templateAccountFor(
   return { accountId, blocked: null };
 }
 
+interface TplForm { editId: string | null; label: string; profile: string; where: LaunchTemplate["where"]; role: SablonRol | ""; prompt: string }
+const EMPTY_FORM: TplForm = { editId: null, label: "", profile: "", where: "project", role: "", prompt: "" };
+/** Yarım kalan şablon formu: pencere kapanıp açılınca kaldığı yerden sürer (yalnız bellekte; Vazgeç ve kayıt boşaltır). */
+let kept: TplForm = EMPTY_FORM;
+
 export function TemplateManagerBody({
   items,
   profiles,
@@ -62,12 +67,15 @@ export function TemplateManagerBody({
   profiles: ReturnType<typeof useStore.getState>["profiles"];
   onClose(): void;
 }) {
-  const [label, setLabel] = useState("");
-  const [profile, setProfile] = useState("");
-  const [where, setWhere] = useState<LaunchTemplate["where"]>("project");
-  const [role, setRole] = useState<SablonRol | "">("");
-  const [prompt, setPrompt] = useState("");
-  const [editId, setEditId] = useState<string | null>(null);
+  // Düzenlenen şablon bu arada silindiyse yazılan kaybolmaz, yeni şablon olarak kalır.
+  const [first] = useState(() => (kept.editId && !items.some((t) => t.id === kept.editId) ? { ...kept, editId: null } : kept));
+  const [label, setLabel] = useState(first.label);
+  const [profile, setProfile] = useState(first.profile);
+  const [where, setWhere] = useState(first.where);
+  const [role, setRole] = useState(first.role);
+  const [prompt, setPrompt] = useState(first.prompt);
+  const [editId, setEditId] = useState(first.editId);
+  useEffect(() => { kept = { editId, label, profile, where, role, prompt }; }, [editId, label, profile, where, role, prompt]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const labelRef = useRef<HTMLInputElement>(null);
