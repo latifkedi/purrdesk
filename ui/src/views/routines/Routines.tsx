@@ -20,6 +20,7 @@ import { routinesCopy } from "../../metin/routines";
 import { copyText } from "../../lib/buildInfo";
 import { routineHataText } from "../../metin/daemon";
 import { useStore } from "../../lib/store";
+import { t } from "../../lib/dil";
 
 const POLL_MS = 2500;
 
@@ -365,6 +366,7 @@ export function Routines() {
   useEffect(() => { lastEditing = editing; }, [editing]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [runs, setRuns] = useState<Record<string, RoutineRun[]>>({});
+  const [runsError, setRunsError] = useState<{ id: string; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -386,8 +388,10 @@ export function Routines() {
     try {
       const res = await client.request("routines.runs", { id, limit: 20 });
       setRuns((prev) => ({ ...prev, [id]: res.runs ?? [] }));
-    } catch {
-      // geçmiş okunamazsa liste kalır; hata satırı ana yüklemede görünür
+      setRunsError(null);
+    } catch (e) {
+      // Okunmuş liste kalır; hiç okunamadıysa "henüz çalışmadı" yerine neden yazılır.
+      setRunsError({ id, text: errMessage(e, t("Geçmiş okunamadı", "Could not read history")) });
     }
   }, []);
 
@@ -537,7 +541,7 @@ export function Routines() {
           {routines.map((r) => {
             const open = expanded === r.id;
             const busy = busyId === r.id;
-            const history = runs[r.id] ?? [];
+            const history = runs[r.id];
             return (
               <li key={r.id} className="box routine-item" data-running={r.running || undefined} data-enabled={r.enabled}>
                 <div className="routine-head">
@@ -601,7 +605,9 @@ export function Routines() {
                       <span className="note-spacer" />
                       <Button variant="ghost" onClick={() => setExpanded(null)}>{copy.gecmisKapat}</Button>
                     </div>
-                    <RunHistory runs={history} copy={copy} agent={r.action === "agent"} />
+                    {history ? <RunHistory runs={history} copy={copy} agent={r.action === "agent"} />
+                      : runsError?.id === r.id ? <p className="meta error-text" role="alert">{runsError.text}</p>
+                        : <p className="meta faint" role="status">{t("Geçmiş yükleniyor", "Loading history")}</p>}
                   </div>
                 )}
               </li>
