@@ -1071,7 +1071,7 @@ class Indexer:
         if is_private(str(path.parent.name), self.vault_name) or is_private(str(path.parent), self.vault_name):
             self._skip(key, size, mtime, sid)
             return
-        if self._quarantined(path, st):
+        if self._quarantined(path, st) and not self._in_visible_terminal(sid):
             self._skip(key, size, mtime, sid)
             return
         hidden = self.conn.execute("SELECT hidden, transcript_path FROM sessions WHERE id=?", (sid,)).fetchone()
@@ -1711,6 +1711,16 @@ class Indexer:
     def _quarantined(self, path: Path, st: os.stat_result) -> bool:
         born = getattr(st, "st_birthtime", st.st_ctime)  # dosyanın doğuş zamanı (Windows: oluşturma)
         return self._quarantine_match([path.parent.name], born)
+
+    def _in_visible_terminal(self, sid: str) -> bool:
+        """Kimliği hook'la gizli OLMAYAN bir terminale bağlanmış oturum mu? Aynı klasördeki gizli terminalin penceresi
+        onu kapsamaz. Gizli terminalin oturumu bağlanırken `hidden_marks`e yazılır; kayıt okunamazsa False (fail-closed)."""
+        try:
+            return self.conn.execute(
+                "SELECT 1 FROM terminal_runs WHERE last_session_id=? AND NOT EXISTS"
+                " (SELECT 1 FROM hidden_marks WHERE kind='session' AND id=?)", (sid, sid)).fetchone() is not None
+        except sqlite3.OperationalError:
+            return False
 
     def _skip(self, key: str, size: int, mtime: int, sid: str) -> None:
         self.stats.skipped_private += 1

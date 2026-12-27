@@ -170,6 +170,27 @@ def test_karantina_penceresi_kapandiktan_sonra_dogan_dokum_dizine_girer(tmp_path
     db.close()
 
 
+def test_ayni_klasordeki_gorunur_terminalin_oturumu_karantinaya_girmez(tmp_path):
+    """Gizli terminal açıkken aynı projede açılan görünür Claude'un konuşması geçmişte kalır; gizlininki yine girmez."""
+    db = Database(tmp_path / "masa.db", MIGRATIONS)
+    cfg = tmp_path / "claude"
+    gizli_sid, hooksuz_sid = "cccccccc-2222-3333-4444-555555555555", "dddddddd-2222-3333-4444-555555555555"
+    db.set_hidden_window("t-gizli", "C--code-alfa", time.time() - 60, None)
+    _transcript(cfg, SID, "görünür konuşma")
+    db.open_run("l-gorunur", "claude", "C:\\code\\alfa")
+    db.set_run_session("l-gorunur", SID)
+    _transcript(cfg, gizli_sid, "gizli konuşma")
+    db.open_run("l-gizli", "claude", "C:\\code\\alfa")
+    db.add_hidden_mark("session", gizli_sid)
+    db.set_run_session("l-gizli", gizli_sid)
+    _transcript(cfg, hooksuz_sid, "sahibi bilinmeyen")
+    idx = Indexer(db.path)
+    idx.run([Root(cfg, None)])
+    assert [r[0] for r in idx.conn.execute("SELECT DISTINCT session_id FROM turns")] == [SID]
+    idx.close()
+    db.close()
+
+
 def test_karantina_pencere_oncesi_dokume_dokunmaz(tmp_path):
     db = Database(tmp_path / "masa.db", MIGRATIONS)
     cfg = tmp_path / "claude"
