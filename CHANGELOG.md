@@ -1,5 +1,17 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+- Routines: a scheduled agent is no longer turned off because its account's usage limit was full; it carries on after the limit resets.
+- Routines: if a run's result could not be written for a moment, it is saved on the next try. Before, the output was lost and the routine did not run again until Purrdesk restarted.
+- Routines: they no longer wait for a far-off time after the computer's clock was wrong and got corrected.
+- Unsaved text in the routine form, and a next step you are typing on a project page, is kept when you switch pages.
+- Chat archive: a conversation is no longer deleted when the agent's own session file is emptied or corrupted, and a full conversation is not replaced with a shorter copy from another account.
+- Chat export reports an error instead of saving an incomplete file when the archive can't be read.
+- Restore: tabs from an unanswered restore offer are offered once more after the next restart instead of disappearing.
+- Changing the language asks first when queued prompts would be lost.
+- Agents are told when the text of a long web page was cut.
+
 ## 0.7.7 — 2026-12-27 (preview)
 
 Run your project's checks before merging a worktree, and automatic account switching keeps working in long sessions.
