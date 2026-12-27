@@ -63,6 +63,22 @@ it("eski terminalin istem kuyruğu taşınır ve ilk istem gider", async () => {
   expect(m.send.mock.calls).toEqual([["new", "bir"]]);
 });
 
+it("boşta geçen terminalin sıradaki istemleri öteki hesapta sürer; kuyruk yoksa bir şey yazılmaz", async () => {
+  useStore.setState({ agents: [agent({ state: "your_turn" })] });
+  enqueuePrompt("old", "bir");
+  carryOn("old", "new", true);
+  useStore.setState({ terminals: [term("new")] }); // eski terminal kapandı
+  ready();
+  await settle();
+  expect(m.send.mock.calls).toEqual([["new", "bir"]]);
+  m.send.mockClear(); resetPromptQueue();
+  useStore.setState({ terminals: [term("old"), term("new2")], agents: [agent({ state: "your_turn" })] });
+  carryOn("old", "new2", true);
+  useStore.setState({ agents: [agent({ terminal_id: "new2", state: "your_turn" })] });
+  await settle();
+  expect(m.send).not.toHaveBeenCalled();
+});
+
 it("kullanıcı kendisi yazmaya başladıysa ya da sürdürdüyse karışılmaz", async () => {
   carryOn("old", "new");
   noteTerminalInput("new", "ben yazıyorum");

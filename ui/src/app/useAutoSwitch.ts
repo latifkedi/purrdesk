@@ -3,12 +3,26 @@
 import { useEffect } from "react";
 import { isLimitCertain, isTerminalRateLimited } from "../lib/accounts";
 import { boundAgent } from "../lib/agents";
+import { t as tr } from "../lib/dil";
 import { shouldSwitchRunning, SWITCH_RUNNING_KEY } from "../lib/p27";
 import { useStore } from "../lib/store";
 import { autoWaitForLimit, RESUME_AUTO_KEY } from "../terminal/limitWait";
 import { carryOn } from "../terminal/carryOn";
+import { beginQueueMove, endQueueMove, usePromptQueue } from "../terminal/promptQueue";
 import { hasUnsentInput } from "../terminal/terminalInput";
 import { autoSwitchTerminal, closeTerminal } from "./actions";
+
+/** Eşikte geçen boş terminal kapanır, sıradaki istemleri öteki hesapta sürer. Geçiş sürerken orada yeni iş başladıysa kapatılmaz. */
+function leaveIdle(from: string, to: string, turns: number): void {
+  const old = boundAgent(useStore.getState().agents, from);
+  if (hasUnsentInput(from) || (old && (old.state !== "your_turn" || (old.turns_done ?? 0) > turns))) {
+    useStore.getState().set({ notice: tr("Hesap değişirken eski terminalde yeni iş başladı; o terminal açık bırakıldı.", "New work started in the old terminal while the account was switching, so that terminal was left open.") });
+    return;
+  }
+  const queue = usePromptQueue.getState().queues[from];
+  if (queue && !queue.held) carryOn(from, to, true);
+  void closeTerminal(from);
+}
 
 export function useAutoSwitch() {
   const auto = useStore((s) => s.accountSwitch?.auto === true);
@@ -30,7 +44,9 @@ export function useAutoSwitch() {
     if (!running) return;
     for (const t of terminals) {
       if (!shouldSwitchRunning(t, boundAgent(agents, t.id), accounts, sw, true) || hasUnsentInput(t.id)) continue; // yarım yazı eski terminalle kapanmasın
-      void autoSwitchTerminal(t.id, true).then((opened) => { if (opened) void closeTerminal(t.id); });
+      const turns = boundAgent(agents, t.id)?.turns_done ?? 0;
+      if (!beginQueueMove(t.id)) continue;
+      void autoSwitchTerminal(t.id, true).then((opened) => { if (opened) leaveIdle(t.id, opened.id, turns); }).finally(() => endQueueMove(t.id));
     }
   }, [running, terminals, agents, accounts, sw]);
   const resume = useStore((s) => s.settings[RESUME_AUTO_KEY] === true);

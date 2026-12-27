@@ -11,13 +11,14 @@ import { hasUnsentInput } from "./terminalInput";
 export const READY_MS = 15 * 60_000;
 const active = new Set<string>();
 
-export function carryOn(from: string, to: string): void {
+/** `idle`: terminal boştayken eşikte geçti; yarıda kalan tur yoktur, yalnız sıradaki istemler taşınır. */
+export function carryOn(from: string, to: string, idle = false): void {
   if (active.has(to)) return;
   active.add(to);
   pinTermInstance(to, true, "limit"); // terminal ekranda değilken de yazılabilsin
   const until = Date.now() + READY_MS;
   let busy = false;
-  let cut: string | null = null; // turu hatayla biten oturum: limit yazısı ekrana hata olayından önce de düşebilir
+  let cut: string | null = idle ? agentForTerminal(useStore.getState().agents, from)?.session_id ?? null : null; // turu hatayla biten oturum: limit yazısı ekrana hata olayından önce de düşebilir
   const stop = () => {
     if (!active.delete(to)) return;
     unsubscribe();
@@ -38,7 +39,7 @@ export function carryOn(from: string, to: string): void {
     busy = true;
     if (await connectTermInstance(to)) {
       const text = t("Hesap limiti doldu, bu hesapta kaldığın yerden devam et.", "The account limit was reached; continue where you left off on this account.");
-      if (usePromptQueue.getState().queues[from]) adoptQueue(from, to); else enqueuePrompt(to, text);
+      if (usePromptQueue.getState().queues[from]) adoptQueue(from, to); else if (!idle) enqueuePrompt(to, text);
       resumeQueue(to); // gönderimi ve yeniden denemeyi istem kuyruğu yapar
     }
     stop();

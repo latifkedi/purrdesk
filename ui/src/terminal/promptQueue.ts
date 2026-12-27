@@ -39,6 +39,18 @@ let unsubscribe: (() => void)[] | null = null;
 /** Kuyruğu olan terminallerde ajanın son görülen hâli (tur bitmeden "sıra sende"ye dönüşü yakalamak için). */
 const seen = new Map<string, { sessionId: string; state: string; turns: number }>();
 
+/** Terminali şu an başka hesaba taşınanlar: istem kapanacak terminale gitmesin diye gönderim taşınma bitene dek ertelenir. */
+const moving = new Set<string>();
+/** Taşınma başlatılabildiyse true; zaten sürüyorsa false. */
+export function beginQueueMove(tid: string): boolean {
+  if (moving.has(tid)) return false;
+  moving.add(tid);
+  return true;
+}
+export function endQueueMove(tid: string): void {
+  moving.delete(tid);
+}
+
 const read = (tid: string): PromptQueue | undefined => usePromptQueue.getState().queues[tid];
 
 function write(tid: string, q: PromptQueue | null): void {
@@ -87,6 +99,7 @@ function arm(tid: string, ms: number): void {
     if (!q) return;
     const v = judge(tid, q);
     if (v !== "send") { if (v !== "wait") write(tid, { ...q, held: v.hold }); return; }
+    if (moving.has(tid)) { arm(tid, SETTLE_MS); return; }
     const [head, ...rest] = q.items;
     // Önce kuyruk güncellenir: gönderim sırasında gelen olaylar aynı istemi ikinci kez uygun görmesin.
     write(tid, { ...q, items: rest, turns: agentOf(tid)?.turns_done ?? 0 });
@@ -239,5 +252,6 @@ export function resetPromptQueue(): void {
   unsubscribe?.forEach((u) => u());
   unsubscribe = null;
   seen.clear();
+  moving.clear();
   usePromptQueue.setState({ queues: {} });
 }
