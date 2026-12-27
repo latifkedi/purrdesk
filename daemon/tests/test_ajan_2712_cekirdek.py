@@ -1,9 +1,16 @@
 """27.12 taraması: paralel/sırasız hook olayları ve kontrol soketinde geçersiz istek."""
 
+import json
+
+from fastapi.testclient import TestClient
+
+from masa_daemon import config
 from masa_daemon.agents import AgentRegistry, claude
 from masa_daemon.agents.registry import START_CONFIRM_MS
+from masa_daemon.app import create_app
 from masa_daemon.ws_control import ControlHub
 
+TOKEN = "gizli-2712-token"
 HOST = "127.0.0.1:8770"
 
 
@@ -62,3 +69,22 @@ def test_gec_gelen_session_start_suren_turu_basa_almaz():
     assert reg.list()[0].turns_done == 1
     # aynı oturum sonradan yeniden başlatılırsa (devam) durum yine başa döner
     assert _send(reg, 60_000, "SessionStart", source="resume") == "starting"
+
+
+# --- kontrol soketi: doğrulamadan geçmeyen istek ---
+
+def test_gecersiz_istegin_yaniti_kendi_kimligiyle_doner(tmp_path):
+    client = TestClient(create_app(config.load_config(tmp_path, 8770), TOKEN), base_url=f"http://{HOST}")
+    with client.websocket_connect("/ws/control", headers={"host": HOST}) as ws:
+        ws.send_text(json.dumps({"v": 1, "id": "h", "cmd": "hello", "data": {"token": TOKEN, "protocol_version": 1}}))
+        assert ws.receive_json()["ok"] is True
+        ws.send_text(json.dumps({"v": 1, "id": "7", "cmd": "inbox.append", "data": {"text": "gizli" * 500}}))
+        got = ws.receive_json()
+        assert (got["id"], got["ok"], got["error"]["code"]) == ("7", False, "bad_request")
+        assert "2000" in got["error"]["message"] and "gizli" not in got["error"]["message"]
+        ws.send_text(json.dumps({"v": 1, "id": "8", "cmd": "boyle.komut.yok", "data": {}}))
+        assert ws.receive_json()["id"] == "8"
+        for bad in ("{bozuk", "[]", json.dumps({"v": 1, "id": 9, "cmd": "snapshot", "data": {}})):
+            ws.send_text(bad)  # kimlik okunamıyorsa eskisi gibi "0"; bağlantı açık kalır
+            got = ws.receive_json()
+            assert (got["id"], got["error"]["message"]) == ("0", "geçersiz istek")

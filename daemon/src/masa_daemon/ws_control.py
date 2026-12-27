@@ -58,6 +58,22 @@ def _err(rid: str, code: str, message: str, *,
     return {"v": 1, "id": rid, "ok": False, "error": error}
 
 
+def _invalid_request(raw: str, exc: ValidationError) -> dict[str, Any]:
+    """Doğrulamadan geçmeyen isteğin yanıtı kendi `id`siyle döner: "0" ile dönünce arayüz yanıtı eşleyemiyor, düğme
+    10 sn bekleyip "Yanıt gelmedi" diyordu. Girilen değer yanıta yazılmaz."""
+    rid: Any = None
+    try:
+        rid = json.loads(raw).get("id")
+    except (ValueError, AttributeError, RecursionError):
+        pass
+    message = "geçersiz istek"
+    for err in exc.errors(include_url=False, include_context=True, include_input=False):
+        if err["type"] == "string_too_long":
+            message = f"metin çok uzun (en çok {err['ctx']['max_length']} karakter)"
+            break
+    return _err(rid if isinstance(rid, str) and 0 < len(rid) <= 128 else "0", "bad_request", message)
+
+
 # Salt-okuma (MCP) token'ına yayınlanmayan olaylar: restore düzeni, hesaplar (e-posta), terminal kaydı durumu;
 # kasa doldurma istemi (kasadaki kullanıcı adı) ve ajan tarayıcı isteği (ajanın yazdığı metin, adres) yalnız
 # kabuğa gider: salt-okuma istemcisi kasa.fill.request sonucunda kullanıcı adını almıyordu ama olayda alıyordu.
@@ -552,8 +568,8 @@ class ControlHub:
                     break
                 try:
                     req = REQ.validate_json(text)
-                except ValidationError:
-                    client.push(_err("0", "bad_request", "geçersiz istek"))
+                except ValidationError as e:
+                    client.push(_invalid_request(text, e))
                     continue
                 if req.cmd == "hello":
                     client.push(_err(req.id, "bad_request", "zaten hello yapıldı"))
