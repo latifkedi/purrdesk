@@ -1,13 +1,25 @@
 # Değişiklik günlüğü
 
-## Unreleased
+## 0.7.7 — 2026-12-27 (preview)
+
+Run your project's checks before merging a worktree, and automatic account switching keeps working in long sessions.
 
 - Changes window: you can save a command per project (tests, lint, build) and run it in the worktree before merging. The result and the end of the output stay visible, a failure can be sent to the agent, and the merge confirmation says so. It only runs when you press the button.
+- Accounts: automatic switching can return to an account once its limit has reset. Before, a long session with two accounts could switch only once.
+- Limits: "Resume at reset" waits for the window that is actually full; with the 5-hour limit at 100% it no longer waits days for the weekly reset.
+- Accounts: when a running terminal switches at the usage threshold, its queued prompts continue on the new account, and a terminal where new work has started is no longer closed.
 - Built-in browser: changing the language no longer closes your open browser tabs (private tabs still close).
 - Agents: a permission request no longer disappears when another tool running in parallel finishes or its start event arrives late. A session opened with a first message no longer shows "your turn" while it is working, and its first finished turn is announced.
 - Requests rejected as invalid (for example a quick note that is too long) show the reason at once instead of "No answer" after 10 seconds.
 - Project page: history no longer keeps the previous project's sessions when you switch projects, and the page refreshes on its own after the connection comes back.
 - New menu: if a sign-in terminal can't open, the reason is shown; double-clicking no longer opens two.
+- Agents' Purrdesk MCP tools work on computers with a system proxy; the bridge connects to the local service directly.
+- Data import: searching or filtering the source list after choosing a file no longer saves that file under a different source.
+- Setup wizard: changing the vault folder drops the previous folder's check result and its "already in vault" projects, and a wizard closed while saving does not reopen with the old draft.
+- Password safe: the offer to securely delete the imported export file stays after the safe locks or you leave the tab.
+- Vault edits: a late answer for an earlier edit no longer shows up in the next one.
+- Search (Ctrl+K) says when history is still being indexed or the search failed, instead of "No matching results". In project history, "More" can be pressed again if a page could not be read.
+- A window maximized on another monitor opens there next time.
 
 ## 0.7.6 — 2026-12-27 (preview)
 

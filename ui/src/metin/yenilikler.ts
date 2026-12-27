@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.7",
+    items: [
+      { tr: "Değişiklikler penceresine projenin test komutunu ekle: worktree'yi birleştirmeden önce tek düğmeyle çalıştır, düşerse ajana düzelttir.",
+        en: "Add your project's test command to the Changes window: run it with one button before merging a worktree, and let the agent fix a failure." },
+      { tr: "Otomatik hesap geçişi, limiti sıfırlanan hesaba geri dönebilir; iki hesapla uzun oturumlar durmaz.",
+        en: "Automatic switching can return to an account whose limit has reset, so long sessions with two accounts keep going." },
+      { tr: "\"Sıfırlanınca sürdür\" gerçekten dolan limitin saatini bekler.",
+        en: "\"Resume at reset\" waits for the limit that is actually full." },
+      { tr: "Yan yana araç çalıştıran ajanın \"izin bekliyor\" uyarısı erken kaybolmaz.",
+        en: "An agent's \"waiting for permission\" notice no longer disappears early when tools run in parallel." },
+    ],
+  },
+  {
     version: "0.7.6",
     items: [
       { tr: "Başka bir program dosyayı o an tutuyorsa kasa, not, içe aktarma ve kurulum kayıtların eski ya da boş hâliyle ezilmez.",

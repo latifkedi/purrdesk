@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.7.6",
-  "tag": "v0.7.6",
+  "version": "0.7.7",
+  "tag": "v0.7.7",
   "channel": "preview",
   "denendi": false,
   "deneme_tarihi": "",
-  "notlar": "Preview 0.7.6: automated tests, browser tests, the Rust shell check and the installer tests ran on GitHub's Windows machines. Nobody has tried this build by hand yet; real agent CLIs were not opened."
+  "notlar": "Preview 0.7.7: automated tests, browser tests, the Rust shell check and the installer tests ran on GitHub's Windows machines. Nobody has tried this build by hand yet; real agent CLIs were not opened."
 }
