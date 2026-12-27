@@ -5,10 +5,14 @@ import re
 from .. import protocol as p
 
 _ITEM = re.compile(r"^\s*[-*]\s+\*\*(.+?):?\*\*:?\s*(.*)$")
+# İngilizce kurulumun kartları ve şablonu İngilizce başlık yazar.
 _FIELDS = (
     ("aktif hedef", "active_goal"), ("son yapılan adım", "last_step"),
     ("sıradaki adım", "next_step"), ("açık soru", "open_question"),
+    ("active goal", "active_goal"), ("last step", "last_step"),
+    ("next step", "next_step"), ("open question", "open_question"),
 )
+NEXT_STEP = tuple(prefix for prefix, key in _FIELDS if key == "next_step")
 FIELD_MAX = 2000
 RAW_LINES = 20
 RAW_MAX = 4000

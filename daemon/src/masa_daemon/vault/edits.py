@@ -11,7 +11,7 @@ import unicodedata
 from datetime import datetime
 
 from .cards import is_stale
-from .devir import _ITEM, FIELD_MAX
+from .devir import _ITEM, FIELD_MAX, NEXT_STEP
 from .pano import is_closed, project_key, split_row
 from .writer import EditError, body, ending, nfc, split_lines
 
@@ -195,7 +195,7 @@ def set_next_step(value: str | None):
         for i in range(_body_start(lines), len(lines)):
             line = body(lines[i])
             m = _ITEM.match(line)
-            if m and m.group(1).strip().lower().startswith("sıradaki adım"):
+            if m and m.group(1).strip().lower().startswith(NEXT_STEP):
                 span = _ITEM_SPAN.match(line)
                 if span is None:  # _ITEM ile aynı biçim; olmaz ama güvenli
                     break
