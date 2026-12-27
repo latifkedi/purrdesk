@@ -125,6 +125,7 @@ class RoutineService:
         self._stop = threading.Event()
         self._clock_checked: float | None = None
         self._limited: set[str] = set()  # son çalışması dolu limite takılan rutinler
+        self._unsaved: list[tuple[str, str, Any, list[p.RoutineFinished]]] = []  # yazılamayan bitişler; tick yeniden dener
         self._task: asyncio.Task | None = None
         self._loop_ref: asyncio.AbstractEventLoop | None = None
 
@@ -472,6 +473,7 @@ class RoutineService:
     def tick(self, now_ms: int | None = None) -> list[str]:
         """Vadesi gelen etkin rutinleri başlatır; başlatılan rutin kimliklerini döner."""
         now = self._now_ms() if now_ms is None else int(now_ms)
+        self._save_unsaved()
         if self.is_kill_switch():
             self.stop_all(reason="acil durdurma (kill-switch)")
             return []
@@ -697,6 +699,7 @@ class RoutineService:
         news: list[p.RoutineFinished] = []
 
         def op(c: sqlite3.Connection) -> None:
+            news.clear()
             try:
                 c.execute("BEGIN IMMEDIATE")
                 repo.finish_run(c, run_id, status=status, finished_at=finished, exit_code=exit_code,
@@ -743,11 +746,27 @@ class RoutineService:
                 with contextlib.suppress(sqlite3.Error):
                     c.execute("ROLLBACK")
                 raise
+        if not self._record(rid, run_id, op, news):
+            with self._lock:
+                self._unsaved.append((rid, run_id, op, news))
+
+    def _save_unsaved(self) -> None:
+        """Veritabanı bir an yazılamadıysa bitiş kaydı burada yeniden denenir; yoksa çalışma "sürüyor" kalır, rutin de
+        uygulama yeniden başlayana dek çalışmazdı."""
+        with self._lock:
+            waiting, self._unsaved = self._unsaved, []
+        for i, item in enumerate(waiting):
+            if not self._record(*item):
+                with self._lock:
+                    self._unsaved = waiting[i:] + self._unsaved
+                return
+
+    def _record(self, rid: str, run_id: str, op: Any, news: list[p.RoutineFinished]) -> bool:
         try:
             self._with(op, write=True)
-        except ControlError as e:
-            LOG.warning("rutin geçmişi yazılamadı: %s (%s)", rid, e.message)
-            return
+        except (ControlError, sqlite3.Error) as e:
+            LOG.warning("rutin geçmişi yazılamadı: %s (%s)", rid, type(e).__name__)
+            return False
         loop = self._loop_ref
         if self._on_session_end is not None and loop is not None and (sid := repo.run_session_id(run_id)) is not None:
             with contextlib.suppress(RuntimeError):
@@ -755,6 +774,7 @@ class RoutineService:
         if self.hub is not None and loop is not None and news:
             with contextlib.suppress(RuntimeError):  # döngü kapandı: uygulama kapanıyor
                 loop.call_soon_threadsafe(self.hub.publish, "routine.finished", news[0])
+        return True
 
     def wait_for_run(self, run_id: str, timeout: float = 10.0) -> p.RoutineRun | None:
         deadline = time.monotonic() + timeout
@@ -782,6 +802,7 @@ class RoutineService:
                 await self._task
             self._task = None
         await asyncio.to_thread(self.stop_all, "daemon kapanıyor")
+        await asyncio.to_thread(self._save_unsaved)
 
     async def _loop(self) -> None:
         while not self._stop.is_set():

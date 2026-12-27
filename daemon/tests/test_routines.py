@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -22,6 +23,7 @@ from masa_daemon.agents.registry import AgentRegistry
 from masa_daemon.app import create_app
 from masa_daemon.db import Database
 from masa_daemon.routines import RoutineService, fold_component, is_closed_path, mask_output, validate_command, validate_cwd
+from masa_daemon.routines import repo
 from masa_daemon.routines.security import validate_agent
 from masa_daemon.routines.cron import CronError, next_cron_time, parse_cron
 from masa_daemon.routines.service import _clean_cron, end_session, routine_account
@@ -720,6 +722,33 @@ def test_ajan_yaniti_komut_ciktisi_gibi_kisaltilmaz(tmp_path):
     assert ajan.output_summary.startswith("BAS ") and len(ajan.output_summary) == 5004
     k = cmd_routine(svc, tmp_path, "-c", "print('BAS ' + 'a' * 5000)")
     assert len(wait_done(svc, svc.run_now(p.RoutineIdParams(id=k.id)).id).output_summary) == 1200
+    db.close()
+
+
+def test_yazilamayan_bitis_kaydi_yeniden_denenir(tmp_path, monkeypatch):
+    """Bitiş yazılamazsa çıktı kayboluyor, "sürüyor" kalan kayıt rutini yeniden başlatmaya dek kilitliyordu."""
+    svc, db, _cfg = make_svc(tmp_path)
+    r = svc.create(p.RoutineCreateParams(name="rutin", schedule="interval", interval_s=60, action="command",
+                                         command=sys.executable, args=["-c", "print('sonuç')"]))
+    asil, bozuk = repo.finish_run, [True]
+
+    def yaz(*a, **k):
+        if bozuk[0]:
+            raise sqlite3.OperationalError("database is locked")
+        return asil(*a, **k)
+
+    monkeypatch.setattr(repo, "finish_run", yaz)
+    run = svc.run_now(p.RoutineIdParams(id=r.id))
+    son = time.monotonic() + 10
+    while not svc._unsaved and time.monotonic() < son:
+        time.sleep(0.02)
+    svc.tick()  # hâlâ yazılamıyor: kayıt atılmaz
+    assert len(svc._unsaved) == 1
+    bozuk[0] = False
+    svc.tick()
+    biten = wait_done(svc, run.id)
+    assert (biten.status, "sonuç" in biten.output_summary, svc._unsaved) == ("ok", True, [])
+    assert wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id).status == "ok"
     db.close()
 
 
