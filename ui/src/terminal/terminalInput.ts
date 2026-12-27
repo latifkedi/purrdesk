@@ -3,9 +3,9 @@
 import { useStore } from "../lib/store";
 import { agentForTerminal } from "./chatView";
 
-// xterm.js'in kendiliğinden yanıtları (odak, cihaz/imleç raporu, fare) kullanıcı girdisi değildir (ws_term.py ile aynı).
+// xterm.js'in kendiliğinden yanıtları (odak, cihaz/imleç/kip raporu, fare) kullanıcı girdisi değildir (ws_term.py ile aynı).
 // eslint-disable-next-line no-control-regex
-const AUTO_REPLY = /\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*[cnRt]|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\/g;
+const AUTO_REPLY = /\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*(?:[cnRt]|\$y)|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1bP[^\x1b]*\x1b\\/g;
 
 /** Shift+Tab (kip değiştirme), Ctrl+O ve Ctrl+T (döküm, görev listesi): ajanın ekranını değiştirir, kutuya metin yazmaz. */
 const VIEW_KEYS = new Set(["\x1b[Z", "\x0f", "\x14"]);

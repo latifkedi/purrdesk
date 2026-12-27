@@ -34,6 +34,7 @@ beforeAll(() => {
 });
 
 const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance, restoreScrollAndRefresh, setTermVisible } = await import("./termPool");
+const { clearUnsentInput, hasUnsentInput } = await import("./terminalInput");
 const enc = (s: string) => new TextEncoder().encode(s);
 const RESET = "\x1bc";
 
@@ -216,5 +217,16 @@ describe("okunan yer", () => {
     setTermVisible("t1", true);
     restoreScrollAndRefresh(inst);
     expect(ilk(inst)).toBe(okunan);
+  });
+});
+
+describe("xterm'in kendi yanıtı kullanıcı yazısı sayılmaz", () => {
+  it.each(QUERIES)("%s yanıtı gönderilmemiş girdi bırakmaz", async (_ad, sorgu) => {
+    const { sock, h, settled } = open("t1");
+    clearUnsentInput("t1");
+    h.onData(enc(sorgu), false);
+    await settled();
+    expect(sock.writes.length).toBeGreaterThan(0);
+    expect(hasUnsentInput("t1")).toBe(false);
   });
 });

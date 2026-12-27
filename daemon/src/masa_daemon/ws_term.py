@@ -19,9 +19,10 @@ from .terminal.session import RESYNC, Client, InputQueueFull, Session
 
 LOG = logging.getLogger("masa.terminal")
 CLIENT_FRAME = TypeAdapter(p.TermClientFrame)
-# xterm.js'in kendiliğinden yanıtları (odak, cihaz/imleç raporu, fare) kullanıcı girdisi değildir.
+# xterm.js'in kendiliğinden yanıtları (odak, cihaz/imleç/kip raporu, fare) kullanıcı girdisi değildir.
 _AUTO_REPLY = re.compile(
-    r"(?:\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*[cnRt]|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\))+"
+    r"(?:\x1b\[[IO]|\x1b\[[?>=]?[0-9;]*(?:[cnRt]|\$y)|\x1b\[<[0-9;]*[Mm]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"
+    r"|\x1bP[^\x1b]*\x1b\\)+"
 )
 # Program sorgusuna yanıt (DA, DSR/CPR, DECRPM, DECRQSS, OSC): birden çok istemcide yalnız biri yazar. Odak ve fare değil.
 _QUERY_REPLY = re.compile(
