@@ -9,7 +9,7 @@ import {
 } from "../../terminal/layout";
 import type { SplitDir } from "../../terminal/layout";
 import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvokeBrowser } from "../../browser/bridge";
-import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, MAX_BROWSER_TABS } from "../../browser/ipc";
+import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
 import {
   containsForbiddenLocalPath, isAuthPath, isHostExcluded, normalizeAddressInput, originOf, sanitizeSharedText,
@@ -794,7 +794,16 @@ export function applyBrowserCrashedEvent(ev: BrowserEvents["masa://browser-crash
     void closeBrowserPage(ev.pageId);
     return;
   }
+  // Takılan sayfanın süreci yaşar ve kendine gelebilir: kapatılmaz, yalnız bildirilir (sonraki durum olayı siler).
+  if (ev.reason === BROWSER_UNRESPONSIVE) {
+    updateBrowserPage(ev.pageId, {
+      error: t("Sayfa yanıt vermiyor. Biraz bekle ya da sayfayı yenile.", "The page isn't responding. Wait a moment or reload it."),
+    });
+    return;
+  }
   markPageMounted(ev.pageId, false);
+  // Kabuk çöken görünümü tutar: kapatılmazsa çökme kartının üstünde kalır, "Yenile" de onu olduğu gibi geri getirir.
+  void tryInvokeBrowser("browser_close", { pageId: ev.pageId });
   const page = findBrowserTab(useStore.getState().browserPages, ev.pageId)?.tab;
   if (page?.shared) void unshareBrowserPage(ev.pageId, !page.incognito);
   updateBrowserPage(ev.pageId, { crashed: ev.reason || t("Tarayıcı süreci kapandı.", "The browser process closed."), loading: false });

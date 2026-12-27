@@ -74,6 +74,8 @@ export const BROWSER_EVENT_RELAYOUT = "masa://browser-relayout";
 export const BROWSER_EVENT_SHUTDOWN = "masa://browser-shutdown";
 /** `masa://browser-crashed` olayında sayfa kendi kendini kapattığında (`window.close()`) gelen neden. */
 export const BROWSER_CLOSED_BY_PAGE = "closed_by_page";
+/** Aynı olayda sayfa takıldığında (süreç yaşıyor, kendine gelebilir) gelen neden. */
+export const BROWSER_UNRESPONSIVE = "render_process_unresponsive";
 
 export type BrowserBlockedKind = "navigation" | "download" | "external_scheme" | "popup";
 export type BrowserShortcutKey =

@@ -77,6 +77,15 @@ export async function tryInvokeBrowser<C extends BrowserCommandName>(
 }
 
 /**
+ * Sekmeyi kabukta açar. Kabukta aynı kimlikle eski bir görünüm kalmışsa (çökme, dil değişince pencere yenilenmesi)
+ * `browser_mount` onu yeniden kullanır ve adrese gitmez; bu yüzden önce o kapatılır (yoksa kabukta etkisizdir).
+ */
+export async function mountBrowserPage(args: BrowserCommands["browser_mount"]["args"]): Promise<void> {
+  await tryInvokeBrowser("browser_close", { pageId: args.pageId });
+  await invokeBrowser("browser_mount", args);
+}
+
+/**
  * Rust kabuğunun `emit_to("main", ...)` ile gönderdiği `masa://browser-*` olayını dinler.
  * Tauri dışında veya yalnızca `invoke` sahtelenen testlerde hata fırlatmadan boş kapatıcı döner.
  */

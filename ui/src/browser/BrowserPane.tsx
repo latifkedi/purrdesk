@@ -23,7 +23,7 @@ import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
 import { ajanEylem, tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSayfaHatasi, tarayiciText, WEBVIEW2_INDIRME_URL } from "../metin/tarayici";
 import {
-  beginPageMount, endPageMount, invokeBrowser, isPageMounted, isPageMounting, markPageMounted, tryInvokeBrowser,
+  beginPageMount, endPageMount, isPageMounted, isPageMounting, markPageMounted, mountBrowserPage, tryInvokeBrowser,
 } from "./bridge";
 import "./browserTabs.css";
 import type { BrowserBounds } from "./ipc";
@@ -167,7 +167,7 @@ export function BrowserPane({
       beginPageMount(activeTabId);
       lastBoundsRef.current = bounds;
       lastVisibleRef.current = shouldShow;
-      void invokeBrowser("browser_mount", {
+      void mountBrowserPage({
         pageId: activeTabId,
         url: page.url,
         incognito: page.incognito,
