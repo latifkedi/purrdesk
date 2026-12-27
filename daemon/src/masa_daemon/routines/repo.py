@@ -105,6 +105,15 @@ def due_routines(conn: sqlite3.Connection, now_ms: int) -> list[dict[str, Any]]:
     return [dict(zip(ROUTINE_COLS, r, strict=True)) for r in rows]
 
 
+def waiting_routines(conn: sqlite3.Connection, now_ms: int) -> list[dict[str, Any]]:
+    """Sırasını bekleyen yinelenen rutinler (tek seferlik rutinin anını kullanıcı verir)."""
+    rows = conn.execute(
+        f"SELECT {', '.join(ROUTINE_COLS)} FROM routines "
+        "WHERE enabled = 1 AND next_run_at > ? AND schedule IN ('interval', 'cron')", (now_ms,),
+    ).fetchall()
+    return [dict(zip(ROUTINE_COLS, r, strict=True)) for r in rows]
+
+
 def row_to_routine(rec: dict[str, Any], *, running: bool = False) -> p.Routine:
     r = dict(rec)
     raw_args = r.pop("args_json", None)

@@ -47,6 +47,8 @@ KILL_SWITCH_KEY = "routines_kill_switch"
 DEFAULT_TIMEOUT_S = 300
 MAX_FAILURES = 3
 TICK_S = 0.5
+CLOCK_CHECK_S = 60.0
+DAY_MS = 24 * 3600 * 1000
 OUTPUT_MAX_BYTES = 64 * 1024
 AGENT_OUTPUT_CHARS = 12_000  # ajanın yanıtı rutinin asıl sonucudur; komut çıktısı gibi 1200 karaktere kesilmez
 ACCOUNTS_KEY = "routine_accounts"
@@ -120,6 +122,7 @@ class RoutineService:
         self._active: dict[str, ActiveRun] = {}
         self._lock = threading.RLock()
         self._stop = threading.Event()
+        self._clock_checked: float | None = None
         self._task: asyncio.Task | None = None
         self._loop_ref: asyncio.AbstractEventLoop | None = None
 
@@ -470,6 +473,7 @@ class RoutineService:
         if self.is_kill_switch():
             self.stop_all(reason="acil durdurma (kill-switch)")
             return []
+        self._check_clock(now)
         rows = self._with(lambda c: repo.due_routines(c, now), write=False)
         started: list[str] = []
         for row in rows:
@@ -486,6 +490,30 @@ class RoutineService:
             except Exception as e:  # noqa: BLE001
                 LOG.warning("rutin başlatılamadı %s: %s", rid, type(e).__name__)
         return started
+
+    def _check_clock(self, now: int) -> None:
+        """Bilgisayarın saati ileri kaçıp düzeltildiyse sonraki çalışma zamanlamanın verebileceğinden ileride kalır; rutin
+        o ana dek sessizce beklerdi. Dakikada bir bakılır, yalnız öne çekilir."""
+        mono = self._mono()
+        if self._clock_checked is not None and mono - self._clock_checked < CLOCK_CHECK_S:
+            return
+        self._clock_checked = mono
+
+        def op(c: sqlite3.Connection) -> None:
+            for row in repo.waiting_routines(c, now):
+                last = row["last_run_at"] or 0
+                # Saat az geri alındıysa az önce çalışan cron anı yeniden gelmesin.
+                base = last if row["schedule"] == "cron" and 0 < last - now <= DAY_MS else now
+                try:
+                    want = self._next_time(row, base)
+                except ControlError:
+                    continue
+                if want is not None and want < row["next_run_at"]:
+                    repo.update_routine_fields(c, row["id"], {"next_run_at": want})
+        try:
+            self._with(op, write=True)
+        except ControlError as e:
+            LOG.warning("rutin saatleri denetlenemedi: %s", e.message)
 
     def _launch(self, row: dict[str, Any], *, trigger: str, now: int) -> p.RoutineRun:
         rid = row["id"]

@@ -681,6 +681,36 @@ def test_durdurulan_claude_ana_ekranda_calisiyor_kalmaz(tmp_path):
     db.close()
 
 
+def test_saat_ileri_kacip_duzelince_rutin_beklemede_kalmaz(tmp_path):
+    db, cfg = make_db(tmp_path), make_cfg(tmp_path)
+    now, mono = int(datetime(2026, 12, 27, 8, 0).timestamp() * 1000), [0.0]
+    saat = [now + 400 * 24 * 3600 * 1000]  # saat bir yıldan fazla ileride
+    svc = RoutineService(cfg, db, now_fn=lambda: saat[0], mono_fn=lambda: mono[0])
+    aralik = cmd_routine(svc, tmp_path, "-c", "print(1)", interval_s=600)
+    gunluk = cmd_routine(svc, tmp_path, "-c", "print(1)", schedule="cron", interval_s=None, cron="0 9 * * *")
+    uzak = cmd_routine(svc, tmp_path, "-c", "print(1)", schedule="once", interval_s=None, run_at=saat[0] + 5000)
+    saat[0] = now
+    assert svc.tick() == []
+    sonraki = {r.id: r.next_run_at for r in svc.list().routines}
+    assert sonraki == {aralik.id: now + 600_000, gunluk.id: now + 3600_000, uzak.id: uzak.next_run_at}
+    db.close()
+
+
+def test_saat_az_geri_alininca_gunluk_rutin_ayni_gun_iki_kez_calismaz(tmp_path):
+    db, cfg = make_db(tmp_path), make_cfg(tmp_path)
+    dokuz, mono = int(datetime(2026, 12, 27, 9, 0).timestamp() * 1000), [0.0]
+    saat = [dokuz - 1000]
+    svc = RoutineService(cfg, db, now_fn=lambda: saat[0], mono_fn=lambda: mono[0])
+    r = cmd_routine(svc, tmp_path, "-c", "print(1)", schedule="cron", interval_s=None, cron="0 9 * * *")
+    saat[0] = dokuz + 200
+    assert svc.tick() == [r.id]
+    wait_done(svc, svc.runs(p.RoutineRunsParams(id=r.id)).runs[0].id)
+    saat[0], mono[0] = dokuz - 2000, 100.0
+    assert svc.tick() == []
+    assert svc.list().routines[0].next_run_at == dokuz + 24 * 3600 * 1000
+    db.close()
+
+
 def test_ajan_yaniti_komut_ciktisi_gibi_kisaltilmaz(tmp_path):
     svc, db, cfg = make_svc(tmp_path)
     cfg.profiles["ajan-test"]["args"] = ["-c", "print('BAS ' + 'a' * 5000)"]
