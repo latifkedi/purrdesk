@@ -12,6 +12,9 @@ export type RoutineAction = "command" | "agent";
 export type RoutineRunStatus = RoutineRun["status"];
 export const ROUTINE_SCHEDULES: readonly RoutineSchedule[] = ["interval", "cron", "once"];
 
+/** Kaydedilmemiş rutin formları (rutin kimliği ya da "new" → alanlar): başka sayfaya ya da rutine geçince yazılan kalır. */
+export const routineDrafts = new Map<string, Record<string, unknown>>();
+
 /** Argüman metni: her satır bir argüman; boş satırlar atlanır, boşluklar korunur. */
 export function parseArgs(text: string): string[] {
   return text.replace(/\r\n?/g, "\n").split("\n").filter((line) => line.length > 0);

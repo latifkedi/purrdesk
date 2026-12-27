@@ -12,7 +12,7 @@ import { Button, Dot, EmptyState, Icon } from "../../components/ui";
 import type { ProfileSummary, Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
 import {
   actionLabel, agentProfileLabel, ALL_DAYS, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel,
-  routineProfiles, sortRoutines, splitInterval, statusTone, toDatetimeLocal,
+  routineDrafts, routineProfiles, sortRoutines, splitInterval, statusTone, toDatetimeLocal,
 } from "../../lib/routines";
 import type { IntervalUnit, RoutineAction, RoutineSchedule } from "../../lib/routines";
 import type { RoutinesCopy } from "../../metin/routines";
@@ -45,32 +45,46 @@ interface FormProps {
   onDone(): void;
 }
 
+const draftKey = (r: Routine | "new" | null): string => (r === null || r === "new" ? "new" : r.id);
+/** Son açık form; sayfadan çıkıp dönünce kaydedilmemiş taslağı varsa yeniden açılır. */
+let lastEditing: Routine | "new" | null = null;
+
 function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
+  const id = draftKey(initial);
+  const [draft] = useState(() => routineDrafts.get(id));
+  const kept = <T,>(field: string, first: T): T => (draft && field in draft ? draft[field] as T : first);
+  const [name, setName] = useState(kept("name", initial?.name ?? ""));
+  const [description, setDescription] = useState(kept("description", initial?.description ?? ""));
   const firstDaily = initial?.schedule === "cron" ? cronToDayTime(initial.cron) : null;
-  const [schedule, setSchedule] = useState<FormSchedule>(!initial || firstDaily ? "daily" : initial.schedule);
-  const [time, setTime] = useState(firstDaily?.time ?? "09:00");
-  const [days, setDays] = useState<readonly number[]>(firstDaily?.days ?? ALL_DAYS);
+  const [schedule, setSchedule] = useState<FormSchedule>(kept("schedule", !initial || firstDaily ? "daily" : initial.schedule));
+  const [time, setTime] = useState(kept("time", firstDaily?.time ?? "09:00"));
+  const [days, setDays] = useState<readonly number[]>(kept("days", firstDaily?.days ?? ALL_DAYS));
   const firstInterval = splitInterval(initial?.interval_s ?? 3600);
-  const [every, setEvery] = useState(String(firstInterval.value));
-  const [unit, setUnit] = useState<IntervalUnit>(firstInterval.unit);
-  const [cron, setCron] = useState(initial?.cron ?? "0 9 * * *");
-  const [runAt, setRunAt] = useState(toDatetimeLocal(initial?.run_at ?? initial?.next_run_at ?? null));
-  const [action, setAction] = useState<RoutineAction>(initial?.action ?? "command");
-  const [command, setCommand] = useState(initial?.command ?? "");
-  const [argsText, setArgsText] = useState(formatArgs(initial?.args ?? []));
-  const [profile, setProfile] = useState(initial?.profile ?? profiles[0]?.name ?? "");
-  const [prompt, setPrompt] = useState(initial?.prompt ?? "");
+  const [every, setEvery] = useState(kept("every", String(firstInterval.value)));
+  const [unit, setUnit] = useState<IntervalUnit>(kept("unit", firstInterval.unit));
+  const [cron, setCron] = useState(kept("cron", initial?.cron ?? "0 9 * * *"));
+  const [runAt, setRunAt] = useState(kept("runAt", toDatetimeLocal(initial?.run_at ?? initial?.next_run_at ?? null)));
+  const [action, setAction] = useState<RoutineAction>(kept("action", initial?.action ?? "command"));
+  const [command, setCommand] = useState(kept("command", initial?.command ?? ""));
+  const [argsText, setArgsText] = useState(kept("argsText", formatArgs(initial?.args ?? [])));
+  const [profile, setProfile] = useState(kept("profile", initial?.profile ?? profiles[0]?.name ?? ""));
+  const [prompt, setPrompt] = useState(kept("prompt", initial?.prompt ?? ""));
   const allAccounts = useStore((s) => s.accounts);
-  const [accountId, setAccountId] = useState(initial?.account_id ?? "");
+  const [accountId, setAccountId] = useState(kept("accountId", initial?.account_id ?? ""));
   const accounts = accountsForTool(allAccounts, profileTool(profile));
-  const [cwd, setCwd] = useState(initial?.cwd ?? "");
-  const [timeoutS, setTimeoutS] = useState(String(initial?.timeout_s ?? 300));
-  const [maxFailures, setMaxFailures] = useState(String(initial?.max_failures ?? 3));
-  const [enabled, setEnabled] = useState(initial?.enabled ?? true);
+  const [cwd, setCwd] = useState(kept("cwd", initial?.cwd ?? ""));
+  const [timeoutS, setTimeoutS] = useState(kept("timeoutS", String(initial?.timeout_s ?? 300)));
+  const [maxFailures, setMaxFailures] = useState(kept("maxFailures", String(initial?.max_failures ?? 3)));
+  const [enabled, setEnabled] = useState(kept("enabled", initial?.enabled ?? true));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const fields = JSON.stringify({ name, description, schedule, time, days, every, unit, cron, runAt, action, command, argsText, profile, prompt, accountId, cwd, timeoutS, maxFailures, enabled });
+  const [untouched] = useState(draft ? "" : fields);
+  useEffect(() => {
+    if (fields !== untouched) routineDrafts.set(id, JSON.parse(fields) as Record<string, unknown>);
+    else routineDrafts.delete(id);
+  }, [id, fields, untouched]);
 
   const submit = async () => {
     if (busy) return;
@@ -121,6 +135,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
         const params: RoutineCreateParams = base;
         await client.request("routines.create", params);
       }
+      routineDrafts.delete(id);
       onDone();
     } catch (e) {
       setErr(errMessage(e, copy.hataKaydet));
@@ -270,7 +285,7 @@ function RoutineForm({ initial, profiles, copy, onCancel, onDone }: FormProps) {
       {err && <span className="meta error-text" role="alert">{err}</span>}
       <div className="row routine-form-actions">
         <span className="note-spacer" />
-        <Button variant="ghost" onClick={onCancel} disabled={busy}>{copy.vazgec}</Button>
+        <Button variant="ghost" onClick={() => { routineDrafts.delete(id); onCancel(); }} disabled={busy}>{copy.vazgec}</Button>
         <Button variant="primary" type="submit" disabled={busy}>{copy.kaydet}</Button>
       </div>
     </form>
@@ -346,7 +361,8 @@ export function Routines() {
   const [killSwitch, setKillSwitch] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<Routine | "new" | null>(null);
+  const [editing, setEditing] = useState<Routine | "new" | null>(() => (lastEditing && routineDrafts.has(draftKey(lastEditing)) ? lastEditing : null));
+  useEffect(() => { lastEditing = editing; }, [editing]);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [runs, setRuns] = useState<Record<string, RoutineRun[]>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -395,6 +411,8 @@ export function Routines() {
   const toggleEnabled = async (r: Routine) => {
     // Saati geçmiş tek seferlik rutini açmak onu o an çalıştırırdı; formdaki gibi önce yeni saat istenir.
     if (!r.enabled && r.schedule === "once" && isPast(r.run_at)) {
+      const draft = routineDrafts.get(r.id);
+      if (draft) routineDrafts.set(r.id, { ...draft, enabled: true });
       setEditing({ ...r, enabled: true });
       setNotice(copy.gecGecmis);
       return;
@@ -444,6 +462,7 @@ export function Routines() {
     try {
       await client.request("routines.delete", { id: r.id });
       setConfirmId(null);
+      routineDrafts.delete(r.id);
       if (editing !== "new" && editing?.id === r.id) setEditing(null);
       if (expanded === r.id) setExpanded(null);
       await load();
@@ -500,7 +519,7 @@ export function Routines() {
       {notice && <p className="meta error-text" role="alert">{notice}</p>}
 
       {editing !== null && (
-        <RoutineForm key={editing === "new" ? "new" : editing.id} initial={editingRoutine} profiles={profiles} copy={copy}
+        <RoutineForm key={editing === "new" ? "new" : `${editing.id}:${editing.enabled}`} initial={editingRoutine} profiles={profiles} copy={copy}
           onCancel={() => { setEditing(null); setNotice(""); }}
           onDone={() => { setEditing(null); setNotice(""); void load(); }} />
       )}

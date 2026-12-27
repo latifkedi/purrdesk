@@ -10,6 +10,7 @@ vi.mock("../../app/actions", () => ({ setSetting: vi.fn(() => Promise.resolve())
 vi.mock("../panels/ComponentCard", () => ({ ComponentCard: () => null }));
 const { Routines } = await import("./Routines");
 const { useStore } = await import("../../lib/store");
+const { routineDrafts } = await import("../../lib/routines");
 
 const saved = () => m.request.mock.calls.filter((c) => c[0] === "routines.create" || c[0] === "routines.update").map((c) => c[1]);
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(10); });
@@ -18,6 +19,7 @@ let list: unknown[] = [];
 beforeEach(() => {
   vi.useFakeTimers();
   list = [];
+  routineDrafts.clear();
   m.request.mockReset().mockImplementation(async (cmd: string) => (cmd === "routines.list" ? { routines: list, kill_switch: false } : {}));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -139,4 +141,42 @@ it("birden çok hesap varsa rutinin hesabı seçilir; silinmiş hesap söylenir,
   set("Hesap", "");
   await save();
   expect(saved()[1]).toMatchObject({ account_id: null });
+});
+
+it("kaydedilmemiş form sayfadan çıkınca ya da başka rutine geçince kaybolmaz; vazgeçince silinir", async () => {
+  const rutin = (id: string, name: string) => ({ id, name, schedule: "interval", interval_s: 3600, action: "command", command: "git", args: [], enabled: true, next_run_at: 1, created_at: 1 });
+  list = [rutin("r-1", "Bir"), rutin("r-2", "İki")];
+  const deger = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+  const first = render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  set("Ad", "Uzun iş");
+  set("Komut", "python");
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: Bir" }));
+  expect(deger("Ad")).toBe("Bir");
+  set("Açıklama", "yarım kaldı");
+  first.unmount();
+
+  render(createElement(Routines));
+  await flush();
+  expect([deger("Ad"), deger("Açıklama")]).toEqual(["Bir", "yarım kaldı"]);
+  fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: Bir" }));
+  expect(deger("Açıklama")).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  expect([deger("Ad"), deger("Komut")]).toEqual(["Uzun iş", "python"]);
+  await save();
+  expect(saved()[0]).toMatchObject({ name: "Uzun iş", command: "python" });
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  expect(deger("Ad")).toBe("");
+});
+
+it("dokunulmamış form sayfaya dönünce kendiliğinden açılmaz", async () => {
+  const first = render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Yeni rutin" }));
+  first.unmount();
+  render(createElement(Routines));
+  await flush();
+  expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
 });
