@@ -466,7 +466,8 @@ export function ProjectPage() {
         </div>
       </div>
 
-      {tab === "history" && <div className="proj-history" id="proj-history-panel" role="tabpanel"><HistoryList projectId={project.id} /></div>}
+      {/* key: proje değişince önceki projenin oturumları ve sayfa sırası yeni projeye taşınmasın. */}
+      {tab === "history" && <div className="proj-history" id="proj-history-panel" role="tabpanel"><HistoryList key={project.id} projectId={project.id} /></div>}
       <div className="proj-workspace" id="proj-workspace-panel" role="tabpanel" data-aside={asideOpen} hidden={tab === "history"}>
         {asideOpen && (
           <aside className="proj-aside" aria-label={t("Proje bağlamı", "Project context")}>
