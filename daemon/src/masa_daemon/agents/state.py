@@ -28,10 +28,14 @@ def _next(s: p.AgentState, kind: p.AgentEventKind, d: dict) -> p.AgentState:
         case "turn.error":
             return "error"
         case "tool.start":
+            if s == "permission" and d.get("_permission_fresh"):
+                return s  # izinle aynı anda çıkan PreToolUse geç geldi: hook'lar ayrı süreçlerdir, sıraları garanti değil
             # your_turn / error sonrası geç gelen PreToolUse (Stop önce, PreToolUse sonra) durumu bozmaz
             return "tool" if not sub and s in ("starting", "running", "tool", "permission", "unknown") else s
         case "tool.end" | "tool.error":
             if s == "permission":
+                if d.get("_permission_other"):
+                    return s  # yan yana çalışan başka bir araç bitti; izin isteyen araç hâlâ bekliyor
                 # Sahibi bilinen izni yalnız sahibi ya da ana ajan çözer. Sahibi bilinmiyorsa (izin olayında agent_id
                 # yok) alt ajan da çözer; yalnız izinden sonra doğan alt ajan (`_permission_later`) isteyen olamaz.
                 owner = d.get("_permission_owner")

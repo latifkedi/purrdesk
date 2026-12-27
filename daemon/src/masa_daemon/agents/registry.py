@@ -169,6 +169,8 @@ class _Entry:
     turns_done: int = 0
     asked: bool = False  # "sıra sende" tur bitmeden sorulan sorudan (ör. MCP form isteği) geldi: tur hâlâ sürüyor
     permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = bilinmiyor
+    permission_tool: str | None = None  # izni isteyen araç; None = bilinmiyor
+    permission_at: int = 0
     permission_later: set[str] = field(default_factory=set)  # izin beklenirken doğan alt ajanlar: isteyen olamazlar
 
     @property
@@ -281,6 +283,14 @@ class AgentRegistry:
         if ev.kind in ("tool.end", "tool.error") and e is not None:
             state_detail = {**ev.detail, "_permission_owner": e.permission_owner,
                             "_permission_later": ev.detail.get("agent_id") in e.permission_later}
+            # Paralel araçlar: "Read" bitince "WebFetch" izni çözülmüş olmaz. Alt ajan olayında uygulanmaz: reddedilen
+            # iznini başka olay haber vermez, durum "izin"de takılırdı.
+            tool = ev.detail.get("tool_name")
+            if cur == "permission" and not ev.detail.get("agent_id") and e.permission_owner is None \
+                    and tool and e.permission_tool and tool != e.permission_tool:
+                state_detail["_permission_other"] = True
+        elif ev.kind == "tool.start" and cur == "permission" and ev.ts - e.permission_at < CONTINUE_AFTER_MS:
+            state_detail = {**ev.detail, "_permission_fresh": True}
         new_state, att_delta = state.step(cur, ev.kind, state_detail)
         continued = (e is not None and ev.kind == "tool.start" and not ev.detail.get("agent_id")
                      and cur in ("your_turn", "error") and ev.ts - e.updated_at >= CONTINUE_AFTER_MS)
@@ -360,8 +370,9 @@ class AgentRegistry:
             e.turns_done += 1
         if ev.kind == "permission.request" and new_state == "permission":
             e.permission_owner = aid if isinstance(aid, str) and aid else None
+            e.permission_tool, e.permission_at = tname if isinstance(tname, str) else None, ev.ts
         elif new_state != "permission":
-            e.permission_owner = None
+            e.permission_owner = e.permission_tool = None
             e.permission_later.clear()
         if new_state != prev_state:
             # Yalnız durum geçişi (sağlayıcı, önce→sonra, olay türü); prompt/araç içeriği yok.
