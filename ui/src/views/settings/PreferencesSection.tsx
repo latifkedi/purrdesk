@@ -10,9 +10,10 @@ import { FONT_SIZES, FONT_SIZE_KEY, GLASS_KEY, THEME_KEY, chooseTheme, parseFont
 import { TR } from "../../metin/tr";
 import type { ThemePref } from "../../lib/theme";
 import { CONFIRM_CLOSE_KEY, isConfirmCloseEnabled } from "../../terminal/closeGuard";
-import { chooseLang, readLangPref, t } from "../../lib/dil";
+import { chooseLang, readLangPref, resolveLang, t, uiLang } from "../../lib/dil";
 import { CHAT_VIEW_KEY, chatViewEnabled } from "../../terminal/chatView";
 import { RESUME_AUTO_KEY } from "../../terminal/limitWait";
+import { usePromptQueue } from "../../terminal/promptQueue";
 import type { LangPref } from "../../lib/dil";
 
 /** `gorunum`: tema, yazı boyutu, hareket, cam; `genel`: bildirim, geri yükleme, geçiş, rehber. */
@@ -29,6 +30,10 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
   const reduceMotion = settings["reduce_motion"] === true;
   const themePref = parseThemePref(settings[THEME_KEY]) ?? readLocalTheme();
   const [langPref, setLangPref] = useState<LangPref>(() => readLangPref() ?? "system");
+  // Dil değişince pencere yenilenir; yalnız bellekte duran istem sırası sorulmadan silinmesin.
+  const queued = usePromptQueue((s) => Object.values(s.queues).reduce((n, q) => n + q.items.length, 0));
+  const [askLang, setAskLang] = useState<LangPref | null>(null);
+  const onLang = (pref: LangPref) => { setAskLang(null); setLangPref(pref); chooseLang(pref); };
 
   const onTheme = (pref: ThemePref) => {
     chooseTheme(pref); // hemen uygula; daemon ayarı kalıcı kaynak
@@ -68,8 +73,18 @@ export function PreferencesSection({ part = "genel" }: { part?: "genel" | "gorun
           </div>
           <Segmented label="Dil / Language" value={langPref}
             options={[{ id: "tr", label: "Türkçe" }, { id: "en", label: "English" }, { id: "system", label: TR.ayarlar.dilSistem }]}
-            onChange={(v) => { setLangPref(v as LangPref); chooseLang(v as LangPref); }} />
+            onChange={(v) => { if (queued > 0 && resolveLang(v as LangPref) !== uiLang()) setAskLang(v as LangPref); else onLang(v as LangPref); }} />
         </div>
+        {askLang !== null && (
+          <div className="warn-box" role="alert">
+            <span className="meta">{t(`Dil değişince pencere yenilenir; sırada bekleyen ${queued} istem silinir.`,
+              `Changing the language reloads the window; ${queued} queued prompt${queued === 1 ? "" : "s"} will be lost.`)}</span>
+            <div className="row">
+              <Button onClick={() => onLang(askLang)}>{t("Yine de değiştir", "Change anyway")}</Button>
+              <Button variant="ghost" onClick={() => setAskLang(null)}>{t("Vazgeç", "Cancel")}</Button>
+            </div>
+          </div>
+        )}
         <div className="setting-row">
           <div className="setting-copy">
             <span className="launch-name">{TR.ayarlar.tema}</span>
