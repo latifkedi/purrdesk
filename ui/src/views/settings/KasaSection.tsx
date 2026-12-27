@@ -178,11 +178,13 @@ function EntryRow({ e, onChanged, r }: { e: KasaEntry; onChanged: () => void; r:
   );
 }
 
+/** Son içe aktarılan dosyanın yolu: kasa kilitlenince ya da sekme değişince "güvenli sil" önerisi kaybolmasın, açık şifreler diskte unutulmasın. */
+let importedSource = "";
+
 function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof useRunner>; onDone: () => void }) {
   const [path, setPath] = useState("");
   const [exportPw, setExportPw] = useState("");
-  const [last, setLast] = useState("");
-  const [deleteHint, setDeleteHint] = useState("");
+  const [last, setLast] = useState(importedSource);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const p = cleanPath(path);
@@ -190,9 +192,9 @@ function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof use
     setExportPw("");
     void r.run(async () => {
       const res = await kasaImport(p, pw || undefined);
+      importedSource = p;
       setLast(p);
       setPath("");
-      setDeleteHint(res.secure_delete_hint || TR.kasa.guvenliSilAciklama);
       r.setNote(`${t("İçe aktarıldı", "Imported")}: ${importSummary(res)}.`);
       onDone();
     }, t("İçe aktarılamadı", "Could not import"));
@@ -216,14 +218,14 @@ function ImportRow({ st, r, onDone }: { st: KasaStatus; r: ReturnType<typeof use
         <div className="setting-row" role="group" aria-label={TR.kasa.guvenliSilBaslik}>
           <div className="setting-copy">
             <span className="launch-name">{TR.kasa.guvenliSilBaslik}</span>
-            <span className="meta">{deleteHint || TR.kasa.guvenliSilAciklama}</span>
+            <span className="meta">{TR.kasa.guvenliSilAciklama}</span>
             <span className="meta mono">{last}</span>
           </div>
           <button type="button" className="btn" data-variant="danger" disabled={r.busy}
             onClick={() => void r.run(async () => {
               await kasaDeleteSource(last);
+              importedSource = "";
               setLast("");
-              setDeleteHint("");
               r.setNote(TR.kasa.guvenliSilindi);
             }, t("Dosya silinemedi", "Could not delete the file"))}>
             {TR.kasa.guvenliSilDugme}
