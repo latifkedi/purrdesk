@@ -279,12 +279,18 @@ function CheckAction({ projectId, w, terminalId, onResult }: {
 }
 
 const MESSAGE_MAX = 2000;
+/** Yazılan commit mesajı (klasör → metin): kapsam değişince ya da pencere kapanınca kaybolmaz; yalnız bellekte. */
+const commitDrafts = new Map<string, string>();
 
 /** Listede görünen dosyaların hepsini tek commit yapar. Liste daemon'da değiştiyse commit olmaz, liste yenilenir. */
 function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
   projectId: string; w: WorktreeInfo; terminalId?: string; files: WorktreeFile[]; onDone(n: number): void; onStale(): void;
 }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() => commitDrafts.get(w.path) ?? "");
+  const write = (text: string) => {
+    if (text) commitDrafts.set(w.path, text); else commitDrafts.delete(w.path);
+    setMessage(text);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [refused, setRefused] = useState(""); // git'in ret satırı (kanca)
@@ -301,6 +307,8 @@ function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
     try {
       const res = await commitWorktree(projectId, w.id, message.trim(), files.map((f) => f.path));
       if (res.state === "done") {
+        // Pencere bu arada kapanıp yeni mesaj yazıldıysa o silinmez.
+        if (commitDrafts.get(w.path) === message) commitDrafts.delete(w.path);
         if (alive.current) setMessage("");
         onDone(res.files ?? files.length);
       } else if (alive.current) {
@@ -317,7 +325,7 @@ function CommitAction({ projectId, w, terminalId, files, onDone, onStale }: {
     <form className="wtd-act wtd-commit" onSubmit={(e) => void run(e)}>
       <input type="text" className="input" value={message} maxLength={MESSAGE_MAX} disabled={busy} autoComplete="off"
         aria-label={t("Commit mesajı", "Commit message")} placeholder={t("Commit mesajı: ne değişti?", "Commit message: what changed?")}
-        onChange={(e) => setMessage(e.target.value)} />
+        onChange={(e) => write(e.target.value)} />
       <Button type="submit" disabled={busy || conflicted || !message.trim()}>
         {busy ? t("Commit'leniyor", "Committing") : t(`${files.length} dosyayı commit'le`, files.length === 1 ? "Commit 1 file" : `Commit ${files.length} files`)}
       </Button>

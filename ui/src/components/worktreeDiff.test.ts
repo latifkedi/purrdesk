@@ -190,6 +190,28 @@ describe("WorktreeDiffDialog", () => {
     await waitFor(() => expect(screen.queryByLabelText("Commit mesajı")).toBeNull());
   });
 
+  it("commit: yazılan mesaj kapsam değişince ve pencere kapanıp açılınca kaybolmaz; başka klasöre taşınmaz, commit olunca silinir", async () => {
+    const box = async () => await screen.findByLabelText("Commit mesajı") as HTMLInputElement;
+    show();
+    fireEvent.change(await box(), { target: { value: "uzun açıklama" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Dalın commit'leri" }));
+    await waitFor(() => expect(screen.queryByLabelText("Commit mesajı")).toBeNull());
+    fireEvent.click(screen.getByRole("radio", { name: "Commit'lenmemiş" }));
+    expect((await box()).value).toBe("uzun açıklama");
+    cleanup();
+    show(wt({ id: "w2", path: "C:\\baska" }));
+    expect((await box()).value).toBe("");
+    cleanup();
+    show();
+    expect((await box()).value).toBe("uzun açıklama");
+    m.commit.mockResolvedValueOnce({ state: "done", files: 3 });
+    fireEvent.click(screen.getByText("3 dosyayı commit'le"));
+    await screen.findByText(/3 dosya .* dalına commit'lendi/);
+    cleanup();
+    show();
+    expect((await box()).value).toBe("");
+  });
+
   it("commit: sır taşıyabilecek dosyada uyarır, çakışmada kapalı, kesik listede ve ayrık HEAD'de yok", async () => {
     const files = (list: object[], truncated = false) => m.files.mockResolvedValue({ project_id: "p1", worktree_id: "w1", scope: "work", files: list, truncated });
     files([{ ...F[0], path: "api/.env" }, { ...F[0], path: ".env.example" }]);
