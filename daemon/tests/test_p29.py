@@ -1,6 +1,7 @@
 """P29: oturum geçmişi dizini ve tam metin arama."""
 
 import json
+import sqlite3
 import time
 from pathlib import Path
 
@@ -333,3 +334,22 @@ def test_history_continue_dogru_hesapta_resume(db, tmp_path):
     with pytest.raises(ControlError):
         asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=SID2)))
     asyncio.run(svc.stop())
+
+
+def test_cok_uzun_oturumda_son_turlar_gosterilir(tmp_path: Path, monkeypatch):
+    """Sınırı aşan oturumda pencere yalnız ilk turları gösteriyor, son yazılanlar görünmüyordu."""
+    from masa_daemon.history import service
+
+    monkeypatch.setattr(service, "DETAIL_TURNS", 3)
+    db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
+    st = HistoryStore(db.path)
+    try:
+        with sqlite3.connect(db.path) as c:
+            c.execute("INSERT INTO sessions(id, provider, turns, transcript_path) VALUES (?, 'claude', 5, 'x.jsonl')", (SID,))
+            c.executemany("INSERT INTO turns(session_id, seq, prompt, norm) VALUES (?, ?, ?, ?)",
+                          [(SID, i, f"istem {i}", f"istem {i}") for i in range(5)])
+        d = st.session(SID)
+        assert [x.prompt for x in d.turns] == ["istem 2", "istem 3", "istem 4"] and d.session.turns == 5
+    finally:
+        st.close()
+        db.close()

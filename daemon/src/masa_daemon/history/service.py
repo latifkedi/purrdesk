@@ -36,6 +36,7 @@ LOG = logging.getLogger("masa.history")
 _UUID_RE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 SCAN_INTERVAL_S = 60.0
 FIRST_DELAY_S = 3.0
+DETAIL_TURNS = 2000  # oturum penceresinde gösterilen son tur sayısı
 MAX_TERMS = 12
 MAX_TERM_LEN = 64
 SNIP_RADIUS = 70
@@ -701,9 +702,9 @@ class HistoryStore:
             return None
         with self.lock:
             rows = self.conn.execute("SELECT seq, ts, prompt, tools_json, files_json, reply_head FROM turns"
-                                     " WHERE session_id=? ORDER BY seq LIMIT 2000", (sid,)).fetchall()
+                                     " WHERE session_id=? ORDER BY seq DESC LIMIT ?", (sid, DETAIL_TURNS)).fetchall()
         turns = []
-        for seq, ts, prompt, tools, files, reply in rows:
+        for seq, ts, prompt, tools, files, reply in reversed(rows):  # çok uzun oturumda aranan son turlardır, ilkleri değil
             try:
                 tl, fl = json.loads(tools), json.loads(files)
             except ValueError:

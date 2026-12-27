@@ -113,6 +113,7 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
   }
   const s = detail.session;
   const canContinue = s.provider === "claude" || s.provider === "codex";
+  const hiddenTurns = detail.turns.length > 0 ? s.turns - detail.turns.length : 0;
   const goLive = () => {
     useStore.getState().set({ historySession: null, historySeq: null });
     openAgentTarget({ terminal_id: live, project_id: s.project });
@@ -134,6 +135,7 @@ function HistoryDetail({ sid, targetSeq }: { sid: string; targetSeq: number | nu
       </div>
       {error && <p className="meta error-text" role="alert">{error}</p>}
       <SessionSummaryCard sid={sid} summary={summary} onChanged={setSummary} />
+      {hiddenTurns > 0 && <p className="meta faint">{t(`Oturum çok uzun: ilk ${hiddenTurns} tur gösterilmiyor.`, `Very long session: the first ${hiddenTurns} turns are not shown.`)}</p>}
       <ol className="hist-turns">
         {detail.turns.map((t) => (
           <li key={t.seq} id={`hist-turn-${t.seq}`} className="hist-turn" data-active={targetSeq === t.seq ? "true" : undefined}>
