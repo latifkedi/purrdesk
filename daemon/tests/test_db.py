@@ -12,6 +12,7 @@ from masa_daemon import config
 from masa_daemon.app import create_app
 from masa_daemon.db import register
 from masa_daemon.db import Database, MigrationError, SafeModeError, migrate
+from masa_daemon.db.migrate import _backup
 
 pytestmark = pytest.mark.smoke
 
@@ -361,6 +362,21 @@ def test_yedek_dondurme_yalniz_kendi_dosyalarini_siler(tmp_path):
     kalan = {p.name for p in backups.iterdir()}
     assert set(benzer) <= kalan
     assert len([n for n in kalan if n not in benzer]) == 5
+
+
+def test_yarim_kalan_yedek_silinir_saglam_yedegin_yerini_almaz(tmp_path):
+    class YarimBaglanti:
+        def backup(self, out):
+            out.execute("CREATE TABLE yarim (a)")
+            raise sqlite3.OperationalError("database or disk is full")
+
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    (backups / "masa.db.v1.5.bak").write_text("saglam", encoding="utf-8")
+    for _ in range(6):
+        with pytest.raises(sqlite3.OperationalError):
+            _backup(YarimBaglanti(), backups, 1)
+    assert [p.name for p in backups.iterdir()] == ["masa.db.v1.5.bak"]
 
 
 def test_shutdown_db_yi_temiz_kapatir_wal_kalmaz(root):

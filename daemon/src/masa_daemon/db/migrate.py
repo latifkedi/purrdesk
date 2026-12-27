@@ -3,6 +3,7 @@
 Dosya adı `NNNN_ad.sql`. Uygulanmış dosyanın sağlama toplamı değişirse (dosya düzenlenmişse) hata verir.
 """
 
+import contextlib
 import hashlib
 import logging
 import re
@@ -50,8 +51,12 @@ def _backup(conn: sqlite3.Connection, backup_dir: Path, version: int) -> Path:
     out = sqlite3.connect(dest)
     try:
         conn.backup(out)  # WAL'ı da kapsar; çalışan bağlantıdan tutarlı kopya
-    finally:
+    except BaseException:
         out.close()
+        with contextlib.suppress(OSError):  # yarım dosya sonraki budamada sağlam yedeğin yerini almasın
+            dest.unlink()
+        raise
+    out.close()
     ours = [p for p in backup_dir.iterdir() if p.is_file() and _BACKUP.match(p.name)]
     for old in sorted(ours, key=lambda p: p.stat().st_mtime)[:-KEEP_BACKUPS]:
         try:
