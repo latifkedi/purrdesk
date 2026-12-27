@@ -126,6 +126,7 @@ class RoutineService:
         self._clock_checked: float | None = None
         self._limited: set[str] = set()  # son çalışması dolu limite takılan rutinler
         self._unsaved: list[tuple[str, str, Any, list[p.RoutineFinished]]] = []  # yazılamayan bitişler; tick yeniden dener
+        self._stale = False  # önceki açılıştan kalan "çalışıyor" kayıtları kapatılamadı; yeniden denenir
         self._task: asyncio.Task | None = None
         self._loop_ref: asyncio.AbstractEventLoop | None = None
 
@@ -474,12 +475,21 @@ class RoutineService:
     # --- zamanlayıcı ---
 
     def recover_stale(self) -> int:
-        return int(self._with(lambda c: repo.recover_stale_runs(c, self._now_ms()), write=True))
+        """Veritabanı o an kilitliyse kayıt "çalışıyor" kalır ve rutin uygulama yeniden başlayana dek çalışmazdı: sonraki
+        tur ve `_launch` yeniden dener. Kilit altında: bu sürecin başlattığı çalışma kapatılmaz."""
+        with self._lock:
+            self._stale = True
+            n = int(self._with(lambda c: repo.recover_stale_runs(c, self._now_ms()), write=True))
+            self._stale = False
+        return n
 
     def tick(self, now_ms: int | None = None) -> list[str]:
         """Vadesi gelen etkin rutinleri başlatır; başlatılan rutin kimliklerini döner."""
         now = self._now_ms() if now_ms is None else int(now_ms)
         self._save_unsaved()
+        if self._stale:
+            with contextlib.suppress(ControlError):
+                self.recover_stale()
         if self.is_kill_switch():
             self.stop_all(reason="acil durdurma (kill-switch)")
             return []
@@ -530,6 +540,8 @@ class RoutineService:
         with self._lock:
             if rid in self._active:
                 raise ControlError("busy", "rutin zaten çalışıyor")
+            if self._stale:
+                self.recover_stale()
         run_id = f"{repo.SESSION_RUN if self._has_session(row) else 'run-'}{secrets.token_hex(8)}"
         run_rec = {
             "id": run_id, "routine_id": rid, "trigger_kind": trigger, "status": "running", "started_at": now,
