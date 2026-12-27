@@ -471,7 +471,7 @@ export function ProjectPage() {
             {comboOf("aside") && <span className="kbd">{comboOf("aside")}</span>}
           </button>
           <ObsidianButton note={projectNote(project)} label={t("Obsidian'da aç", "Open in Obsidian")} />
-          <PinControl project={project} />
+          <PinControl key={project.id} project={project} />
         </div>
       </div>
 
@@ -487,7 +487,8 @@ export function ProjectPage() {
             <DecisionsBox decisions={detail?.decisions ?? []} />
           </aside>
         )}
-        <ProjectTerminals project={project} terminals={projectTerms}
+        {/* key: bir projede çıkan açma hatası öbür projenin terminalleri üstünde kalmasın. */}
+        <ProjectTerminals key={project.id} project={project} terminals={projectTerms}
           activeId={activeTermId} stageVisible={tab === "work"}
           onSelect={(tid) => { setLocalTermId(tid); set({ terminalId: tid }); }} />
       </div>

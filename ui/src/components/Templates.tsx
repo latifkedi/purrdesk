@@ -9,6 +9,7 @@ import { accountsForTool, defaultAccountId, profileTool, rememberedAccountId } f
 import type { AccountSummary, LaunchTemplate, TemplateSaveParams, Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import type { LaunchTarget } from "../lib/store";
+import { useShownError } from "../lib/useShownError";
 import { templatesFor } from "../lib/worktrees";
 import { kasaLang } from "../metin/kasa";
 import { profileLabel } from "../metin/profil";
@@ -233,7 +234,7 @@ export function TemplateChips({
   const lang = kasaLang();
   const [manage, setManage] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useShownError();
   const online = useStore((s) => s.conn === "online");
   useEffect(() => { void loadTemplates(online && useTemplateStore.getState().failed); }, [online]); // bağlantı yokken okunamayan liste dönünce yeniden istenir
   if (!loaded || failed) return null;

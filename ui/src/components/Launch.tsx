@@ -17,6 +17,7 @@ import type { AccountSummary, ProfileSummary, Terminal } from "../lib/protocol.g
 import { fuzzyFilter } from "../lib/fuzzy";
 import { comboHint, comboOf } from "../lib/shortcuts";
 import { useStore } from "../lib/store";
+import { useShownError } from "../lib/useShownError";
 import type { LaunchTarget } from "../lib/store";
 import { TR } from "../metin/tr";
 import { NextAccountButton } from "./AccountBadge";
@@ -51,8 +52,9 @@ function useEffectiveTarget(): LaunchTarget {
 
 export type Launcher = ReturnType<typeof useLauncher>;
 
-export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null; hidden?: boolean }) {
-  const [error, setError] = useState("");
+/** `shown`: hatanın yazdığı yer açık mı (menü kapalıyken ya da bileşen sökülünce hata üst çubuğa gider). */
+export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null; hidden?: boolean }, shown = true) {
+  const [error, setError] = useShownError(shown);
   const [busy, setBusy] = useState<AgentProfile | null>(null);
   const launch = async (profile: AgentProfile, target: LaunchTarget, accountId?: string | null): Promise<Terminal | null> => {
     setError("");
@@ -325,7 +327,7 @@ export function NewMenu() {
   const profiles = useStore((s) => s.profiles);
   const settings = useStore((s) => s.settings);
   const [hidden, setHidden] = useState(false);
-  const launcher = useLauncher({ hidden });
+  const launcher = useLauncher({ hidden }, open);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);

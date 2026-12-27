@@ -11,6 +11,7 @@ const request = vi.fn<(cmd: string) => Promise<unknown>>();
 vi.mock("../app/connection", () => ({ client: { request: (c: string) => request(c) } }));
 
 const { LaunchPanel, NewMenu } = await import("./Launch");
+const { useTemplateStore } = await import("./Templates");
 const opens = () => request.mock.calls.filter(([c]) => c === "terminal.open").length;
 
 beforeEach(() => {
@@ -48,5 +49,40 @@ it("giriş terminali açılırken ikinci tık yeni istek yollamaz", async () => 
   await act(async () => claude()?.click());
   expect(opens()).toBe(1);
   expect(claude()?.disabled).toBe(true);
+  await done();
+});
+
+it("açılış sürerken menü ya da sayfa kapanırsa hata üst çubukta söylenir, yeniden açılan menüde eskisi durmaz", async () => {
+  let fail: (e: Error) => void = () => undefined;
+  request.mockImplementation((c) => c === "terminal.open" ? new Promise((_, no) => { fail = no; }) : new Promise(() => undefined));
+  useStore.setState({ notice: "", accounts: [{ id: "a1", tool: "claude", label: "Hesap 1", logged_in: true }] as never });
+  const menu = await mount();
+  await act(async () => menu.claude()?.click());
+  await act(async () => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); }); // dışarı tık menüyü kapatır
+  expect(useStore.getState().launchOpen).toBe(false);
+  await act(async () => fail(new Error("Klasör yok")));
+  expect(useStore.getState().notice).toBe("Klasör yok");
+  await act(async () => useStore.setState({ launchOpen: true }));
+  expect(menu.el.querySelector('[role="alert"]')).toBeNull();
+  await menu.done();
+
+  useStore.setState({ notice: "" });
+  const panel = await mount(LaunchPanel);
+  await act(async () => panel.claude()?.click());
+  await panel.done(); // başka sayfaya geçildi
+  await act(async () => fail(new Error("Hesap yok")));
+  expect(useStore.getState().notice).toBe("Hesap yok");
+});
+
+it("menüden başlatılan şablon menü kapandıktan sonra açılamazsa hata üst çubukta söylenir", async () => {
+  let fail: (e: Error) => void = () => undefined;
+  request.mockImplementation(() => new Promise((_, no) => { fail = no; }));
+  useTemplateStore.setState({ items: [{ id: "s1", label: "Hızlı", profile: "claude", where: "chief", builtin: false }] as never, loaded: true, failed: false });
+  useStore.setState({ notice: "", accounts: [] });
+  const { el, done } = await mount();
+  await act(async () => el.querySelector<HTMLButtonElement>(".tpl-chip")?.click());
+  await act(async () => { document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  await act(async () => fail(new Error("Şablon silinmiş")));
+  expect(useStore.getState().notice).toBe("Şablon silinmiş");
   await done();
 });
