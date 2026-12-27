@@ -18,6 +18,7 @@ export {
   openTerminal,
   pruneWorktrees,
   rememberProjectAccount,
+  checkWorktree,
   commitWorktree,
   mergeWorktree,
   removeWorktree,

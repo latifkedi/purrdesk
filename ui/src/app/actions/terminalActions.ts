@@ -1,6 +1,6 @@
 // Terminal yaşam döngüsü, sekme/bölme düzeni, mühürleme, şablon ve worktree eylemleri.
 import { client } from "../connection";
-import type { JsonValue, LaunchTemplate, Terminal, WorktreeCommitResult, WorktreeCreateResult, WorktreeMergeParams, WorktreeMergeResult, WorktreeFilesParams, WorktreeRemoveResult } from "../../lib/protocol.gen";
+import type { JsonValue, LaunchTemplate, Terminal, WorktreeCheckResult, WorktreeCommitResult, WorktreeCreateResult, WorktreeMergeParams, WorktreeMergeResult, WorktreeFilesParams, WorktreeRemoveResult } from "../../lib/protocol.gen";
 import { PROJECT_ACCOUNTS_KEY, profileTool, readProjectAccounts, rememberedAccountId, splitProfile } from "../../lib/accounts";
 import { openBrowserPage } from "./browserActions";
 import { setSetting } from "./sessionActions";
@@ -354,6 +354,11 @@ export async function commitWorktree(projectId: string, worktreeId: string, mess
     if (Date.now() > until) throw new Error(t("Hâlâ sürüyor. Birazdan yenile.", "Still running. Refresh in a moment."));
     await new Promise((r) => setTimeout(r, CREATE_POLL_MS));
   }
+}
+
+/** Birleştirmeden önceki kontrol komutu: koşu daemon'da sürer, pencere kapansa da sonucu `status` ile alınır. */
+export function checkWorktree(projectId: string, worktreeId: string, action: "run" | "status" | "stop", command: string | null = null): Promise<WorktreeCheckResult> {
+  return client.request("worktree.check", { project_id: projectId, worktree_id: worktreeId, action, command });
 }
 
 /** work: çalışma klasörü (HEAD'e göre); branch: ana daldan ayrıldığından beri commit'lenenler. */

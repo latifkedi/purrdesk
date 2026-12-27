@@ -1,8 +1,8 @@
 """P34: `worktree.list`, `worktree.remove`, `worktree.branches`, `worktree.create`, `worktree.prune`, `worktree.merge`,
-`worktree.commit`.
+`worktree.commit`, `worktree.check`.
 Okuma/silme mantığı `git/worktrees.py`'de, oluşturma `git/worktree_create.py`'de, eksik kayıt temizliği
 `git/worktree_prune.py`'de, ana dala birleştirme `git/worktree_merge.py`'de,
-commit `git/worktree_commit.py`'de.
+commit `git/worktree_commit.py`'de, birleştirme öncesi kontrol komutu `git/worktree_check.py`'de.
 
 Kurallar: yalnız görünür projenin (vault.folders) ve kod kökü içindeki klasörün worktree'leri; istemci yol yollamaz,
 kimlik git listesinden bulunur; hiçbiri okuma token'ına açık değildir (auth.READ_COMMANDS'ta yok).
@@ -15,6 +15,7 @@ import logging
 import os
 import subprocess
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from . import paths, protocol as p
 from .git import worktree_commit as wco
 from .git import worktree_create as wc
 from .git import worktree_link as wl
+from .git import worktree_check as wk
 from .git import worktree_merge as wm
 from .git import worktree_prune as wp
 from .git import worktrees as wt
@@ -34,6 +36,14 @@ POLL_WAIT_S = 0.2  # yinelenen istekte (soket başka komutları bekletmesin)
 JOB_KEEP_S = 120.0  # alınmamış sonuç bu kadar saklanır
 
 
+@dataclass
+class _Check:
+    """Worktree başına son kontrol koşusu; sonuç daemon kapanana dek durur (pencere kapanıp açılınca görünsün)."""
+    run: wk.CheckRun
+    task: "asyncio.Task[wk.CheckOut]"
+    finished_at: int | None = None
+
+
 class WorktreeService:
     def __init__(self, cfg: Any, terminals: Any, roots: Any) -> None:
         self.cfg, self.terminals, self.roots = cfg, terminals, roots
@@ -44,6 +54,7 @@ class WorktreeService:
         self._creates: dict[tuple[str, str, str | None, bool], tuple[asyncio.Task[p.WorktreeCreateResult], list[float]]] = {}
         # (komut, istek) -> (iş, bitiş anı); birleştirme ve commit için aynı kural
         self._merges: dict[tuple[str, str], tuple[asyncio.Task[Any], list[float]]] = {}
+        self._checks: dict[tuple[str, str], _Check] = {}  # (proje, worktree) -> son kontrol
 
     def _root(self, project_id: str) -> Path:
         root = self.roots().get(project_id)
@@ -176,6 +187,10 @@ class WorktreeService:
                 raise ControlError("not_found", "worktree yok", message_code="worktree_missing")
             self._attach(col, root)
             target = next(i for i in col.items if i.id == params.worktree_id)
+            check = self._checks.get((params.project_id, params.worktree_id))
+            if check is not None and not check.task.done():  # koşan komut klasörü kilitler, silme yarıda kalırdı
+                raise ControlError("busy", "Bu worktree'de kontrol komutu çalışıyor; önce durdur ya da bitmesini bekle",
+                                   message_code="worktree_check_running")
             if (why := target.blocked_reason) is not None:
                 raise ControlError("forbidden_cwd", f"Silinemez: {why}", message_code="worktree_remove_blocked",
                                    message_params={"why": why})
@@ -307,6 +322,59 @@ class WorktreeService:
         return p.WorktreeMergeResult(state="done", commits=out.commits)
 
 
+    async def check(self, params: p.WorktreeCheckParams) -> p.WorktreeCheckResult:
+        key = (params.project_id, params.worktree_id)
+        root = self._root(params.project_id)
+        cur = self._checks.get(key)
+        if params.action == "stop":
+            if cur is not None and not cur.task.done():
+                await asyncio.to_thread(cur.run.stop)
+        elif params.action == "run":
+            if params.command is None:
+                raise ControlError("bad_request", "kontrol komutu boş", message_code="worktree_check_empty")
+            if cur is not None and not cur.task.done():
+                raise ControlError("busy", "Bu worktree'de kontrol komutu çalışıyor; önce durdur ya da bitmesini bekle",
+                                   message_code="worktree_check_running")
+            col = await self._collect(root)
+            item = next((i for i in col.items if i.id == params.worktree_id), None) if col else None
+            if item is None or item.missing or item.prunable:
+                raise ControlError("not_found", "worktree yok", message_code="worktree_missing")
+            if not paths.under(item.path, self.cfg.code_root):
+                raise ControlError("forbidden_cwd", "proje klasörü kod kökünün dışında",
+                                   message_code="project_outside_code_root")
+            if self._remove_lock.locked():
+                raise ControlError("busy", "Başka bir worktree işlemi sürüyor, bitince tekrar dene",
+                                   message_code="worktree_busy")
+            if (again := self._checks.get(key)) is not cur and again is not None and not again.task.done():
+                raise ControlError("busy", "Bu worktree'de kontrol komutu çalışıyor; önce durdur ya da bitmesini bekle",
+                                   message_code="worktree_check_running")
+            run = wk.CheckRun(item.path, params.command.strip(), self.cfg)
+            cur = _Check(run, asyncio.create_task(asyncio.to_thread(run.run)))
+            cur.task.add_done_callback(lambda _t, c=cur: setattr(c, "finished_at", int(time.time() * 1000)))
+            self._checks[key] = cur
+            LOG.info("worktree kontrolü başladı")
+        if cur is None:
+            return p.WorktreeCheckResult(state="idle")
+        done, _ = await asyncio.wait({cur.task}, timeout=POLL_WAIT_S if params.action == "status" else CREATE_WAIT_S)
+        if not done:
+            return p.WorktreeCheckResult(state="running", command=cur.run.command)
+        try:
+            out = cur.task.result()
+        except (OSError, ValueError) as e:  # kabuk bulunamadı, klasör gitti
+            out = wk.CheckOut(False, None, False, False, f"{type(e).__name__}: komut başlatılamadı", 0)
+        return p.WorktreeCheckResult(
+            state="done", command=cur.run.command, ok=out.ok, exit_code=out.exit_code, timed_out=out.timed_out,
+            stopped=out.stopped, output=out.output, duration_ms=out.duration_ms, finished_at=cur.finished_at)
+
+    async def stop_checks(self) -> None:
+        """Daemon kapanırken: süren kontroller arkada kalmasın."""
+        live = [c for c in self._checks.values() if not c.task.done()]
+        for c in live:
+            await asyncio.to_thread(c.run.stop)
+        if live:
+            await asyncio.wait({c.task for c in live}, timeout=5)
+
+
 def setup_worktrees(app: Any) -> WorktreeService:
     st = app.state
     svc = WorktreeService(st.config, st.terminals, st.vault.folders)
@@ -318,4 +386,6 @@ def setup_worktrees(app: Any) -> WorktreeService:
     st.hub.register("worktree.prune", svc.prune)
     st.hub.register("worktree.merge", svc.merge)
     st.hub.register("worktree.commit", svc.commit)
+    st.hub.register("worktree.check", svc.check)
+    app.router.add_event_handler("shutdown", svc.stop_checks)
     return svc

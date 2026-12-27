@@ -218,6 +218,8 @@ export function controlErrorText(code: string | null, params: Record<string, str
     case "worktree_busy": return s("Başka bir worktree işlemi sürüyor, bitince tekrar dene", "Another worktree operation is running; try again when it is done");
     case "worktree_locked": return s("Worktree hazırlanıyor ya da siliniyor", "The worktree is being prepared or deleted");
     case "worktree_remove_blocked": return `${s("Silinemez", "Can't be deleted")}: ${worktreeEngelText(params?.why ?? "", lang)}`;
+    case "worktree_check_running": return s("Bu worktree'de kontrol komutu çalışıyor; önce durdur ya da bitmesini bekle", "The check is running in this worktree; stop it or wait for it to finish");
+    case "worktree_check_empty": return s("Kontrol komutu boş", "The check command is empty");
     case "worktree_missing": return s("Bu worktree artık yok", "This worktree no longer exists");
     case "project_missing": return s("Proje bulunamadı", "Project not found");
     case "project_outside_code_root": return s("Proje klasörü kod kökünün dışında", "The project folder is outside the code root");

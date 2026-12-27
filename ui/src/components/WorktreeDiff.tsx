@@ -1,14 +1,14 @@
 // Worktree değişiklikleri: dosya listesi + diff, istenirse commit ve ana dala birleştirme. Yol yalnız daemon'un listesinden gelir; diff metni HTML
 // olarak yorumlanmaz. Ekleme/silme yalnız renkle değil "+" / "-" işaretiyle de belli olur.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { commitWorktree, mergeWorktree, worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
+import { checkWorktree, commitWorktree, mergeWorktree, setSetting, worktreeDiff, worktreeFiles, worktreeOverview } from "../app/actions";
 import type { WorktreeScope } from "../app/actions";
 import { parseDiff } from "../lib/diff";
 import type { DiffRow } from "../lib/diff";
 import { t } from "../lib/dil";
-import type { WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
+import type { WorktreeCheckResult, WorktreeDiff as DiffData, WorktreeFile, WorktreeFiles, WorktreeInfo } from "../lib/protocol.gen";
 import { copyText } from "../lib/buildInfo";
-import { commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, secretLooking, unmergedPrompt, updateBlock, updateRefusal, wtTitle } from "../lib/worktrees";
+import { checkFixPrompt, checkText, commitFixPrompt, commitRefusal, conflictPrompt, fileStatusText, mergeBlock, mergePreview, mergeRefusal, readChecks, secretLooking, unmergedPrompt, updateBlock, updateRefusal, WORKTREE_CHECKS_KEY, wtTitle } from "../lib/worktrees";
 import type { MergePreview } from "../lib/worktrees";
 import { useStore } from "../lib/store";
 import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
@@ -137,8 +137,8 @@ function openAgents(terminals: readonly string[]): number {
 
 /** Ana dala birleştirme ya da ana dalı worktree'ye alma: önce onay satırı, sonra sonuç. Denetimleri daemon yineler; push
  *  yapılmaz, çakışırsa geri alınır. */
-function MergeAction({ projectId, w, base, count, why, hideWhy = false, update = false, agents = 0, onDone }: {
-  projectId: string; w: WorktreeInfo; base: string; count: number; why: string; hideWhy?: boolean; update?: boolean; agents?: number; onDone(commits: number): void;
+function MergeAction({ projectId, w, base, count, why, hideWhy = false, update = false, agents = 0, checkFailed = false, onDone }: {
+  projectId: string; w: WorktreeInfo; base: string; count: number; why: string; hideWhy?: boolean; update?: boolean; agents?: number; checkFailed?: boolean; onDone(commits: number): void;
 }) {
   const [step, setStep] = useState<"idle" | "ask" | "busy">("idle");
   const [error, setError] = useState("");
@@ -173,10 +173,105 @@ function MergeAction({ projectId, w, base, count, why, hideWhy = false, update =
             : t(`${count} commit ana klasördeki ${base} dalına eklenir (git merge). Uzak depoya gönderilmez.`,
               `${count === 1 ? "1 commit is" : `${count} commits are`} added to ${base} in the main folder (git merge). Nothing is pushed.`)}
             {!update && agents > 0 && <>{" "}<strong>{t(`Ana klasörde ${agents} ajan açık: çalıştığı dosyalar altında değişir.`,
-              agents === 1 ? "1 agent is open in the main folder: its files will change under it." : `${agents} agents are open in the main folder: their files will change under them.`)}</strong></>}</span>
+              agents === 1 ? "1 agent is open in the main folder: its files will change under it." : `${agents} agents are open in the main folder: their files will change under them.`)}</strong></>}
+            {!update && checkFailed && <>{" "}<strong>{t("Son kontrol başarısız oldu.", "The last check failed.")}</strong></>}</span>
           <Button variant="ghost" disabled={step === "busy"} onClick={() => setStep("idle")}>{t("Vazgeç", "Cancel")}</Button>
           <Button variant="primary" disabled={step === "busy"} onClick={() => void run()}>{step === "busy" ? t("Birleştiriliyor", "Merging") : update ? t("Al", "Update") : t("Birleştir", "Merge")}</Button>
         </>
+      )}
+      {error && <span className="meta error-text" role="alert">{error}</span>}
+    </div>
+  );
+}
+
+const CHECK_POLL_MS = 1500;
+const CHECK_MAX = 500;
+
+/** Birleştirmeden önce projenin kendi komutu (test, lint, derleme) bu worktree'de koşar. Komut proje başına saklanır; koşu
+ *  daemon'da sürer, pencere kapanıp açılınca sonuç yine görünür. Düşen kontrol birleştirmeyi engellemez, yalnız uyarır. */
+function CheckAction({ projectId, w, terminalId, onResult }: {
+  projectId: string; w: WorktreeInfo; terminalId?: string; onResult(failed: boolean): void;
+}) {
+  const checks = useStore((s) => s.settings[WORKTREE_CHECKS_KEY]);
+  const saved = readChecks({ [WORKTREE_CHECKS_KEY]: checks })[projectId] ?? "";
+  const [draft, setDraft] = useState<string | null>(null); // null: düzenlenmiyor
+  const [res, setRes] = useState<WorktreeCheckResult | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const alive = useRef(true);
+  const report = useRef(onResult);
+  useEffect(() => { report.current = onResult; });
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const show = (r: WorktreeCheckResult) => {
+    if (!alive.current) return;
+    setRes(r);
+    setError("");
+    report.current(r.state === "done" && !r.ok && !r.stopped);
+  };
+  const ask = async (action: "run" | "stop", command: string | null = null) => {
+    try { show(await checkWorktree(projectId, w.id, action, command)); }
+    catch (e) { if (alive.current) setError((e as Error).message || t("Kontrol başlatılamadı.", "Could not start the check.")); }
+  };
+  const running = res?.state === "running";
+  // Pencere açılınca bir kez, koşu sürerken aralıklı sorulur; okunamazsa sessiz kalır (kullanıcı bir şey istemedi).
+  useEffect(() => {
+    const look = async () => {
+      try { show(await checkWorktree(projectId, w.id, "status")); } catch { /* bağlantı koptu: sonraki yoklama dener */ }
+    };
+    if (!running) { void look(); return; }
+    const timer = setInterval(() => void look(), CHECK_POLL_MS);
+    return () => clearInterval(timer);
+  }, [running, projectId, w.id]);
+  const run = async (command: string) => {
+    setBusy(true);
+    await ask("run", command);
+    if (alive.current) setBusy(false);
+  };
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const command = (draft ?? "").trim();
+    const others = Object.entries(readChecks(useStore.getState().settings)).filter(([id]) => id !== projectId);
+    setBusy(true);
+    try {
+      await setSetting(WORKTREE_CHECKS_KEY, Object.fromEntries(command ? [...others, [projectId, command]] : others));
+      if (alive.current) { setDraft(null); setError(""); }
+    } catch (err) {
+      if (alive.current) setError((err as Error).message || t("Komut kaydedilemedi.", "Could not save the command."));
+    }
+    if (alive.current) setBusy(false);
+  };
+  if (draft !== null) {
+    return (
+      <form className="wtd-act wtd-commit" onSubmit={(e) => void save(e)}>
+        <input className="input mono" value={draft} maxLength={CHECK_MAX} autoFocus placeholder="npm test" onChange={(e) => setDraft(e.target.value)}
+          aria-label={t("Birleştirmeden önce çalışacak komut", "Command to run before merging")} />
+        <Button type="button" variant="ghost" onClick={() => { setDraft(null); setError(""); }}>{t("Vazgeç", "Cancel")}</Button>
+        <Button type="submit" variant="primary" disabled={busy || (!draft.trim() && !saved)}>{t("Kaydet", "Save")}</Button>
+        <span className="meta faint">{t("Bu projenin bütün worktree'lerinde kullanılır. Yalnız sen düğmeye basınca, worktree klasöründe çalışır.",
+          "Used for all worktrees of this project. It runs only when you press the button, in the worktree folder.")}</span>
+        {error && <span className="meta error-text" role="alert">{error}</span>}
+      </form>
+    );
+  }
+  const failed = res?.state === "done" && !res.ok && !res.stopped;
+  return (
+    <div className="wtd-act">
+      {saved ? (
+        <>
+          {running ? <Button onClick={() => void ask("stop")}>{t("Kontrolü durdur", "Stop the check")}</Button>
+            : <Button disabled={busy} onClick={() => void run(saved)}>{t("Kontrolü çalıştır", "Run the check")}</Button>}
+          <span className="meta mono faint">{saved}</span>
+          {!running && <Button variant="ghost" onClick={() => setDraft(saved)}>{t("Komutu değiştir", "Change command")}</Button>}
+        </>
+      ) : (
+        <Button variant="ghost" onClick={() => setDraft("")}>{t("Birleştirmeden önce çalışacak kontrol ekle", "Add a check to run before merging")}</Button>
+      )}
+      {running && <span className="meta" role="status">{t("Kontrol çalışıyor. Pencereyi kapatabilirsin.", "The check is running. You can close this window.")}</span>}
+      {res?.state === "done" && <span className={failed ? "meta error-text" : "meta"} role={failed ? "alert" : "status"}>{checkText(res)}</span>}
+      {failed && res.output && <AskAgent key={res.finished_at ?? 0} w={w} terminalId={terminalId} prompt={checkFixPrompt(res.command ?? saved, res.output)}
+        label={t("Ajana düzelttir", "Let the agent fix it")} />}
+      {res?.state === "done" && res.output && (
+        <details className="wtd-check-out"><summary className="meta">{t("Çıktının sonu", "End of the output")}</summary><pre className="mono">{res.output}</pre></details>
       )}
       {error && <span className="meta error-text" role="alert">{error}</span>}
     </div>
@@ -261,6 +356,7 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
   const [merged, setMerged] = useState("");
   const [finished, setFinished] = useState(false); // dal ana dala geçti: worktree silinebilir
   const [baseBranch, setBaseBranch] = useState("");
+  const [checkFailed, setCheckFailed] = useState(false);
   const [noteOn, setNoteOn] = useState<NoteTarget | null>(null);
   const [notes, setNotes] = useState(() => readNotes(w.path));
   const pane = useRef<HTMLDivElement>(null);
@@ -358,8 +454,9 @@ export function WorktreeDiffDialog({ projectId, w, terminalId, onClose, onMerged
             label={t("Çakışmayı ajana çözdür", "Let the agent resolve the conflicts")} />
         </div>
       )}
+      {!w.is_main && !w.missing && <CheckAction projectId={projectId} w={w} terminalId={terminalId} onResult={setCheckFailed} />}
       {act && (
-        <MergeAction key={act.base} projectId={projectId} w={w} base={act.base} count={act.ahead} why={act.why} agents={act.agents}
+        <MergeAction key={act.base} projectId={projectId} w={w} base={act.base} count={act.ahead} why={act.why} agents={act.agents} checkFailed={checkFailed}
           onDone={(n) => {
             setMerged(t(`${n} commit ${act.base} dalına birleştirildi. Worktree artık gerekmiyorsa listeden silebilirsin.`,
               `${n === 1 ? "1 commit" : `${n} commits`} merged into ${act.base}. If you no longer need this worktree, you can remove it from the list.`));

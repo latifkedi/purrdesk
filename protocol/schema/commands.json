@@ -417,6 +417,14 @@
         "$ref": "#/$defs/WorktreeCommitResult"
       }
     },
+    "worktree.check": {
+      "params": {
+        "$ref": "#/$defs/WorktreeCheckParams"
+      },
+      "result": {
+        "$ref": "#/$defs/WorktreeCheckResult"
+      }
+    },
     "worktree.overview": {
       "params": {
         "$ref": "#/$defs/WorktreeOverviewParams"
@@ -19103,6 +19111,165 @@
         "data"
       ],
       "title": "WorktreeBranchesRequest",
+      "type": "object"
+    },
+    "WorktreeCheckParams": {
+      "additionalProperties": false,
+      "description": "Birleştirmeden önceki kontrol. run: `command`i worktree'de başlatır; status: süren ya da son koşu; stop: durdurur.",
+      "properties": {
+        "project_id": {
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "worktree_id": {
+          "minLength": 1,
+          "title": "Worktree Id",
+          "type": "string"
+        },
+        "action": {
+          "default": "status",
+          "enum": [
+            "run",
+            "status",
+            "stop"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "pattern": "^[^\\x00\\r\\n]*[^\\s\\x00][^\\x00\\r\\n]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        }
+      },
+      "required": [
+        "project_id",
+        "worktree_id"
+      ],
+      "title": "WorktreeCheckParams",
+      "type": "object"
+    },
+    "WorktreeCheckRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "worktree.check",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/WorktreeCheckParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "WorktreeCheckRequest",
+      "type": "object"
+    },
+    "WorktreeCheckResult": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "idle",
+            "running",
+            "done"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "ok": {
+          "default": false,
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        },
+        "timed_out": {
+          "default": false,
+          "title": "Timed Out",
+          "type": "boolean"
+        },
+        "stopped": {
+          "default": false,
+          "title": "Stopped",
+          "type": "boolean"
+        },
+        "output": {
+          "default": "",
+          "title": "Output",
+          "type": "string"
+        },
+        "duration_ms": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "WorktreeCheckResult",
       "type": "object"
     },
     "WorktreeCommit": {

@@ -13,6 +13,9 @@
 .wtd-merge[data-conflict] { color: var(--text); }
 .wtd-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-5) var(--sp-3); flex: none; }
 .wtd-commit .input { flex: 1 1 28ch; min-width: 0; }
+.wtd-check-out { flex: 1 1 100%; min-width: 0; }
+.wtd-check-out > summary { cursor: pointer; }
+.wtd-check-out > pre { margin: var(--sp-2) 0 0; max-height: 24vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-meta); color: var(--text-2); }
 .wtd-note-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); flex: 1 1 100%; }
 .wtd-note-form .input { flex: 1 1 28ch; min-width: 0; }
 .wtd-note-list { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; max-height: 20vh; overflow-y: auto; }

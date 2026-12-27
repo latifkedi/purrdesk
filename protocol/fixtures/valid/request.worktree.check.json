@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "816",
+  "cmd": "worktree.check",
+  "data": {
+    "project_id": "projeler-masa",
+    "worktree_id": "a1b2c3d4e5f6",
+    "action": "run",
+    "command": "npm test"
+  }
+}

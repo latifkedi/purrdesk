@@ -2,7 +2,7 @@
 import { ago } from "./format";
 import { t } from "./dil";
 import { gitNedenText, worktreeEngelText } from "../metin/daemon";
-import type { LaunchTemplate, WorktreeCommitResult, WorktreeCreateResult, WorktreeInfo, WorktreeMergeResult, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
+import type { LaunchTemplate, WorktreeCheckResult, WorktreeCommitResult, WorktreeCreateResult, WorktreeInfo, WorktreeMergeResult, WorktreePruneResult, WorktreeRemoveResult, WorktreeViewItem } from "./protocol.gen";
 import type { LaunchTarget } from "./store";
 
 /** Satır başlığı: dal adı ya da ayrık HEAD (kısa commit ile). */
@@ -188,6 +188,33 @@ export function unmergedPrompt(files: readonly string[]): string {
 export function commitFixPrompt(detail: string): string {
   return t(`Bu klasördeki değişiklikleri commit'lerken git reddetti (büyük olasılıkla deponun commit kancası). Git'in son satırı: "${detail}". Kancanın ne istediğini bul, nedenini düzelt ve kancanın çalıştırdığı denetimi yeniden çalıştırıp geçtiğini gör. Kancayı atlama, commit'i ben yapacağım.`,
     `Git refused to commit the changes in this folder (most likely the repository's commit hook). Git's last line: "${detail}". Find out what the hook wants, fix the cause and run the hook's check again until it passes. Do not bypass the hook; I will make the commit.`);
+}
+
+/** Proje başına birleştirme öncesi kontrol komutu (ayar: proje kimliği -> komut). */
+export const WORKTREE_CHECKS_KEY = "worktree_checks";
+export function readChecks(settings: Record<string, unknown>): Record<string, string> {
+  const raw = settings[WORKTREE_CHECKS_KEY];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim() !== ""));
+}
+
+/** Kontrol sonucunun tek satırı. */
+export function checkText(r: WorktreeCheckResult): string {
+  const s = Math.round((r.duration_ms ?? 0) / 1000);
+  const took = s >= 60 ? t(`${Math.floor(s / 60)} dk ${s % 60} sn`, `${Math.floor(s / 60)} min ${s % 60} s`) : t(`${s} sn`, `${s} s`);
+  if (r.stopped) return t("Kontrol durduruldu.", "The check was stopped.");
+  if (r.timed_out) return t(`Kontrol ${took} sonra bitmediği için kapatıldı.`, `The check was closed because it had not finished after ${took}.`);
+  if (r.ok) return t(`Kontrol geçti (${took}).`, `The check passed (${took}).`);
+  return r.exit_code == null ? t("Kontrol başlatılamadı.", "The check could not be started.")
+    : t(`Kontrol başarısız (çıkış kodu ${r.exit_code}, ${took}).`, `The check failed (exit code ${r.exit_code}, ${took}).`);
+}
+
+const CHECK_TAIL = 1500;
+/** Düşen kontrolü ajana düzelttiren istem; çıktının sonu eklenir. */
+export function checkFixPrompt(command: string, output: string): string {
+  const tail = output.trim().slice(-CHECK_TAIL);
+  return t(`Bu klasörde \`${command}\` komutu başarısız oldu. Nedenini bul, düzelt ve komutu yeniden çalıştırıp geçtiğini gör. Testi kapatma ya da atlama; commit'i ben yapacağım.${tail ? ` Çıktının sonu:\n${tail}` : ""}`,
+    `The command \`${command}\` failed in this folder. Find the cause, fix it and run the command again until it passes. Do not disable or skip tests; I will make the commit.${tail ? ` End of the output:\n${tail}` : ""}`);
 }
 
 /** Birleştirme reddinin açıklaması; git'in kendi satırı varsa sona eklenir. */

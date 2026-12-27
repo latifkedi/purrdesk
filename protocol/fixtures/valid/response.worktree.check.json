@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "id": "816",
+  "ok": true,
+  "data": {
+    "state": "done",
+    "command": "npm test",
+    "ok": false,
+    "exit_code": 1,
+    "output": "1 test düştü",
+    "duration_ms": 5200,
+    "finished_at": 1766800000000
+  }
+}

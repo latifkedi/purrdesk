@@ -1155,6 +1155,26 @@ class WorktreeCommitResult(M):
     files: Annotated[int, Field(ge=0)] = 0  # commit'lenen dosya sayısı
 
 
+class WorktreeCheckParams(M):
+    """Birleştirmeden önceki kontrol. run: `command`i worktree'de başlatır; status: süren ya da son koşu; stop: durdurur."""
+    project_id: Id
+    worktree_id: Id
+    action: Literal["run", "status", "stop"] = "status"
+    command: Annotated[str, Field(min_length=1, max_length=500, pattern=r"^[^\x00\r\n]*[^\s\x00][^\x00\r\n]*$")] | None = None
+
+
+class WorktreeCheckResult(M):
+    state: Literal["idle", "running", "done"]  # idle: bu oturumda hiç koşmadı
+    command: str | None = None
+    ok: bool = False
+    exit_code: int | None = None
+    timed_out: bool = False
+    stopped: bool = False
+    output: str = ""  # çıktının sonu (sırlar maskeli)
+    duration_ms: Annotated[int, Field(ge=0)] = 0
+    finished_at: int | None = None  # ms
+
+
 # --- W2-W: worktree dal görünümü (salt okunur: ahead/behind, değişen dosyalar, diff) ---
 
 WorktreeScope = Literal["work", "branch"]  # work: çalışma klasörü (HEAD'e göre); branch: tabandan bu yana commit'ler
@@ -1401,6 +1421,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "worktree.prune": (WorktreePruneParams, WorktreePruneResult),
     "worktree.merge": (WorktreeMergeParams, WorktreeMergeResult),
     "worktree.commit": (WorktreeCommitParams, WorktreeCommitResult),
+    "worktree.check": (WorktreeCheckParams, WorktreeCheckResult),
     "worktree.overview": (WorktreeOverviewParams, WorktreeOverview),
     "worktree.files": (WorktreeFilesParams, WorktreeFiles),
     "worktree.diff": (WorktreeDiffParams, WorktreeDiff),
