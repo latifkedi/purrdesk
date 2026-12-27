@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.7.9",
+    items: [
+      { tr: "Gizli terminal açınca aynı klasördeki normal terminalin sohbeti arşivden silinmez.",
+        en: "Opening a hidden terminal no longer deletes a normal terminal's chat in the same folder from the archive." },
+      { tr: "Hesap kendiliğinden değişince sohbet kutusuna yazdığın istem yeni terminale taşınır; commit mesajı ve inceleme notu da pencere kapanınca kalır.",
+        en: "A prompt you are typing moves to the new terminal when the account switches automatically; commit messages and review notes are kept when you close the window." },
+      { tr: "Tepsiden çıkarken ya da güncelleme kurarken bekleyen istem, rutin ve limit bekleyişi kaybolacaksa önce sorulur.",
+        en: "Quitting from the tray or installing an update asks first when queued prompts, routines or limit waits would be lost." },
+      { tr: "Vazgeçtiğin \"Sıfırlanınca sürdür\" kendiliğinden geri gelmez.",
+        en: "A \"Resume at reset\" you cancelled no longer comes back by itself." },
+    ],
+  },
+  {
     version: "0.7.8",
     items: [
       { tr: "Hesabın limiti doldu diye zamanlanmış ajan rutini artık kapanmaz; limit sıfırlanınca sürer.",
