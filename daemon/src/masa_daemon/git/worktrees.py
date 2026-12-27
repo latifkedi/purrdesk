@@ -299,11 +299,21 @@ def valuable_ignored(path: str, main: str | None = None) -> list[str]:
     return out
 
 
+LEFTOVER = "; klasörün tamamı silinemedi (bir program kullanıyor), kalanı elle silinebilir: "  # arayüz bu metni tanır
+
+
 @dataclass
 class RemoveOutcome:
     removed: bool
     branch_deleted: bool
     message: str
+
+
+def _registered(main: str, path: str) -> bool:
+    try:
+        return any(norm(r.path) == norm(path) for r in parse_z(_g(main, "worktree", "list", "--porcelain", "-z")))
+    except GitError:
+        return True
 
 
 def remove_worktree(main: str, path: str, branch: str) -> RemoveOutcome:
@@ -326,15 +336,20 @@ def remove_worktree(main: str, path: str, branch: str) -> RemoveOutcome:
         for ln, tg, junc, dl in dropped:
             _restore_link(ln, tg, junc, dl)
         raise GitError(f"bağlantı ayrılamadı: {type(e).__name__}") from e
+    left = ""
     try:
         # git son denetimini kendi `status`uyla yapar: depo ayarı izlenmeyen dosyayı gizlerse onu da silerdi
         _g(main, "-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", path, timeout=REMOVE_TIMEOUT_S)
     except GitError:
-        for ln, tg, junc, dl in dropped:
-            _restore_link(ln, tg, junc, dl)
-        raise
+        if _registered(main, path):
+            for ln, tg, junc, dl in dropped:
+                _restore_link(ln, tg, junc, dl)
+            raise
+        # Bir program klasörü ya da içindeki bir dosyayı tutuyorsa git kalanını ve kaydı yine de siler: worktree artık yok.
+        # "Silinemedi" demek yanlış olurdu, dal da listede görünmeden kalırdı.
+        left = f"{LEFTOVER}{path}"
     try:
         _g(main, "branch", "-d", "--", branch, timeout=REMOVE_TIMEOUT_S)
     except GitError as e:
-        return RemoveOutcome(True, False, f"Worktree silindi; dal silinemedi ({e})")
-    return RemoveOutcome(True, True, "Worktree ve dal silindi")
+        return RemoveOutcome(True, False, f"Worktree silindi; dal silinemedi ({e}){left}")
+    return RemoveOutcome(True, True, f"Worktree ve dal silindi{left}")

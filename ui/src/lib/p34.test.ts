@@ -41,6 +41,10 @@ describe("P34 worktree satırı", () => {
     expect(removeHint(wt({ removable: false, blocked_reason: null }))).toBe("Silinemez");
     expect(removedText({ removed: true, branch_deleted: true, message: "Worktree ve dal silindi" })).toBe("Worktree ve dal silindi");
     expect(removedText({ removed: true, branch_deleted: false, message: "Worktree silindi; dal silinemedi (error: x)" })).toContain("(error: x)");
+    const kalan = "; klasörün tamamı silinemedi (bir program kullanıyor), kalanı elle silinebilir: C:\\kod\\w";
+    const metin = removedText({ removed: true, branch_deleted: true, message: `Worktree ve dal silindi${kalan}` });
+    expect(metin).toMatch(/^Worktree ve dal silindi\. .*: C:\\kod\\w$/);
+    expect(removedText({ removed: true, branch_deleted: false, message: `Worktree silindi; dal silinemedi (error: x)${kalan}` })).toMatch(/\(error: x\)\. .*: C:\\kod\\w$/);
   });
 
   it("yenileme anahtarı git ve terminal imzasından oluşur", () => {

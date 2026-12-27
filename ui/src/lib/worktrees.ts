@@ -43,11 +43,13 @@ export function removeHint(w: WorktreeInfo): string {
   return w.removable ? t("Birleşmiş, temiz, kilitsiz: silinebilir", "Merged, clean, unlocked: can be deleted") : (w.blocked_reason ? worktreeEngelText(w.blocked_reason) : t("Silinemez", "Can't be deleted"));
 }
 
-/** Silme sonucu; dal silinemediyse git'in nedeni parantez içinde kalır. */
+/** Silme sonucu; dal silinemediyse git'in nedeni parantez içinde, klasör tümüyle silinemediyse yolu sonda kalır. */
 export function removedText(r: WorktreeRemoveResult): string {
-  if (r.branch_deleted) return t("Worktree ve dal silindi", "Worktree and branch deleted");
-  const why = /^Worktree silindi; dal silinemedi \((.*)\)$/s.exec(r.message)?.[1];
-  return t(r.message, `Worktree deleted; the branch could not be deleted${why ? ` (${gitNedenText(why)})` : ""}`);
+  const [, main = r.message, left] = /^(.*); klasörün tamamı silinemedi [^:]*: (.*)$/s.exec(r.message) ?? [];
+  const rest = left ? t(`. Klasörün tamamı silinemedi (bir program kullanıyor); kalanını elle sil: ${left}`, `. Some of the folder could not be deleted (a program is using it); delete the rest yourself: ${left}`) : "";
+  if (r.branch_deleted) return t("Worktree ve dal silindi", "Worktree and branch deleted") + rest;
+  const why = /^Worktree silindi; dal silinemedi \((.*)\)$/s.exec(main)?.[1];
+  return t(main, `Worktree deleted; the branch could not be deleted${why ? ` (${gitNedenText(why)})` : ""}`) + rest;
 }
 
 /** Anahtar: bu değişince liste yeniden okunur (git durumu, terminal listesi). */
