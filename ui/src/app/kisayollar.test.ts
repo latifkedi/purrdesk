@@ -29,7 +29,7 @@ it("Ctrl+1 sabitlenmiş projeyi açar: ekrandaki sırayla aynı", () => {
 });
 
 it("sıradaki bekleyen kısayolu gidilemeyen dış oturumda takılmaz", () => {
-  useStore.setState({ attention: [
+  useStore.setState({ terminals: [{ id: "t1" }], attention: [
     { session_id: "dis", provider: "claude", kind: "permission", reason: "permission", since: 1, project_id: null, terminal_id: null },
     { session_id: "ic", provider: "claude", kind: "your_turn", reason: "your_turn", since: 2, project_id: "alfa", terminal_id: "t1" },
   ] } as never);

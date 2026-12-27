@@ -392,6 +392,19 @@ export function cycleFocus(layout: Layout, tabId: string, step: 1 | -1): Layout 
   return focusPane(layout, tabId, next);
 }
 
+/** Kaydedilmeyen (`incognito` / `excluded`) sayfaların bölme kimlikleri. */
+export function ephemeralPaneIds(pages: readonly Pick<TabPageMeta, "id" | "incognito" | "excluded">[]): Set<string> {
+  return new Set(pages.filter((p) => p.incognito || p.excluded).map((p) => paneIdForPage(p.id)));
+}
+
+/** Yeniden bağlanınca: kayıtlı düzen, ekrandakinin kaydedilmeyen bölmesiz haliyse (odak sayılmaz) ekrandaki kalır;
+ * yoksa kayıtsız sayfayı da gösteren sekme ikiye bölünürdü. */
+export function keepLiveLayout(live: unknown, saved: unknown, ephemeral: ReadonlySet<string>): boolean {
+  if (ephemeral.size === 0) return false;
+  const shape = (l: Layout) => JSON.stringify(l.tabs.map((t) => [t.id, t.name, t.dir, t.panes]));
+  return shape(stripEphemeralPanes(parseLayout(live), ephemeral)) === shape(parseLayout(saved));
+}
+
 /** `incognito` veya `excluded` tarayıcı bölmelerini kalıcı düzenden çıkarır (settings'e yazılmaz). */
 export function stripEphemeralPanes(layout: Layout, ephemeralPaneIds: ReadonlySet<string>): Layout {
   if (ephemeralPaneIds.size === 0) return layout;

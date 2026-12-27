@@ -6,9 +6,9 @@ import { openBrowserPage } from "./browserActions";
 import { setSetting } from "./sessionActions";
 import type { ControlError } from "../../lib/socket";
 import { useStore } from "../../lib/store";
-import type { BrowserPageState, LaunchTarget } from "../../lib/store";
+import type { LaunchTarget } from "../../lib/store";
 import {
-  addPane, currentLayout, focusPane, isPagePane, LAYOUT_KEY, MAX_PANES, nearestTerminalId, paneIdForPage, parseLayout,
+  addPane, currentLayout, ephemeralPaneIds, focusPane, isPagePane, LAYOUT_KEY, MAX_PANES, nearestTerminalId, paneIdForPage, parseLayout,
   removePane, renameTab, replacePane, stripEphemeralPanes,
 } from "../../terminal/layout";
 import type { Layout, SplitDir } from "../../terminal/layout";
@@ -47,14 +47,6 @@ export async function setTerminalHidden(id: string, hidden: boolean): Promise<Te
 
 function allAlivePaneIds(s = useStore.getState()): string[] {
   return [...s.terminals.map((t) => t.id), ...s.browserPages.map((p) => paneIdForPage(p.id))];
-}
-
-function ephemeralPaneIds(pages: readonly BrowserPageState[]): Set<string> {
-  const out = new Set<string>();
-  for (const p of pages) {
-    if (p.incognito || p.excluded) out.add(paneIdForPage(p.id));
-  }
-  return out;
 }
 
 let lastPersistedLayoutJson: string | null = null;
@@ -288,7 +280,8 @@ export function renameTabAction(tabId: string, name: string): void {
 /** Ajan / dikkat / bildirim hedefini güvenli biçimde açar. Dış oturumda terminal yoksa hata üretmez. */
 export function openAgentTarget(target: { terminal_id?: string | null; project_id?: string | null }): void {
   const s = useStore.getState();
-  if (target.terminal_id) {
+  // Kapanmış terminalin eski bildirimi başka bir terminali açmaz; projesine gider.
+  if (target.terminal_id && s.terminals.some((t) => t.id === target.terminal_id)) {
     s.go("terminals", { terminalId: target.terminal_id, projectId: target.project_id ?? undefined });
     return;
   }

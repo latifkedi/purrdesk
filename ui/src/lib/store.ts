@@ -21,7 +21,7 @@ import { hashToRoute, readUiState, routeToHash } from "./route";
 import type { Route, ViewId } from "./route";
 import type { StartError } from "./daemon";
 import type { ConnState } from "./socket";
-import { currentLayout, focusPane, LAYOUT_KEY, nearestTerminalId, paneIdForPage, parseLayout } from "../terminal/layout";
+import { currentLayout, ephemeralPaneIds, focusPane, keepLiveLayout, LAYOUT_KEY, nearestTerminalId, paneIdForPage, parseLayout } from "../terminal/layout";
 
 export interface BrowserBlockedInfo {
   kind: BrowserBlockedKind;
@@ -350,9 +350,12 @@ export const useStore = create<Store>((set) => ({
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {
     const base = applySnapshot(s, snap);
+    if (s.loaded && keepLiveLayout(s.settings[LAYOUT_KEY], snap.settings[LAYOUT_KEY], ephemeralPaneIds(s.browserPages))) {
+      base.settings = { ...base.settings, [LAYOUT_KEY]: s.settings[LAYOUT_KEY] };
+    }
     const aliveIds = alivePaneIds(snap.terminals, s.browserPages);
     const nextTerminalId = s.terminalId && !aliveIds.includes(s.terminalId)
-      ? nearestTerminalId(parseLayout(snap.settings[LAYOUT_KEY] ?? s.settings[LAYOUT_KEY]), s.terminalId, aliveIds)
+      ? nearestTerminalId(parseLayout(base.settings[LAYOUT_KEY] ?? s.settings[LAYOUT_KEY]), s.terminalId, aliveIds)
       : s.terminalId;
     if (s.loaded || initialHashExplicit) {
       return nextTerminalId === s.terminalId ? base : { ...base, terminalId: nextTerminalId };
