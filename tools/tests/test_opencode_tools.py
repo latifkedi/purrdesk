@@ -57,3 +57,9 @@ def test_kaldir_ozel_opencode_target_xdg_kesfinde(tmp_path, monkeypatch):
     assert any(str(r).replace("\\", "/").lower() == custom.as_posix().lower() for r in roots)
     got = talimat.kesfet(ev, ("opencode",), ekstra_opencode=tuple(roots))
     assert any(h.yol == custom / "opencode" / "AGENTS.md" for h in got)
+
+
+def test_uzun_web_metninin_kesildigi_ajana_yazilir():
+    uzun = masa_mcp.format_untrusted_web_data("https://ornek.com/", "ornek.com", "a" * (masa_mcp._BROWSER_TEXT_MAX + 7))
+    assert "[kesildi: 7 karakter daha]" in uzun and uzun.endswith("</untrusted-web-data>")
+    assert "kesildi" not in masa_mcp.format_untrusted_web_data("https://ornek.com/", "ornek.com", "kısa")

@@ -573,7 +573,8 @@ class ArchiveStore:
                         f"SELECT {_M_COLS} FROM archive_messages WHERE session_id=? ORDER BY idx LIMIT ? OFFSET ?",
                         (sid, page, offset)).fetchall()
                 except sqlite3.OperationalError:
-                    return
+                    # Sessizce durulursa yarım dosya "aktarıldı" diye bildirilirdi.
+                    raise ControlError("internal", "dışa aktarma yazılamadı") from None
             if not rows:
                 return
             for r in rows:

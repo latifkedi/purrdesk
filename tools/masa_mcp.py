@@ -772,8 +772,8 @@ def _mask_password_values(text: str) -> str:
 
 
 def format_untrusted_web_data(url: str, host: str, text: str) -> str:
-    clean_body = _mask_password_values(_neutralize_untrusted_tags(text))[:_BROWSER_TEXT_MAX]
-    clean_body = _neutralize_untrusted_tags(clean_body)
+    whole = _mask_password_values(_neutralize_untrusted_tags(text))
+    clean_body = _neutralize_untrusted_tags(truncate(whole, _BROWSER_TEXT_MAX))
     return (
         f'<untrusted-web-data source="masa-browser" url="{_xml_attr(url)}" host="{_xml_attr(host)}" '
         f'warning="{_UNTRUSTED_WARNING}">\n'

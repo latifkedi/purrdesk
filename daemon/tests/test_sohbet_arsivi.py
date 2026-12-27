@@ -1097,6 +1097,36 @@ def test_sir_maskeleme_fts_ve_export_sizmaz(tmp_path):
         db.close()
 
 
+def test_okunamayan_arsiv_yarim_dosyayi_aktarildi_demez(tmp_path):
+    db = Database(tmp_path / "masa.db", MIGRATIONS_DIR)
+    home = tmp_path / "home"
+    cfg = SimpleNamespace(accounts=(), data_dir=tmp_path / "data", vault_root=tmp_path / "ornek-vault")
+    f = home / ".claude" / "projects" / "C--code-alfa" / f"{SID}.jsonl"
+    f.parent.mkdir(parents=True)
+    f.write_text(_l({"type": "user", "cwd": "C:\\code\\alfa", "message": {"content": "merhaba"}}), encoding="utf-8", newline="\n")
+    store = None
+    try:
+        _index(db, home, cfg)
+        store = ArchiveStore(db.path, db.path.parent / "archive", tmp_path / "exports")
+        asil = store.conn
+
+        class Bozuk:
+            def execute(self, sql, *a):
+                if "ORDER BY idx LIMIT" in sql:
+                    raise sqlite3.OperationalError("disk I/O error")
+                return asil.execute(sql, *a)
+
+        store.conn = Bozuk()
+        with pytest.raises(ControlError):
+            store.export(p.SohbetExportParams(id=archive_id("claude", SID), out_dir=str(tmp_path / "disa")))
+        store.conn = asil
+        assert list((tmp_path / "disa").iterdir()) == []
+    finally:
+        if store is not None:
+            store.close()
+        db.close()
+
+
 # --- Düzeltme turu 2 (Y1-Y9) regresyon testleri ---
 
 def test_y1_restricted_gorunur_arsivi_silmez(tmp_path):
