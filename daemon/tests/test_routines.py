@@ -723,6 +723,47 @@ def test_ajan_yaniti_komut_ciktisi_gibi_kisaltilmaz(tmp_path):
     db.close()
 
 
+def test_limiti_dolu_hesap_rutini_kapattirmaz(tmp_path):
+    svc, db, cfg = make_svc(tmp_path)
+    spec = cfg.profiles["ajan-test"]
+    r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="ajan-test", prompt="özet", max_failures=2))
+
+    def calistir(kod: str) -> p.Routine:
+        spec["args"] = ["-c", kod]
+        assert wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id).status == "error"
+        return svc.list().routines[0]
+
+    dolu = "print(\"You've hit your limit · resets 3pm\"); raise SystemExit(1)"
+    for _ in range(3):
+        son = calistir(dolu)
+        assert (son.enabled, son.failure_count, son.last_status, son.last_error) == (True, 0, "error", "çıkış kodu 1")
+    # başka hatalar eskisi gibi sayılır; araya giren limit sayacı sıfırlamaz
+    assert calistir("raise SystemExit(2)").failure_count == 1
+    assert calistir(dolu).failure_count == 1
+    assert calistir("raise SystemExit(2)").enabled is False
+    db.close()
+
+
+def test_limit_dolu_kaldikca_bildirim_yinelenmez(tmp_path):
+    svc, db, cfg = make_svc(tmp_path)
+    olaylar: list[p.RoutineFinished] = []
+    svc.hub = SimpleNamespace(publish=lambda _ad, veri: olaylar.append(veri))
+    svc._loop_ref = SimpleNamespace(call_soon_threadsafe=lambda fn, *a: fn(*a))
+    cfg.profiles["ajan-test"]["args"] = ["-c", "print('Claude usage limit reached'); raise SystemExit(1)"]
+    r = svc.create(p.RoutineCreateParams(name="ajan", schedule="interval", interval_s=60, action="agent",
+                                         profile="ajan-test", prompt="özet"))
+    for n in (1, 2, 3):
+        wait_done(svc, svc.run_now(p.RoutineIdParams(id=r.id)).id)
+        bekle = time.monotonic() + 5
+        while len(olaylar) < n and time.monotonic() < bekle:
+            time.sleep(0.02)
+    # arayüz (routineNotice) failures > 1 iken susar
+    assert [(o.status, o.failures > 1, o.disabled) for o in olaylar] == [
+        ("error", False, False), ("error", True, False), ("error", True, False)]
+    db.close()
+
+
 def _hesap(kimlik: str, klasor: str | None = None, *, tool: str = "claude", default: bool = False) -> SimpleNamespace:
     return SimpleNamespace(id=kimlik, tool=tool, default=default, env={"CLAUDE_CONFIG_DIR": klasor} if klasor else {})
 

@@ -53,6 +53,7 @@ OUTPUT_MAX_BYTES = 64 * 1024
 AGENT_OUTPUT_CHARS = 12_000  # ajanın yanıtı rutinin asıl sonucudur; komut çıktısı gibi 1200 karaktere kesilmez
 ACCOUNTS_KEY = "routine_accounts"
 NO_ACCOUNT = "rutinin hesabı artık yok; rutini düzenleyip hesap seç"
+LIMIT_TAIL_CHARS = 600
 CUT_MARK = "[…]\n\n"
 
 
@@ -123,6 +124,7 @@ class RoutineService:
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._clock_checked: float | None = None
+        self._limited: set[str] = set()  # son çalışması dolu limite takılan rutinler
         self._task: asyncio.Task | None = None
         self._loop_ref: asyncio.AbstractEventLoop | None = None
 
@@ -587,6 +589,7 @@ class RoutineService:
         exit_code: int | None = None
         error: str | None = None
         output = ""
+        limited = False
         proc: subprocess.Popen | None = None
         tmp = None
         try:
@@ -644,6 +647,7 @@ class RoutineService:
                 status, error = "ok", None
             else:
                 status, error = "error", f"çıkış kodu {exit_code}"
+                limited = action == "agent" and limit_message(output)
         except ControlError as e:
             status, error = "error", mask_output(e.message, self.cfg, 400)
         except Exception as e:  # noqa: BLE001 - beklenmeyen hata; ham çıktı/istek loglanmaz
@@ -656,7 +660,7 @@ class RoutineService:
                     tmp.close()
             duration_ms = max(0, int((self._mono() - entry.started_mono) * 1000))
             try:
-                self._finish(rid, run_id, status, exit_code, duration_ms, output, error, trigger)
+                self._finish(rid, run_id, status, exit_code, duration_ms, output, error, trigger, limited=limited)
             except Exception:  # noqa: BLE001
                 LOG.error("rutin tamamlanma kaydı yazılamadı")
 
@@ -678,7 +682,7 @@ class RoutineService:
         return mask_output(raw.decode("utf-8", errors="replace"), self.cfg, limit)
 
     def _finish(self, rid: str, run_id: str, status: str, exit_code: int | None, duration_ms: int, output: str,
-                error: str | None, trigger: str) -> None:
+                error: str | None, trigger: str, *, limited: bool = False) -> None:
         finished = self._now_ms()
         safe_output = mask_output(output, self.cfg, AGENT_OUTPUT_CHARS)  # uzunluk okunurken sınırlandı
         safe_error = mask_output(error, self.cfg, 400) if error else None
@@ -686,6 +690,9 @@ class RoutineService:
             entry = self._active.get(rid)
             if entry is not None and entry.run_id == run_id:
                 self._active.pop(rid, None)
+            # Arayüz yalnız dizinin ilk hatasını bildirir; limit dolu kaldıkça her çalışma yeniden bildirim olmasın.
+            again = limited and rid in self._limited
+            (self._limited.add if limited else self._limited.discard)(rid)
 
         news: list[p.RoutineFinished] = []
 
@@ -697,7 +704,9 @@ class RoutineService:
                 cur = repo.get_routine_row(c, rid)
                 if cur is not None:
                     old_failures = int(cur.get("failure_count") or 0)
-                    failed = status in ("error", "timeout")
+                    # Dolu limit rutinin kusuru değildir: sayılsaydı saatlik rutin birkaç saatte kapanır, limit
+                    # sıfırlanınca da geri açılmazdı.
+                    failed = status in ("error", "timeout") and not limited
                     new_failures = old_failures + 1 if failed else (0 if status == "ok" else old_failures)
                     patch: dict[str, Any] = {
                         "last_status": status,
@@ -726,7 +735,8 @@ class RoutineService:
                     repo.prune_runs(c, rid)
                     if status != "overlap":
                         news.append(p.RoutineFinished(
-                            routine_id=rid, name=cur["name"], action=cur["action"], trigger=trigger, status=status, failures=new_failures,
+                            routine_id=rid, name=cur["name"], action=cur["action"], trigger=trigger, status=status,
+                            failures=max(new_failures, 2) if again else new_failures,
                             disabled=failed and not is_once and patch.get("enabled") is False))
                 c.execute("COMMIT")
             except sqlite3.Error:
@@ -780,6 +790,13 @@ class RoutineService:
             except Exception:  # noqa: BLE001
                 LOG.exception("rutin zamanlayıcı turu başarısız")
             await asyncio.sleep(self.poll_s)
+
+
+def limit_message(text: str) -> bool:
+    """Ajan, limiti dolduğu için mi durdu? (terminaldeki geçişle aynı ileti deseni; yalnız yanıtın sonu)"""
+    from ..terminal.profiles import _LIMIT_RE  # noqa: PLC0415
+
+    return _LIMIT_RE.search(text[-LIMIT_TAIL_CHARS:]) is not None
 
 
 def _args_of(row: dict[str, Any]) -> list[str]:
