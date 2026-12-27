@@ -421,6 +421,10 @@ export function Routines() {
     setNotice("");
     try {
       await client.request("routines.update", { id: r.id, enabled: !r.enabled });
+      // Açık form ve bekleyen taslak eski anahtarı taşımasın: kaydedince rutini sessizce geri açardı (ya da kapatırdı).
+      const draft = routineDrafts.get(r.id);
+      if (draft) routineDrafts.set(r.id, { ...draft, enabled: !r.enabled });
+      setEditing((cur) => (cur !== null && cur !== "new" && cur.id === r.id ? { ...cur, enabled: !r.enabled } : cur));
       await load();
     } catch (e) {
       setNotice(errMessage(e, copy.hataKaydet));
@@ -521,7 +525,7 @@ export function Routines() {
       {editing !== null && (
         <RoutineForm key={editing === "new" ? "new" : `${editing.id}:${editing.enabled}`} initial={editingRoutine} profiles={profiles} copy={copy}
           onCancel={() => { setEditing(null); setNotice(""); }}
-          onDone={() => { setEditing(null); setNotice(""); void load(); }} />
+          onDone={() => { setEditing((cur) => (cur === editing ? null : cur)); setNotice(""); void load(); }} />
       )}
 
       {!loaded && routines.length === 0 ? (

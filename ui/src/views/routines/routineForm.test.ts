@@ -180,3 +180,32 @@ it("dokunulmamış form sayfaya dönünce kendiliğinden açılmaz", async () =>
   await flush();
   expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
 });
+
+it("düzenleme formu açıkken listeden kapatılan rutin, form kaydedilince yeniden açılmaz; yazılan metin kalır", async () => {
+  const r = { id: "r1", name: "A", description: "", schedule: "cron", interval_s: null, cron: "0 9 * * *", run_at: null, action: "command", command: "git", args: [], profile: null, prompt: null, cwd: null, timeout_s: 60, enabled: true, failure_count: 0, max_failures: 3, next_run_at: null, last_run_at: null, last_status: null, last_error: null, running: false, created_at: 1, updated_at: 2 };
+  list = [r];
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: A" }));
+  set("Ad", "Yeni ad");
+  list = [{ ...r, enabled: false }];
+  fireEvent.click(screen.getByRole("button", { name: "Kapat: A" }));
+  await flush();
+  expect((screen.getByLabelText("Ad") as HTMLInputElement).value).toBe("Yeni ad");
+  await save();
+  expect(saved().at(-1)).toMatchObject({ id: "r1", name: "Yeni ad", enabled: false });
+});
+
+it("kayıt sürerken açılan başka rutinin formu, ilk kayıt bitince kapanmaz", async () => {
+  const r = { id: "r1", name: "A", description: "", schedule: "cron", interval_s: null, cron: "0 9 * * *", run_at: null, action: "command", command: "git", args: [], profile: null, prompt: null, cwd: null, timeout_s: 60, enabled: true, failure_count: 0, max_failures: 3, next_run_at: null, last_run_at: null, last_status: null, last_error: null, running: false, created_at: 1, updated_at: 2 };
+  list = [r, { ...r, id: "r2", name: "B", updated_at: 1 }];
+  let done: (v: unknown) => void = () => undefined;
+  m.request.mockImplementation((cmd: string) => cmd === "routines.update" ? new Promise((ok) => { done = ok; }) : Promise.resolve({ routines: list, kill_switch: false }));
+  render(createElement(Routines));
+  await flush();
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: A" }));
+  fireEvent.click(screen.getByRole("button", { name: "Kaydet" }));
+  fireEvent.click(screen.getByRole("button", { name: "Düzenle: B" }));
+  await act(async () => done({}));
+  expect((screen.getByLabelText("Ad") as HTMLInputElement).value).toBe("B");
+});
