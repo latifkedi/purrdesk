@@ -23,7 +23,7 @@ def _code(coro) -> tuple[str | None, dict | None]:
 
 def _api(tmp_path: Path) -> WorktreeService:
     api = WorktreeService.__new__(WorktreeService)
-    api._creates, api._merges, api._remove_lock = {}, {}, asyncio.Lock()
+    api._creates, api._merges, api._checks, api._remove_lock = {}, {}, {}, asyncio.Lock()
     api._root = lambda _pid: tmp_path
     return api
 
