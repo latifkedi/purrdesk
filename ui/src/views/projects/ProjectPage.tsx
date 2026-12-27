@@ -384,6 +384,8 @@ export function ProjectPage() {
     id: "", error: "", done: false,
   });
   const [retryKey, setRetryKey] = useState(0);
+  // Anlık görüntü ayrıntı taşımaz: kopukken değişen devir/git bilgisi yeniden bağlanınca istenir.
+  const snapshotSeq = useStore((s) => s.snapshotSeq);
   const [localTermId, setLocalTermId] = useState<string | null>(null);
   const [tab, setTab] = useState<"work" | "history">("work");
 
@@ -402,7 +404,7 @@ export function ProjectPage() {
         setFetchState({ id, error: e.message || t("Proje ayrıntısı alınamadı", "Could not load project details"), done: true });
       });
     return () => { cancelled = true; };
-  }, [id, retryKey]);
+  }, [id, retryKey, snapshotSeq]);
 
   const settled = fetchState.id === id && fetchState.done;
   const loading = Boolean(id && !detail && !settled);

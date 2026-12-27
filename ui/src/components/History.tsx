@@ -162,6 +162,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
   const [state, setState] = useState<ListState>({ loading: true, more: false, indexing: false, error: "" });
   const [offset, setOffset] = useState(0);
   const [provider, setProvider] = useState<HistoryProviderFilter>("");
+  const snapshotSeq = useStore((s) => s.snapshotSeq); // yeniden bağlanınca hata takılı kalmasın
 
   useEffect(() => {
     let cancelled = false;
@@ -177,7 +178,7 @@ export function HistoryList({ projectId }: { projectId: string }) {
         if (!cancelled) setState({ loading: false, more: false, indexing: false, error: e.message || t("Geçmiş okunamadı", "Could not read history") });
       });
     return () => { cancelled = true; };
-  }, [projectId, offset, provider]);
+  }, [projectId, offset, provider, snapshotSeq]);
 
   const more = () => {
     setState((st) => ({ ...st, loading: true }));

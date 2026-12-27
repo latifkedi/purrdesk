@@ -44,3 +44,29 @@ it("ikinci sayfadayken proje değişince liste yeni projenin ilk sayfasından ba
   expect(titles(el)).toEqual(["b-0"]);
   await done();
 });
+
+it("bağlantı dönünce açık projenin devir özeti yeniden okunur", async () => {
+  let next = "eski adım";
+  request.mockImplementation((cmd) => cmd === "project.get"
+    ? Promise.resolve({ project: { id: "a", name: "A", workers: [] }, git: null, decisions: [], handoff: { next_step: next } }) : never());
+  const { el, done } = await mount();
+  expect(el.querySelector(".kv")?.textContent).toContain("eski adım");
+  next = "yeni adım";
+  await act(async () => useStore.setState((s) => ({ snapshotSeq: s.snapshotSeq + 1 })));
+  expect(el.querySelector(".kv")?.textContent).toContain("yeni adım");
+  await done();
+});
+
+it("koparken okunamayan geçmiş bağlantı dönünce kendiliğinden gelir", async () => {
+  let online = false;
+  request.mockImplementation((cmd) => cmd !== "history.sessions" ? never()
+    : online ? Promise.resolve({ sessions: [session("s1")], more: false, indexing: false }) : Promise.reject(new Error("Bağlantı koptu")));
+  const { el, done } = await mount();
+  await openHistory(el);
+  expect(el.querySelector(".hist-list [role=alert]")?.textContent).toBe("Bağlantı koptu");
+  online = true;
+  await act(async () => useStore.setState((s) => ({ snapshotSeq: s.snapshotSeq + 1 })));
+  expect(el.querySelector(".hist-list [role=alert]")).toBeNull();
+  expect(titles(el)).toEqual(["s1"]);
+  await done();
+});
