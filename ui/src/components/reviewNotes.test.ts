@@ -162,3 +162,31 @@ it("yarım kalmış birleştirmede çakışan dosyalar ajana gider; uzun liste k
   expect(prompt).not.toContain("b.ts");
   expect(conflictPrompt("main", Array.from({ length: 42 }, (_, i) => `d${i}`))).toContain("d39 ve 2 dosya daha.");
 });
+
+it("yazılıp eklenmemiş not pencere kapanıp açılınca durur; eklenince silinir", async () => {
+  show();
+  fireEvent.click(await screen.findByText("Dosyaya not"));
+  fireEvent.change(screen.getByLabelText("Ajana not"), { target: { value: "yarım not" } });
+  cleanup();
+  show();
+  fireEvent.click(await screen.findByText("Dosyaya not"));
+  expect((screen.getByLabelText("Ajana not") as HTMLInputElement).value).toBe("yarım not");
+  fireEvent.click(screen.getByText("Not ekle"));
+  cleanup();
+  show();
+  fireEvent.click(await screen.findByText("Dosyaya not"));
+  expect((screen.getByLabelText("Ajana not") as HTMLInputElement).value).toBe("");
+});
+
+it("notlar gönderilirken eklenen yeni not silinmez", async () => {
+  show();
+  await addOnNewLine("ilk");
+  let done: (r: string) => void = () => undefined;
+  m.send.mockImplementationOnce(() => new Promise((r) => { done = r; }));
+  fireEvent.click(screen.getByText("1 notu ajana gönder"));
+  await addOnNewLine("ikinci");
+  await act(async () => done("sent"));
+  expect(m.send.mock.calls[0][1]).not.toContain("ikinci");
+  expect(screen.queryByText("ilk")).toBeNull();
+  expect(screen.getByText("ikinci")).toBeTruthy();
+});

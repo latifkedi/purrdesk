@@ -4,16 +4,20 @@ import { X } from "lucide-react";
 import { t } from "../lib/dil";
 import { copyText } from "../lib/buildInfo";
 import type { WorktreeInfo } from "../lib/protocol.gen";
-import { MAX_NOTES, makeNote, reviewPrompt, targetLabel } from "../lib/reviewNotes";
+import { MAX_NOTES, makeNote, readNotes, reviewPrompt, targetLabel } from "../lib/reviewNotes";
 import type { NoteTarget, ReviewNote } from "../lib/reviewNotes";
 import { useStore } from "../lib/store";
 import { agentIn, sendProblem, sendToAgent } from "../terminal/agentSend";
 import { Button, Icon } from "./ui";
 
+/** Eklenmemiş not metni (klasör başına, bellekte): pencere kapanıp açılınca kaybolmaz. */
+const drafts = new Map<string, string>();
+
 export function ReviewNotes({ w, terminalId, target, notes, onTarget, onNotes }: {
   w: WorktreeInfo; terminalId?: string; target: NoteTarget | null; notes: ReviewNote[]; onTarget(t: NoteTarget | null): void; onNotes(n: ReviewNote[]): void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setTextState] = useState(() => drafts.get(w.path) ?? "");
+  const setText = (v: string) => { setTextState(v); if (v) drafts.set(w.path, v); else drafts.delete(w.path); };
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; bad: boolean } | null>(null);
   const terminals = useStore((s) => s.terminals);
@@ -32,11 +36,12 @@ export function ReviewNotes({ w, terminalId, target, notes, onTarget, onNotes }:
   const send = async () => {
     if (!agent) return;
     setBusy(true);
+    const sent = new Set(notes.map((n) => n.id));
     const result = await sendToAgent(agent, reviewPrompt(notes));
     setBusy(false);
     const problem = sendProblem(result);
     if (problem) { say(problem, true); return; }
-    onNotes([]);
+    onNotes(readNotes(w.path).filter((n) => !sent.has(n.id))); // gönderim sürerken eklenen not kalır
     say(result === "queued" ? t("Ajan çalışıyor; notlar sıraya alındı.", "The agent is working; the notes are queued.") : t("Notlar ajana gönderildi.", "The notes were sent to the agent."));
   };
   // Başka satıra tıklanınca yazılan metin kalır, odak kutuya döner.
