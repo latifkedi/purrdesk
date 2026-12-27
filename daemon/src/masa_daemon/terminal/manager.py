@@ -772,6 +772,13 @@ class TerminalManager:
             # Hook gelmeden (ör. güven sorusu beklerken) uygulama kapansa da oturum bu terminalle geri gelir.
             term.last_session_id = moved
             term.session_ids.add(moved)
+        if src.user_title and (term := self.terminals.get(model.id)) is not None:
+            # Aynı iş sürüyor: kullanıcının verdiği ad da yeni terminale geçer (bildirim ve geri yükleme bu adı kullanır).
+            term.title = term.user_title = src.user_title
+            term.title_full, term.user_renamed = None, True
+            self._changed()
+            model = term.model()
+            self.hub.publish("terminal.updated", model)
         return model
 
     def _close_run(self, term: Terminal) -> None:

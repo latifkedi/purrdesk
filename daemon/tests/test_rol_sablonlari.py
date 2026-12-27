@@ -352,6 +352,23 @@ def _mgr(tmp_path, profiles_map, accounts=(), monkeypatch=None):
     return m, started
 
 
+def test_baska_hesapta_surdurulen_terminal_kullanicinin_verdigi_adi_tasir(tmp_path, monkeypatch):
+    async def go():
+        accs = (SimpleNamespace(id="a", tool="claude", env={}), SimpleNamespace(id="b", tool="claude", env={}))
+        m, _started = _mgr(tmp_path, dict(RAW), accounts=accs)
+        src = manager.Terminal("t1", "l1", None, "claude", tmp_path, _Session(), account_id="a")  # type: ignore[arg-type]
+        src.last_session_id = "3f2b8a1c-0000-0000-0000-000000000000"
+        m.terminals["t1"] = src
+        monkeypatch.setattr(account_info, "copy_session", lambda *a, **k: True)
+        await m.rename(p.TerminalRenameParams(id="t1", title="Ödeme servisi"))
+        yeni = await m.continue_(p.TerminalContinueParams(id="t1", account_id="b"))
+        assert (yeni.title, yeni.user_title) == ("Ödeme servisi", "Ödeme servisi")
+        term = m.terminals[yeni.id]
+        assert term.user_renamed and not m._can_auto_title(term)  # oturum başlığı kullanıcının adını ezmez
+
+    asyncio.run(go())
+
+
 def test_plan_oturumu_geri_yuklemede_ve_surdurmede_plan_modunda_kalir(tmp_path, monkeypatch):
     async def go():
         m, started = _mgr(tmp_path, dict(RAW))
