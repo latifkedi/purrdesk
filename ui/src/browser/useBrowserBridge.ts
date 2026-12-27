@@ -8,7 +8,7 @@ import {
   abortAgentBrowserAction, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent,
   applyBrowserStateEvent, BROWSER_AGENT_CONTROL_KEY, closeBrowserPage, evaluateBrowserSharePolicy,
   executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, openBrowserPage, openBrowserTab,
-  refreshBrowserExclusions, unshareBrowserPage,
+  refreshBrowserExclusions, resyncBrowserAfterReconnect, unshareBrowserPage,
 } from "../app/actions";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
 import { listMountedPages, listenBrowserEvent, tryInvokeBrowser } from "./bridge";
@@ -36,6 +36,7 @@ export function subscribeBrowserRelayout(fn: () => void): () => void {
 
 export function useBrowserBridge(): void {
   const loaded = useStore((s) => s.loaded);
+  const snapshotSeq = useStore((s) => s.snapshotSeq);
   const view = useStore((s) => s.view);
   const overlayOpen = useStore((s) => isAnyOverlayOpen(s));
   const kasaUnlocked = useStore((s) => s.kasa?.unlocked === true);
@@ -75,6 +76,11 @@ export function useBrowserBridge(): void {
     if (!loaded) return;
     void refreshBrowserExclusions();
   }, [loaded]);
+
+  // Her yeni bağlantıda (daemon yeniden başlamış olabilir) açık sekmeleri ve paylaşımları yeniden bildir
+  useEffect(() => {
+    if (snapshotSeq > 0) void resyncBrowserAfterReconnect();
+  }, [snapshotSeq]);
 
   // Kasa açıldığında veya kayıt eklendiğinde açık sekmelerin paylaşım korumasını yeniden denetle
   useEffect(() => {

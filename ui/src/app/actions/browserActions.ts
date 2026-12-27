@@ -264,6 +264,29 @@ export async function unshareBrowserPage(pageId: string, notifyDaemon = true): P
   }
 }
 
+/**
+ * Yeni bağlantıda çağrılır: daemon açık sekmeleri ve paylaşımları yalnız RAM'de tutar, yeniden başlayınca unutur.
+ * Sekmeler yeniden bildirilir; daemon'da kalmayan paylaşım süresi dolmadıysa baştan kurulur.
+ */
+export async function resyncBrowserAfterReconnect(): Promise<void> {
+  syncOpenBrowserTabs();
+  const shared = allBrowserTabs(useStore.getState().browserPages).filter((p) => p.shared && !p.incognito);
+  if (shared.length === 0) return;
+  let alive: Set<string>;
+  try {
+    const res = await client.request("browser.page.shared", {});
+    alive = new Set(res.pages.map((p) => p.page_id));
+  } catch {
+    return; // yeniden koptu: sonraki bağlantı dener
+  }
+  for (const p of shared) {
+    const cur = findBrowserTab(useStore.getState().browserPages, p.id)?.tab;
+    if (alive.has(p.id) || !cur?.shared || cur.url !== p.url) continue;
+    updateBrowserPage(p.id, { shared: false, sharedOrigin: null, sharedExpiresAt: null });
+    if (p.sharedExpiresAt == null || Date.now() < p.sharedExpiresAt) void evaluateBrowserSharePolicy(p.id);
+  }
+}
+
 const sharingPages = new Set<string>();
 
 async function shareBrowserPageNow(pageId: string): Promise<{ ok: boolean; error?: string }> {

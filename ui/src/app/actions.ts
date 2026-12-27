@@ -117,6 +117,7 @@ export {
   recordBrowserVisit,
   refreshBrowserExclusions,
   resetBrowserActionState,
+  resyncBrowserAfterReconnect,
   saveBrowserExclusions,
   selectBrowserTab,
   syncOpenBrowserTabs,
