@@ -33,6 +33,9 @@ import { chatViewEnabled, onChatPanesChange, openChatPanes } from "../../termina
 
 const LONG_HANDOFF_CHARS = 280;
 
+/** Yazılan "sıradaki adım" taslakları (proje kimliği → metin): başka sayfaya geçince ya da yan sütun gizlenince kaybolmaz. */
+const nextDrafts = new Map<string, string>();
+
 /**
  * Kutu gövdesi: kendi içinde dikey kayar (sınırlı yükseklik), taşıyorsa "Tamamını gör" sınırı genişletir.
  * Her kutu aynı mantığı kullanır (Devir özeti, Son kararlar). Kaydırma zinciri açık (overscroll auto): gövdenin ucuna
@@ -79,7 +82,8 @@ function HandoffBox({
   project: Project; handoff: Handoff | null | undefined; loading: boolean; error: string; onRetry(): void;
 }) {
   const [edit, setEdit] = useState<VaultEditParams | null>(null);
-  const [nextDraft, setNextDraft] = useState<string | null>(null);
+  const [nextDraft, setNextDraft] = useState<string | null>(() => nextDrafts.get(project.id) ?? null);
+  const closeDraft = () => { nextDrafts.delete(project.id); setNextDraft(null); };
   const now = useNow();
   const fields: [string, string][] = handoff ? [
     [t("Aktif hedef", "Active goal"), handoff.active_goal ?? ""],
@@ -138,11 +142,11 @@ function HandoffBox({
         <div className="stack vw-edit">
           <label className="section-label" htmlFor="vw-next">{TR.yazma.siradakiEtiket}</label>
           <textarea id="vw-next" className="input" rows={3} maxLength={2000} value={nextDraft}
-            onChange={(e) => setNextDraft(e.target.value)} />
+            onChange={(e) => { nextDrafts.set(project.id, e.target.value); setNextDraft(e.target.value); }} />
           <div className="row">
             <button type="button" className="btn" data-variant="primary" disabled={!nextDraft.trim()}
               onClick={() => setEdit({ kind: "handoff.next_step", project_id: project.id, value: nextDraft })}>{TR.yazma.onizle}</button>
-            <button type="button" className="btn" data-variant="ghost" onClick={() => setNextDraft(null)}>{TR.yazma.vazgec}</button>
+            <button type="button" className="btn" data-variant="ghost" onClick={closeDraft}>{TR.yazma.vazgec}</button>
           </div>
         </div>
       )}
@@ -165,7 +169,7 @@ function HandoffBox({
         </div>
       )}
       <VaultWriteDialog edit={edit} onClose={() => setEdit(null)}
-        onDone={() => { if (edit?.kind === "handoff.next_step") setNextDraft(null); }} />
+        onDone={() => { if (edit?.kind === "handoff.next_step") closeDraft(); }} />
     </section>
   );
 }
