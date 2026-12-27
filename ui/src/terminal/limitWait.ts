@@ -62,8 +62,10 @@ export function autoWaitForLimit(terminal: Terminal, accounts: readonly AccountS
   // Çıktıda geçen bir limit cümlesi yetmez: tur gerçekten limit hatasıyla bitmiş olmalı.
   if (agentOf(terminal.id)?.state !== "error") return;
   const at = limitResetAt(terminal, accounts);
-  if (at === null || at <= Date.now() || useLimitWait.getState().waits[terminal.id] || Math.abs((declined.get(terminal.id) ?? 0) - at) <= RESET_JITTER_MS) return;
-  if (continuesElsewhere(terminal.id, useStore.getState().terminals)) return;
+  if (at === null || at <= Date.now()) return;
+  // İş öteki hesapta sürdü: orası bitip kapatılınca eski oturum aynı işe yeniden başlamasın.
+  if (continuesElsewhere(terminal.id, useStore.getState().terminals)) { declined.set(terminal.id, at); return; }
+  if (useLimitWait.getState().waits[terminal.id] || Math.abs((declined.get(terminal.id) ?? 0) - at) <= RESET_JITTER_MS) return;
   waitForLimit(terminal.id, at);
 }
 

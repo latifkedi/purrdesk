@@ -153,3 +153,18 @@ it("hata olayından hemen önce kurulan bekleme düşmez; tur sürmeye devam ede
   await vi.advanceTimersByTimeAsync(60_000);
   expect(wait()).toBeUndefined();
 });
+
+it("öteki hesapta biten iş: oradaki terminal kapatılınca eski oturum kendiliğinden kurulmaz, sonraki limitte kurulur", () => {
+  const at = AT + 86_400_000;
+  const list = (x: number) => [acc({ five_hour_pct: 100, five_hour_resets_at: x, weekly_pct: 1, weekly_resets_at: x })];
+  autoWaitForLimit(term(), list(at));
+  expect(wait()?.at).toBe(at);
+  elsewhere.on = true; // kullanıcı "sıradaki hesapla sürdür"e bastı
+  autoWaitForLimit(term(), list(at));
+  cancelLimitWait("t1"); // sıradaki denetim beklemeyi düşürür
+  elsewhere.on = false; // iş bitti, yeni terminal kapatıldı
+  autoWaitForLimit(term(), list(at));
+  expect(wait()).toBeUndefined();
+  autoWaitForLimit(term(), list(at + 5 * 3_600_000));
+  expect(wait()?.at).toBe(at + 5 * 3_600_000);
+});
