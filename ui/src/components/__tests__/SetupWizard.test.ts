@@ -199,3 +199,41 @@ describe("kod ve araç adımları", () => {
     expect(screen.queryByTestId("sihirbaz-proje-yok")).toBeNull();
   });
 });
+
+describe("vault yolu değişince", () => {
+  it("süren denetimin geç gelen sonucu yeni yola yazılmaz", async () => {
+    let bitir: (v: unknown) => void = () => undefined;
+    rpc.inspectVaultPath.mockReturnValue(new Promise((r) => { bitir = r; }));
+    open({ initialStep: "vault" });
+    await flush();
+    const input = screen.getByLabelText("Vault yeri");
+    fireEvent.change(input, { target: { value: "D:/Eski" } });
+    click("Klasörü denetle");
+    fireEvent.change(input, { target: { value: "D:/Yeni" } });
+    await act(async () => bitir({ result: { path: "D:/Eski", mode: "taninan_vault", can_write: true }, error: null }));
+    expect(screen.queryByTestId("sihirbaz-vault-durum")).toBeNull();
+    expect((screen.getByRole("button", { name: "İleri" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Klasörü denetle" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("önceki vault'un 'zaten var' işaretli projeleri yeni vault'a taşınmaz", async () => {
+    rpc.inspectVaultPath.mockResolvedValue({ result: { path: "D:/Eski", mode: "taninan_vault", can_write: true }, error: null });
+    rpc.scanCodeProjects.mockResolvedValue({ projects: [{ id: "p", name: "Proje P", rel_code_path: "p", selected: false, already_in_vault: true }], error: null });
+    open({ initialStep: "vault" });
+    await flush();
+    fireEvent.change(screen.getByLabelText("Vault yeri"), { target: { value: "D:/Eski" } });
+    click("Klasörü denetle");
+    await flush();
+    click("İleri");
+    fireEvent.change(screen.getByLabelText("Kod klasörü"), { target: { value: "D:/Kod" } });
+    click("Git projelerini bul");
+    expect(await screen.findByText(/Proje P/)).toBeTruthy();
+    click("Geri");
+    rpc.inspectVaultPath.mockResolvedValue({ result: { path: "D:/Yeni", mode: "yeni_iskelet", can_write: true }, error: null });
+    fireEvent.change(screen.getByLabelText("Vault yeri"), { target: { value: "D:/Yeni" } });
+    click("Klasörü denetle");
+    await flush();
+    click("İleri");
+    expect(screen.queryByText(/Proje P/)).toBeNull();
+  });
+});

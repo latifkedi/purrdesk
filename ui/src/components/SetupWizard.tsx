@@ -100,6 +100,8 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
   const [scanningCode, setScanningCode] = useState(false);
   const codePathRef = useRef("");
   useEffect(() => { codePathRef.current = draft.codePath.trim(); }, [draft.codePath]);
+  const vaultPathRef = useRef("");
+  useEffect(() => { vaultPathRef.current = draft.vaultPath.trim(); }, [draft.vaultPath]);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -169,6 +171,7 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
     const { result, error } = await inspectVaultPath(trimmed, dl);
     if (!mounted.current) return;
     setCheckingVault(false);
+    if (vaultPathRef.current !== trimmed) return; // denetim sürerken yol değişti: sonuç bu klasörün değil
     if (error || !result) {
       edit((d) => ({ ...d, inspection: null, useSubfolder: false }));
       setVaultError(error || (draft.lang === "en" ? "Could not inspect vault folder" : "Vault incelenemedi"));
@@ -365,7 +368,10 @@ export function SetupWizard({ status, onDismiss, onSwitchClassic, onSubmitting, 
                 placeholder={draft.lang === "en" ? "D:/Notes/Vault" : "D:/Notlarim/Vault"}
                 value={draft.vaultPath}
                 onChange={(path) => {
-                  edit((d) => ({ ...d, vaultPath: path, inspection: null, useSubfolder: false }));
+                  // "Vault'ta zaten var" işaretleri önceki vault'undu: kalırsa yeni vault'a kart açılamazdı.
+                  const staleProjects = draft.projects.some((p) => p.already_in_vault);
+                  edit((d) => ({ ...d, vaultPath: path, inspection: null, useSubfolder: false, ...(staleProjects ? { projects: [] } : {}) }));
+                  if (staleProjects) setScannedPath("");
                   setVaultError(null);
                 }}
               />
