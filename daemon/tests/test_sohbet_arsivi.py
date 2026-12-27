@@ -1713,6 +1713,26 @@ def test_bosalan_kaynak_arsivdeki_oturumu_silmez(env, bozuk, full):
     con.close()
 
 
+def test_silinen_hesabin_uzun_oturumunu_kisa_kopya_devralmaz(env):
+    """Hesap değişiminde eski hesapta kalan kısa kopya, uzun olan silinince arşivdeki tam sohbetin üzerine yazıyordu."""
+    db, home, cfg, tmp, _ = env
+    cf, _xf = _write_all(home)
+    kisa = home / ".claude-iki" / "projects" / cf.parent.name / cf.name
+    kisa.parent.mkdir(parents=True)
+    kisa.write_bytes(b"".join(cf.read_bytes().splitlines(keepends=True)[:1]))
+    _index(db, home, cfg)
+    aid = archive_id("claude", SID)
+    con = sqlite3.connect(tmp / "masa.db")
+    satir = "SELECT source_path, raw_path, message_count FROM archive_sessions WHERE id=?"
+    once = con.execute(satir, (aid,)).fetchone()
+    assert once[0] == str(cf) and once[2] > 1
+    ham = Path(once[1]).read_bytes()
+    cf.unlink()
+    _index(db, home, cfg, full=True)
+    assert con.execute(satir, (aid,)).fetchone() == once and Path(once[1]).read_bytes() == ham
+    con.close()
+
+
 def test_temizlikle_silinen_oturum_buyuyunce_butun_doner(env):
     db, home, cfg, tmp, _ = env
     cf, _xf = _write_all(home)

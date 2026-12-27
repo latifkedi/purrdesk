@@ -608,7 +608,9 @@ class ArchiveIndexer:
                     ex_size = Path(ex[0]).stat().st_size if Path(ex[0]).is_file() else -1
                 except OSError:
                     ex_size = -1
-                if ex_size >= size and not full:
+                # Sahip dosya silinmiş ve arşivdeki kopya daha uzunsa kısa kopya devralmaz: tek tam nüsha arşivdekidir.
+                tek_nusha = ex_size < 0 and bool(ex[1]) and _safe_size(Path(ex[1])) > size
+                if tek_nusha or (ex_size >= size and not full):
                     self.conn.execute("BEGIN IMMEDIATE")
                     try:
                         self._set_cursor(key, provider, key, size, size, mtime, sid_guess, skip=0,
