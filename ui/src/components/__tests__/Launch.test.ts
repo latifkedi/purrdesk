@@ -8,7 +8,7 @@ import { useStore } from "../../lib/store";
 
 const noopLauncher: Launcher = {
   launch: async () => null,
-  login: async () => {},
+  login: async () => true,
   error: "",
   busy: null,
 };

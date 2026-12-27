@@ -66,12 +66,18 @@ export function useLauncher(opts?: { stay?: boolean; worktreeId?: string | null;
       setBusy(null);
     }
   };
-  const login = async (acc: AccountSummary): Promise<void> => {
+  /** Açılırken düğmeler kilitlenir (çift tık ikinci giriş terminali açmaz); açılamazsa false. */
+  const login = async (acc: AccountSummary, profile: AgentProfile): Promise<boolean> => {
     setError("");
+    setBusy(profile);
     try {
       await loginAccount(acc.id, acc.tool);
+      return true;
     } catch (e) {
       setError((e as Error).message || t("Giriş terminali açılamadı", "Could not open the sign-in terminal"));
+      return false;
+    } finally {
+      setBusy(null);
     }
   };
   return { launch, login, error, busy };
@@ -158,7 +164,7 @@ export function LaunchButton({
     setOpen(false);
     const acc = list.find((a) => a.id === accountId);
     if (acc?.logged_in === false) {
-      await launcher.login(acc);
+      await launcher.login(acc, agent.profile);
       return;
     }
     const t = await launcher.launch(agent.profile, target, accountId);
@@ -370,8 +376,7 @@ export function NewMenu() {
   const pickPlace = (id: string) => set({ launchTarget: id ? { kind: "project", projectId: id } : { kind: "chief" } });
   const start = async (agent: AgentDef, acc: AccountSummary | undefined, picked = false) => {
     if (acc?.logged_in === false) {
-      close();
-      await launcher.login(acc);
+      if (await launcher.login(acc, agent.profile)) close(); // hata menüde görünür: önce kapanırsa kaybolur
       return;
     }
     const t = await launcher.launch(agent.profile, target, acc?.id ?? null);
