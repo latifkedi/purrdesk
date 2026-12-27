@@ -118,8 +118,10 @@ it("ayar açıkken kendiliğinden kurulur; vazgeçilen aynı saat için yeniden 
   declineLimitWait("t1");
   autoWaitForLimit(term(), list(AT));
   expect(wait()).toBeUndefined();
-  autoWaitForLimit(term(), list(AT + 1));
-  expect(wait()?.at).toBe(AT + 1);
+  autoWaitForLimit(term(), list(AT - 57)); // aynı pencere, başka kaynaktan ölçüm: saat milisaniye oynar
+  expect(wait()).toBeUndefined();
+  autoWaitForLimit(term(), list(AT + 5 * 3_600_000)); // sonraki pencere
+  expect(wait()?.at).toBe(AT + 5 * 3_600_000);
   cancelLimitWait("t1");
   elsewhere.on = true;
   autoWaitForLimit(term(), list(AT + 2));

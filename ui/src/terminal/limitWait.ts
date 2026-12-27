@@ -55,12 +55,14 @@ function put(tid: string, w: LimitWait | null): void {
 export const RESUME_AUTO_KEY = "limit_resume_auto";
 /** Kullanıcının vazgeçtiği bekleme aynı sıfırlanma için kendiliğinden yeniden kurulmaz. */
 const declined = new Map<string, number>();
+/** Aynı pencerenin saati ölçümün kaynağına göre biraz oynar (daemon'daki RESET_JITTER_MS ile aynı). */
+const RESET_JITTER_MS = 120_000;
 
 export function autoWaitForLimit(terminal: Terminal, accounts: readonly AccountSummary[]): void {
   // Çıktıda geçen bir limit cümlesi yetmez: tur gerçekten limit hatasıyla bitmiş olmalı.
   if (agentOf(terminal.id)?.state !== "error") return;
   const at = limitResetAt(terminal, accounts);
-  if (at === null || at <= Date.now() || useLimitWait.getState().waits[terminal.id] || declined.get(terminal.id) === at) return;
+  if (at === null || at <= Date.now() || useLimitWait.getState().waits[terminal.id] || Math.abs((declined.get(terminal.id) ?? 0) - at) <= RESET_JITTER_MS) return;
   if (continuesElsewhere(terminal.id, useStore.getState().terminals)) return;
   waitForLimit(terminal.id, at);
 }
