@@ -5,6 +5,8 @@
 - Quit from the tray asks first when queued prompts, or sessions waiting for a limit to reset, would be lost. Terminals keep running in the background as before.
 - History: a very long session shows its latest 2,000 turns instead of its first, and says how many earlier turns are hidden.
 - Agents' Purrdesk MCP tools find the local service when `paths.data_dir` is set to another folder.
+- Accounts: deleting an account also deletes its automatic switching limit. Before, an account added later could silently start with the deleted one's limit.
+- Data import: times written in UTC (YouTube history) count toward your own day instead of the UTC day.
 
 ## 0.7.8 — 2026-12-27 (preview)
 
