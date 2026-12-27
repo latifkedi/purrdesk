@@ -214,7 +214,8 @@ export function acquireTermInstance(id: string, hostEl: HTMLElement, visible: bo
 
   const { theme, font } = readTheme();
   const term = new Terminal({
-    ...size, theme, fontFamily: font, fontSize: 13, lineHeight: 1.15, cursorBlink: true, scrollback: 5000,
+    // Gizli sekmede ölçülecek yer yok: xterm'in 80x24'üyle bağlanmak programın ekranını daraltıp yeniden sardırırdı.
+    ...(size ?? lastSize.get(id) ?? DAEMON_SIZE), theme, fontFamily: font, fontSize: 13, lineHeight: 1.15, cursorBlink: true, scrollback: 5000,
     // Kaydırma çubuğunun genişliği; FitAddon sütun hesabında aynı değeri düşer (varsayılan 14).
     overviewRuler: { width: 10 },
     // ConPTY (1.22+) boyut değişince ekranı yeniden çizmez, kendi tamponunu sarar; imleç satırı da aynı sarılmalı.

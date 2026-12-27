@@ -4,7 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TermHandlers } from "./termSocket";
 
-interface FakeSocket { handlers: TermHandlers; writes: string[]; reattached: number }
+interface FakeSocket { handlers: TermHandlers; writes: string[]; reattached: number; size: { cols: number; rows: number } }
 const sockets: FakeSocket[] = [];
 
 vi.mock("@xterm/addon-webgl", () => ({ WebglAddon: class { activate() {} dispose() {} } }));
@@ -14,7 +14,7 @@ vi.mock("./termSocket", () => ({
     writes: string[] = [];
     reattached = 0;
     connection = 1;
-    constructor(_id: string, _getInfo: unknown, public handlers: TermHandlers) { sockets.push(this); }
+    constructor(_id: string, _getInfo: unknown, public handlers: TermHandlers, public size: { cols: number; rows: number }) { sockets.push(this); }
     start() {}
     dispose() {}
     reattach() { this.reattached++; }
@@ -35,6 +35,7 @@ beforeAll(() => {
 
 const { acquireTermInstance, disposeTermInstance, pruneTermPool, releaseTermInstance, restoreScrollAndRefresh, setTermVisible } = await import("./termPool");
 const { clearUnsentInput, hasUnsentInput } = await import("./terminalInput");
+const { useStore } = await import("../lib/store");
 const enc = (s: string) => new TextEncoder().encode(s);
 const RESET = "\x1bc";
 
@@ -228,5 +229,20 @@ describe("xterm'in kendi yanıtı kullanıcı yazısı sayılmaz", () => {
     await settled();
     expect(sock.writes.length).toBeGreaterThan(0);
     expect(hasUnsentInput("t1")).toBe(false);
+  });
+});
+
+describe("arka plandaki sekmenin boyutu", () => {
+  it("sayfaya dönünce gizli sekme son boyutuyla bağlanır; bilinmiyorsa daemon'un açılış boyutuyla", () => {
+    useStore.setState({ terminals: [{
+      id: "t1", launch_id: "l", project_id: null, profile: "claude", title: "t1", cwd: "C:/x", status: "running", started_at: 0, last_activity_at: 0,
+    }] });
+    const { inst, sock } = open("t1");
+    expect(sock.size).toEqual({ cols: 120, rows: 30 });
+    inst.term.resize(173, 41);
+    releaseTermInstance("t1", inst.stageEl.parentElement);
+    pruneTermPool(new Set());
+    expect(open("t1").sock.size).toEqual({ cols: 173, rows: 41 });
+    useStore.setState({ terminals: [] });
   });
 });
