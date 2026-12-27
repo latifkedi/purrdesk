@@ -9,7 +9,7 @@ import { usePromptQueue } from "../terminal/promptQueue";
 import { limitWaits, queuedPrompts, usePlainQuit, useQuitRoutines } from "../app/useQuitListener";
 
 /** Yalnız pencerenin belleğinde duran, çıkınca gidecek işler. */
-function MemoryOnly() {
+export function MemoryOnly() {
   const waits = useLimitWait(limitWaits);
   const queued = usePromptQueue(queuedPrompts);
   return (

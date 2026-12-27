@@ -9,7 +9,8 @@ vi.mock("../../lib/dil", async (asil) => ({ ...await asil<typeof import("../../l
 const { PreferencesSection } = await import("./PreferencesSection");
 const { usePromptQueue } = await import("../../terminal/promptQueue");
 const { uiLang } = await import("../../lib/dil");
-afterEach(() => { cleanup(); m.choose.mockClear(); usePromptQueue.setState({ queues: {} }); });
+const { useLimitWait } = await import("../../terminal/limitWait");
+afterEach(() => { cleanup(); m.choose.mockClear(); usePromptQueue.setState({ queues: {} }); useLimitWait.setState({ waits: {} }); });
 
 const oteki = uiLang() === "en" ? "Türkçe" : "English";
 const sec = (name: string | RegExp) => fireEvent.click(screen.getByText(name));
@@ -31,4 +32,12 @@ it("sıra boşken dil hemen değişir", () => {
   render(createElement(PreferencesSection, { part: "gorunum" }));
   sec(oteki);
   expect(m.choose).toHaveBeenCalledTimes(1);
+});
+
+it("limitin sıfırlanmasını bekleyen oturum varken de sorulur", () => {
+  useLimitWait.setState({ waits: { t1: { problem: null } as never } });
+  render(createElement(PreferencesSection, { part: "gorunum" }));
+  sec(oteki);
+  expect(m.choose).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toMatch(/1 (oturum|session)/);
 });
