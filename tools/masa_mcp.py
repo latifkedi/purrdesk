@@ -101,7 +101,7 @@ def daemon_call(cmd: str, data: dict[str, Any] | None = None, timeout: float = W
 
     try:
         with connect(f"ws://127.0.0.1:{port}/ws/control", open_timeout=timeout,
-                     close_timeout=1, max_size=16 * 1024 * 1024) as ws:
+                     close_timeout=1, max_size=16 * 1024 * 1024, proxy=None) as ws:  # yerel: sistem vekili atlanır
             ws.send(json.dumps({"v": 1, "id": "h", "cmd": "hello",
                                 "data": {"token": token, "protocol_version": 1}}))
             hello = json.loads(ws.recv(timeout=left()))

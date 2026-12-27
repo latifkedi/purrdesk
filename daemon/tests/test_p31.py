@@ -204,6 +204,28 @@ def test_daemon_kapali_ve_token_yok(tmp_path, monkeypatch, daemon_lock):
         mcp.daemon_call("snapshot")
 
 
+def test_daemon_baglantisi_sistem_vekiline_gitmez(tmp_path, monkeypatch, daemon_lock):
+    """HTTP_PROXY tanımlı bilgisayarda köprü yerel daemon'a doğrudan bağlanır (vekile gidince her araç hata veriyordu)."""
+    from websockets.sync.server import serve
+
+    def yanit(ws):
+        for raw in ws:
+            msg = json.loads(raw)
+            ws.send(json.dumps({"id": msg["id"], "ok": True, "data": {"cmd": msg["cmd"]}}))
+
+    for ad in ("NO_PROXY", "no_proxy", "http_proxy", "https_proxy", "HTTPS_PROXY", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(ad, raising=False)
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:1")  # dinleyen yok: vekile giden bağlantı düşer
+    djson = tmp_path / "daemon.json"
+    monkeypatch.setenv("MASA_DAEMON_JSON", str(djson))
+    with serve(yanit, "127.0.0.1", 0) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        djson.write_text(json.dumps({"port": srv.socket.getsockname()[1], "read_token": "x"}), "utf-8")
+        daemon_lock(djson)
+        assert mcp.daemon_call("snapshot") == {"cmd": "snapshot"}
+        srv.shutdown()
+
+
 # --- MCP: filtreler ---
 
 def _vault(tmp_path):
