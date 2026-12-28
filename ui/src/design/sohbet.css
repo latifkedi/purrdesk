@@ -37,6 +37,15 @@
 .chat-msg { display: flex; flex-direction: column; align-items: flex-start; }
 .chat-msg[data-new] { animation: view-in var(--dur-page) var(--ease-glide) both; }
 .chat-msg[data-role="user"] { align-items: flex-end; }
+/* Ajan dökümü blok blok yazar: gelen blok bir anda belirmek yerine paragraf paragraf açılır. Yerleşim baştan sondur,
+   yalnız saydamlık değişir; kaydırma oynamaz. */
+.chat-msg[data-role="assistant"][data-new] .chat-bubble > * { animation: fade-in var(--dur-page) var(--ease) both; animation-delay: min(420ms, calc(var(--sira, 0) * var(--stagger-card))); }
+.chat-msg[data-role="assistant"][data-new] .chat-bubble > .chat-msg-copy { animation: none; }
+.chat-bubble > :nth-child(2) { --sira: 1; }
+.chat-bubble > :nth-child(3) { --sira: 2; }
+.chat-bubble > :nth-child(4) { --sira: 3; }
+.chat-bubble > :nth-child(5) { --sira: 4; }
+.chat-bubble > :nth-child(n + 6) { --sira: 5; }
 /* Her tur sizin isteminizle başlar: üstünde nefes payı. */
 .chat-body > .chat-msg[data-role="user"]:not(:first-child) { margin-top: var(--sp-5); }
 .chat-bubble { position: relative; max-width: 100%; min-width: 0; font-size: 0.95rem; line-height: 1.65; overflow-wrap: anywhere; }
@@ -188,6 +197,7 @@ li[data-task="done"] > .chat-task { background: var(--ok-soft); border-color: tr
 .chat-perm-top > svg { flex: none; color: var(--attn-text); }
 .chat-perm-top > span { flex: 1; min-width: 0; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
 .chat-perm-call { margin: 0; padding: var(--sp-2) var(--sp-3); max-height: 14rem; overflow: auto; border: var(--hairline) solid var(--edge); border-radius: var(--radius-control); background: var(--surface); font: 0.82rem/1.55 var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-perm .chat-diff-body { max-height: 11rem; }
 .chat-perm-options { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .chat-perm-option { display: flex; align-items: baseline; gap: var(--sp-2); width: 100%; padding: 8px var(--sp-3); border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control); background: var(--surface) var(--sheen); box-shadow: var(--rim); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease), opacity var(--dur-hover) var(--ease); }
 .chat-perm-option:hover:not(:disabled) { border-color: var(--line-strong); background: var(--raised); }

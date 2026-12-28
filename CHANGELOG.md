@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 0.8.2 — 2026-12-28 (preview)
+
+Makes answering permission questions in the chat view safer, and keeps the last lines readable.
+
+- Permission buttons: a double click or a slow agent can no longer pass an answer on to the next question. The card stays locked until the answered question leaves the terminal screen, and the screen must stand still before the answer is sent.
+- When the terminal does not show the whole request, the card says so and offers the terminal instead of approve buttons, so you never approve something you cannot see. Lines split by a narrow terminal are read as one.
+- When a permission card opens, the conversation moves up and its last lines stay above the card; a long diff in the card scrolls on its own.
+- New answers open paragraph by paragraph instead of appearing at once.
+
 ## 0.8.1 — 2026-12-28 (preview)
 
 The chat view of agent terminals (still experimental) reads like a real conversation and can answer permission questions.

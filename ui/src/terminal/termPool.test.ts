@@ -70,7 +70,7 @@ vi.mock("./termSocket", () => ({
 
 const {
   acquireTermInstance, disposeTermInstance, ENTER_DELAY_MS, interruptTerminal, pinTermInstance, pruneTermPool, releaseTermInstance,
-  answerChoice, hasOnlyImage, pasteImageToTerminal, screenChoice, sendPromptAnywhere, sendPromptToTerminal,
+  answerChoice, hasOnlyImage, pasteImageToTerminal, pollChoice, screenChoice, sendPromptAnywhere, sendPromptToTerminal,
 } = await import("./termPool");
 
 const term = (id: string): Terminal => ({
@@ -349,5 +349,34 @@ describe("izin yanıtı (answerChoice)", () => {
     useStore.setState({ agents: [{ session_id: "s", provider: "claude", state: "running", terminal_id: "p1", updated_at: 2 } as never] });
     expect(await answerChoice("p1", key, 0)).toBe("changed");
     expect(sock.writes).not.toContain("\r");
+  });
+
+  it("yanıt işlenirken aynı soruya ikinci Enter gitmez; sıradaki soru ayrıca sorulur", async () => {
+    screen = box("npm test", 0);
+    const sock = setup(() => undefined); // ajan yavaş: Enter'dan sonra ekran bir süre aynı kalır
+    const key = screenChoice("p1")!.key;
+    const [a, b] = await Promise.all([answerChoice("p1", key, 0), answerChoice("p1", key, 0)]); // çift tıklama
+    expect([a, b]).toEqual(["sent", "failed"]);
+    expect(pollChoice("p1")).toMatchObject({ locked: true });
+    expect(await answerChoice("p1", key, 0)).toBe("failed");
+    expect(sock.writes).toEqual(["\r"]);
+    screen = [];                                  // yarım çizim: tek boş okuma kilidi açmaz
+    pollChoice("p1");
+    screen = box("npm test", 0);
+    expect(pollChoice("p1").locked).toBe(true);
+    screen = box("rm -rf build", 0);              // sıradaki soru
+    expect(pollChoice("p1").locked).toBe(false);
+    expect(await answerChoice("p1", key, 0)).toBe("changed");
+    expect(sock.writes).toEqual(["\r"]);
+  });
+
+  it("çizim sürerken onay yazılmaz: Enter'dan hemen önce ekran değişirse durur", async () => {
+    screen = box("npm test", 0);
+    const sock = setup(() => undefined);
+    const key = screenChoice("p1")!.key;
+    const going = answerChoice("p1", key, 0);
+    setTimeout(() => { screen = box("npm test", 0).slice(0, 5); }, 40);
+    expect(await going).toBe("changed");
+    expect(sock.writes).toEqual([]);
   });
 });

@@ -364,6 +364,7 @@ export function releaseTermInstance(id: string, hostEl: HTMLElement | null): voi
 }
 
 export function disposeTermInstance(id: string): void {
+  answered.delete(id);
   const inst = pool.get(id);
   if (!inst) return;
   pool.delete(id);
@@ -549,15 +550,38 @@ export function screenChoice(id: string): TermChoice | null {
   if (!inst || inst.state !== "online" || inst.exitCode !== null || !inst.queue.idle) return null;
   const buf = inst.term.buffer.active;
   const lines: string[] = [];
-  for (let y = buf.baseY; y < buf.baseY + inst.term.rows; y++) lines.push(buf.getLine(y)?.translateToString(true) ?? "");
+  for (let y = buf.baseY; y < buf.baseY + inst.term.rows; y++) {
+    const line = buf.getLine(y);
+    const text = line?.translateToString(true) ?? "";
+    // Dar terminalde uzun satırı terminalin kendisi böler: parçalar tek satırdır.
+    if (line?.isWrapped && lines.length) lines[lines.length - 1] += text; else lines.push(text);
+  }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   return readTermChoice(lines);
+}
+
+/** Yanıtı yazılmış ama ekrandan henüz kalkmamış soru. Ajan yavaşsa ikinci bir Enter sıradaki soruya giderdi: bu kayıt
+ *  durdukça aynı soruya yeniden yanıt yazılmaz. Soru ekrandan kalkınca ya da ajanın durumu değişince silinir. */
+const answered = new Map<string, { key: string; state: string | undefined; misses: number }>();
+const stateOf = (id: string) => agentForTerminal(useStore.getState().agents, id)?.state;
+/** Sohbet kartının yokladığı soru; `locked`: yanıtı gitti, terminalin işlemesi bekleniyor. */
+export function pollChoice(id: string): { choice: TermChoice | null; locked: boolean } {
+  const choice = screenChoice(id);
+  const a = answered.get(id);
+  if (a) {
+    // Tek boş okuma yarım çizilmiş ekran olabilir: soru art arda iki okumada yoksa kalkmıştır.
+    if (choice?.key === a.key) a.misses = 0; else a.misses++;
+    if (a.misses >= 2 || stateOf(id) !== a.state) answered.delete(id);
+  }
+  return { choice, locked: choice !== null && answered.get(id)?.key === choice.key };
 }
 
 /** sent: seçenek işaretlendi, ekrandan doğrulandı, Enter yazıldı · changed: soru ekranda artık aynı değil, onay yazılmadı ·
  *  failed: terminal bağlı değil ya da işaret istenen seçeneğe gelmedi, onay yazılmadı. */
 export type AnswerResult = "sent" | "changed" | "failed";
 const STEP_MS = 1500;
+/** Enter'dan önce ekran bu kadar süre aynı kalmalı: çizim sürerken onay yazılmaz. */
+const SETTLE_MS = 120;
 /** Sohbet görünümünden izin yanıtı. Rakam tuşu yazılmaz: oklarla istenen seçeneğe gidilir, her adımda ekran yeniden okunur ve
  *  Enter ancak aynı soruda istenen seçenek işaretli görününce yazılır. Soru değiştiyse hiçbir onay gitmez. */
 /** asking: ajan kendi soru aracıyla soruyor; o sırada durumu "izin bekliyor" değil "çalışıyor" görünebilir. */
@@ -575,6 +599,8 @@ export async function answerChoice(id: string, key: string, index: number, askin
   try {
     let now = screenChoice(id);
     if (!now || now.key !== key || index < 0 || index >= now.options.length) return "changed";
+    const before = answered.get(id);
+    if (before?.key === key && before.state === stateOf(id)) return "failed";
     while (now.selected !== index) {
       const from: number = now.selected;
       const app = inst.term.modes?.applicationCursorKeysMode ? "O" : "[";
@@ -589,8 +615,13 @@ export async function answerChoice(id: string, key: string, index: number, askin
       // İşaret kımıldamadı ya da beklenenden başka yöne gitti: tahminle Enter yazılmaz.
       if (!now || Math.abs(index - now.selected) >= Math.abs(index - from)) return "failed";
     }
-    if (!permission()) return "changed";
-    return alive() && inst.sock.write("\r") ? "sent" : "failed";
+    await new Promise((r) => setTimeout(r, SETTLE_MS));
+    if (!alive()) return "failed";
+    now = screenChoice(id);
+    if (!now || now.key !== key || now.selected !== index || !permission()) return "changed";
+    if (!inst.sock.write("\r")) return "failed";
+    answered.set(id, { key, state: stateOf(id), misses: 0 });
+    return "sent";
   } finally {
     if (inst.pending === held) inst.pending = null;
     for (const write of held) write();

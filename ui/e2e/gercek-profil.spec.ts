@@ -150,6 +150,29 @@ test("izin sorusu sohbette yanıtlanır: seçenekler terminaldekiyle aynı, onay
   await expect(chat(page).getByText("Yanıt: retten sonra")).toBeVisible({ timeout: 40_000 });
 });
 
+test("art arda izin sorularında çift tıklama ikinci soruyu onaylamaz; dar pencerede bölünen seçenek de okunur", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 620, height: 800 });
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit retten sonra");
+  await page.keyboard.press("Control+Shift+M");
+  await ask(page, "izin art arda");
+  const card = chat(page).getByRole("group", { name: "İzin isteği" });
+  const yes = card.getByRole("button", { name: /1\s*Yes$/ });
+  await expect(yes).toBeEnabled({ timeout: 30_000 });
+  await expect(card).toContainText("git push");
+  await expect(card.getByRole("button", { name: /Yes, and don't ask again for git push commands/ })).toBeVisible();
+  await yes.dblclick();
+  await yes.click({ force: true, timeout: 500 }).catch(() => undefined);  // ajan ilk yanıtı işlerken üçüncü basış
+  await expect(card).toContainText("rm -rf build", { timeout: 20_000 });
+  await page.waitForTimeout(3_000);
+  await expect(card).toContainText("rm -rf build");                          // kendiliğinden onaylanmadı
+  await expect(chat(page).getByText("Yanıt: izin art arda")).toHaveCount(0);
+  await card.getByRole("button", { name: /No, and tell Claude/ }).click();
+  await expect(chat(page).getByText("izin verilmedi").last()).toBeVisible({ timeout: 30_000 });
+  await expect(chat(page).getByText("Yanıt: izin art arda")).toHaveCount(0);
+});
+
 test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden başlayınca iki oturum da geri gelir", async ({ page }) => {
   test.setTimeout(240_000);
   await open(page, "#/terminaller");

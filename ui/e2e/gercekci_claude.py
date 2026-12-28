@@ -149,7 +149,10 @@ def choose(about: str, question: str, options: list[str]) -> int:
     def rows() -> str:
         return "\n".join(f" {'❯' if i == at else ' '} {i + 1}. {o}\x1b[K" for i, o in enumerate(options))
 
-    say("─" * 60 + f"\n {about}\n\n {question}\n{rows()}\n\n Esc to cancel")
+    def draw(clear: str = "") -> None:
+        say(clear + "─" * 60 + f"\n {about}\n\n {question}\n{rows()}\n\n Esc to cancel")
+
+    draw()
     while True:
         k = keys.get()
         if k == "\r":
@@ -160,8 +163,7 @@ def choose(about: str, question: str, options: list[str]) -> int:
             return int(k[0]) - 1
         if k in ("\x1b[A", "\x1b[B"):
             at = (at + (1 if k == "\x1b[B" else -1)) % len(options)
-            up = len(options) + 2
-            say(f"\x1b[{up}A{rows()}\x1b[{up - len(options)}B")
+            draw("\x1b[2J\x1b[H")  # dar pencerede satırlar bölünür: kutu baştan çizilir
 
 
 def turn(prompt: str) -> None:
@@ -180,21 +182,27 @@ def turn(prompt: str) -> None:
         hook("PostToolUse", tool_name="Bash", tool_input={"command": "git status"}, tool_use_id=tool)
         write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "temiz", "is_error": False}])
     if "izin" in prompt:
-        tool = "toolu_" + uuid.uuid4().hex[:10]
-        ask = {"tool_name": "Bash", "tool_input": {"command": "git push"}, "tool_use_id": tool}
-        assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": "git push"}}, stop="tool_use")
-        hook("PreToolUse", **ask)
-        hook("PermissionRequest", **ask)
-        if choose("Bash command\n\n   git push\n   Uzak depoya gönder", "Do you want to proceed?",
-                  ["Yes", "Yes, and don't ask again for git push commands", "No, and tell Claude what to do differently (esc)"]) == 2:
-            write("user", [{"type": "tool_result", "tool_use_id": tool, "is_error": True,
-                            "content": "The user doesn't want to proceed with this tool use. The tool use was rejected."}])
-            write("user", [{"type": "text", "text": "[Request interrupted by user for tool use]"}])
-            say("  Interrupted")
-            status("idle")
-            return
-        hook("PostToolUse", **ask)
-        write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "tamam", "is_error": False}])
+        # "art arda": yanıttan hemen sonra ikinci soru; ajan yavaş, arada basılan tuş ikinci soruya kalır (gerçeği gibi).
+        for command in (["git push", "rm -rf build"] if "art arda" in prompt else ["git push"]):
+            tool = "toolu_" + uuid.uuid4().hex[:10]
+            ask = {"tool_name": "Bash", "tool_input": {"command": command}, "tool_use_id": tool}
+            assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": command}}, stop="tool_use")
+            hook("PreToolUse", **ask)
+            hook("PermissionRequest", **ask)
+            answer = choose(f"Bash command\n\n   {command}\n   Uzak depoya gönder", "Do you want to proceed?",
+                            ["Yes", f"Yes, and don't ask again for {command} commands", "No, and tell Claude what to do differently (esc)"])
+            if "art arda" in prompt:
+                time.sleep(1.5)
+            if answer == 2:
+                write("user", [{"type": "tool_result", "tool_use_id": tool, "is_error": True,
+                                "content": "The user doesn't want to proceed with this tool use. The tool use was rejected."}])
+                write("user", [{"type": "text", "text": "[Request interrupted by user for tool use]"}])
+                say("  Interrupted")
+                status("idle")
+                return
+            hook("PostToolUse", **ask)
+            write("user", [{"type": "tool_result", "tool_use_id": tool, "content": f"tamam: {command}", "is_error": False}])
+            say("\x1b[2J\x1b[H")
     if prompt.startswith("dosya yaz "):
         name = prompt.removeprefix("dosya yaz ")
         ask = {"tool_name": "Write", "tool_input": {"file_path": name, "content": "ajan yazdı\n"}, "tool_use_id": "toolu_" + uuid.uuid4().hex[:10]}

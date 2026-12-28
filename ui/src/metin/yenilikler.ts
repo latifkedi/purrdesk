@@ -3,6 +3,17 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.2",
+    items: [
+      { tr: "Sohbet görünümünde izin yanıtı daha güvenli: çift tıklama ya da yavaş ajan, yanıtı sıradaki soruya geçiremez.",
+        en: "Safer permission answers in the chat view: a double click or a slow agent cannot pass the answer on to the next question." },
+      { tr: "Neyi onayladığın ekranda bütünüyle görünmüyorsa onay düğmesi çıkmaz, terminale yönlendirilirsin.",
+        en: "If the whole request is not visible, there are no approve buttons; you are sent to the terminal." },
+      { tr: "İzin kartı açılınca sohbet yukarı kayar, son satırlar okunur kalır.",
+        en: "When a permission card opens, the conversation moves up and its last lines stay readable." },
+    ],
+  },
+  {
     version: "0.8.1",
     items: [
       { tr: "Sohbet görünümünde (deneysel) izin sorusunu yanıtlayabilirsin; seçenekler terminaldekiyle aynıdır.",

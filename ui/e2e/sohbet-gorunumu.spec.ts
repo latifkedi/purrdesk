@@ -25,7 +25,10 @@ function history(turns: number): Row[] {
 async function mock(page: Page, rows: Row[], state = "running") {
   const agent = { session_id: "s1", provider: "claude", state, attention: false, confidence: "certain", project_id: "p1", terminal_id: "t1", subagents: 0,
     error_reason: null, started_at: now / 1000 - 600, updated_at: now / 1000 };
+  let push: (state: string) => void = () => undefined;
+  let seq = 0;
   await page.routeWebSocket(/\/ws\/control$/, (ws: WebSocketRoute) => {
+    push = (next) => { Object.assign(agent, { state: next, attention: next === "permission", updated_at: Date.now() / 1000 }); ws.send(JSON.stringify({ v: 1, seq: ++seq, event: "agent.updated", data: agent })); };
     ws.onMessage((raw) => {
       const req = JSON.parse(String(raw));
       const reply = (data: unknown) => ws.send(JSON.stringify({ v: 1, id: req.id, ok: true, data }));
@@ -49,6 +52,7 @@ async function mock(page: Page, rows: Row[], state = "running") {
   await page.routeWebSocket(/\/ws\/term\//, (ws) => { ws.onMessage(() => undefined); });
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/terminaller`);
   await page.locator(".pane-chat-toggle").first().click({ timeout: 20_000 });
+  return { state: (next: string) => push(next) };
 }
 const gap = (page: Page) => page.locator(".chat-list").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
 
@@ -121,4 +125,25 @@ test("dar pencerede sohbet yana taşmaz", async ({ page }) => {
   await expect(page.getByText("Yanıt 5")).toBeVisible({ timeout: 20_000 });
   const wide = await page.locator(".chat-pane").evaluate((el) => [el, ...el.querySelectorAll(".chat-list, .chat-composer, .chat-status, .chat-pane-head")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.className));
   expect(wide).toEqual([]);
+});
+
+test("izin kartı açılınca sohbet yukarı kayar: son satırlar kartın üstünde okunur", async ({ page }) => {
+  const rows = history(20);
+  const agent = await mock(page, rows);
+  await expect(page.getByText("Yanıt 19")).toBeVisible({ timeout: 20_000 });
+  rows.push({ idx: rows.length, role: "assistant", kind: "text", ts: Date.now(), text: "Son söz: göndermeden önce soruyorum." });
+  await expect(page.getByText("Son söz")).toBeVisible({ timeout: 10_000 });
+  agent.state("permission");
+  const card = page.getByRole("group", { name: "İzin isteği" });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(400);
+  expect(await gap(page)).toBeLessThan(4);
+  const last = (await page.getByText("Son söz").boundingBox())!;
+  const top = (await card.boundingBox())!.y;
+  expect(last.y + last.height).toBeLessThanOrEqual(top);
+  // Kart kapanınca da son satır altta kalır.
+  agent.state("running");
+  await expect(card).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(await gap(page)).toBeLessThan(4);
 });

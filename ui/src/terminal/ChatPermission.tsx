@@ -8,7 +8,7 @@ import { t } from "../lib/dil";
 import { EditDiff } from "./ChatSteps";
 import { stepName } from "./toolSteps";
 import type { ToolCall } from "./chatView";
-import { answerChoice, screenChoice } from "./termPool";
+import { answerChoice, pollChoice } from "./termPool";
 import type { TermChoice } from "./termChoice";
 
 const READ_MS = 400;
@@ -24,13 +24,16 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
   terminalId: string; call: ToolCall | undefined; full: string; onShowTerminal(): void; onNote(text: string): void;
 }) {
   const [choice, setChoice] = useState<TermChoice | null>(null);
+  const [locked, setLocked] = useState(false);
   const [armed, setArmed] = useState("");
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false); // çift tıklamada ikinci basış, çizimi beklemeden burada durur
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
     const read = () => {
-      const c = screenChoice(terminalId);
+      const { choice: c, locked: l } = pollChoice(terminalId);
+      setLocked(l);
       setChoice((prev) => (prev?.key === c?.key && prev?.selected === c?.selected ? prev : c));
     };
     read();
@@ -44,16 +47,20 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
     return () => clearTimeout(h);
   }, [key]);
   const answer = (i: number) => {
-    if (!choice || busy || armed !== choice.key) return;
+    if (!choice || sending.current || locked || armed !== choice.key) return;
     if (WRITES.test(choice.options[i])) { onShowTerminal(); return; }
+    sending.current = true;
     setBusy(true);
     onNote("");
     void answerChoice(terminalId, choice.key, i, asking).then((r) => {
       if (r !== "sent") onNote(r === "changed"
         ? t("Soru terminalde değişti; yanıt gönderilmedi. Yeni soruya bak.", "The question changed in the terminal; no answer was sent. Check the new question.")
         : t("Yanıt gönderilemedi; terminalde yanıtla.", "The answer could not be sent; answer it in the terminal."));
-      // Yanıt gittiyse durum değişene kadar ikinci tıklama yapılamaz.
-      setTimeout(() => { if (alive.current) setBusy(false); }, r === "sent" ? 2500 : 0);
+      // Yanıt gittiyse kart kilitli kalır (pollChoice): aynı soru ekrandan kalkmadan ikinci onay yazılamaz.
+      sending.current = false;
+      if (!alive.current) return;
+      if (r === "sent") setLocked(true);
+      setBusy(false);
     });
   };
   if (asking && !choice) return null;
@@ -61,6 +68,8 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
   // Fark yalnız terminaldeki istek gerçekten o dosyayı anıyorsa gösterilir: paralel adımlarda başka adımın farkı çıkmasın.
   const about = choice ? [choice.question, ...(choice.context ?? [])].join(" ") : "";
   const edits = call?.edits?.filter((e) => !choice || about.includes(e.path.split(/[\\/]/).pop() ?? e.path));
+  // Neye onay verildiği görünmüyorsa düğme çıkmaz: dökümdeki son adım yalnız tahmindir (paralel adımda yanlış olabilir).
+  const clear = asking || context !== null || edits?.length === 1;
   return (
     <div className="chat-perm" role="group" aria-label={asking ? t("Ajanın sorusu", "Question from the agent") : t("İzin isteği", "Permission request")} data-asking={asking || undefined} data-readable={choice ? "true" : undefined}>
       <div className="chat-perm-top">
@@ -73,17 +82,19 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
         : context
         ? <pre className="chat-perm-call mono" tabIndex={0}>{context.map((l) => shown(l)).join("\n")}</pre>
         : call && <pre className="chat-perm-call mono" tabIndex={0}><b>{stepName(call.name)}</b>{full ? `\n${full.split("\n").map((l) => shown(l)).join("\n")}` : ""}</pre>}
-      {choice && (
+      {choice && !clear && <p className="meta">{t("İsteğin tamamı terminal ekranına sığmıyor; neyi onayladığını görmek için terminalde yanıtla.", "The whole request does not fit the terminal screen; answer it in the terminal so you can see what you approve.")}</p>}
+      {choice && clear && (
         <ol className="chat-perm-options" aria-label={t("Terminaldeki seçenekler", "Options in the terminal")}>
           {choice.options.map((o, i) => (
             <li key={i}>
-              <button type="button" className="chat-perm-option" disabled={busy || armed !== choice.key} onClick={() => answer(i)}>
+              <button type="button" className="chat-perm-option" disabled={busy || locked || armed !== choice.key} onClick={() => answer(i)}>
                 <kbd>{i + 1}</kbd><span>{shown(o)}{WRITES.test(o) ? t(" (terminalde yazılır)", " (typed in the terminal)") : ""}</span>
               </button>
             </li>
           ))}
         </ol>
       )}
+      {locked && <p className="meta" role="status">{t("Yanıt gönderildi, ajan işliyor…", "Answer sent, the agent is processing it…")}</p>}
     </div>
   );
 }

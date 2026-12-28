@@ -5,10 +5,10 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], calls: [] as string[], read: true, choice: null as unknown, answered: [] as unknown[] }));
+const m = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], calls: [] as string[], read: true, choice: null as unknown, locked: false, answered: [] as unknown[] }));
 vi.mock("./termPool", () => ({
   pinTermInstance: () => undefined, sendPromptToTerminal: async () => "sent", interruptTerminal: () => true, hasOnlyImage: () => false,
-  screenChoice: () => m.choice, answerChoice: async (...a: unknown[]) => { m.answered.push(a); return "sent"; },
+  pollChoice: () => ({ choice: m.choice, locked: m.locked }), answerChoice: async (...a: unknown[]) => { m.answered.push(a); return "sent"; },
 }));
 vi.mock("../app/connection", () => ({ client: { request: vi.fn(async (cmd: string, p: Record<string, unknown>) => {
   if (cmd === "sohbet.ingest") { m.calls.push(p.id ? "tek" : "tam"); return { started: false, already_running: false, read: m.read }; }
@@ -30,7 +30,7 @@ const open = async () => { const r = render(createElement(ChatPane, { terminalId
 
 beforeEach(() => {
   sid = `s${++n}`;
-  m.rows = []; m.calls = []; m.read = true; m.choice = null; m.answered = [];
+  m.rows = []; m.calls = []; m.read = true; m.choice = null; m.locked = false; m.answered = [];
   useStore.setState({ loaded: true, settings: {}, terminals: [{ id: "t1", status: "running" } as Terminal] });
   agent("your_turn");
 });
@@ -77,7 +77,7 @@ it("terminale gidip gelince konuşma bellekten açılır, yalnız yeni satır ek
 
 it("izin: terminaldeki seçenekler olduğu gibi; kart belirir belirmez basılamaz, sonra seçilen gider", async () => {
   row({ kind: "tool_call", tool_name: "Bash", tool_input_json: JSON.stringify({ command: "git push\ngit push --tags" }) });
-  m.choice = { question: "Do you want to proceed?", options: ["Yes", "No (esc)"], selected: 0, context: null, key: "k1" };
+  m.choice = { question: "Do you want to proceed?", options: ["Yes", "No (esc)"], selected: 0, context: ["git push", "git push --tags"], key: "k1" };
   agent("permission");
   await open();
   const card = screen.getByRole("group", { name: /İzin isteği|Permission request/ });
@@ -91,6 +91,24 @@ it("izin: terminaldeki seçenekler olduğu gibi; kart belirir belirmez basılama
   fireEvent.click(no);
   await wait();
   expect(m.answered).toEqual([["t1", "k1", 1, false]]);
+});
+
+it("izin: isteğin kendisi ekranda görünmüyorsa ya da yanıt işleniyorsa onay düğmesi basılamaz", async () => {
+  row({ kind: "tool_call", tool_name: "Bash", tool_input_json: JSON.stringify({ command: "git push" }) });
+  m.choice = { question: "Do you want to proceed?", options: ["Yes", "No (esc)"], selected: 0, context: null, key: "k1" };
+  agent("permission");
+  await open();
+  const card = () => screen.getByRole("group", { name: /İzin isteği|Permission request/ });
+  expect(within(card()).queryByRole("button", { name: /Yes/ })).toBeNull();
+  expect(card().textContent).toMatch(/sığmıyor|does not fit/);
+  m.choice = { question: "Do you want to proceed?", options: ["Yes", "No (esc)"], selected: 0, context: ["git push"], key: "k2" };
+  m.locked = true;
+  await wait(500);
+  await wait(600);
+  const yes = within(card()).getByRole("button", { name: /Yes/ }) as HTMLButtonElement;
+  expect(yes.disabled).toBe(true);
+  fireEvent.click(yes);
+  expect(m.answered).toEqual([]);
 });
 
 it("izin sorusu okunamıyorsa düğme çıkmaz, terminale yönlendirir", async () => {

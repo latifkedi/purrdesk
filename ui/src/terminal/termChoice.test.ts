@@ -30,7 +30,7 @@ describe("readTermChoice", () => {
     expect(readTermChoice(boxed)).toMatchObject({ question: "Do you want to make this edit to a.ts?", options: ["Yes", "No (esc)"], selected: 0, context: ["Edit file"] });
     const codex = ["", "  Would you like to run the following command?", "", "  $ git push", "", "› 1. Yes, proceed (y)", "  2. Yes, and don't ask again for this command (p)", "  3. No, and tell Codex what to do differently (esc)", "", "  Press enter to confirm or esc to cancel"];
     const c = readTermChoice(codex)!;
-    expect(c).toMatchObject({ question: "Would you like to run the following command?", selected: 0, context: null });
+    expect(c).toMatchObject({ question: "Would you like to run the following command?", selected: 0, context: ["$ git push"] });
     expect(c.options).toHaveLength(3);
     expect(readTermChoice(codex.map((l) => l.replace("git push", "git pull")))!.key).not.toBe(c.key);
     // Üstte dönen süre sayacı kutusuz düzende kartı yenileyip durmaz.
