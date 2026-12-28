@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.0",
+    items: [
+      { tr: "Yeni görünüm: siyah-beyaz çizgi aynı, yüzeylerin derinliği, yumuşak ışığı ve canlı durum renkleri var.",
+        en: "A new look: still black and white, now with depth, soft light and lively status colors." },
+      { tr: "Sol panel sadeleşti: açık görev ve bekleyen ajan sayıları menüde, ajanların ne beklediği tek bakışta.",
+        en: "A simpler side panel: open tasks and waiting agents are counted in the menu, and you see at a glance what each agent waits for." },
+      { tr: "Terminal yazısı bir boy büyüdü; terminal sayfasında kendiliğinden oynayan bir şey yok.",
+        en: "Terminal text is one size larger, and nothing moves by itself on the terminal page." },
+      { tr: "Yollar, dallar ve kodlar arayüzle aynı aileden Geist Mono ile yazılır; en küçük yazılar büyüdü.",
+        en: "Paths, branches and code use Geist Mono from the same family as the interface; the smallest text is larger." },
+    ],
+  },
+  {
     version: "0.7.9",
     items: [
       { tr: "Gizli terminal açınca aynı klasördeki normal terminalin sohbeti arşivden silinmez.",

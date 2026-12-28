@@ -1,6 +1,6 @@
 # Değişiklik günlüğü
 
-## Unreleased
+## 0.8.0 — 2026-12-28 (preview)
 
 A new look for the whole app: same black and white, with real depth, softer light and livelier motion.
 
