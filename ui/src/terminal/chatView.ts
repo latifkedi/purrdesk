@@ -51,6 +51,16 @@ const MAX_OUTPUT = 40_000;
 /** Uzun mutlak yol yerine son iki parça (klasör/dosya). */
 export const shortPath = (file: string): string => file.split(/[\\/]+/).filter(Boolean).slice(-2).join("/");
 
+function planText(json: string | null | undefined): string {
+  try {
+    const v = JSON.parse(json ?? "") as { plan?: unknown };
+    return typeof v.plan === "string" ? v.plan.trim() : "";
+  } catch { return ""; }
+}
+
+/** Ajanın kullanıcıya soru sorduğu araçlar: soru terminalde beklerken ajan durumu "çalışıyor" kalabilir. */
+export const ASK_TOOLS: ReadonlySet<string> = new Set(["AskUserQuestion", "ExitPlanMode", "request_user_input"]);
+
 function toolSummary(m: SohbetMessage): string {
   if (!m.tool_input_json) return "";
   try {
@@ -62,6 +72,12 @@ function toolSummary(m: SohbetMessage): string {
       const done = v.todos.filter((x) => (x as { status?: string })?.status === "completed").length;
       return `${done}/${v.todos.length}`;
     }
+    // Claude'un sorusu (AskUserQuestion): ham JSON yerine soru metni.
+    if (Array.isArray(v.questions)) {
+      const q = (v.questions as { question?: unknown }[]).flatMap((x) => (typeof x?.question === "string" ? [x.question] : []));
+      if (q.length) return q.join(" · ").slice(0, 200);
+    }
+    if (typeof v.plan === "string") return "";
     const pick = commandText(v.command ?? v.cmd) ?? v.path ?? v.pattern ?? v.url ?? v.query ?? v.description ?? v.prompt;
     if (typeof pick === "string") return pick.split("\n")[0].slice(0, 140);
   } catch { /* ham metin */ }
@@ -100,7 +116,10 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
         const call: ToolCall = { name, summary: edits ? edits.map((e) => shortPath(e.path)).join(", ") : toolSummary(m) };
         if (edits) call.edits = edits;
         if (m.ts) call.ts = m.ts;
-        if (group) group.calls.push(call); else out.push({ kind: "tools", idx: m.idx, calls: [call] });
+        // Onaya sunulan plan (ExitPlanMode) araç girdisinde durur: okunacak metin olduğu için mesaj gibi gösterilir.
+        const plan = name === "ExitPlanMode" ? planText(m.tool_input_json) : "";
+        if (plan) out.push({ kind: "assistant", idx: m.idx, text: plan, ts: m.ts });
+        if (group && !plan) group.calls.push(call); else out.push({ kind: "tools", idx: m.idx, calls: [call] });
       } else if (group && group.calls.length) {
         // Paralel çağrılarda dökümde önce bütün çağrılar, sonra aynı sırayla sonuçlar gelir: sonuç, çıktısı henüz
         // gelmemiş ilk çağrınındır (son çağrıya yazmak çıktıları kaydırıyor, ötekileri düşürüyordu).

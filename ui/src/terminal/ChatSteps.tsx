@@ -1,6 +1,6 @@
 // Sohbet görünümünde araç adımları: tek satırlık anlatım, dosya değişikliği farkı, komut çıktısı ve hata durumu.
 import { memo, useMemo, useState } from "react";
-import { Bot, Check, ChevronRight, CircleSlash, FilePen, FileText, Globe, ListChecks, LoaderCircle, Search, SquareTerminal, Wrench, X } from "lucide-react";
+import { Bot, Check, ChevronRight, CircleHelp, CircleSlash, FilePen, FileText, Globe, ListChecks, LoaderCircle, Search, SquareTerminal, Wrench, X } from "lucide-react";
 import { Icon } from "../components/ui";
 import { shown } from "../lib/diff";
 import { t } from "../lib/dil";
@@ -10,7 +10,7 @@ import { shortPath } from "./chatView";
 import type { ChatItem, ToolCall } from "./chatView";
 
 const ICONS: Record<StepKind, typeof Wrench> = {
-  read: FileText, edit: FilePen, cmd: SquareTerminal, search: Search, web: Globe, agent: Bot, plan: ListChecks, other: Wrench,
+  ask: CircleHelp, read: FileText, edit: FilePen, cmd: SquareTerminal, search: Search, web: Globe, agent: Bot, plan: ListChecks, other: Wrench,
 };
 const DIFF_FOLD = 40;
 const OUT_FOLD = 14;
@@ -97,7 +97,7 @@ function Step({ call, live }: { call: ToolCall; live: boolean }) {
 }
 
 /** live: konuşmanın son öğesi ve ajan çalışıyor: süren adım kapalıyken de görünür. */
-export const Tools = memo(function Tools({ item, live, find }: { item: Extract<ChatItem, { kind: "tools" }>; live: boolean; find: boolean }) {
+export const Tools = memo(function Tools({ item, live, hit, find }: { item: Extract<ChatItem, { kind: "tools" }>; live: boolean; hit: boolean; find: boolean }) {
   const [open, setOpen] = useState<boolean | null>(null);
   const shownOpen = open ?? find;
   const failed = item.calls.filter((c) => outputState(c.output) === "error").length;
@@ -106,7 +106,7 @@ export const Tools = memo(function Tools({ item, live, find }: { item: Extract<C
   const running = live ? item.calls.find((c) => c.output === undefined) : undefined;
   const edits = item.calls.flatMap((c) => (c.edits && outputState(c.output) !== "error" && outputState(c.output) !== "denied" ? c.edits : []));
   return (
-    <div className="chat-tools" data-open={shownOpen || undefined}>
+    <div className="chat-tools" data-idx={item.idx} data-hit={hit || undefined} data-open={shownOpen || undefined}>
       <button type="button" className="chat-tools-head" aria-expanded={shownOpen} onClick={() => setOpen(!shownOpen)}>
         <Icon as={kinds.length === 1 ? ICONS[kinds[0]] : Wrench} size={13} />
         <span className="chat-tools-text">{groupText(item.calls)}</span>

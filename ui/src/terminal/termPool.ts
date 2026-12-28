@@ -560,12 +560,16 @@ export type AnswerResult = "sent" | "changed" | "failed";
 const STEP_MS = 1500;
 /** Sohbet görünümünden izin yanıtı. Rakam tuşu yazılmaz: oklarla istenen seçeneğe gidilir, her adımda ekran yeniden okunur ve
  *  Enter ancak aynı soruda istenen seçenek işaretli görününce yazılır. Soru değiştiyse hiçbir onay gitmez. */
-export async function answerChoice(id: string, key: string, index: number): Promise<AnswerResult> {
+/** asking: ajan kendi soru aracıyla soruyor; o sırada durumu "izin bekliyor" değil "çalışıyor" görünebilir. */
+export async function answerChoice(id: string, key: string, index: number, asking = false): Promise<AnswerResult> {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online" || inst.pending || inst.exitCode !== null) return "failed";
   const connection = inst.sock.connection;
   const alive = () => pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null;
-  const permission = () => agentForTerminal(useStore.getState().agents, id)?.state === "permission";
+  const permission = () => {
+    const s = agentForTerminal(useStore.getState().agents, id)?.state;
+    return s === "permission" || (asking && (s === "tool" || s === "running"));
+  };
   const held: (() => void)[] = [];
   inst.pending = held; // arada başka yazım ya da istem araya giremez
   try {

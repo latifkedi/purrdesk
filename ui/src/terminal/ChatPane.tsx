@@ -9,9 +9,10 @@ import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
 import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
+import { foldSearch } from "../lib/format";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, keepItems, latestTodos, mergeByIdx, readDraft, readKept, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, saveKept, SENT_TTL_MS, slashSuggestions, stateAfterInterrupt, stepPromptHistory, stillWaiting, toChatItems, withoutSent } from "./chatView";
+import { agentForTerminal, ASK_TOOLS, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, keepItems, latestTodos, mergeByIdx, readDraft, readKept, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, saveKept, SENT_TTL_MS, slashSuggestions, stateAfterInterrupt, stepPromptHistory, stillWaiting, toChatItems, withoutSent } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem, SentPrompt, ToolCall } from "./chatView";
 import { ChatPermission } from "./ChatPermission";
@@ -49,6 +50,28 @@ function fullInput(messages: readonly SohbetMessage[], call: ToolCall | undefine
     } catch { return m.tool_input_json; }
   }
   return call.summary;
+}
+
+/** Aranan metni konuşmada işaretler (CSS Custom Highlight): metne dokunulmaz, React ağacı değişmez. */
+function markText(root: HTMLElement | null, query: string): void {
+  const css = (globalThis as { CSS?: { highlights?: Map<string, unknown> } }).CSS;
+  if (!css?.highlights || typeof Highlight === "undefined") return;
+  css.highlights.delete("sohbet-bul");
+  const q = foldSearch(query);
+  if (!root || !q) return;
+  const ranges: Range[] = [];
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n && ranges.length < 2000; n = walk.nextNode()) {
+    const raw = n.nodeValue ?? "", text = foldSearch(raw);
+    if (text.length !== raw.length) continue;
+    for (let i = text.indexOf(q); i >= 0; i = text.indexOf(q, i + q.length)) {
+      const r = new Range();
+      r.setStart(n, i);
+      r.setEnd(n, i + q.length);
+      ranges.push(r);
+    }
+  }
+  if (ranges.length) css.highlights.set("sohbet-bul", new Highlight(...ranges));
 }
 
 const clock = (ms: number) => {
@@ -95,17 +118,19 @@ function CopyMessage({ text }: { text: string }) {
   );
 }
 
-const ChatBubble = memo(function ChatBubble({ item, providerName, isNew, canPutBack, onPutBack }: {
+const ChatBubble = memo(function ChatBubble({ item, providerName, hit, isNew, canPutBack, onPutBack }: {
   item: Extract<ChatItem, { kind: "user" | "assistant" }>;
   /** Yalnız turun ilk ajan mesajında: art arda mesajlarda ad yinelenmez. */
   providerName: string | null;
+  /** Aramada seçili eşleşme. */
+  hit: boolean;
   /** Görünüm açıkken gelen mesaj belirerek girer; açılışta yüklenenler hareket etmez. */
   isNew: boolean;
   canPutBack: boolean;
   onPutBack: (text: string) => void;
 }) {
   return (
-    <div className="chat-msg" data-role={item.kind} data-new={isNew || undefined}>
+    <div className="chat-msg" data-role={item.kind} data-idx={item.idx} data-hit={hit || undefined} data-new={isNew || undefined}>
       <div className="chat-bubble">
         {item.kind === "assistant" && providerName && <span className="chat-who">{providerName}{item.ts ? <time>{formatClock(item.ts, uiLocale(), false)}</time> : null}</span>}
         {item.kind === "user" ? <UserText text={item.text} /> : <RichText text={item.text} />}
@@ -305,7 +330,19 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     }
   };
 
-  const shown = useMemo(() => (find?.trim() ? items.filter((it) => chatItemMatches(it, find)) : items), [items, find]);
+  // Arama konuşmayı süzmez: eşleşmeler yerinde işaretlenir, Enter ve Shift+Enter aralarında gezer.
+  const query = find?.trim() ?? "";
+  const hits = useMemo(() => (query ? items.filter((it) => chatItemMatches(it, query)).map((it) => it.idx) : []), [items, query]);
+  const [hitAt, setHitAt] = useState<number | null>(null); // seçili eşleşmenin satır sırası; null = en yenisi
+  const hit = hits.length ? (hitAt !== null && hits.includes(hitAt) ? hitAt : hits[hits.length - 1]) : null;
+  const goHit = (dir: -1 | 1) => {
+    if (hit === null) return;
+    setHitAt(hits[(hits.indexOf(hit) + dir + hits.length) % hits.length]);
+  };
+  useEffect(() => {
+    if (hit !== null) listRef.current?.querySelector(`[data-idx="${hit}"]`)?.scrollIntoView?.({ block: "center" });
+  }, [hit]);
+  useEffect(() => markText(bodyRef.current, query), [query, items, hit]);
   const state = stateAfterInterrupt(composerState(agent), items);
   useEffect(() => { working.current = state === "busy" || state === "permission" || waiting.length > 0; });
   // Dökümde yeni bir kesme kaydı belirdiyse (terminalde Esc) kuyruk duraklar; açılışta zaten orada olan sayılmaz.
@@ -320,6 +357,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const lastItem = items[items.length - 1];
   const pendingCall = state === "permission" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;
   const running = state === "busy" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;
+  const asking = running !== undefined && ASK_TOOLS.has(running.name);
   const turnStart = useMemo(() => {
     for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind === "user") return it.ts ?? null; }
     return null;
@@ -462,9 +500,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         <div className="chat-find" role="search">
           <Icon as={Search} size={13} />
           <input ref={findRef} type="search" className="input" value={find} aria-label={t("Sohbette ara", "Search the chat")}
-            placeholder={t("Sohbette ara…", "Search the chat…")} onChange={(e) => setFind(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFind(null); } }} />
-          <span className="meta faint" aria-live="polite">{find.trim() ? t(`${shown.length} eşleşme`, `${shown.length} matches`) : ""}</span>
+            placeholder={t("Sohbette ara…", "Search the chat…")} onChange={(e) => { setFind(e.target.value); setHitAt(null); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFind(null); inputRef.current?.focus(); }
+              else if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); goHit(e.shiftKey ? 1 : -1); }
+            }} />
+          <span className="meta faint" aria-live="polite">{!query ? "" : hit === null ? t("eşleşme yok", "no matches") : `${hits.length - hits.indexOf(hit)}/${hits.length}`}</span>
+          <button type="button" className="chat-tool" disabled={hits.length < 2} aria-label={t("Önceki eşleşme", "Previous match")} title={t("Önceki eşleşme (Enter)", "Previous match (Enter)")} onClick={() => goHit(-1)}><Icon as={ArrowUp} size={14} /></button>
+          <button type="button" className="chat-tool" disabled={hits.length < 2} aria-label={t("Sonraki eşleşme", "Next match")} title={t("Sonraki eşleşme (Shift+Enter)", "Next match (Shift+Enter)")} onClick={() => goHit(1)}><Icon as={ArrowDown} size={14} /></button>
           <button type="button" className="btn" data-variant="ghost" aria-label={t("Aramayı kapat", "Close search")} onClick={() => setFind(null)}>
             <Icon as={X} size={13} />
           </button>
@@ -510,18 +553,17 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             </div>
           )
           : <p className="chat-empty meta">{loadNote || t("Döküm yükleniyor…", "Loading transcript…")}</p>)}
-        {find?.trim() && shown.length === 0 && items.length > 0 && <p className="chat-empty meta">{t("Yüklü mesajlarda eşleşme yok.", "No matches in the loaded messages.")}</p>}
-        {shown.map((it, i) => {
-          if (it.kind === "tools") return <Tools key={`t${it.idx}`} item={it} live={state === "busy" && it === lastItem} find={!!find?.trim()} />;
+        {items.map((it, i) => {
+          if (it.kind === "tools") return <Tools key={`t${it.idx}`} item={it} live={state === "busy" && it === lastItem} hit={hit === it.idx} find={hits.includes(it.idx)} />;
           if (it.kind === "note") return <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>;
           // Ajan adı yalnız turun başında yazılır; aradaki mesaj ve adımlarda yinelenmez.
-          const opens = it.kind === "assistant" && (i === 0 || shown[i - 1].kind === "user" || shown[i - 1].kind === "note" || !!find?.trim());
+          const opens = it.kind === "assistant" && (i === 0 || items[i - 1].kind === "user" || items[i - 1].kind === "note");
           return (
-            <ChatBubble key={it.idx} item={it} isNew={openedAt !== null && it.idx > openedAt} canPutBack={state !== "ended" && state !== "none"}
+            <ChatBubble key={it.idx} item={it} hit={hit === it.idx} isNew={openedAt !== null && it.idx > openedAt} canPutBack={state !== "ended" && state !== "none"}
               providerName={opens && agent ? formatToolName(agent.provider ?? "claude") : null} onPutBack={putBack} />
           );
         })}
-        {!find?.trim() && waiting.map((p) => (
+        {waiting.map((p) => (
           <div key={`s${p.at}`} className="chat-msg" data-role="user" data-new="true" data-pending="true">
             <div className="chat-bubble"><UserText text={p.text} /></div>
             <span className="chat-time">{t("İletildi", "Sent")}</span>
@@ -547,8 +589,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           </button>
         </div>
       )}
-      {state === "permission" && !exited && (
-        <ChatPermission terminalId={terminalId} call={pendingCall} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
+      {(state === "permission" || asking) && !exited && (
+        <ChatPermission terminalId={terminalId} asking={asking} call={asking ? undefined : pendingCall} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
       )}
       {exited ? (
         <div className="chat-ended" role="status">

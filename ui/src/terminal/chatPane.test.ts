@@ -90,7 +90,7 @@ it("izin: terminaldeki seçenekler olduğu gibi; kart belirir belirmez basılama
   fireEvent.click(no);
   fireEvent.click(no);
   await wait();
-  expect(m.answered).toEqual([["t1", "k1", 1]]);
+  expect(m.answered).toEqual([["t1", "k1", 1, false]]);
 });
 
 it("izin sorusu okunamıyorsa düğme çıkmaz, terminale yönlendirir", async () => {
@@ -112,4 +112,50 @@ it("dosya değişikliği kapalıyken de görünür, tıklayınca farkı açılı
   fireEvent.click(screen.getByRole("button", { name: /a\.ts/ }));
   const kinds = [...document.querySelectorAll(".chat-diff-line")].map((x) => x.getAttribute("data-kind"));
   expect(kinds).toEqual(["del", "add"]);
+});
+
+it("ajanın kendi sorusu (AskUserQuestion) çalışırken de yanıtlanır; yazı isteyen seçenek terminale götürür", async () => {
+  row({ kind: "tool_call", tool_name: "AskUserQuestion", tool_input_json: JSON.stringify({ questions: [{ question: "Hangi veritabanı?", options: [] }] }) });
+  agent("tool");
+  const toTerminal = vi.fn();
+  render(createElement(ChatPane, { terminalId: "t1", onShowTerminal: toTerminal }));
+  await wait();
+  expect(screen.queryByRole("group", { name: /Ajanın sorusu|Question from/ })).toBeNull(); // ekranda soru okunmadan kart yok
+  expect(screen.getAllByText(/Hangi veritabanı\?/).length).toBeGreaterThan(0);
+  m.choice = { question: "Hangi veritabanı?", options: ["SQLite", "Type something."], selected: 0, context: null, key: "k2" };
+  await wait(1400);
+  const card = screen.getByRole("group", { name: /Ajanın sorusu|Question from/ });
+  fireEvent.click(within(card).getByRole("button", { name: /Type something/ }));
+  expect(toTerminal).toHaveBeenCalledTimes(1);
+  expect(m.answered).toEqual([]);
+  fireEvent.click(within(card).getByRole("button", { name: /SQLite/ }));
+  await wait();
+  expect(m.answered).toEqual([["t1", "k2", 0, true]]);
+});
+
+it("arama konuşmayı süzmez, eşleşmeler arasında gezer", async () => {
+  row({ role: "user", text: "ayraç bozuk" });
+  row({ text: "bakıyorum" });
+  row({ text: "AYRAÇ düzeldi" });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: /Sohbette ara|Search the chat/ }));
+  const box = screen.getByRole("searchbox");
+  fireEvent.change(box, { target: { value: "ayraç" } });
+  const hit = () => document.querySelector("[data-hit]")?.getAttribute("data-idx");
+  expect(document.querySelectorAll(".chat-msg")).toHaveLength(3);
+  expect(hit()).toBe("2"); // en yenisinden başlar
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(hit()).toBe("0");
+  fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+  expect(hit()).toBe("2");
+  fireEvent.change(box, { target: { value: "yokböyle" } });
+  expect(hit()).toBeUndefined();
+  expect(screen.getByText(/eşleşme yok|no matches/)).toBeTruthy();
+});
+
+it("onaya sunulan plan okunur metin olarak görünür", async () => {
+  row({ kind: "tool_call", tool_name: "ExitPlanMode", tool_input_json: JSON.stringify({ plan: "## Plan\n1. Önce **test**" }) });
+  await open();
+  expect(screen.getByRole("heading", { name: "Plan" })).toBeTruthy();
+  expect(screen.getByText("test").tagName).toBe("STRONG");
 });

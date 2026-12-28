@@ -10,6 +10,8 @@ The chat view of agent terminals (still experimental) reads like a real conversa
 - Tables, nested lists, task boxes, links, italics, dividers and unfinished code blocks are formatted. Long code, output and pasted prompts are folded. Chat history and routine results use the same formatting.
 - The list stays where you are while new messages arrive, says how many there are, and keeps its place when you go to the terminal and back.
 - Working time, the current step and Stop sit above the prompt box. Page Up and Page Down scroll the conversation from there.
+- Questions the agent asks with its own question tool are answered the same way, and a plan sent for approval is shown as readable text.
+- Search (Ctrl+F) keeps the whole conversation in view: matches are marked in place, Enter and Shift+Enter step through them.
 - The chat view fits narrow panes, and an empty session says what to do instead of "Loading".
 
 ## 0.8.0 — 2026-12-28 (preview)

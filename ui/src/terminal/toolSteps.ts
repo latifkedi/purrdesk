@@ -1,7 +1,7 @@
 // Sohbet görünümünde araç adımları: adımın türü, okunur özeti, dosya değişikliğinin farkı ve çıktının hâli. Saf işlevler.
 import { t } from "../lib/dil";
 
-export type StepKind = "read" | "edit" | "cmd" | "search" | "web" | "agent" | "plan" | "other";
+export type StepKind = "ask" | "read" | "edit" | "cmd" | "search" | "web" | "agent" | "plan" | "other";
 
 const KINDS: Record<string, StepKind> = {
   read: "read", notebookread: "read", view: "read", view_image: "read",
@@ -9,6 +9,7 @@ const KINDS: Record<string, StepKind> = {
   bash: "cmd", powershell: "cmd", shell: "cmd", shell_command: "cmd", exec_command: "cmd", local_shell: "cmd", bashoutput: "cmd", write_stdin: "cmd",
   grep: "search", glob: "search", ls: "search", toolsearch: "search",
   webfetch: "web", websearch: "web", web_search: "web",
+  askuserquestion: "ask", request_user_input: "ask", exitplanmode: "plan", enterplanmode: "plan",
   task: "agent", agent: "agent", todowrite: "plan", update_plan: "plan",
 };
 export const stepKind = (name: string): StepKind => KINDS[name.toLowerCase()] ?? "other";
@@ -186,7 +187,8 @@ export function groupText(calls: readonly { name: string; edits?: readonly FileE
   if (n.search) parts.push(t(`${n.search} arama`, s(n.search, "search", "searches")));
   if (n.web) parts.push(t(`${n.web} web isteği`, s(n.web, "web request", "web requests")));
   if (n.agent) parts.push(t(`${n.agent} alt ajan`, s(n.agent, "subagent", "subagents")));
-  if (n.plan) parts.push(t("plan güncellendi", "plan updated"));
+  if (n.ask) parts.push(t("sana soru", "a question for you"));
+  if (n.plan) parts.push(t("plan", "plan"));
   if (n.other) parts.push(t(`${n.other} araç`, s(n.other, "tool", "tools")));
   return parts.join(", ");
 }

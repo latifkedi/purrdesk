@@ -20,6 +20,9 @@
 .chat-tool:hover, .chat-tool[aria-pressed="true"] { background: var(--raised); color: var(--text-strong); }
 .chat-find { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); border-bottom: var(--hairline) solid var(--edge); }
 .chat-find .input { flex: 1; min-width: 0; }
+.chat-tool:disabled { opacity: 0.4; cursor: default; background: transparent; }
+::highlight(sohbet-bul) { background-color: var(--attn-fill); color: #14100a; }
+[data-hit] { outline: 1px solid var(--line-strong); outline-offset: 6px; border-radius: 6px; }
 
 /* Konuşma */
 .chat-scroll { position: relative; flex: 1; min-height: 0; display: grid; }
@@ -182,6 +185,8 @@ li[data-task="done"] > .chat-task { background: var(--ok-soft); border-color: tr
 .chat-perm-option:hover:not(:disabled) { border-color: var(--line-strong); background: var(--raised); }
 .chat-perm-option:disabled { opacity: 0.6; cursor: default; }
 .chat-perm-option kbd { flex: none; min-width: 1.2em; font: inherit; color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* Ajanın sorusu bir izin değildir: kehribar uyarı yerine düz kart. */
+.chat-perm[data-asking] { background: var(--surface) var(--sheen); border-color: var(--edge-strong); box-shadow: var(--rim), var(--lift); }
 .chat-ended { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: var(--hairline) solid var(--edge); border-radius: var(--radius-card); background: var(--raised); }
 .chat-ended > span:first-child { flex: 1 1 24ch; }
 
