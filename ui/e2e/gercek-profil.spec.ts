@@ -126,6 +126,30 @@ test("alt ajan çalışırken sayısı görünür, bitince kalkar", async ({ pag
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit alt ajan aç");
 });
 
+test("izin sorusu sohbette yanıtlanır: seçenekler terminaldekiyle aynı, onay ve ret doğru seçeneğe gider", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit alt ajan aç");
+  await page.keyboard.press("Control+Shift+M");
+  await ask(page, "izin sohbetten");
+  const card = chat(page).getByRole("group", { name: "İzin isteği" });
+  const options = card.getByRole("list", { name: "Terminaldeki seçenekler" }).getByRole("button");
+  await expect(options).toHaveCount(3, { timeout: 30_000 });
+  await expect(options.nth(1)).toHaveText(/Yes, and don't ask again for git push commands$/);
+  await expect(card).toContainText("git push");
+  await card.getByRole("button", { name: /Yes, and don't ask again/ }).click();  // işaret bir aşağı iner, sonra Enter
+  await expect(chat(page).getByText("Yanıt: izin sohbetten")).toBeVisible({ timeout: 30_000 });
+  await expect(card).toHaveCount(0, { timeout: 20_000 });
+  await ask(page, "izin reddet");
+  await expect(options).toHaveCount(3, { timeout: 30_000 });
+  await card.getByRole("button", { name: /No, and tell Claude/ }).click();
+  await expect(chat(page).getByText("izin verilmedi").first()).toBeVisible({ timeout: 30_000 });
+  await expect(chat(page).getByText("Yanıt: izin reddet")).toHaveCount(0);
+  await expect(page.getByText("Sıra sende").first()).toBeVisible({ timeout: 40_000 });
+  await ask(page, "retten sonra");
+  await expect(chat(page).getByText("Yanıt: retten sonra")).toBeVisible({ timeout: 40_000 });
+});
+
 test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden başlayınca iki oturum da geri gelir", async ({ page }) => {
   test.setTimeout(240_000);
   await open(page, "#/terminaller");

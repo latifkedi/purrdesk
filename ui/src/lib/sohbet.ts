@@ -345,10 +345,10 @@ export function formatWhen(ms: number | null | undefined, locale = "tr-TR"): str
   }
 }
 
-export function formatClock(ms: number | null | undefined, locale = "tr-TR"): string {
+export function formatClock(ms: number | null | undefined, locale = "tr-TR", seconds = true): string {
   if (!ms || ms <= 0) return "";
   try {
-    return new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}) });
   } catch {
     return "";
   }

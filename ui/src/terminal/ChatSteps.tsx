@@ -80,7 +80,6 @@ function StepMark({ call, live }: { call: ToolCall; live: boolean }) {
 function Step({ call, live }: { call: ToolCall; live: boolean }) {
   const st = outputState(call.output);
   const [open, setOpen] = useState(false);
-  const kind = call.edits ? "edit" : stepKind(call.name);
   // Başarılı dosya değişikliğinde aracın "dosya güncellendi" çıktısı yeni bir şey söylemez; fark zaten görünür.
   const out = call.output && !(call.edits && st === "ok") ? call.output : "";
   return (
@@ -88,7 +87,7 @@ function Step({ call, live }: { call: ToolCall; live: boolean }) {
       <button type="button" className="chat-step-head" aria-expanded={out ? open : undefined} disabled={!out} onClick={() => setOpen((v) => !v)} title={call.summary || undefined}>
         <StepMark call={call} live={live} />
         <b className="mono">{stepName(call.name)}</b>
-        <span className="chat-step-sum mono" data-kind={kind}>{call.summary}</span>
+        <span className="chat-step-sum mono" >{call.edits ? "" : call.summary}</span>
         {out && <span className="chat-tools-chev" data-open={open || undefined}><Icon as={ChevronRight} size={12} /></span>}
       </button>
       {call.edits?.map((e, i) => <EditDiff key={i} edit={e} />)}

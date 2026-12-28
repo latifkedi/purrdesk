@@ -118,7 +118,7 @@ def reader() -> None:
         if not K.ReadConsoleW(IN, buf, 8191, ctypes.byref(n), None):
             return
         text = re.sub(r"\x1b\[[IO]|\x1b\[[?>]?[0-9;]*[cnR]", "", buf[:n.value])
-        for part in re.findall(r"\x1b\[20[01]~|\x1b\r|\x1b|\r|\x03|[^\x1b\r\x03]+", text):
+        for part in re.findall(r"\x1b\[20[01]~|\x1b\[[AB]|\x1b\r|\x1b|\r|\x03|[^\x1b\r\x03]+", text):
             keys.put(part)
 
 
@@ -142,6 +142,28 @@ def interrupted(seconds: float) -> bool:
     return False
 
 
+def choose(about: str, question: str, options: list[str]) -> int:
+    """Gerçeğinin seçim kutusu: ❯ işareti oklarla gezer, Enter işaretliyi, rakam yazılanı seçer; Esc son seçenektir."""
+    at = 0
+
+    def rows() -> str:
+        return "\n".join(f" {'❯' if i == at else ' '} {i + 1}. {o}\x1b[K" for i, o in enumerate(options))
+
+    say("─" * 60 + f"\n {about}\n\n {question}\n{rows()}\n\n Esc to cancel")
+    while True:
+        k = keys.get()
+        if k == "\r":
+            return at
+        if k == "\x1b":
+            return len(options) - 1
+        if k[:1].isdigit() and 1 <= int(k[0]) <= len(options):
+            return int(k[0]) - 1
+        if k in ("\x1b[A", "\x1b[B"):
+            at = (at + (1 if k == "\x1b[B" else -1)) % len(options)
+            up = len(options) + 2
+            say(f"\x1b[{up}A{rows()}\x1b[{up - len(options)}B")
+
+
 def turn(prompt: str) -> None:
     status("busy")
     hook("UserPromptSubmit", prompt=prompt)
@@ -163,9 +185,14 @@ def turn(prompt: str) -> None:
         assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": "git push"}}, stop="tool_use")
         hook("PreToolUse", **ask)
         hook("PermissionRequest", **ask)
-        say("Do you want to proceed?\n> 1. Yes\n  2. No")
-        while keys.get()[:1] != "1":
-            pass
+        if choose("Bash command\n\n   git push\n   Uzak depoya gönder", "Do you want to proceed?",
+                  ["Yes", "Yes, and don't ask again for git push commands", "No, and tell Claude what to do differently (esc)"]) == 2:
+            write("user", [{"type": "tool_result", "tool_use_id": tool, "is_error": True,
+                            "content": "The user doesn't want to proceed with this tool use. The tool use was rejected."}])
+            write("user", [{"type": "text", "text": "[Request interrupted by user for tool use]"}])
+            say("  Interrupted")
+            status("idle")
+            return
         hook("PostToolUse", **ask)
         write("user", [{"type": "tool_result", "tool_use_id": tool, "content": "tamam", "is_error": False}])
     if prompt.startswith("dosya yaz "):

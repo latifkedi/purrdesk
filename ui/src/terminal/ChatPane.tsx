@@ -107,7 +107,7 @@ const ChatBubble = memo(function ChatBubble({ item, providerName, isNew, canPutB
   return (
     <div className="chat-msg" data-role={item.kind} data-new={isNew || undefined}>
       <div className="chat-bubble">
-        {item.kind === "assistant" && providerName && <span className="chat-who">{providerName}{item.ts ? <time>{formatClock(item.ts, uiLocale())}</time> : null}</span>}
+        {item.kind === "assistant" && providerName && <span className="chat-who">{providerName}{item.ts ? <time>{formatClock(item.ts, uiLocale(), false)}</time> : null}</span>}
         {item.kind === "user" ? <UserText text={item.text} /> : <RichText text={item.text} />}
         {item.kind === "assistant" && <CopyMessage text={item.text} />}
         {item.kind === "user" && canPutBack && (
@@ -118,7 +118,7 @@ const ChatBubble = memo(function ChatBubble({ item, providerName, isNew, canPutB
           </button>
         )}
       </div>
-      {item.kind === "user" && item.ts ? <time className="chat-time">{formatClock(item.ts, uiLocale())}</time> : null}
+      {item.kind === "user" && item.ts ? <time className="chat-time">{formatClock(item.ts, uiLocale(), false)}</time> : null}
     </div>
   );
 });

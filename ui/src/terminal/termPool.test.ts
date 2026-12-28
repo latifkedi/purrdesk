@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Terminal havuzu: terminal store'dan silinince soket/örnek bırakılır ve sohbet verisi temizlenir.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent } from "../lib/protocol.gen";
 import type { Terminal } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
@@ -70,7 +70,7 @@ vi.mock("./termSocket", () => ({
 
 const {
   acquireTermInstance, disposeTermInstance, ENTER_DELAY_MS, interruptTerminal, pinTermInstance, pruneTermPool, releaseTermInstance,
-  hasOnlyImage, pasteImageToTerminal, sendPromptAnywhere, sendPromptToTerminal,
+  answerChoice, hasOnlyImage, pasteImageToTerminal, screenChoice, sendPromptAnywhere, sendPromptToTerminal,
 } = await import("./termPool");
 
 const term = (id: string): Terminal => ({
@@ -299,5 +299,55 @@ describe("termPool temizliği", () => {
     expect(sockets[1].writes).toEqual(["\x1b\r"]);
     disposeTermInstance("t8");
     disposeTermInstance("t9");
+  });
+});
+
+describe("izin yanıtı (answerChoice)", () => {
+  const box = (cmd: string, mark: number, second = "Yes, and don't ask again") => [
+    "─".repeat(40), " Bash command", `   ${cmd}`, " Do you want to proceed?",
+    ...["Yes", second, "No, and tell Claude what to do differently (esc)"].map((o, i) => ` ${i === mark ? "❯" : " "} ${i + 1}. ${o}`), "", " Esc to cancel",
+  ];
+  const setup = (react: (key: string) => void) => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    useStore.setState({ terminals: [term("p1")], agents: [{ session_id: "s", provider: "claude", state: "permission", terminal_id: "p1", updated_at: 1 } as never] });
+    acquireTermInstance("p1", host, true);
+    const sock = sockets[sockets.length - 1];
+    sock.handlers.onState!("online");
+    const live = sock as unknown as { write(t: string): boolean };
+    const write = live.write.bind(sock);
+    live.write = (t: string) => { const ok = write(t); react(t); return ok; };
+    return sock;
+  };
+  afterEach(() => disposeTermInstance("p1"));
+
+  it("oklarla gidip işareti gördükten sonra Enter yazar", async () => {
+    let at = 0;
+    screen = box("git push", at);
+    const sock = setup((k) => { if (k.endsWith("B")) screen = box("git push", ++at); });
+    const c = screenChoice("p1")!;
+    expect(c.options).toHaveLength(3);
+    expect(await answerChoice("p1", c.key, 2)).toBe("sent");
+    expect(sock.writes).toEqual(["\x1b[B", "\x1b[B", "\r"]);
+  });
+
+  it("arada başka komut sorulursa Enter yazılmaz", async () => {
+    screen = box("npm test", 0);
+    const sock = setup((k) => { if (k.endsWith("B")) screen = box("rm -rf .", 1); });
+    expect(await answerChoice("p1", screenChoice("p1")!.key, 1)).toBe("changed");
+    expect(sock.writes).toEqual(["\x1b[B"]);
+    // Kart eski soruyu gösterirken basılan düğme de aynı biçimde durur.
+    expect(await answerChoice("p1", "eski", 0)).toBe("changed");
+    expect(sock.writes).toHaveLength(1);
+  });
+
+  it("işaret kımıldamazsa ya da izin durumu bittiyse onay gitmez", async () => {
+    screen = box("npm test", 0);
+    const sock = setup(() => undefined);
+    const key = screenChoice("p1")!.key;
+    expect(await answerChoice("p1", key, 1)).toBe("failed");
+    useStore.setState({ agents: [{ session_id: "s", provider: "claude", state: "running", terminal_id: "p1", updated_at: 2 } as never] });
+    expect(await answerChoice("p1", key, 0)).toBe("changed");
+    expect(sock.writes).not.toContain("\r");
   });
 });

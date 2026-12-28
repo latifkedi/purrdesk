@@ -1,7 +1,7 @@
 // Deneysel sohbet görünümü: ajan eşleme, arşiv kimliği, baloncuk dönüşümü ve gönderme durumu.
 import { describe, expect, it } from "vitest";
 import type { Agent, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatViewEnabled, composerState, mergeByIdx, toChatItems } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatViewEnabled, composerState, keepItems, mergeByIdx, stillWaiting, toChatItems } from "./chatView";
 
 const ag = (over: Partial<Agent>): Agent => ({
   session_id: "ABC-1", provider: "claude", state: "your_turn", attention: false, confidence: "certain",
@@ -56,5 +56,22 @@ describe("sohbet görünümü", () => {
     expect(composerState(ag({ state: "your_turn" }))).toBe("ready");
     expect(composerState(ag({ state: "ended" }))).toBe("ended");
     expect(composerState(ag({ state: "interrupted" }))).toBe("ended");
+  });
+});
+
+describe("yeniden çizim ve bekleyen istem", () => {
+  const rows = [msg({ idx: 0, role: "user", text: "a" }), msg({ idx: 1, kind: "tool_call", tool_name: "Bash", tool_input_json: "{}" }), msg({ idx: 3, text: "b" })];
+  it("değişmeyen öğe aynı nesne kalır, çıktısı gelen adım yenilenir", () => {
+    const first = keepItems([], toChatItems(rows));
+    expect(keepItems(first, toChatItems(rows))).toBe(first);
+    const next = keepItems(first, toChatItems([rows[0], rows[1], msg({ idx: 2, kind: "tool_result", tool_output_text: "tamam" }), rows[2], msg({ idx: 4, text: "c" })]));
+    expect(next.map((x, i) => x === first[i])).toEqual([true, false, true, false]);
+  });
+  it("aynı metin iki kez gönderildiyse her biri ayrı satırla eşleşir; önceki satırlar sayılmaz", () => {
+    const sent = [{ text: "x", sid: "s", after: 5, at: 1 }, { text: "x", sid: "s", after: 5, at: 2 }];
+    const user = (idx: number) => ({ kind: "user" as const, idx, text: "x" });
+    expect(stillWaiting(sent, [user(3)])).toHaveLength(2);
+    expect(stillWaiting(sent, [user(3), user(6)])).toEqual([sent[1]]);
+    expect(stillWaiting(sent, [user(6), user(8)])).toEqual([]);
   });
 });

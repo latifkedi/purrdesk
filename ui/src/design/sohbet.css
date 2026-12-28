@@ -23,7 +23,7 @@
 
 /* Konuşma */
 .chat-scroll { position: relative; flex: 1; min-height: 0; display: grid; }
-.chat-list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: var(--sp-5) var(--chat-side) var(--sp-4); outline: 0; }
+.chat-list { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; min-height: 0; padding: var(--sp-5) var(--chat-side) var(--sp-4); outline: 0; }
 .chat-body { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 100%; }
 .chat-empty { margin: auto; text-align: center; max-width: 32rem; }
 .chat-turn-note { align-self: center; margin: 0; font-size: var(--fs-small, 0.8rem); }
@@ -169,7 +169,7 @@ li[data-task="done"] > .chat-task { background: var(--ok-soft); border-color: tr
 @media (prefers-reduced-motion: reduce) { :is(.chat-typing i, .chat-step-mark svg) { animation: none; } }
 
 /* İzin isteği */
-.chat-perm { display: grid; gap: var(--sp-2); max-height: 60%; overflow-y: auto; padding: var(--sp-3); border: var(--hairline) solid color-mix(in srgb, var(--attn) 38%, transparent); border-radius: var(--radius-card); background: var(--attn-soft); font-size: 0.92rem; }
+.chat-perm { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); max-height: 60%; overflow-y: auto; padding: var(--sp-3); border: var(--hairline) solid color-mix(in srgb, var(--attn) 38%, transparent); border-radius: var(--radius-card); background: var(--attn-soft); font-size: 0.92rem; }
 .chat-perm-top { display: flex; align-items: center; gap: var(--sp-2); }
 .chat-perm-top > svg { flex: none; color: var(--attn-text); }
 .chat-perm-top > span { flex: 1; min-width: 0; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
@@ -204,6 +204,7 @@ li[data-task="done"] > .chat-task { background: var(--ok-soft); border-color: tr
 /* Dar bölme */
 @container chat (max-width: 620px) {
   .chat-pane-head .btn { font-size: 0; gap: 0; padding-inline: var(--sp-2); }
+  .chat-pane-head .btn:not(:has(svg)) { display: none; }
   .chat-list { padding-inline: var(--sp-3); }
   .chat-status, .chat-ended, .chat-perm, .chat-note, .chat-composer { margin-inline: var(--sp-3); }
   .chat-status-step { display: none; }
