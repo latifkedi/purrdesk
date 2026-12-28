@@ -392,3 +392,16 @@
 .settings-pad .tabs { margin-bottom: 0; }
 .settings-body .box { padding: var(--sp-5); }
 .setting-row { transition: background var(--dur-hover) var(--ease); }
+
+/* Pencere içindeki başlatma düğmeleri: pencereden koyu delik değil, pencerenin üstünde yüzey. */
+.launch-btn, .launch-more { background: var(--btn-face); box-shadow: var(--rim); }
+.launch-btn::before { background: var(--btn-face-hover); }
+.launch-btn:hover:not(:disabled) { border-color: var(--line-strong); }
+.launch-btn > svg { transition: scale var(--dur-view) var(--ease-spring); }
+.launch-btn:hover:not(:disabled) > svg { scale: 1.12; }
+.launch-btn:disabled { box-shadow: none; background: transparent; }
+:root[data-reduce-motion="true"] .launch-btn > svg { scale: 1; }
+/* Pencere başlığı ve gövdesi pencereden hemen sonra yerleşir. */
+.dialog:not(.palette) .dialog-body > * { animation: view-in var(--dur-page) var(--ease-glide) both; }
+.dialog:not(.palette) .dialog-body > :nth-child(2) { animation-delay: min(var(--stagger), 40ms); }
+.dialog:not(.palette) .dialog-body > :nth-child(n + 3) { animation-delay: min(calc(var(--stagger) * 2), 80ms); }
