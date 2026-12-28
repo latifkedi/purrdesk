@@ -380,6 +380,10 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   useEffect(() => {
     if (focused && !paneRef.current?.contains(document.activeElement)) inputRef.current?.focus();
   }, [focused]);
+  // İzin kartı ya da Durdur düğmesi kapanınca odak boşa düşer: yazmaya kaldığın yerden devam edilir.
+  useEffect(() => {
+    if (focused && document.activeElement === document.body) inputRef.current?.focus();
+  }, [focused, state]);
   useEffect(() => {
     if (!stopping) return;
     const h = setTimeout(() => setStopping(false), 3000);
