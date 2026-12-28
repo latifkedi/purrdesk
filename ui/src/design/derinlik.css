@@ -225,7 +225,11 @@
 .proj-term-head .pane-tools { flex: 1 1 auto; padding: var(--sp-1) var(--sp-2); gap: 2px; }
 .proj-term-head .pane-tools .btn { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); font-size: var(--fs-small); height: 28px; min-height: 28px; }
 .proj-term-head .pane-tools .btn:hover:not(:disabled) { background: var(--hover-wash); color: var(--text-strong); }
-.proj-term-head .pane-tools > .btn[data-variant="ghost"]:last-child { margin-left: auto; }
+.proj-term-head .pane-tools .btn:disabled { color: var(--text-3); }
+/* "Tüm terminaller" sekme satırının sağ ucunda durur; başlatma satırı tek satır kalır. */
+.proj-term-head { position: relative; }
+.proj-term-head .tabs { margin-right: 0; padding-right: 148px; }
+.proj-term-head .pane-tools > .btn[data-variant="ghost"]:last-child { position: absolute; top: 5px; right: var(--sp-2); }
 
 /* Şablonlar sığmayınca alt satıra iner; ayraç orada anlamsız kalıyordu. */
 .launch[data-row="true"] .launch-templates { border-left: 0; padding-left: 0; }
