@@ -476,6 +476,8 @@
 .dialog-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--text-strong); background: var(--btn-face); box-shadow: var(--rim); }
 .dialog-head-tone[data-tone="danger"] .dialog-ico { background: color-mix(in srgb, var(--dot-red) 16%, var(--overlay)); color: var(--danger-text); }
 .dialog-actions { padding: var(--sp-3) var(--sp-5); background: var(--btn-face); }
+/* Zeminli eylem satırı pencerenin yuvarlak alt köşelerinden taşmasın. */
+.dialog-actions:last-child { border-radius: 0 0 calc(var(--radius-overlay) - 1px) calc(var(--radius-overlay) - 1px); }
 .sohbet-confirm .sohbet-confirm-title { margin: 0; }
 .dialog-body > p { margin: 0; }
 .dialog .input, .dialog .select, .dialog textarea.input { background: var(--btn-face); }
