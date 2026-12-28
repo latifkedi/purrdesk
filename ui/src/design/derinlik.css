@@ -533,3 +533,18 @@
 .mono, .kbd { font-family: var(--font-code); letter-spacing: -0.01em; }
 .kbd { letter-spacing: 0; }
 .xterm .mono, .xterm { letter-spacing: normal; }
+
+/* ---------- Kurulum sihirbazı ---------- */
+.wizard-step { font-size: var(--fs-2xs); }
+.wizard-step[data-state="active"] { border-top-color: var(--text-strong); }
+.wizard-profile-card { border-color: var(--edge); background: linear-gradient(180deg, var(--btn-face-hover), var(--btn-face)); transition: scale var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease); }
+.wizard-profile-card:hover { border-color: var(--line); }
+.wizard-profile-card:active { scale: var(--press-scale); }
+.wizard-profile-card.is-selected { outline-color: var(--text-strong); }
+.setup-dialog .launch-name { font-weight: var(--fw-medium); }
+
+/* ---------- Terminal sekmeleri: sığmayan son sekme düğmelerin altına girmez, kenarda söner ---------- */
+.term-bar .tabs {
+  padding-right: 24px;
+  -webkit-mask-image: linear-gradient(90deg, var(--mask-solid) calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, var(--mask-solid) calc(100% - 24px), transparent);
+}

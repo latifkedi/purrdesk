@@ -297,3 +297,37 @@
 .tanisma-option:active { scale: var(--press-scale); }
 .tanisma-preview { border: 0; background: var(--hover-wash); }
 .tanisma-actions { padding: var(--sp-3) var(--sp-5) var(--sp-4); flex: none; }
+
+/* ---------- v6 Derinlik: tek soru, tek yüzey. Kutu içinde kutu yok; notlar sakin, seçim işaretli. ---------- */
+.tanisma-dialog { width: min(720px, 94vw); }
+.tanisma-body { gap: var(--sp-4); }
+.tanisma-card, .tanisma-card[data-sensitive="true"] { padding: var(--sp-2) 0 var(--sp-3); border: 0; background: none; box-shadow: none; gap: var(--sp-4); }
+.tanisma-question { font-family: var(--font-display); font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-display); letter-spacing: var(--tracking-display); }
+@keyframes tanisma-gelis { from { opacity: 0; translate: var(--enter-shift) 0; } to { opacity: 1; translate: 0 0; } }
+.tanisma-gelis { animation: tanisma-gelis var(--dur-card) var(--ease-glide) both; }
+.tanisma-progress-track { height: 4px; }
+.tanisma-progress-fill { background: var(--text-strong); transition: width var(--dur-card) var(--ease-glide); }
+.tanisma-privacy { padding: var(--sp-2) var(--sp-3); border: 0; background: var(--hover-wash); }
+.tanisma-privacy-head { cursor: pointer; font-weight: var(--fw-medium); color: var(--text-2); }
+.tanisma-privacy-head:hover { color: var(--text-strong); }
+.tanisma-e4-note { border-left: 0; padding: var(--sp-3); background: var(--hover-wash); color: var(--text-2); }
+.tanisma-card[data-sensitive="true"] .tanisma-e4-note { background: var(--rose-soft); color: var(--text); }
+.tanisma-badge, .tanisma-badge-quick { border-color: transparent; background: var(--hover-wash); font-weight: var(--fw-medium); color: var(--text-2); padding: 3px var(--sp-3); }
+.tanisma-badge-e4 { border-color: transparent; background: var(--rose-soft); color: var(--rose); }
+.tanisma-cat-pill { border-radius: var(--radius-pill); border-color: transparent; background: var(--hover-wash); padding: 5px var(--sp-3); }
+.tanisma-cat-pill[data-active="true"] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.tanisma-cat-pill[data-active="true"] .faint { color: inherit; }
+.tanisma-option {
+  position: relative; min-height: 46px; padding: var(--sp-3) calc(var(--sp-5) * 2) var(--sp-3) var(--sp-4); border-radius: 12px; border-color: var(--edge);
+  background: linear-gradient(180deg, var(--btn-face-hover), var(--btn-face)); box-shadow: var(--rim);
+  transition: background var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease), scale var(--dur-hover) var(--ease-out);
+}
+.tanisma-option:active { scale: var(--press-scale); }
+.tanisma-option::after {
+  content: ""; position: absolute; right: var(--sp-4); top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 6px;
+  border: 1.5px solid var(--line-strong); transition: background var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease);
+}
+.tanisma-option[role="radio"]::after { border-radius: 50%; }
+.tanisma-option[aria-pressed="true"], .tanisma-option[aria-checked="true"] { border-color: var(--text-strong); background: var(--btn-face-hover); font-weight: var(--fw-medium); }
+.tanisma-option[aria-pressed="true"]::after, .tanisma-option[aria-checked="true"]::after { border-color: var(--text-strong); background: var(--text-strong); box-shadow: inset 0 0 0 3px var(--overlay); }
+.tanisma-actions { background: var(--btn-face); }

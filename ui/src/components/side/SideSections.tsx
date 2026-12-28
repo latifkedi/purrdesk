@@ -121,8 +121,13 @@ function QuickProjects() {
   const settings = useStore((s) => s.settings);
   const go = useStore((s) => s.go);
   const now = useNow();
-  const list = useMemo(() => orderedProjects(projects, settings, now).slice(0, RECENT_PROJECT_LIMIT), [projects, settings, now]);
-  if (list.length === 0) return <span className="side-empty meta faint">{t("Proje yok", "No projects")}</span>;
+  const agents = useStore((s) => s.agents);
+  // Çalışan ajanı olan proje bir üstteki listede zaten görünür; burada öteki son projeler durur.
+  const list = useMemo(() => {
+    const shown = new Set(sortAgents(agents.filter((a) => !isFinishedAgent(a))).slice(0, MAX_AGENTS).map((a) => a.project_id));
+    return orderedProjects(projects, settings, now).filter((p) => !shown.has(p.id)).slice(0, RECENT_PROJECT_LIMIT);
+  }, [projects, settings, agents, now]);
+  if (list.length === 0) return <span className="side-empty meta faint">{projects.length > 0 ? t("Hepsinde ajan çalışıyor", "All have an agent running") : t("Proje yok", "No projects")}</span>;
   return (
     <>
       {list.map((p) => (

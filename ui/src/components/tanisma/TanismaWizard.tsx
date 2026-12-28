@@ -514,7 +514,7 @@ export function TanismaWizard({ data, onChangeLang, onSaveDraft, onFinish, onClo
                 )}
               </div>
 
-              <h3 className="tanisma-question">{current.soru}</h3>
+              <h3 key={current.id} className="tanisma-question tanisma-gelis">{current.soru}</h3>
               {current.ipucu && <span className="meta">{current.ipucu}</span>}
 
               {current.hassas_e4 ? (

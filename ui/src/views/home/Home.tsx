@@ -19,7 +19,6 @@ import {
   readPins,
   readShowAllProjects,
   recentProjects,
-  selectVisibleProjects,
   workerParts,
   workerStale,
   writeShowAllProjects,
@@ -42,6 +41,8 @@ import { WhatsNewCard } from "../../components/WhatsNew";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
 import { t, t as L } from "../../lib/dil";
 
+/** Ana ekrandaki proje listesinin üst sınırı ("Tümünü gör" açıkken). */
+const HOME_PROJECT_CAP = 20;
 const HOME_TASK_CAP = 12;
 
 export const PANEL_ICON: Record<PanelId, LucideIcon> = {
@@ -212,10 +213,12 @@ export function Home() {
 
   const pins = readPins(settings);
   const sorted = useMemo(() => recentProjects(projects, now), [projects, now]);
+  // "Tümünü gör" açıkken de ana ekran bir özet kalır: yüzlerce satır sayfanın açılışını kilitliyordu, kalanı Projeler sayfasında.
   const shownProjects = useMemo(
-    () => selectVisibleProjects(projects, showAllProjects, RECENT_PROJECT_LIMIT, now),
-    [projects, showAllProjects, now],
+    () => sorted.slice(0, showAllProjects ? HOME_PROJECT_CAP : RECENT_PROJECT_LIMIT),
+    [sorted, showAllProjects],
   );
+  const moreProjects = showAllProjects ? sorted.length - shownProjects.length : 0;
   const open = openTasks({ tasks });
   const freshCount = splitTasks(open, now).fresh.length;
   const attnIds = new Set(attention.flatMap((a) => (a.project_id ? [a.project_id] : [])));
@@ -338,6 +341,11 @@ export function Home() {
           )}
           {sorted.length > RECENT_PROJECT_LIMIT && (
             <div className="proj-more">
+              {moreProjects > 0 && (
+                <button type="button" className="btn" data-variant="ghost" onClick={() => go("projects")}>
+                  {t(`${moreProjects} proje daha · Projeler sayfasında`, `${moreProjects} more · on the Projects page`)}
+                </button>
+              )}
               {showAllProjects ? (
                 <button type="button" className="btn" data-variant="ghost" onClick={() => toggleShowAll(false)}>
                   {t("Daha az göster", "Show less")}

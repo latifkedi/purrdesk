@@ -17,6 +17,9 @@ A new look for the whole app: same black and white, with real depth, softer ligh
 - The terminal page is calm: nothing moves by itself there, its tools sit in one quiet group and the status bar shows the agent state as a pill. The new terminal menu no longer opens under the connection note.
 - The side panel is shorter and says each thing once: open tasks are counted next to Chiefs, waiting agents next to Terminals, limits stay in the top bar. Agents show what they wait for, projects have a letter mark, and long names fade out instead of being cut.
 - Paths, branches, code and shortcuts use Geist Mono, which ships with the app (OFL-1.1, about 70 KB). The terminal text is one size larger with more line space, and the smallest labels grew by one step.
+- The welcome and setup wizards ask one question at a time on one calm surface, with clear choice marks.
+- The home screen opens faster when "See all" is on: it shows up to 20 projects and links to the Projects page for the rest.
+- Terminal tabs that do not fit fade at the edge instead of sliding under the tools. The side panel lists recent projects that have no agent running, so names are not repeated.
 - Confirmation dialogs carry an icon, and the button that deletes is really red. Chat history no longer shows an empty scrollbar, and the diagnostics filters no longer overlap.
 
 ## 0.7.9 — 2026-12-27 (preview)
