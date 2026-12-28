@@ -133,6 +133,7 @@ class Parser:
 
     def __init__(self, vault_name: str, next_idx: int = 0, account: str | None = None) -> None:
         self.vault_name = vault_name
+        self._acik: dict[str, int] = {}  # sonucu beklenen araç çağrıları: kimlik → mesaj sırası
         self.next_idx = next_idx
         self.account = account
         self.messages: list[ArcMsg] = []
@@ -170,6 +171,30 @@ class Parser:
         if cleaned and pri >= self.title_pri:
             self.title = cleaned
             self.title_pri = pri
+
+    MAX_ACIK = 64
+
+    def cagri(self, ts: int | None, name: str, tool_input: Any, cid: Any) -> None:
+        """Araç çağrısı; sonucu gelene dek kimliği tutulur (taramalar arasında imleçte saklanır)."""
+        idx = self.emit("assistant", "tool_call", ts, tool_name=name, tool_input=tool_input)
+        if isinstance(cid, str) and 0 < len(cid) <= 200:
+            self._acik[cid] = idx
+            while len(self._acik) > self.MAX_ACIK:
+                self._acik.pop(next(iter(self._acik)))
+
+    def sonuc(self, ts: int | None, out: str, cid: Any) -> None:
+        """Araç sonucu. Paralel çağrıların sonuçları başka sırayla gelebilir: hangi çağrının olduğu, çağrının sırasıyla
+        (`{"call": idx}`) girdi alanına yazılır. Bilinmiyorsa alan boş kalır; okuyan sıraya göre eşler."""
+        idx = self._acik.pop(cid, None) if isinstance(cid, str) else None
+        self.emit("tool", "tool_result", ts, tool_output=out or "(çıktı yok)",
+                  tool_input=None if idx is None else {"call": idx})
+
+    def acik_yukle(self, val: Any) -> None:
+        if isinstance(val, dict):
+            self._acik = {str(k): v for k, v in val.items() if isinstance(v, int) and not isinstance(v, bool)}
+
+    def acik_durumu(self) -> dict[str, int]:
+        return dict(self._acik)
 
     def emit(self, role: str, kind: str, ts: int | None, *, text: str = "", tool_name: str | None = None,
              tool_input: Any = None, tool_output: str | None = None, tokens: int | None = None) -> int:
@@ -301,7 +326,7 @@ class ClaudeParser(Parser):
                             out = _join_text(c.get("content"))
                             if out == "" and isinstance(c.get("content"), list):
                                 out = "\n".join(_join_text(x) for x in c["content"] if x)
-                            self.emit("tool", "tool_result", ts, tool_output=out or "(çıktı yok)")
+                            self.sonuc(ts, out, c.get("tool_use_id"))
                         elif ctype == "text" and isinstance(c.get("text"), str) and c["text"].strip():
                             self.emit("user", "text", ts, text=c["text"].strip())
             return
@@ -338,7 +363,7 @@ class ClaudeParser(Parser):
                     self.emit("assistant", "thinking", ts, text=c["thinking"].strip())
                 elif ctype == "tool_use":
                     name = c.get("name") if isinstance(c.get("name"), str) else "tool"
-                    self.emit("assistant", "tool_call", ts, tool_name=name, tool_input=c.get("input") or {})
+                    self.cagri(ts, name, c.get("input") or {}, c.get("id"))
         if line_tok and len(self.messages) > first:
             self.messages[first].tokens = line_tok
 
@@ -401,10 +426,10 @@ class CodexParser(Parser):
                     except (ValueError, RecursionError):
                         parsed_args = args
                     args = parsed_args
-                self.emit("assistant", "tool_call", ts, tool_name=name, tool_input=args if args is not None else {})
+                self.cagri(ts, name, args if args is not None else {}, payload.get("call_id"))
             elif ptype in ("function_call_output", "custom_tool_call_output"):
                 out = _join_text(payload.get("output"))
-                self.emit("tool", "tool_result", ts, tool_output=out or "(çıktı yok)")
+                self.sonuc(ts, out, payload.get("call_id"))
             else:
                 self.unknown += 1
             return

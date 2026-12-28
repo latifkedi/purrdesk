@@ -102,9 +102,17 @@ export function cleanUserText(text: string): string {
   return t.trim();
 }
 
+/** Sonuç satırının ait olduğu çağrının sırası (`{"call": 12}`); yazmıyorsa null. */
+function resultOf(json: string | null | undefined): number | null {
+  const m = /^\{"call": ?(\d+)\}$/.exec(json ?? "");
+  return m ? Number(m[1]) : null;
+}
+
 /** Arşiv mesajlarını baloncuklara çevirir: art arda araç çağrıları tek bir katlanır satırda toplanır, düşünme gizli. */
 export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
   const out: ChatItem[] = [];
+  const calls = new Map<number, ToolCall>();
+  let open: ToolCall[] = []; // bu turda sonucu gelmemiş çağrılar
   for (const m of messages) {
     if (m.kind === "thinking") continue;
     if (m.kind === "tool_call" || m.kind === "tool_result") {
@@ -120,10 +128,14 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
         const plan = name === "ExitPlanMode" ? planText(m.tool_input_json) : "";
         if (plan) out.push({ kind: "assistant", idx: m.idx, text: plan, ts: m.ts });
         if (group && !plan) group.calls.push(call); else out.push({ kind: "tools", idx: m.idx, calls: [call] });
-      } else if (group && group.calls.length) {
-        // Paralel çağrılarda dökümde önce bütün çağrılar, sonra aynı sırayla sonuçlar gelir: sonuç, çıktısı henüz
-        // gelmemiş ilk çağrınındır (son çağrıya yazmak çıktıları kaydırıyor, ötekileri düşürüyordu).
-        const c = group.calls.find((x) => x.output === undefined);
+        calls.set(m.idx, call);
+        open.push(call);
+      } else {
+        // Paralel çağrıların sonuçları başka sırayla, araya giren bir mesajdan sonra da gelebilir: arşiv hangi çağrının
+        // olduğunu yazar. Yazmıyorsa (eski kayıt) sonuç, bu turda çıktısı gelmemiş ilk çağrınındır.
+        const at = resultOf(m.tool_input_json);
+        const c = at === null ? open[0] : calls.get(at);
+        open = open.filter((x) => x !== c);
         if (c) c.output = outputText(m.tool_output_text || "").slice(0, MAX_OUTPUT);
       }
       continue;
@@ -136,6 +148,7 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
     }
     const text = m.role === "user" ? cleanUserText(raw) : raw;
     if (!text) continue;
+    if (m.role === "user") open = [];
     out.push({ kind: m.role === "user" ? "user" : "assistant", idx: m.idx, text, ts: m.ts });
   }
   return out;
@@ -157,6 +170,17 @@ export function keepItems(prev: readonly ChatItem[], next: ChatItem[]): ChatItem
     return kept;
   });
   return same ? (prev as ChatItem[]) : out;
+}
+
+const TRIM_OVER = 1500;
+const TRIM_TO = 800;
+/** Saatlerce açık kalan oturumda eski satırlar sayfadan düşer (0: gerek yok); düğmeyle arşivden geri gelir. Kesim bir istemin
+ *  başına denk gelir ki adım grupları bölünmesin. */
+export function trimCount(messages: readonly SohbetMessage[]): number {
+  if (messages.length <= TRIM_OVER) return 0;
+  const from = messages.length - TRIM_TO;
+  for (let i = from; i > 0; i--) if (messages[i].role === "user" && messages[i].kind === "text") return i;
+  return from;
 }
 
 /** Terminale dönüp gelince konuşma yeniden yüklenmesin: son açılan oturumların yüklü dökümü ve okunan yeri (bellekte). */

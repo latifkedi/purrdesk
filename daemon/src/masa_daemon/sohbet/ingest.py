@@ -654,6 +654,8 @@ class ArchiveIndexer:
             CodexParser(self.vault_name, next_idx, account, event_messages=event_messages)
         if provider == "claude" and not restart:
             parser.kullanim_yukle(state.get("kullanim"))
+        if not restart:
+            parser.acik_yukle(state.get("acik"))
         end = offset
         read_any = False
         with open(path, "rb") as f:
@@ -749,6 +751,7 @@ class ArchiveIndexer:
                 return
         if provider == "claude":
             state["kullanim"] = parser.kullanim_durumu()
+        state["acik"] = parser.acik_durumu()
         # Artımlı okumada yeni satırların hiçbiri mesaj değilse (Claude file-history-snapshot, Codex token_count…)
         # oturum olduğu gibi kalır; silme yalnız dosyanın tamamı mesajsızsa yapılır.
         if not parsed.messages and restart:

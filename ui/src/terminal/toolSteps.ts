@@ -159,13 +159,20 @@ export function outputText(raw: string): string {
       }
     } catch { /* düz metin */ }
   }
+  // Codex'in düz metin başlığı: çıkış kodu, süre, parça numarası; asıl çıktı "Output:" satırından sonradır.
+  const head = /^(?:Chunk ID: .*\n)?(?:Exit code: (-?\d+)\n)?Wall time: .*\n(?:Process exited with code (-?\d+)\n)?(?:Process running with session ID .*\n)?(?:(?:Original token count|Total output lines): .*\n)*Output:\n?/.exec(raw);
+  if (head) {
+    const code = Number(head[1] ?? head[2] ?? 0);
+    const body = raw.slice(head[0].length);
+    return code !== 0 ? `Exit code ${code}\n${body}` : body;
+  }
   return raw.replace(/^<tool_use_error>([\s\S]*?)<\/tool_use_error>\s*$/, "Error: $1");
 }
 
 /** Çıktı ne söylüyor? denied: kullanıcı izin vermedi · error: araç hata verdi. Yalnız ajanların kendi kalıplarına bakar. */
 export function outputState(output: string | undefined): "ok" | "error" | "denied" | "none" {
   if (output === undefined) return "none";
-  if (/^The user doesn't want to (?:proceed|take this action)/.test(output) || /^(?:exec_command failed.*)?rejected by user/i.test(output)) return "denied";
+  if (/^The user doesn't want to (?:proceed|take this action)/.test(output) || /^(?:(?:exec_command|shell|shell_command) failed.*|exec command |patch |command )?rejected by user/i.test(output)) return "denied";
   return /^(?:Error:|Exit code:? -?[1-9]|Command failed|InputValidationError)/.test(output) ? "error" : "ok";
 }
 

@@ -3,6 +3,17 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.3",
+    items: [
+      { tr: "Sohbet görünümünde aynı anda çalışan adımların sonucu ve hata işareti artık hep kendi adımında görünür.",
+        en: "In the chat view, results and error marks of steps that run at the same time always show on their own step." },
+      { tr: "Codex oturumlarında başarısız komut hata olarak işaretlenir, çıktının teknik başlığı gizlenir.",
+        en: "In Codex sessions a failed command is marked as an error, and the technical header of its output is hidden." },
+      { tr: "Saatlerce açık kalan sohbet hafif kalır; eski mesajlar düğmeyle geri gelir.",
+        en: "A chat left open for hours stays light; older messages come back with a button." },
+    ],
+  },
+  {
     version: "0.8.2",
     items: [
       { tr: "Sohbet görünümünde izin yanıtı daha güvenli: çift tıklama ya da yavaş ajan, yanıtı sıradaki soruya geçiremez.",

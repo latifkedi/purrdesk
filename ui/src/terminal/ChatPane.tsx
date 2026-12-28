@@ -12,7 +12,7 @@ import { t, uiLocale } from "../lib/dil";
 import { foldSearch } from "../lib/format";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, ASK_TOOLS, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, keepItems, latestTodos, mergeByIdx, readDraft, readKept, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, saveKept, SENT_TTL_MS, slashSuggestions, stateAfterInterrupt, stepPromptHistory, stillWaiting, toChatItems, withoutSent } from "./chatView";
+import { agentForTerminal, ASK_TOOLS, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, keepItems, latestTodos, mergeByIdx, readDraft, readKept, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, saveKept, SENT_TTL_MS, slashSuggestions, stateAfterInterrupt, stepPromptHistory, stillWaiting, toChatItems, withoutSent, trimCount } from "./chatView";
 import type { SlashCommand } from "./chatView";
 import type { ChatItem, SentPrompt, ToolCall } from "./chatView";
 import { ChatPermission } from "./ChatPermission";
@@ -198,6 +198,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const [olderBusy, setOlderBusy] = useState(false);
   const keepScroll = useRef<{ top: number; height: number } | null>(null);
   const [find, setFind] = useState<string | null>(null);
+  const finding = useRef(false);
+  useEffect(() => { finding.current = find !== null; }, [find]);
   const [mdCopied, setMdCopied] = useState(false);
   const findRef = useRef<HTMLInputElement>(null);
   const sidRef = useRef<string | null>(first ? sid : null);
@@ -240,6 +242,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         setMessages((prev) => (d.first !== null ? d.messages : d.messages.length ? mergeByIdx(prev, d.messages) : prev));
         setLoadedFor(sid);
         setLoadNote("");
+        // Uzayan oturum: kullanıcı alttayken ve aramıyorken en eski satırlar bellekten ve sayfadan düşer.
+        const cur = keep.current.messages;
+        const drop = d.first === null && atBottom.current && !finding.current ? trimCount(cur) : 0;
+        if (drop > 0) {
+          const from = cur[drop].idx;
+          setMessages((prev) => prev.filter((m) => m.idx >= from));
+          setFirstOffset((n) => n + drop);
+        }
       } catch (e) {
         if (alive) {
           // Oturum arşivden silindiyse bellekteki kopya da gösterilmez.
@@ -474,7 +484,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         {agent && <ContextBadge agent={agent} />}
         {agent && contextLevel(agent.context_pct) === "high" && state !== "ended" && !draft && (
           // Bağlam doluyken tek tıkla /compact taslağa yazılır; gönderme kullanıcıda.
-          <button type="button" className="btn" data-variant="ghost" onClick={() => setDraft("/compact")}
+          <button type="button" className="btn" data-variant="ghost" onClick={() => { setDraft("/compact"); inputRef.current?.focus(); }}
             title={t("Bağlam dolmak üzere; /compact istem kutusuna yazılır, sen gönderirsin", "Context is nearly full; /compact is put in the prompt box for you to send")}>
             {t("Bağlamı sıkıştır", "Compact context")}
           </button>
@@ -512,7 +522,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           <span className="meta faint" aria-live="polite">{!query ? "" : hit === null ? t("eşleşme yok", "no matches") : `${hits.length - hits.indexOf(hit)}/${hits.length}`}</span>
           <button type="button" className="chat-tool" disabled={hits.length < 2} aria-label={t("Önceki eşleşme", "Previous match")} title={t("Önceki eşleşme (Enter)", "Previous match (Enter)")} onClick={() => goHit(-1)}><Icon as={ArrowUp} size={14} /></button>
           <button type="button" className="chat-tool" disabled={hits.length < 2} aria-label={t("Sonraki eşleşme", "Next match")} title={t("Sonraki eşleşme (Shift+Enter)", "Next match (Shift+Enter)")} onClick={() => goHit(1)}><Icon as={ArrowDown} size={14} /></button>
-          <button type="button" className="btn" data-variant="ghost" aria-label={t("Aramayı kapat", "Close search")} onClick={() => setFind(null)}>
+          <button type="button" className="btn" data-variant="ghost" aria-label={t("Aramayı kapat", "Close search")} onClick={() => { setFind(null); inputRef.current?.focus(); }}>
             <Icon as={X} size={13} />
           </button>
         </div>

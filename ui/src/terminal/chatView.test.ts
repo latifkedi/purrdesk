@@ -1,7 +1,7 @@
 // Deneysel sohbet görünümü: ajan eşleme, arşiv kimliği, baloncuk dönüşümü ve gönderme durumu.
 import { describe, expect, it } from "vitest";
 import type { Agent, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatViewEnabled, composerState, keepItems, mergeByIdx, stillWaiting, toChatItems } from "./chatView";
+import { trimCount, agentForTerminal, archiveIdFor, chatViewEnabled, composerState, keepItems, mergeByIdx, stillWaiting, toChatItems } from "./chatView";
 
 const ag = (over: Partial<Agent>): Agent => ({
   session_id: "ABC-1", provider: "claude", state: "your_turn", attention: false, confidence: "certain",
@@ -74,4 +74,15 @@ describe("yeniden çizim ve bekleyen istem", () => {
     expect(stillWaiting(sent, [user(3), user(6)])).toEqual([sent[1]]);
     expect(stillWaiting(sent, [user(6), user(8)])).toEqual([]);
   });
+});
+
+it("çok uzayan oturumda eski satırlar bir istemin başından düşer", () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ idx: i + 40, role: i % 7 ? "assistant" : "user", kind: "text", text: "x" })) as SohbetMessage[];
+  expect(trimCount(rows(1500))).toBe(0);
+  const many = rows(1501);
+  const cut = trimCount(many);
+  expect(many[cut].role).toBe("user");
+  expect(many.length - cut).toBeGreaterThanOrEqual(800);
+  expect(many.length - cut).toBeLessThan(808);
+  expect(trimCount(Array.from({ length: 2000 }, (_, i) => ({ idx: i, role: "assistant", kind: "text", text: "x" })) as SohbetMessage[])).toBe(1200);
 });

@@ -2089,3 +2089,43 @@ def test_tek_oturum_okuma(env):
     finally:
         svc.stop_sync()
         svc.store.close()
+
+
+def test_arac_sonucu_cagrisiyla_eslenir_taramalar_arasinda_da(env):
+    """Paralel çağrıların sonuçları başka sırayla yazılabilir; sonuç satırı ait olduğu çağrının sırasını taşır."""
+    db, home, cfg, tmp_path, _vault = env
+    cf = home / ".claude" / "projects" / "C--code-alfa" / f"{SID}.jsonl"
+
+    def cagri(cid: str) -> dict:
+        return {"type": "tool_use", "id": cid, "name": "Bash", "input": {"command": cid}}
+
+    def sonuc(cid: str | None) -> str:
+        return _l({"type": "user", "cwd": "C:\\code\\alfa", "timestamp": "2026-12-10T10:00:02Z", "message": {"content": [
+            {"type": "tool_result", "content": f"çıktı {cid}", **({"tool_use_id": cid} if cid else {})}]}})
+
+    cf.write_text(_l({"type": "user", "cwd": "C:\\code\\alfa", "timestamp": "2026-12-10T10:00:00Z", "message": {"content": "istem"}})
+                  + _l({"type": "assistant", "cwd": "C:\\code\\alfa", "timestamp": "2026-12-10T10:00:01Z",
+                        "message": {"content": [cagri("a"), cagri("b"), cagri("c")]}})
+                  + sonuc("b"), encoding="utf-8", newline="\n")
+    _index(db, home, cfg)
+    with open(cf, "a", encoding="utf-8", newline="\n") as f:  # çağrılar önceki taramada okunmuştu
+        f.write(sonuc("a") + sonuc("bilinmeyen") + sonuc(None))
+    _index(db, home, cfg)
+    store = ArchiveStore(db.path, db.path.parent / "archive", tmp_path / "exports")
+    try:
+        d = store.get(archive_id("claude", SID), 0, 100)
+        assert [(m.tool_output_text, m.tool_input_json) for m in d.messages if m.kind == "tool_result"] == [
+            ("çıktı b", '{"call": 2}'), ("çıktı a", '{"call": 1}'), ("çıktı bilinmeyen", None), ("çıktı None", None)]
+    finally:
+        store.close()
+
+
+def test_codex_sonucu_cagrisiyla_eslenir():
+    ps = CodexParser(VAULT)
+    for govde in ({"type": "function_call", "name": "exec_command", "arguments": '{"cmd": "x"}', "call_id": "1"},
+                  {"type": "custom_tool_call", "name": "apply_patch", "input": "*** Begin Patch", "call_id": "2"},
+                  {"type": "custom_tool_call_output", "call_id": "2", "output": "tamam"},
+                  {"type": "function_call_output", "call_id": "1", "output": "x"}):
+        ps.feed(_l({"timestamp": "2026-12-11T09:00:01Z", "type": "response_item", "payload": govde}).encode())
+    assert [m.tool_input_json for m in ps.messages[2:]] == ['{"call": 1}', '{"call": 0}']
+    assert ps.acik_durumu() == {}

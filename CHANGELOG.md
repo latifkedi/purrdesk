@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 0.8.3 — 2026-12-28 (preview)
+
+Chat view: results land on the right step, Codex output reads properly, and very long sessions stay light.
+
+- When an agent runs several tools at once, each result (and its error mark) is matched to its own call, even if results arrive in a different order or after another message. Conversations archived earlier keep matching by order.
+- Codex commands: the technical header of the output is hidden and a failed command is marked as failed instead of done.
+- A chat left open for hours drops its oldest messages from the page while you are at the end; "Older messages" brings them back.
+- Focus returns to the prompt box after "Compact context" and after closing the search.
+
 ## 0.8.2 — 2026-12-28 (preview)
 
 Makes answering permission questions in the chat view safer, and keeps the last lines readable.

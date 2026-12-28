@@ -35,6 +35,18 @@ describe("sohbet dökümü sayfaları", () => {
 });
 
 describe("sohbet görünümü durumu", () => {
+  it("sonuç, arşivin yazdığı çağrıya gider: sıra başka olsa da, araya mesaj girse de", () => {
+    const call = (idx: number, command: string) => msg({ idx, kind: "tool_call", tool_name: "Bash", tool_input_json: JSON.stringify({ command }) });
+    const done = (idx: number, of: number | null, out: string) => msg({ idx, role: "tool", kind: "tool_result", tool_output_text: out, tool_input_json: of === null ? null : `{"call": ${of}}` });
+    const items = toChatItems([call(0, "yavaş"), call(1, "hızlı"), done(2, 1, "Exit code 1\nhızlı"), msg({ idx: 3, role: "assistant", text: "Bu arada" }), done(4, 0, "yavaş")]);
+    expect(items[0]).toMatchObject({ calls: [{ summary: "yavaş", output: "yavaş" }, { summary: "hızlı", output: "Exit code 1\nhızlı" }] });
+    // Çağrısı yüklenmemiş sayfada kalan sonuç başka çağrıya yazılmaz; önceki turun açık çağrısı da sonrakinin sonucunu almaz.
+    expect(toChatItems([call(10, "a"), done(11, 3, "eski")])[0]).toMatchObject({ calls: [{ summary: "a" }] });
+    expect((toChatItems([call(10, "a"), done(11, 3, "eski")])[0] as { calls: { output?: string }[] }).calls[0].output).toBeUndefined();
+    const two = toChatItems([call(0, "kesilen"), msg({ idx: 1, role: "user", text: "başka" }), call(2, "b"), done(3, null, "b")]);
+    expect(two[2]).toMatchObject({ calls: [{ summary: "b", output: "b" }] });
+  });
+
   it("paralel araç çağrılarında çıktılar kendi çağrısına gider", () => {
     const items = toChatItems([
       msg({ idx: 0, kind: "tool_call", tool_name: "Read" }), msg({ idx: 1, kind: "tool_call", tool_name: "Grep" }),

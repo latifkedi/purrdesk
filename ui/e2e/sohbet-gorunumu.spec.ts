@@ -147,3 +147,38 @@ test("izin kartı açılınca sohbet yukarı kayar: son satırlar kartın üstü
   await page.waitForTimeout(300);
   expect(await gap(page)).toBeLessThan(4);
 });
+
+test("çok uzun konuşma: binlerce balonla kaydırma akar, alta dönünce eski sayfalar bellekten düşer", async ({ page }) => {
+  test.setTimeout(150_000);
+  const rows = history(2000);
+  rows[rows.length - 2].tool_output_text = Array.from({ length: 1500 }, (_, i) => `satır ${i} çıktı`).join("\n");
+  await mock(page, rows);
+  await expect(page.getByText("Yanıt 1999")).toBeVisible({ timeout: 20_000 });
+  const list = page.locator(".chat-list");
+  const older = page.getByRole("button", { name: /Daha eski mesajlar/ });
+  await list.evaluate((el) => { el.scrollTop = 0; });
+  for (let i = 0; i < 24; i++) { const n = await page.locator(".chat-msg").count(); await older.click(); await expect.poll(() => page.locator(".chat-msg").count()).toBeGreaterThan(n); }
+  const many = await page.locator(".chat-msg").count();
+  expect(many).toBeGreaterThan(1500);
+  // Bütün konuşma boyunca kaydırırken kare süreleri.
+  const cost = await list.evaluate((el) => new Promise<number[]>((res) => {
+    const k: number[] = []; let last = performance.now(); const start = last; const top = el.scrollHeight - el.clientHeight - 400;
+    const tick = (t: number) => { k.push(t - last); last = t; el.scrollTop = top * Math.min(1, (t - start) / 4000); if (t - start < 4000) requestAnimationFrame(tick); else res(k); };
+    requestAnimationFrame(tick);
+  }));
+  const heap = () => page.evaluate(() => Math.round(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1e6));
+  const once = await heap();
+  await page.locator(".chat-jump").click();
+  await expect.poll(() => page.locator(".chat-msg").count(), { timeout: 30_000 }).toBeLessThan(400);
+  expect(await gap(page)).toBeLessThan(4);
+  await expect(page.getByText("Yanıt 1999")).toBeVisible();
+  await expect(older).toHaveCount(1);
+  // Düşen sayfa düğmeyle, atlamadan geri gelir.
+  await list.evaluate((el) => { el.scrollTop = 0; });
+  const first = Number(/İstem (\d+)/.exec((await page.locator('.chat-msg[data-role="user"]').first().textContent())!)![1]);
+  await older.click();
+  await expect(page.getByText(`İstem ${first - 1}:`)).toHaveCount(1);
+  const s = [...cost].sort((a, b) => a - b);
+  console.log(`SOHBET-UZUN ${JSON.stringify({ satir: rows.length, balon: many, kareOrta: Math.round(s[Math.floor(s.length / 2)] * 10) / 10, kareP95: Math.round(s[Math.floor(s.length * 0.95)] * 10) / 10, enUzun: Math.round(s[s.length - 1]), yiginMB: once, sonraMB: await heap() })}`);
+  expect(s[Math.floor(s.length * 0.95)]).toBeLessThan(120);
+});

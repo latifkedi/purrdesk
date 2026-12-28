@@ -46,6 +46,18 @@ it("Codex kabuk dizisi ve JSON çıktısı okunur hâle gelir", () => {
   expect(outputText("<tool_use_error>File not found</tool_use_error>")).toBe("Error: File not found");
 });
 
+it("Codex'in düz metin başlığı atılır, çıkış kodu kalır", () => {
+  expect(outputText("Exit code: 0\nWall time: 0.3 seconds\nOutput:\nOutput:\niyi")).toBe("Output:\niyi");
+  expect(outputText("Exit code: 0\nWall time: 0 seconds\nTotal output lines: 900\nOutput:\nsatır")).toBe("satır");
+  const bad = outputText("Chunk ID: a1b2\nWall time: 1.2000 seconds\nProcess exited with code 2\nOriginal token count: 9\nOutput:\nboom");
+  expect(bad).toBe("Exit code 2\nboom");
+  expect(outputState(bad)).toBe("error");
+  expect(outputText("Chunk ID: a1b2\nWall time: 10.0 seconds\nProcess running with session ID 7\nOutput:\nhazır")).toBe("hazır");
+  expect(outputText("Wall time: benim çıktım")).toBe("Wall time: benim çıktım");
+  expect(outputState("exec command rejected by user")).toBe("denied");
+  expect(outputState("patch rejected by user")).toBe("denied");
+});
+
 it("çıktı durumu yalnız ajanın kendi kalıplarından okunur", () => {
   expect(outputState(undefined)).toBe("none");
   expect(outputState("Exit code 1\nx")).toBe("error");
