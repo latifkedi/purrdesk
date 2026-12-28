@@ -196,6 +196,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     }
     const get = (offset: number, limit: number) => client.request("sohbet.get", { id: sid, offset, limit });
     const tick = async () => {
+      const began = Date.now();
       try {
         // Önce yalnız bu oturumun dosyası okunur; arşiv onu henüz tanımıyorsa tam tarama istenir.
         const one = await client.request("sohbet.ingest", { id: sid }).catch(() => null);
@@ -221,7 +222,9 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           setLoadNote(t("Oturum dökümü henüz arşivde yok; ajan ilk yanıtı yazınca görünür.", "The session transcript is not in the archive yet; it shows up after the agent's first reply."));
         }
       }
-      if (alive) timer = setTimeout(tick, document.visibilityState === "hidden" ? POLL_MS * 4 : working.current ? POLL_BUSY_MS : POLL_MS);
+      // Çok büyük dökümde okuma uzarsa aralık da uzar: sürenin en çok beşte biri okumaya gider.
+      const pause = document.visibilityState === "hidden" ? POLL_MS * 4 : working.current ? POLL_BUSY_MS : POLL_MS;
+      if (alive) timer = setTimeout(tick, Math.max(pause, Math.min(15_000, (Date.now() - began) * 4)));
     };
     void tick();
     return () => { alive = false; if (timer) clearTimeout(timer); };
@@ -498,7 +501,15 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         {!isPrivate && archiveOff && <p className="chat-empty meta">{t("Sohbet arşivi kapalı, bu yüzden döküm gösterilemiyor. Sohbet Geçmişi ayarlarından açabilirsin.", "The chat archive is off, so the transcript cannot be shown. You can turn it on in Chat history settings.")}</p>}
         {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}
         {!isPrivate && !archiveOff && !agent && !otherProvider && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
-        {!isPrivate && !archiveOff && agent && items.length === 0 && <p className="chat-empty meta">{loadNote || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
+        {!isPrivate && !archiveOff && agent && items.length === 0 && waiting.length === 0 && (current && !loadNote && state !== "ended"
+          ? (
+            <div className="chat-empty">
+              <Icon as={MessageSquareText} size={20} />
+              <p>{t("Bu oturumda henüz mesaj yok. İlk istemini aşağıya yaz.", "No messages in this session yet. Write your first prompt below.")}</p>
+              <p className="meta faint"><kbd>/</kbd> {t("komutlar", "commands")} · <kbd>↑</kbd> {t("önceki istem", "previous prompt")} · <kbd>Shift+Enter</kbd> {t("yeni satır", "new line")}</p>
+            </div>
+          )
+          : <p className="chat-empty meta">{loadNote || t("Döküm yükleniyor…", "Loading transcript…")}</p>)}
         {find?.trim() && shown.length === 0 && items.length > 0 && <p className="chat-empty meta">{t("Yüklü mesajlarda eşleşme yok.", "No matches in the loaded messages.")}</p>}
         {shown.map((it, i) => {
           if (it.kind === "tools") return <Tools key={`t${it.idx}`} item={it} live={state === "busy" && it === lastItem} find={!!find?.trim()} />;

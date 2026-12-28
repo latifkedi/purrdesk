@@ -70,9 +70,12 @@ test("uzun konuşma alttan açılır; yanıt gelirken altta kalır, yukarıdayke
   const older = page.getByRole("button", { name: /Daha eski mesajlar/ });
   const mark = page.locator('.chat-msg[data-role="user"]').first();
   const before = await mark.textContent();
-  for (let i = 0; i < 4; i++) await older.click();
-  await expect.poll(() => page.locator(".chat-msg").count()).toBeGreaterThan(250);
-  await expect(page.locator('.chat-msg[data-role="user"]', { hasText: before!.slice(0, 11) }).first()).toBeInViewport();
+  const label = before!.split(":")[0];
+  await older.click();
+  await expect.poll(() => page.locator('.chat-msg[data-role="user"]').first().textContent()).not.toBe(before);
+  await expect(page.locator('.chat-msg[data-role="user"]', { hasText: `${label}:` })).toBeInViewport();
+  // Sonraki tıklamalarda düğme görünsün diye liste yeniden başa kayar; yalnız uzun liste kurulur.
+  for (let i = 0; i < 4; i++) { const n = await page.locator(".chat-msg").count(); await older.click(); await expect.poll(() => page.locator(".chat-msg").count()).toBeGreaterThan(n); }
   // Yukarıdayken gelen yanıt yeri kımıldatmaz; düğme sayıyı söyler ve alta indirir.
   await list.evaluate((el) => { el.scrollTop = Math.round(el.scrollHeight / 2); });
   await page.waitForTimeout(300);
