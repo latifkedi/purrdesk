@@ -146,7 +146,7 @@ describe("sohbet okuyucu", () => {
       m: msg({ text: "Merhaba\n```js\nconst a = 1 < 2;\n```\n<script>alert(1)</script>" }), copy: TR,
     }));
     expect(html).toContain("<pre");
-    expect(html).toContain("const a = 1 &lt; 2;");
+    expect(html.replace(/<\/?span[^>]*>/g, "")).toContain("const a = 1 &lt; 2;");
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
   });

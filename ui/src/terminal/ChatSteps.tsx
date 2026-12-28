@@ -1,7 +1,9 @@
 // Sohbet görünümünde araç adımları: tek satırlık anlatım, dosya değişikliği farkı, komut çıktısı ve hata durumu.
 import { memo, useMemo, useState } from "react";
-import { Bot, Check, ChevronRight, CircleHelp, CircleSlash, FilePen, FileText, Globe, ListChecks, LoaderCircle, Search, SquareTerminal, Wrench, X } from "lucide-react";
+import { Bot, Check, ChevronRight, CircleHelp, CircleSlash, Copy, FilePen, FileText, Globe, ListChecks, LoaderCircle, Search, SquareTerminal, Wrench, X } from "lucide-react";
 import { Icon } from "../components/ui";
+import { RichText } from "../components/RichText";
+import { copyText } from "../lib/buildInfo";
 import { shown } from "../lib/diff";
 import { t } from "../lib/dil";
 import { editView, groupText, outputState, stepKind, stepName } from "./toolSteps";
@@ -51,15 +53,22 @@ export function EditDiff({ edit, startOpen = false }: { edit: FileEdit; startOpe
   );
 }
 
-function Output({ text, tail }: { text: string; tail: boolean }) {
+function Output({ text, tail, rich }: { text: string; tail: boolean; rich: boolean }) {
   const [all, setAll] = useState(false);
+  const [copied, setCopied] = useState(false);
   const lines = useMemo(() => text.replace(/\s+$/, "").split("\n"), [text]);
   const long = lines.length > OUT_FOLD + 3;
   // Hatada işe yarayan kısım sondadır: katlıyken son satırlar görünür.
   const part = !long || all ? lines : tail ? lines.slice(-OUT_FOLD) : lines.slice(0, OUT_FOLD);
   return (
     <div className="chat-tool-out" data-all={all || undefined}>
-      <pre tabIndex={0}>{long && !all && tail ? "…\n" : ""}{part.map((l) => shown(l)).join("\n")}</pre>
+      <button type="button" className="chat-out-copy" aria-label={t("Çıktıyı kopyala", "Copy output")} title={copied ? t("Kopyalandı", "Copied") : t("Çıktıyı kopyala", "Copy output")}
+        onClick={() => void copyText(text).then((ok) => { setCopied(ok); if (ok) setTimeout(() => setCopied(false), 1400); })}>
+        <Icon as={copied ? Check : Copy} size={12} />
+      </button>
+      {rich
+        ? <div className="chat-out-rich"><RichText text={part.join("\n")} /></div>
+        : <pre tabIndex={0}>{long && !all && tail ? "…\n" : ""}{part.map((l) => shown(l)).join("\n")}</pre>}
       {long && (
         <button type="button" className="chat-more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? t("Kısalt", "Show less") : t(`Tümünü göster (${lines.length} satır)`, `Show all (${lines.length} lines)`)}
@@ -91,7 +100,7 @@ function Step({ call, live }: { call: ToolCall; live: boolean }) {
         {out && <span className="chat-tools-chev" data-open={open || undefined}><Icon as={ChevronRight} size={12} /></span>}
       </button>
       {call.edits?.map((e, i) => <EditDiff key={i} edit={e} />)}
-      {open && out && <Output text={out} tail={st === "error"} />}
+      {open && out && <Output text={out} tail={st === "error"} rich={st === "ok" && stepKind(call.name) === "agent"} />}
     </li>
   );
 }

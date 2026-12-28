@@ -7,7 +7,7 @@ The chat view of agent terminals (still experimental) reads like a real conversa
 - Answers show up about a second after the agent writes them: only the open session is read, not every transcript. Your prompt appears in the conversation as soon as it is sent.
 - Permission requests can be answered in the chat view. The question and its options are read from the terminal word for word; the answer is sent only after the terminal shows that option selected, and never if the question changed. When the question cannot be read, you are sent to the terminal as before.
 - Tool steps say what was done in one line (files changed, commands, files read), failed and refused steps are marked, and every changed file shows its diff.
-- Tables, nested lists, task boxes, links, italics, dividers and unfinished code blocks are formatted. Long code, output and pasted prompts are folded. Chat history and routine results use the same formatting.
+- Tables, nested lists, task boxes, links, italics, dividers and unfinished code blocks are formatted. Code marks comments, strings and keywords without color; long code, output and pasted prompts are folded, and output can be copied. Chat history and routine results use the same formatting.
 - The list stays where you are while new messages arrive, says how many there are, and keeps its place when you go to the terminal and back.
 - Working time, the current step and Stop sit above the prompt box. Page Up and Page Down scroll the conversation from there.
 - Questions the agent asks with its own question tool are answered the same way, and a plan sent for approval is shown as readable text.

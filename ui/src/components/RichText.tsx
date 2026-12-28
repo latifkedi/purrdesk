@@ -8,6 +8,7 @@ import { copyText } from "../lib/buildInfo";
 import { t } from "../lib/dil";
 import { parseBlocks, parseInline, taskItem } from "../terminal/chatMarkdown";
 import type { Block } from "../terminal/chatMarkdown";
+import { tintCode } from "../terminal/codeTint";
 
 /** Bağlantı uygulama penceresini götürmez: terminaldeki gibi iç tarayıcıda açılır. Adres üstüne gelince görünür. */
 function openLink(e: React.MouseEvent, href: string) {
@@ -41,6 +42,8 @@ export function CodeBlock({ lang, value, label }: { lang: string; value: string;
   const long = lines.length > CODE_FOLD + 4;
   const isDiff = /^(?:diff|patch)$/i.test(lang);
   const body = long && !open ? lines.slice(0, CODE_FOLD) : lines;
+  const text = body.join("\n");
+  const tint = useMemo(() => (isDiff ? [] : tintCode(lang, text)), [isDiff, lang, text]);
   // Clipboard API reddederse (odak/izin) gizli textarea yedeği denenir; ikisi de olmazsa kullanıcıya söylenir.
   const copy = () => {
     void copyText(value).then((ok) => {
@@ -59,7 +62,7 @@ export function CodeBlock({ lang, value, label }: { lang: string; value: string;
       <pre aria-label={lang ? `${name}: ${lang}` : name}>
         <code>{isDiff
           ? body.map((l, i) => <span key={i} className="chat-diff-line" data-kind={/^\+(?!\+\+ )/.test(l) ? "add" : /^-(?!-- )/.test(l) ? "del" : l.startsWith("@@") ? "gap" : "ctx"}>{l || " "}</span>)
-          : body.join("\n")}</code>
+          : tint.map((x, i) => (x.kind ? <span key={i} data-tint={x.kind}>{x.value}</span> : x.value))}</code>
       </pre>
       {long && (
         <button type="button" className="chat-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
