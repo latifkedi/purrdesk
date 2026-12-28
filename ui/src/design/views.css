@@ -295,7 +295,7 @@
 
 /* Projeler süzgeç ve Ayarlar */
 .projects-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
-.projects-search { max-width: var(--aside-w); }
+.projects-search { min-width: 0; }
 .warn-box {
   background: var(--surface); border: var(--hairline) solid var(--danger); border-radius: var(--radius-card);
   padding: var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-1); color: var(--text);

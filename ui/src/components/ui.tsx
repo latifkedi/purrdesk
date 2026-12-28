@@ -10,6 +10,7 @@ import type { Shape, Tone } from "../lib/format";
 import { workerParts } from "../lib/projects";
 import { revealTab, wheelTabs } from "../lib/tabStrip";
 import { t as L } from "../lib/dil";
+import { SlideMarker } from "./SlideMarker";
 import "../design/worktree.css";
 
 /** Durum noktası; `shape` verilmezse CSS tondan şekil seçer (kırmızı kare, kehribar baklava, diğerleri daire). */
@@ -434,9 +435,9 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
 }
 
 /** Boş durum: tek kalıp. `icon` verilirse ortalanmış büyük biçim; `action` en fazla bir düğme. */
-export function EmptyState({ title, hint, icon, action }: { title: string; hint?: string; icon?: LucideIcon; action?: ReactNode }) {
+export function EmptyState({ title, hint, icon, action, tone }: { title: string; hint?: string; icon?: LucideIcon; action?: ReactNode; tone?: "error" }) {
   return (
-    <div className="empty" data-size={icon ? "lg" : undefined}>
+    <div className="empty" data-size={icon ? "lg" : undefined} data-tone={tone}>
       {icon && <span className="empty-ico" aria-hidden="true"><Icon as={icon} size={22} /></span>}
       <strong>{title}</strong>
       {hint && <span className="empty-hint">{hint}</span>}
@@ -491,6 +492,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 }) {
   return (
     <div className="seg" role="radiogroup" aria-label={label} onKeyDown={radioGroupKeyDown}>
+      <SlideMarker selector='[aria-checked="true"]' active={value} className="seg-ind" />
       {options.map((o) => (
         <button key={o.id} type="button" role="radio" aria-checked={o.id === value} tabIndex={o.id === value ? 0 : -1} onClick={() => onChange(o.id)}>{o.label}</button>
       ))}

@@ -1,5 +1,5 @@
 // Projeler: varsayılan en son değişen 5 proje; satıra tıklayınca durum/faz/sonraki eylem/devir ayrıntısı açılır.
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { setProjectPin } from "../../app/actions";
 import { Dot, WorkerText, Icon, Segmented } from "../../components/ui";
@@ -64,7 +64,10 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
         onClick={onToggle}
       >
         <Dot tone={headTone} pulse={dots[0]?.pulse ?? false} shape={dots[0]?.shape} />
-        <span className="proj-row-name">{p.name}</span>
+        <span className="proj-row-copy">
+          <span className="proj-row-name">{p.name}</span>
+          {!expanded && p.next_action && <span className="meta faint proj-row-sub">{p.next_action}</span>}
+        </span>
         {dots.length > 1 && (
           <span className="proj-agent-dots">
             {dots.slice(1, 4).map((d) => <Dot key={d.sessionId} tone={d.tone} pulse={d.pulse} shape={d.shape} />)}
@@ -197,8 +200,11 @@ export function Projects() {
         </div>
       </div>
       <div className="projects-bar">
-        <input type="search" className="input projects-search" value={query}
-          onChange={(e) => setQuery(e.target.value)} placeholder={t("Proje ara…", "Search projects…")} aria-label={t("Proje ara", "Search projects")} />
+        <div className="search-field">
+          <Search size={14} aria-hidden="true" />
+          <input type="search" className="input projects-search" value={query}
+            onChange={(e) => setQuery(e.target.value)} placeholder={t("Proje ara…", "Search projects…")} aria-label={t("Proje ara", "Search projects")} />
+        </div>
         <span className="meta faint">{ visible.length } / {projects.length} {t("proje", "projects")}</span>
       </div>
       <SkippedCardsNote cards={skippedCards} />

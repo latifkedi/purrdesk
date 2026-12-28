@@ -1,6 +1,6 @@
 // Proje çalışma alanı: sol 320 px sütun (devir özeti, git durumu, son 5 karar) + sağda projenin terminalleri.
 // Vault/git metinleri yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
-import { X } from "lucide-react";
+import { FolderSearch, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { client } from "../../app/connection";
@@ -422,7 +422,7 @@ export function ProjectPage() {
   };
 
   if (!project) {
-    return <div className="view-pad"><EmptyState title={t("Proje bulunamadı", "Project not found")} hint={t("Proje listesinden yeniden seç.", "Pick it again from the project list.")} /></div>;
+    return <div className="view-pad"><EmptyState icon={FolderSearch} title={t("Proje bulunamadı", "Project not found")} hint={t("Proje listesinden yeniden seç.", "Pick it again from the project list.")} /></div>;
   }
 
   const description = project.description?.trim() ?? "";

@@ -75,7 +75,7 @@ export function HomeHero({ activity }: { activity: readonly ActivityItem[] }) {
       </h1>
       <FocusCard activity={activity} now={now} />
       <dl className="hero-stats">
-        <div><dt>{TR.ana.calisanAjan}</dt><dd><RollNumber value={counts.working} /></dd></div>
+        <div data-live={counts.working > 0 || undefined}><dt>{TR.ana.calisanAjan}</dt><dd><RollNumber value={counts.working} /></dd></div>
         <div><dt>{TR.ana.acikTerminal}</dt><dd><RollNumber value={openTerms} /></dd></div>
         <div><dt>{TR.ana.proje}</dt><dd><RollNumber value={projects.length} /></dd></div>
         <div><dt>{TR.ana.acikGorev}</dt><dd><RollNumber value={openTaskCount} /></dd></div>
@@ -85,7 +85,8 @@ export function HomeHero({ activity }: { activity: readonly ActivityItem[] }) {
 }
 
 const R_OUT = 70;
-const R_IN = 52;
+const R_IN = 54;
+const R_TICK = 81;
 const C = (r: number) => 2 * Math.PI * r;
 
 function Arc({ r, pct, cls }: { r: number; pct: number | null; cls: string }) {
@@ -120,6 +121,10 @@ export function UsageRing() {
       <div className="usage-ring">
         <svg viewBox="0 0 168 168" role="img" aria-label={none ? TR.ana.olcumYok
           : L(`5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}`, `5 hours ${formatPct(sum.fivePct)}, week ${formatPct(sum.weekPct)}`)}>
+          <defs>
+            <linearGradient id="halka-murekkep" x1="0" y1="0" x2="1" y2="1"><stop className="ring-s1" offset="0" /><stop className="ring-s2" offset="1" /></linearGradient>
+          </defs>
+          <circle className="ring-ticks" cx="84" cy="84" r={R_TICK} pathLength={60} />
           <Arc r={R_OUT} pct={none ? null : sum.fivePct} cls="ring-five" />
           <Arc r={R_IN} pct={none ? null : sum.weekPct} cls="ring-week" />
         </svg>

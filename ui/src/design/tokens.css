@@ -12,9 +12,22 @@
   --shell-frame: #000000;
   --pane-header: #0c0c0c;
   /* Ana içerik katmanı: kartlar, listeler, kutular. */
-  --surface: #0f0f0f;
-  --raised: #171717;
-  --overlay: #1c1c1c;
+  --surface: #121212;
+  --raised: #1a1a1a;
+  --overlay: #1e1e1e;
+  /* v6 "Derinlik": kabuk < sayfa < kart. Sayfa zemini karttan bir basamak koyu; kart üstten ışık alır (--sheen + --rim). */
+  --sheet: #0a0a0a;
+  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.028), rgb(255 255 255 / 0) 160px);
+  --sheet-light: radial-gradient(900px 380px at 50% -140px, rgb(255 255 255 / 0.05), transparent 70%);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.055);
+  --rim-strong: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --glow-line: rgb(255 255 255 / 0.34);
+  --seg-on: #2a2a2a;
+  --btn-face: rgb(255 255 255 / 0.045);
+  --btn-face-hover: rgb(255 255 255 / 0.09);
+  --btn-shine: rgb(255 255 255 / 0.55);
+  --scrim: rgb(0 0 0 / 0.62);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 28px -14px rgb(0 0 0 / 0.9);
   /* Güvenlik / onay diyalogları: tema etkilerinden yalıtılmış sabit kontrastlı yüzey. */
   --security-bg: #111111;
   --security-fg: #f5f5f5;
@@ -261,6 +274,9 @@
   --ping-count: 3;
   --ping-scale: 1.8;
   --boot-line-dur: 2400ms;
+  /* Çalışan ajanın dönen ışığı: 2,4 sn'lik tur, en çok iki dakika; durum değişince baştan başlar. */
+  --canli-dur: 2400ms;
+  --canli-tur: 50;
   /* Eski ad (sonsuz pulse kalktı); kırılmasın diye alias. */
   --pulse-dur: var(--ping-dur);
 }
@@ -283,6 +299,18 @@
   --surface: #fcfcfc;
   --raised: #f2f2f2;
   --overlay: #fdfdfd;
+  --sheet: #f6f6f6;
+  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0) 120px);
+  --sheet-light: radial-gradient(900px 380px at 50% -140px, rgb(255 255 255 / 0.95), transparent 70%);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --rim-strong: inset 0 1px 0 rgb(255 255 255 / 0.28);
+  --glow-line: rgb(0 0 0 / 0.36);
+  --seg-on: #ffffff;
+  --btn-face: rgb(255 255 255 / 0.75);
+  --btn-face-hover: rgb(255 255 255 / 1);
+  --btn-shine: rgb(255 255 255 / 0.28);
+  --scrim: rgb(20 20 20 / 0.32);
+  --lift: 0 1px 1px rgb(0 0 0 / 0.05), 0 8px 22px -14px rgb(0 0 0 / 0.28);
   --security-bg: #fdfdfd;
   --security-fg: #0a0a0a;
   --security-border: #707070;

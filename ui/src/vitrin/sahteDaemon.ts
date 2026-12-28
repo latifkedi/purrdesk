@@ -31,6 +31,8 @@ results.snapshot = {
   const sn = results.snapshot as Json;
   sn.settings = { ...(sn.settings as Json), experimental_chat_view: true };
   sn.agents = (sn.agents as Json[]).map((a) => (a.terminal_id === "t1" ? { ...a, state: "your_turn", context_pct: 87 } : a));
+  const cal = (sn.agents as Json[])[0];
+  (sn.agents as Json[]).push({ ...cal, session_id: "s-calisan", provider: "codex", state: "running", attention: false, context_pct: 34, project_id: "projeler-beta", terminal_id: "t3", subagents: 0, updated_at: Date.now() - 40_000, started_at: Date.now() - 1_500_000 });
 }
 const now = Date.now();
 const demo: Json[] = [

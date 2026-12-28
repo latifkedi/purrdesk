@@ -121,10 +121,12 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
         </span>
         <span className="agent-now">
           <span className="agent-now-state">
-            <Dot tone={r.row.tone} pulse={r.row.pulse} shape={r.row.shape} />
-            {r.attention
-              ? <span className="attn-kind">{r.row.stateText}</span>
-              : <span className="meta agent-state">{r.row.stateText}</span>}
+            <span className="state-chip" data-tone={r.row.tone}>
+              <Dot tone={r.row.tone} pulse={r.row.pulse} shape={r.row.shape} />
+              {r.attention
+                ? <span className="attn-kind">{r.row.stateText}</span>
+                : <span className="meta agent-state">{r.row.stateText}</span>}
+            </span>
             <ContextBadge agent={a} />
             {a && a.subagents > 0 && <span className="meta agent-sub">+{a.subagents} {L("alt ajan", a.subagents === 1 ? "subagent" : "subagents")}</span>}
           </span>

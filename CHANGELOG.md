@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## Unreleased
+
+A new look for the whole app: same black and white, with real depth, softer light and livelier motion.
+
+- Cards, buttons, dialogs and lists now stand apart from the page with their own surface, a thin top light and soft shadows, in both dark and light theme.
+- Agent states show as tinted pills, a working agent gets a moving light around its mark, and the usage ring has a measuring scale.
+- Projects list shows the next step under each name, and the project terminal has a single quiet launch row under its tabs.
+- Empty, missing and error screens are centered with an icon and a clear next step.
+- Buttons, rows, icons and segmented switches react to hover and press; all of it stays still when reduced motion is on.
+
 ## 0.7.9 — 2026-12-27 (preview)
 
 Fixes a data loss in the chat archive when a hidden terminal is open, and keeps text you were typing in more places.

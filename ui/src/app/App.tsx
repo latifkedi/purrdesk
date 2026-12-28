@@ -1,5 +1,6 @@
 import { Component, Suspense, useEffect, useRef, useState } from "react";
 import type { ErrorInfo, ReactNode } from "react";
+import { TriangleAlert } from "lucide-react";
 import { lazyWithRetry, resetLazyRetries } from "../lib/lazyWithRetry";
 import { ConnectingScreen, MismatchScreen, OfflineScreen } from "../components/ConnectionScreens";
 import { BrowserHistoryDialog } from "../browser/BrowserHistoryDialog";
@@ -80,8 +81,9 @@ export class ViewBoundary extends Component<
     }
     return (
       <div className="view-pad" role="alert">
-        <EmptyState title={t("Bu görünüm açılamadı", "This view could not open")} hint={t("Beklenmeyen veri geldi. Başka bir görünüme geçip dönebilirsin.", "Unexpected data arrived. You can switch to another view and come back.")} />
-        <button type="button" className="btn" onClick={this.retry}>{t("Yeniden dene", "Try again")}</button>
+        <EmptyState icon={TriangleAlert} tone="error" title={t("Bu görünüm açılamadı", "This view could not open")}
+          hint={t("Beklenmeyen veri geldi. Başka bir görünüme geçip dönebilirsin.", "Unexpected data arrived. You can switch to another view and come back.")}
+          action={<button type="button" className="btn" onClick={this.retry}>{t("Yeniden dene", "Try again")}</button>} />
       </div>
     );
   }
