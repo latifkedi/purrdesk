@@ -35,8 +35,7 @@
 .side-sec-chev { opacity: 0; transition: rotate var(--dur-view) var(--ease-glide), opacity var(--dur-hover) var(--ease); }
 .side-sec-head:hover .side-sec-chev, .side-sec-head:focus-visible .side-sec-chev, .side-sec-head[aria-expanded="false"] .side-sec-chev { opacity: 1; }
 .side-badge { min-width: 20px; padding: 0 6px; line-height: 1; }
-.side-badge, .side-count { font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
-.side-count { min-width: 20px; height: 20px; display: inline-grid; place-items: center; background: transparent; color: var(--text-2); }
+.side-badge { font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; }
 .side-foot { border-top-color: transparent; }
 .side-status .dot { margin-inline: 5px; }
 /* Kaydırılan orta bölüm altta keskin kesilmez, söner. */

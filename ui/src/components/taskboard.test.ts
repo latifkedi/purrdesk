@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { isClosedTaskStatus, isOldTask, taskStartedMs, taskWhen } from "../lib/format";
 import { isNextActionStale } from "../lib/projects";
 import type { Project, Task } from "../lib/protocol.gen";
-import { TaskSummaryContent } from "./side/SideSections";
+import { openTaskCount } from "./side/SideSections";
 import { TaskBoard, TaskRow, splitTasks } from "./TaskBoard";
 
 const NOW = new Date(2026, 10, 24, 10, 0).getTime();
@@ -77,16 +77,10 @@ describe("TaskBoard", () => {
 describe("arkadas-hata(6): yan panel görev sayacı ve Sıradaki bayatlık tutarlılığı", () => {
   it("22 eski/bayat görev varken yan panel 0 açık görev · 22 eski gösterir (Görev panosuyla aynı)", () => {
     const stale22 = Array.from({ length: 22 }, (_, i) => task({ id: `old-${i}`, started: "2026-10-01 09:00" }));
-    const html = renderToStaticMarkup(createElement(TaskSummaryContent, {
-      tasks: stale22,
-      attentionCount: 0,
-      now: NOW,
-      onOpenTasks: () => {},
-      onOpenAttention: () => {},
-    }));
-    expect(html).toMatch(/Açık görev.*data-zero="true">0<\/span>/); // v5: sayaç satır sonunda, etiket önde
-    expect(html).toContain("22 eski");
-    expect(html).not.toContain(">22</span>");
+    const count = openTaskCount(stale22, NOW);
+    expect(count.open).toBe(0);
+    expect(count.old).toBe(22);
+    expect(count.label).toBe("0 açık görev · 22 eski");
 
     const boardHtml = renderToStaticMarkup(createElement(TaskBoard, { tasks: stale22, now: NOW, empty: "BOS" }));
     expect(boardHtml).toContain("Güncel açık görev yok");
@@ -94,15 +88,7 @@ describe("arkadas-hata(6): yan panel görev sayacı ve Sıradaki bayatlık tutar
   });
 
   it("0 görev ve karışık (güncel + eski + kapalı) görevde yan panel yalnız güncel açıkları sayar", () => {
-    const emptyHtml = renderToStaticMarkup(createElement(TaskSummaryContent, {
-      tasks: [],
-      attentionCount: 0,
-      now: NOW,
-      onOpenTasks: () => {},
-      onOpenAttention: () => {},
-    }));
-    expect(emptyHtml).toMatch(/Açık görev.*data-zero="true">0<\/span>/);
-    expect(emptyHtml).not.toContain("eski");
+    expect(openTaskCount([], NOW)).toEqual({ open: 0, old: 0, label: "0 açık görev" });
 
     const mixed = [
       task({ id: "f1", started: "2026-11-24 09:00" }),
@@ -110,15 +96,7 @@ describe("arkadas-hata(6): yan panel görev sayacı ve Sıradaki bayatlık tutar
       task({ id: "o1", status: "bayat", started: "2026-11-24 09:00" }),
       task({ id: "c1", status: "BİTTİ", started: "2026-11-24 09:00" }),
     ];
-    const mixedHtml = renderToStaticMarkup(createElement(TaskSummaryContent, {
-      tasks: mixed,
-      attentionCount: 1,
-      now: NOW,
-      onOpenTasks: () => {},
-      onOpenAttention: () => {},
-    }));
-    expect(mixedHtml).toMatch(/Açık görev.*data-zero="false">2<\/span>/);
-    expect(mixedHtml).toContain("1 eski");
+    expect(openTaskCount(mixed, NOW)).toEqual({ open: 2, old: 1, label: "2 açık görev · 1 eski" });
   });
 
   it("isNextActionStale 3 günden eski ve canlı çalışansız projeyi bayat sayar, günceli ve canlı çalışanı tutar", () => {

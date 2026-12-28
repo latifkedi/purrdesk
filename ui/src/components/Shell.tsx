@@ -1,6 +1,6 @@
 // Ana yerleşim (v0.3 "Katman"): yüzen sol panel (tam / yalnız ikon / gizli) ve üst çubuk (sürükleme alanı, geri,
 // ekmek kırıntısı, limit, palet). Panel durumu side/sideMode.ts'te (localStorage), Ctrl+B ile gizlenir/gösterilir.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Clock, FolderKanban, House, MessageSquareText, PanelLeft, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareTerminal, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import logoDark from "../assets/logo-beyaz.png";
@@ -13,8 +13,9 @@ import { TR } from "../metin/tr";
 import { Button, Dot, Icon, Kbd } from "./ui";
 import { SideNewButton } from "./Launch";
 import { LimitPill } from "./LimitPill";
-import { SideSections } from "./side/SideSections";
+import { openTaskCount, SideSections } from "./side/SideSections";
 import { useSideMode } from "./side/sideMode";
+import { useNow } from "../lib/useNow";
 import { t } from "../lib/dil";
 
 const NAV: { id: ViewId; label: string; icon: LucideIcon }[] = [
@@ -77,6 +78,9 @@ export function Sidebar() {
   const conn = useStore((s) => s.conn);
   const everOnline = useStore((s) => s.everOnline);
   const attnCount = useStore((s) => s.attention.length);
+  const tasks = useStore((s) => s.tasks);
+  const now = useNow();
+  const openTasks = useMemo(() => openTaskCount(tasks, now), [tasks, now]);
   const mode = useSideMode((s) => s.mode);
   const toggleRail = useSideMode((s) => s.toggleRail);
   const hidden = mode === "hidden";
@@ -88,6 +92,9 @@ export function Sidebar() {
       <Icon as={icon} size={18} /><span className="side-label">{label}</span>
       {id === "terminals" && attnCount > 0 && (
         <span className="side-badge" data-tone="attn" aria-label={TR.kabuk.dikkatSayisi(attnCount)}>{attnCount}</span>
+      )}
+      {id === "chiefs" && openTasks.open > 0 && (
+        <span className="side-badge" aria-label={openTasks.label} title={openTasks.label}>{openTasks.open}</span>
       )}
     </button>
   );

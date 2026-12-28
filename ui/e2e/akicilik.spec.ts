@@ -103,20 +103,6 @@ test("Akıcılık: sayfa geçişi ve uzun liste (tam hız ve 4 kat yavaş işlem
     let ana = { kare: 0, orta: 0, p95: 0, enUzun: 0, "50ms+": 0 };
     log(`${rate}x projeler→ana dökümü`, await parts(cdp, async () => { ana = await frames(page, git("#/"), 1800); }));
     log(`${rate}x projeler→ana`, ana);
-    if (rate === 1) { // GEÇİCİ-PROFİL
-      await git("#/projeler")(); await page.waitForTimeout(1200);
-      await cdp.send("Profiler.enable"); await cdp.send("Profiler.start");
-      await git("#/")(); await page.waitForTimeout(900);
-      const { profile } = await cdp.send("Profiler.stop");
-      const self = new Map<string, number>();
-      const by = new Map(profile.nodes.map((n) => [n.id, n]));
-      (profile.samples ?? []).forEach((id, i) => {
-        const n = by.get(id)!; const k = `${n.callFrame.functionName || "?"}@${n.callFrame.url.split("/").pop()?.split("?")[0]}:${n.callFrame.lineNumber}`;
-        self.set(k, (self.get(k) ?? 0) + (profile.timeDeltas?.[i] ?? 0) / 1000);
-      });
-      log("profil", [...self].sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, v]) => `${k}=${Math.round(v)}`));
-      await page.waitForTimeout(500);
-    }
     log(`${rate}x imleç kartlar üstünde`, await frames(page, async () => {
       for (let i = 0; i < 30; i += 1) { await page.mouse.move(400 + i * 24, 300 + (i % 6) * 60); await page.waitForTimeout(16); }
     }, 200));

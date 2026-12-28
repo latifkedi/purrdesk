@@ -240,7 +240,7 @@
 .chat-text:last-child { margin-bottom: 0; }
 .chat-tool-out {
   margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); background: var(--surface); border: var(--hairline) solid var(--edge-strong);
-  border-radius: var(--radius-control); font: 0.82rem/1.5 var(--font-mono); overflow-x: auto; white-space: pre;
+  border-radius: var(--radius-control); font: 0.82rem/1.5 var(--font-code); overflow-x: auto; white-space: pre;
 }
 .chat-tool-out { max-height: 12rem; overflow-y: auto; white-space: pre-wrap; color: var(--text-2); }
 .chat-tools { align-self: flex-start; max-width: min(42rem, 100%); }
@@ -309,13 +309,13 @@
 .chat-list-ul li::marker { color: var(--text-3); }
 .chat-list-ol li::marker { color: var(--text-3); font-variant-numeric: tabular-nums; }
 .chat-quote { margin: 0 0 var(--sp-2); padding-left: var(--sp-3); border-left: 2px solid var(--edge); color: var(--text-2); white-space: pre-wrap; }
-.chat-inline-code { font: 0.86em/1.4 var(--font-mono); padding: 1px 5px; border-radius: 5px; background: var(--raised); border: var(--hairline) solid var(--edge-strong); overflow-wrap: anywhere; }
+.chat-inline-code { font: 0.86em/1.4 var(--font-code); padding: 1px 5px; border-radius: 5px; background: var(--raised); border: var(--hairline) solid var(--edge-strong); overflow-wrap: anywhere; }
 .chat-code { margin: var(--sp-2) 0; border: var(--hairline) solid var(--edge-strong); border-radius: var(--radius-control); background: var(--surface); overflow: hidden; }
 .chat-code-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 4px var(--sp-2) 4px var(--sp-3); border-bottom: var(--hairline) solid var(--edge); font-size: var(--fs-meta); color: var(--text-3); }
 .chat-code-copy { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-control); border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
 .chat-code-copy:hover { background: var(--raised); color: var(--text); }
 .chat-code-copy:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
-.chat-code pre { margin: 0; padding: var(--sp-2) var(--sp-3); font: 0.82rem/1.5 var(--font-mono); overflow-x: auto; white-space: pre; }
+.chat-code pre { margin: 0; padding: var(--sp-2) var(--sp-3); font: 0.82rem/1.5 var(--font-code); overflow-x: auto; white-space: pre; }
 .chat-text { white-space: pre-wrap; }
 
 /* Sohbet görünümü: uzun oturumda eski mesajları yükleme */

@@ -213,7 +213,7 @@
   background: var(--raised);
   border: 1px solid var(--edge-strong);
   color: var(--accent-text);
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: var(--fs-meta);
   text-decoration: none;
   word-break: break-all;
@@ -272,7 +272,7 @@
   background: var(--raised);
   border: 1px solid var(--edge);
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
   font-size: var(--fs-meta);
   line-height: 1.5;
   max-height: 240px;

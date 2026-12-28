@@ -1,4 +1,5 @@
 import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/geist-mono/wght.css";
 import "./design/base.css";
 import "./design/components.css";
 import "./design/layout.css";

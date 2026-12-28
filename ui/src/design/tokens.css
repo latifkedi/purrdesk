@@ -148,12 +148,15 @@
 
   --font-ui: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --font-display: "Geist Variable", "Segoe UI Variable Display", "Segoe UI", sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, monospace;
+  /* Terminalin yazısı: Windows'un kendi terminal yazı tipi (kutu çizgileri ve TUI simgeleri tam). */
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  /* Arayüzdeki teknik metin (yol, dal, kod, kısayol): Geist'in eş genişlikli kardeşi, uygulamayla gelir (OFL-1.1). */
+  --font-code: "Geist Mono Variable", "Cascadia Mono", Consolas, monospace;
   /* Yazı ölçeği rem tabanlı: Ayarlar > Görünüm > Yazı boyutu (14 / 15 / 16) <html data-font-size> ile --ui-scale'i
      değiştirir. Gövde 15 px, en küçük 13 px yalnız üst veri (v0.3: "yazılar küçük" şikâyeti). */
   --ui-scale: 1;
-  --fs-3xs: 0.625rem;
-  --fs-2xs: 0.6875rem;
+  --fs-3xs: 0.6875rem;
+  --fs-2xs: 0.75rem;
   --fs-meta: 0.8125rem;
   /* Yan panel satırı, ikincil liste: gövdeden bir kademe küçük (14 px), üst veriden büyük. */
   --fs-small: 0.875rem;
@@ -206,7 +209,7 @@
   --trigger-w: 268px;
   --list-max: 360px;
   --input-lg: 50px;
-  --nav-h: 38px;
+  --nav-h: 36px;
   --card-min: 240px;
   --label-w: 64px;
   --side-w: 248px;

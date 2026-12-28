@@ -1,15 +1,15 @@
 // W2-E madde 3: yan panelin orta bölümü. Veri store'da hazır (yeni daemon komutu yok); bölümler daraltılabilir.
 // Dar pencerede (≤960 px) yalnız ikonlu kısayollar kalır (.side-sec gizlenir). Metinler yalnız React metin düğümü.
-import { BellRing, ChevronRight, ListChecks } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { agentDisplayName, isFinishedAgent, readTabNames, sortAgents } from "../../lib/agents";
-import { AGENT_LABEL, formatPct, isClosedTaskStatus } from "../../lib/format";
-import { limitSummary } from "../../lib/limitView";
+import { AGENT_LABEL, isClosedTaskStatus } from "../../lib/format";
 import { orderedProjects, RECENT_PROJECT_LIMIT } from "../../lib/projects";
 import type { Task } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
+import { agentLook, LookIcon } from "../AgentPulse";
 import { ObsidianButton } from "../ObsidianButton";
 import { splitTasks } from "../TaskBoard";
 import { Dot, Icon } from "../ui";
@@ -28,7 +28,7 @@ function readCollapsed(): Record<string, boolean> {
   }
 }
 
-function SideSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function SideSection({ id, title, count = 0, children }: { id: string; title: string; count?: number; children: ReactNode }) {
   const [closed, setClosed] = useState(() => readCollapsed()[id] === true);
   const toggle = () => {
     const next = !closed;
@@ -39,6 +39,7 @@ function SideSection({ id, title, children }: { id: string; title: string; child
     <section className="side-sec" aria-label={title}>
       <button type="button" className="side-sec-head" aria-expanded={!closed} onClick={toggle}>
         {title}<span className="side-sec-chev" aria-hidden="true"><Icon as={ChevronRight} size={13} /></span>
+        {count > 0 && <span className="side-sec-count" aria-hidden="true">{count}</span>}
       </button>
       {/* v3: içerik kapanınca sökülmez; ızgara satırı 0fr ↔ 1fr kayar (pürüzsüz açılır/kapanır), kapalıyken odaklanamaz. */}
       <div className="side-sec-fold" data-open={!closed} inert={closed || undefined}>
@@ -57,6 +58,12 @@ function SideRow({ title, onClick, lead, end, children }: { title: string; onCli
   );
 }
 
+/** "yer · iş" adında yer önde ve tam, iş soluk; sığmayan ad noktayla kesilmez, ucu söner (tamamı ipucunda). */
+function SideName({ name }: { name: string }) {
+  const i = name.indexOf(" · ");
+  return i < 0 ? <>{name}</> : <>{name.slice(0, i)}<span className="side-name-rest"> {name.slice(i + 3)}</span></>;
+}
+
 function ActiveAgents() {
   const agents = useStore((s) => s.agents);
   const terminals = useStore((s) => s.terminals);
@@ -73,18 +80,22 @@ function ActiveAgents() {
       rows: live.slice(0, MAX_AGENTS).map((a) => ({
         a, label: AGENT_LABEL[a.state] ?? AGENT_LABEL.unknown,
         name: agentDisplayName(a, tmap, pmap, tabs),
+        // Purrdesk dışında açılan oturumun uzun açıklaması ipucunda; dar satırda kısa hâli.
+        short: !a.terminal_id && !a.desktop && a.project_id && pmap.get(a.project_id)
+          ? `${pmap.get(a.project_id)!.name} · ${t("dışarıda", "outside")}` : null,
       })),
     };
   }, [agents, terminals, projects, settings]);
   if (view.total === 0) return <span className="side-empty meta faint">{t("Çalışan ajan yok", "No agents running")}</span>;
   return (
     <>
-      {view.rows.map(({ a, label, name }) => (
+      {view.rows.map(({ a, label, name, short }) => (
         <SideRow key={a.session_id} title={`${name} · ${label.text}`}
           lead={<Dot tone={label.tone} pulse={label.pulse} shape={label.shape} label={label.text} />}
+          end={<span className="side-look" data-tone={label.tone} aria-hidden="true"><LookIcon look={agentLook(label.tone, label.shape, false)} size={13} /></span>}
           onClick={() => (a.terminal_id ? go("terminals", { terminalId: a.terminal_id })
             : a.project_id ? go("project", { projectId: a.project_id }) : go("terminals"))}>
-          {name}
+          <SideName name={short ?? name} />
         </SideRow>
       ))}
       {view.total > MAX_AGENTS && (
@@ -94,56 +105,15 @@ function ActiveAgents() {
   );
 }
 
-export function TaskSummaryContent({
-  tasks,
-  attentionCount,
-  now,
-  onOpenTasks,
-  onOpenAttention,
-}: {
-  tasks: Task[];
-  attentionCount: number;
-  now: number;
-  onOpenTasks(): void;
-  onOpenAttention(): void;
-}) {
-  const { fresh, old } = useMemo(
-    () => splitTasks(tasks.filter((t) => !isClosedTaskStatus(t.status)), now),
-    [tasks, now],
-  );
-  const openCount = fresh.length;
-  const oldCount = old.length;
-  const taskTitle = t(`${openCount} açık görev${oldCount > 0 ? ` · ${oldCount} eski` : ""} · Şefler sayfasını aç`, `${openCount} open task${openCount === 1 ? "" : "s"}${oldCount > 0 ? ` · ${oldCount} old` : ""} · open the Chiefs page`);
-  return (
-    <>
-      <SideRow title={taskTitle} onClick={onOpenTasks} lead={<Icon as={ListChecks} size={15} />}
-        end={<span className="side-count" data-zero={openCount === 0}>{openCount}</span>}>
-        {t("Açık görev", "Open tasks")}
-        {oldCount > 0 && <span className="side-stale meta faint"> · {oldCount} {t("eski", "old")}</span>}
-      </SideRow>
-      <SideRow title={t(`${attentionCount} oturum dikkat bekliyor · Ajanlar sayfasını aç`, `${attentionCount} session${attentionCount === 1 ? " needs" : "s need"} attention · open the Agents page`)} onClick={onOpenAttention}
-        lead={<Icon as={BellRing} size={15} />}
-        end={<span className="side-count" data-zero={attentionCount === 0} data-warn={attentionCount > 0}>{attentionCount}</span>}>
-        {t("Dikkat bekliyor", "Need attention")}
-      </SideRow>
-    </>
-  );
-}
-
-function TaskSummary() {
-  const tasks = useStore((s) => s.tasks);
-  const attention = useStore((s) => s.attention);
-  const go = useStore((s) => s.go);
-  const now = useNow();
-  return (
-    <TaskSummaryContent
-      tasks={tasks}
-      attentionCount={attention.length}
-      now={now}
-      onOpenTasks={() => go("chiefs")}
-      onOpenAttention={() => go("terminals")}
-    />
-  );
+/** Açık görev sayısı "Şefler" satırının ucunda durur (görev panosu o sayfada); eski görevler sayılmaz, ipucunda yazar. */
+export function openTaskCount(tasks: Task[], now: number): { open: number; old: number; label: string } {
+  const { fresh, old } = splitTasks(tasks.filter((x) => !isClosedTaskStatus(x.status)), now);
+  const open = fresh.length;
+  return {
+    open, old: old.length,
+    label: t(`${open} açık görev${old.length > 0 ? ` · ${old.length} eski` : ""}`,
+      `${open} open task${open === 1 ? "" : "s"}${old.length > 0 ? ` · ${old.length} old` : ""}`),
+  };
 }
 
 function QuickProjects() {
@@ -156,49 +126,21 @@ function QuickProjects() {
   return (
     <>
       {list.map((p) => (
-        <SideRow key={p.id} title={p.name} onClick={() => go("project", { projectId: p.id })}>{p.name}</SideRow>
+        <SideRow key={p.id} title={p.name} onClick={() => go("project", { projectId: p.id })}
+          lead={<span className="side-mono" aria-hidden="true">{p.name.trim().charAt(0).toLocaleUpperCase("tr")}</span>}>{p.name}</SideRow>
       ))}
     </>
   );
 }
 
-function bar(pct: number | null) {
-  const v = pct == null ? 0 : Math.max(0, Math.min(100, pct));
-  return (
-    <span className="side-bar" data-level={pct == null ? "none" : v >= 90 ? "high" : v >= 70 ? "mid" : "low"} aria-hidden="true">
-      <i style={{ width: `${v}%` }} />
-    </span>
-  );
-}
-
-function LimitMini() {
-  const accounts = useStore((s) => s.accounts);
-  const selected = useStore((s) => s.selectedAccounts);
-  const limit = useStore((s) => s.limit);
-  const go = useStore((s) => s.go);
-  const now = useNow();
-  const sum = limitSummary(accounts, selected, limit, now);
-  if (sum.source === "none") {
-    return <SideRow title={t("Limit ölçümü yok · Limit sayfasını aç", "No limit measurement · open the Limits page")} onClick={() => go("panel", { panelId: "limit" })}>{t("Limit: ölçüm yok", "Limit: no measurement")}</SideRow>;
-  }
-  const text = `${t("5 saat", "5 hours")} ${formatPct(sum.fivePct)}, ${t("hafta", "week")} ${formatPct(sum.weekPct)}${sum.stale ? t(" (eski ölçüm)", " (old measurement)") : ""}`;
-  return (
-    <button type="button" className="side-limit" title={`${text} · ${t("Limit sayfasını aç", "open the Limits page")}`} aria-label={`Limit: ${text}`}
-      data-stale={sum.stale || undefined} onClick={() => go("panel", { panelId: "limit" })}>
-      <span className="side-limit-line"><span>{t("5s", "5h")}</span>{bar(sum.fivePct)}<span className="mono">{formatPct(sum.fivePct)}</span></span>
-      <span className="side-limit-line"><span>{t("Hft", "Wk")}</span>{bar(sum.weekPct)}<span className="mono">{formatPct(sum.weekPct)}</span></span>
-    </button>
-  );
-}
-
-/** Gezinme düğmeleriyle Ayarlar arasındaki dolgu: ajanlar, görevler, son projeler, limit, kısayollar. */
+/** Gezinme düğmeleriyle Ayarlar arasındaki dolgu: ajanlar, son projeler, kısayollar. Limit üst çubukta her sayfada
+ *  görünür, dikkat ve açık görev sayıları gezinme satırlarının ucunda; burada tekrar edilmez. */
 export function SideSections() {
+  const live = useStore((s) => s.agents.filter((a) => !isFinishedAgent(a)).length);
   return (
     <div className="side-sections">
-      <SideSection id="agents" title={t("Aktif ajanlar", "Active agents")}><ActiveAgents /></SideSection>
-      <SideSection id="tasks" title={t("Görevler", "Tasks")}><TaskSummary /></SideSection>
+      <SideSection id="agents" title={t("Aktif ajanlar", "Active agents")} count={live}><ActiveAgents /></SideSection>
       <SideSection id="projects" title={t("Son projeler", "Recent projects")}><QuickProjects /></SideSection>
-      <SideSection id="limit" title="Limit"><LimitMini /></SideSection>
       <div className="side-shortcuts">
         <ObsidianButton variant="side" label={t("Obsidian'da aç", "Open in Obsidian")} />
       </div>

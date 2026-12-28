@@ -102,21 +102,6 @@
 .side-row > :not(.side-row-text) { flex: none; }
 .side-row-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-empty { padding: var(--sp-1) var(--sp-4); }
-.side-count { display: inline-block; min-width: 1.8em; padding: 0 var(--sp-1); border-radius: var(--radius-pill); background: var(--raised); color: var(--text-strong); text-align: center; font-variant-numeric: tabular-nums; }
-.side-count[data-zero="true"] { color: var(--text-3); }
-.side-count[data-warn="true"] { background: var(--attn-soft); color: var(--attn-text); }
-.side-stale { font-size: var(--fs-meta); color: var(--stale-text); white-space: nowrap; }
-.side-limit { display: grid; gap: var(--sp-2); width: 100%; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); background: transparent; border: 0; border-radius: var(--radius-control); color: var(--text-2); font-size: var(--fs-meta); text-align: left; }
-.side-limit:hover { background: var(--hover-wash); }
-/* Eski ölçüm: metin soluk ama okunur kalır (açık temada opaklık 3,96:1 veriyordu); çubuk ayrıca solar. */
-.side-limit[data-stale] { color: var(--stale-text); }
-.side-limit[data-stale] .side-bar i { opacity: 0.6; }
-.side-limit-line { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) 3.6em; align-items: center; gap: var(--sp-2); }
-.side-limit-line .mono { text-align: right; }
-.side-bar { display: block; height: 6px; border-radius: var(--radius-pill); background: var(--meter-track); overflow: hidden; }
-.side-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-2); transition: width var(--dur-card) var(--ease-glide); }
-.side-bar[data-level="mid"] i { background: var(--attn); }
-.side-bar[data-level="high"] i { background: var(--dot-red); }
 .side-shortcuts { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-3); min-width: 0; }
 .side-shortcuts .side-btn[data-tone="rose"] svg { color: var(--rose); }
 .side-foot { flex: none; display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-top: var(--hairline) solid var(--edge); }
@@ -219,7 +204,7 @@
 .fullpage .start-reason { color: var(--text); overflow-wrap: anywhere; }
 .fullpage .start-tail { margin: 0; width: 100%; max-height: 40vh; overflow: auto; padding: var(--sp-2) var(--sp-3);
   background: var(--surface); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-control);
-  font: var(--fs-meta)/var(--lh-meta) var(--font-mono); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+  font: var(--fs-meta)/var(--lh-meta) var(--font-code); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .fullpage .start-log { overflow-wrap: anywhere; }
 
 /* Kenar/üst çubuk hata sınırı: yerleşimi koruyan küçük hâl */
