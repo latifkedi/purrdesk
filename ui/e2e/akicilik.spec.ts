@@ -69,6 +69,16 @@ async function idle(cdp: CDPSession, page: Page, ms: number) {
   };
 }
 
+/** Bir geçişin ana iş parçacığı dökümü (ms): betik, biçim hesabı, yerleşim ve toplam. */
+async function parts(cdp: CDPSession, act: () => Promise<void>) {
+  const read = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+  const a = await read();
+  await act();
+  const b = await read();
+  const ms = (k: string) => Math.round((b[k] - a[k]) * 1000);
+  return { betik: ms("ScriptDuration"), bicim: ms("RecalcStyleDuration"), yerlesim: ms("LayoutDuration"), toplam: ms("TaskDuration") };
+}
+
 const log = (ad: string, v: unknown) => console.log(`AKICILIK ${ad} ${JSON.stringify(v)}`);
 
 test("Akıcılık: sayfa geçişi ve uzun liste (tam hız ve 4 kat yavaş işlemci)", async ({ page }) => {
@@ -77,6 +87,7 @@ test("Akıcılık: sayfa geçişi ve uzun liste (tam hız ve 4 kat yavaş işlem
   await expect(page.getByRole("region", { name: "Ajan şeridi" })).toBeVisible();
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
   for (const rate of [1, 4]) {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate });
     const git = (hash: string) => async () => { await page.evaluate((h) => { window.location.hash = h; }, hash); };
@@ -89,13 +100,31 @@ test("Akıcılık: sayfa geçişi ve uzun liste (tam hız ve 4 kat yavaş işlem
       await page.mouse.move(700, 500);
       for (let i = 0; i < 12; i += 1) { await page.mouse.wheel(0, 240); await page.waitForTimeout(40); }
     }, 300));
-    const ana = await frames(page, git("#/"), 1800);
+    let ana = { kare: 0, orta: 0, p95: 0, enUzun: 0, "50ms+": 0 };
+    log(`${rate}x projeler→ana dökümü`, await parts(cdp, async () => { ana = await frames(page, git("#/"), 1800); }));
     log(`${rate}x projeler→ana`, ana);
+    if (rate === 1) { // GEÇİCİ-PROFİL
+      await git("#/projeler")(); await page.waitForTimeout(1200);
+      await cdp.send("Profiler.enable"); await cdp.send("Profiler.start");
+      await git("#/")(); await page.waitForTimeout(900);
+      const { profile } = await cdp.send("Profiler.stop");
+      const self = new Map<string, number>();
+      const by = new Map(profile.nodes.map((n) => [n.id, n]));
+      (profile.samples ?? []).forEach((id, i) => {
+        const n = by.get(id)!; const k = `${n.callFrame.functionName || "?"}@${n.callFrame.url.split("/").pop()?.split("?")[0]}:${n.callFrame.lineNumber}`;
+        self.set(k, (self.get(k) ?? 0) + (profile.timeDeltas?.[i] ?? 0) / 1000);
+      });
+      log("profil", [...self].sort((x, y) => y[1] - x[1]).slice(0, 25).map(([k, v]) => `${k}=${Math.round(v)}`));
+      await page.waitForTimeout(500);
+    }
     log(`${rate}x imleç kartlar üstünde`, await frames(page, async () => {
       for (let i = 0; i < 30; i += 1) { await page.mouse.move(400 + i * 24, 300 + (i % 6) * 60); await page.waitForTimeout(16); }
     }, 200));
-    expect(ana.kare).toBeGreaterThan(10);
-    expect(ana.enUzun).toBeLessThan(rate === 1 ? 700 : 2500);
+    // Sınır yalnız tam hızda: yavaşlatılmış ölçüm geliştirme derlemesinde ve paylaşılan makinede çok oynar, bilgi amaçlıdır.
+    if (rate === 1) {
+      expect(ana.kare).toBeGreaterThan(30);
+      expect(ana.enUzun).toBeLessThan(700);
+    }
   }
 });
 
@@ -120,7 +149,8 @@ test("Akıcılık: boşta yük; terminal sayfasında kendiliğinden süren harek
   await page.waitForTimeout(2500);
   log("boşta terminal sayfası", await idle(cdp, page, 5000));
   const suren = await page.evaluate(() => document.getAnimations()
-    .filter((a) => a.playState === "running")
+    // Kaydırmaya bağlı hareketler (üst çubuğun zemini) sayılmaz: kaydırılmadıkça oynamazlar.
+    .filter((a) => a.playState === "running" && a.timeline instanceof DocumentTimeline)
     .map((a) => { const e = a.effect as KeyframeEffect | null; return `${(e?.target as HTMLElement | null)?.className ?? "?"}${e?.pseudoElement ?? ""}`; }));
   log("terminal sayfasında süren hareketler", suren);
   expect(suren).toEqual([]);

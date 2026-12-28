@@ -91,7 +91,7 @@
 .usage-card { gap: var(--sp-4); }
 .ring-ticks { fill: none; stroke: var(--text-3); stroke-width: 3px; stroke-dasharray: 0.12 0.88; opacity: 0.55; transform: rotate(-90deg); transform-origin: 84px 84px; }
 .usage-ring { --ring-stroke: 8px; --ring-size: 184px; }
-@media (max-width: 1100px) { .usage-ring { --ring-size: 96px; } .ring-ticks { display: none; } }
+@media (max-width: 1100px) { .usage-ring { --ring-size: 116px; } .ring-ticks { display: none; } }
 .ring-s1 { stop-color: var(--text-strong); }
 .ring-s2 { stop-color: var(--text-2); }
 .ring-five:not([data-level="mid"], [data-level="high"]) { stroke: url(#halka-murekkep); }
@@ -458,13 +458,13 @@
 .routine-days .btn { min-width: 48px; border-radius: var(--radius-pill); transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease), scale var(--dur-hover) var(--ease-out); }
 
 /* ---------- Şefler ve görev panosu ---------- */
-.chief-row { min-height: 52px; gap: var(--sp-3); }
+.chief-row { min-height: 46px; gap: var(--sp-3); }
 .chief-row + .chief-row, .chief-list > li + li { border-top: var(--hairline) solid var(--edge); }
 .chief-list { gap: 0; }
 .chief-row .mono, .task-row-when { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .stale-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 var(--sp-2); border-radius: var(--radius-pill); background: var(--attn-soft); font-size: var(--fs-2xs); }
 .worker-line { min-height: 40px; }
-.task-row { min-height: 52px; border-radius: 0; }
+.task-row { min-height: 46px; border-radius: 0; }
 .task-list > * + * { border-top: var(--hairline) solid var(--edge); }
 .task-list { gap: 0; }
 .task-row-status { padding: 2px var(--sp-3); border-radius: var(--radius-pill); background: var(--hover-wash); color: var(--text-2); }
@@ -487,3 +487,9 @@
 .routine-kill { padding: var(--sp-3) var(--sp-5); border-color: var(--line); }
 .routine-kill .dot { margin-right: var(--sp-1); }
 .worker-line :is(.mono, .worker-text) { font-family: var(--font-ui); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+
+/* ---------- Dar pencere ---------- */
+@media (max-width: 900px) {
+  .routine-item .routine-actions { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; gap: var(--sp-1); }
+  .routine-item .routine-actions .btn { padding-inline: var(--sp-2); }
+}
