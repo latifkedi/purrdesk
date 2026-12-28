@@ -81,5 +81,8 @@ export function readTermChoice(screen: readonly string[]): TermChoice | null {
   // Soru ile seçenekler arasındaki satırlar da isteğin parçasıdır (Codex komutu orada yazar).
   const between = lines.slice(ask + 1, first);
   const context = top < 0 ? null : trimBlank([...above, ...(between.some((l) => l.trim()) ? ["", ...between] : [])]);
-  return { question, options, selected, context, key: JSON.stringify([question, options, above.slice(-60), between]) };
+  // Kutusuz düzende (Codex) komut sorunun altında yazar; üstteki satırlarda dönen süre sayacı olabilir ve anahtarı sürekli
+  // değiştirirdi. Komut altta yoksa üstteki satırlar yine hesaba katılır.
+  const proof = top < 0 && between.some((l) => l.trim()) ? [] : above;
+  return { question, options, selected, context, key: JSON.stringify([question, options, proof, between]) };
 }

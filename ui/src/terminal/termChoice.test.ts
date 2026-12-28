@@ -33,6 +33,8 @@ describe("readTermChoice", () => {
     expect(c).toMatchObject({ question: "Would you like to run the following command?", selected: 0, context: null });
     expect(c.options).toHaveLength(3);
     expect(readTermChoice(codex.map((l) => l.replace("git push", "git pull")))!.key).not.toBe(c.key);
+    // Üstte dönen süre sayacı kutusuz düzende kartı yenileyip durmaz.
+    expect(readTermChoice(["• Working (12s)", ...codex])!.key).toBe(readTermChoice(["• Working (13s)", ...codex])!.key);
   });
   it("kuşkulu ekranda yanıt terminale kalır", () => {
     const ok = bash("npm run test");
