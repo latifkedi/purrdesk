@@ -31,6 +31,7 @@ const UI_PORT = Number(process.env.MASA_UI_PORT);
 
 export default defineConfig({
   testDir: "e2e",
+  testMatch: "akicilik.spec.ts", // yalnız ölçüm dalı: üretim derlemesinde akıcılık
   workers: 1,
   reporter: "list",
   use: {
@@ -51,7 +52,7 @@ export default defineConfig({
     },
   },
   webServer: [
-    { command: "npm run dev", url: `http://127.0.0.1:${UI_PORT}`, reuseExistingServer: reuse },
+    { command: `npx vite build && npx vite preview --host 127.0.0.1 --strictPort --port ${UI_PORT}`, timeout: 180_000, url: `http://127.0.0.1:${UI_PORT}`, reuseExistingServer: reuse },
     {
       command: `"${python}" ../tools/mock_daemon.py --port ${MOCK_PORT} --interval 3600 --token ${MOCK_TOKEN}`,
       url: `http://127.0.0.1:${MOCK_PORT}/health`,
