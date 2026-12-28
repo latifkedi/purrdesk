@@ -3,6 +3,19 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.1",
+    items: [
+      { tr: "Sohbet görünümünde (deneysel) izin sorusunu yanıtlayabilirsin; seçenekler terminaldekiyle aynıdır.",
+        en: "You can answer permission questions in the chat view (experimental); the options are the same as in the terminal." },
+      { tr: "Yanıtlar yaklaşık bir saniyede görünür; yukarı kaydırdıysan yerin kaymaz, kaç yeni mesaj geldiği yazar.",
+        en: "Answers show up in about a second; if you scrolled up, your place is kept and new messages are counted." },
+      { tr: "Ajanın ne yaptığı tek satırda okunur, değişen her dosyanın farkı tıklayınca açılır, hatalar işaretlidir.",
+        en: "What the agent did reads in one line, each changed file opens its diff, and errors are marked." },
+      { tr: "Tablo, iç içe liste ve bağlantılar biçimli; uzun kod ve çıktılar katlı gelir.",
+        en: "Tables, nested lists and links are formatted; long code and output are folded." },
+    ],
+  },
+  {
     version: "0.8.0",
     items: [
       { tr: "Yeni görünüm: siyah-beyaz çizgi aynı, yüzeylerin derinliği, yumuşak ışığı ve canlı durum renkleri var.",
