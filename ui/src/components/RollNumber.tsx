@@ -22,11 +22,32 @@ export function RollNumber({ value }: { value: number }) {
     <span className="roll" aria-label={String(value)} role="img">
       {target.map((_, i) => (
         <span className="roll-col" key={target.length - i} aria-hidden="true">
-          <span className="roll-strip" style={{ "--d": Number(now[i]) } as React.CSSProperties}>
+          <span className="roll-strip" style={{ "--d": Number(now[i]), "--k": target.length - 1 - i } as React.CSSProperties}>
             {COLUMN.map((d) => <span key={d}>{d}</span>)}
           </span>
         </span>
       ))}
+    </span>
+  );
+}
+
+/** Biçimlenmiş sayı ("%42,5"): rakamlar kayar, işaretler yerinde durur. Metin okuyucuya bütün verilir. */
+export function RollText({ text }: { text: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShown(true), 16);
+    return () => clearTimeout(id);
+  }, []);
+  const chars = [...text];
+  return (
+    <span className="roll" aria-label={text} role="img">
+      {chars.map((c, i) => (/\d/.test(c) ? (
+        <span className="roll-col" key={chars.length - i} aria-hidden="true">
+          <span className="roll-strip" style={{ "--d": shown ? Number(c) : 0, "--k": chars.length - 1 - i } as React.CSSProperties}>
+            {COLUMN.map((d) => <span key={d}>{d}</span>)}
+          </span>
+        </span>
+      ) : <span className="roll-sign" key={chars.length - i} aria-hidden="true">{c}</span>))}
     </span>
   );
 }

@@ -4,7 +4,7 @@ import { ArrowRight, Gauge } from "lucide-react";
 import { useMemo } from "react";
 import { openAgentTarget } from "../../app/actions";
 import { Dot, Icon, Kbd } from "../../components/ui";
-import { RollNumber } from "../../components/RollNumber";
+import { RollNumber, RollText } from "../../components/RollNumber";
 import { attentionGoLabel, describeAgentRow, normalizeTsMs, readTabNames, sortAttention } from "../../lib/agents";
 import { ago, formatPct, isClosedTaskStatus } from "../../lib/format";
 import { limitSummary } from "../../lib/limitView";
@@ -68,7 +68,7 @@ export function HomeHero({ activity }: { activity: readonly ActivityItem[] }) {
   const openTaskCount = tasks.filter((t) => !isClosedTaskStatus(t.status)).length;
   const openTerms = terminals.filter((t) => t.status === "running").length;
   return (
-    <section className="home-hero" aria-label={TR.ana.ozet} data-attn={counts.waiting > 0}>
+    <section className="home-hero" aria-label={TR.ana.ozet} data-attn={counts.waiting > 0} data-isik={counts.waiting > 0 ? "bekliyor" : counts.working > 0 ? "calisiyor" : undefined}>
       <p className="hero-date">{heroDate(now)}</p>
       <h1 className="page-title page-title-home">
         <span className="sr-only">{L("Ana ekran: ", "Home: ")}</span>{liveSentence(counts)}
@@ -112,6 +112,7 @@ export function UsageRing() {
   const now = useNow();
   const sum = limitSummary(accounts, selected, limit, now);
   const none = sum.source === "none";
+  const tickFrac = none ? 0 : ringValue(sum.fivePct).frac ?? 0;
   return (
     <section className="usage-card" aria-label={TR.ana.kullanim} data-stale={sum.stale || undefined}>
       <div className="usage-head">
@@ -123,13 +124,17 @@ export function UsageRing() {
           : L(`5 saat ${formatPct(sum.fivePct)}, hafta ${formatPct(sum.weekPct)}`, `5 hours ${formatPct(sum.fivePct)}, week ${formatPct(sum.weekPct)}`)}>
           <defs>
             <linearGradient id="halka-murekkep" x1="0" y1="0" x2="1" y2="1"><stop className="ring-s1" offset="0" /><stop className="ring-s2" offset="1" /></linearGradient>
+            {/* Ölçek çizgileri doluluk kadar yanar: maske 5 saatlik yayla birlikte dolar. */}
+            <mask id="halka-olcek"><circle className="ring-tick-mask" cx="84" cy="84" r={R_TICK}
+              strokeDasharray={`${C(R_TICK)} ${C(R_TICK)}`} style={{ "--ring-off": `${C(R_TICK) * (1 - tickFrac)}`, "--ring-len": `${C(R_TICK)}` } as React.CSSProperties} /></mask>
           </defs>
           <circle className="ring-ticks" cx="84" cy="84" r={R_TICK} pathLength={60} />
+          {tickFrac > 0 && <g mask="url(#halka-olcek)"><circle className="ring-ticks ring-ticks-on" cx="84" cy="84" r={R_TICK} pathLength={60} /></g>}
           <Arc r={R_OUT} pct={none ? null : sum.fivePct} cls="ring-five" />
           <Arc r={R_IN} pct={none ? null : sum.weekPct} cls="ring-week" />
         </svg>
         <span className="usage-center" aria-hidden="true">
-          <b>{none ? "—" : formatPct(sum.fivePct)}</b>
+          <b>{none ? "—" : <RollText text={formatPct(sum.fivePct)} />}</b>
           <small>{TR.ana.besSaat}</small>
         </span>
       </div>

@@ -12,22 +12,22 @@
   --shell-frame: #000000;
   --pane-header: #0c0c0c;
   /* Ana içerik katmanı: kartlar, listeler, kutular. */
-  --surface: #121212;
-  --raised: #1a1a1a;
-  --overlay: #1e1e1e;
+  --surface: #151515;
+  --raised: #1e1e1e;
+  --overlay: #242424;
   /* v6 "Derinlik": kabuk < sayfa < kart. Sayfa zemini karttan bir basamak koyu; kart üstten ışık alır (--sheen + --rim). */
   --sheet: #0a0a0a;
-  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.028), rgb(255 255 255 / 0) 160px);
+  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0) 180px);
   --sheet-light: radial-gradient(900px 380px at 50% -140px, rgb(255 255 255 / 0.05), transparent 70%);
-  --rim: inset 0 1px 0 rgb(255 255 255 / 0.055);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.085);
   --rim-strong: inset 0 1px 0 rgb(255 255 255 / 0.12);
   --glow-line: rgb(255 255 255 / 0.34);
   --seg-on: #2a2a2a;
   --btn-face: rgb(255 255 255 / 0.045);
   --btn-face-hover: rgb(255 255 255 / 0.09);
   --btn-shine: rgb(255 255 255 / 0.55);
-  --scrim: rgb(0 0 0 / 0.62);
-  --lift: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 28px -14px rgb(0 0 0 / 0.9);
+  --scrim: rgb(0 0 0 / 0.72);
+  --lift: 0 1px 2px rgb(0 0 0 / 0.55), 0 18px 40px -18px rgb(0 0 0 / 1);
   /* Güvenlik / onay diyalogları: tema etkilerinden yalıtılmış sabit kontrastlı yüzey. */
   --security-bg: #111111;
   --security-fg: #f5f5f5;
@@ -59,7 +59,7 @@
   --hover-wash: rgb(255 255 255 / 0.05);
   /* İki seviyeli sınır: --line salt ayraç, --line-strong etkileşimli kenar. P24 kuralı korunur: --line zemin/yüzeyde
      en az 3:1; --line-strong zemin/yüzey/yükseltide en az 3:1 (kontrast.test.ts, tokens.test.ts). */
-  --line: #626262;
+  --line: #666666;
   --line-strong: #7a7a7a;
   --meter-track: #262626;
   /* Etkin gezinme öğesi: yükseltilmiş dolgu + solda kayan beyaz çizgi. Çizgi zeminde en az 3:1 (tokens.test.ts). */
@@ -140,7 +140,7 @@
   --shadow-1: 0 1px 0 var(--edge-top) inset, 0 8px 24px -16px rgb(0 0 0 / 0.8);
   --shadow-2: 0 1px 0 var(--edge-top) inset, 0 18px 44px -22px rgb(0 0 0 / 0.9);
   --shadow-3: 0 1px 0 var(--edge-top) inset, 0 32px 72px -26px rgb(0 0 0 / 0.95);
-  --shadow-overlay: 0 0 0 1px var(--edge), 0 28px 64px -18px rgb(0 0 0 / 0.9);
+  --shadow-overlay: 0 0 0 1px var(--edge-strong), 0 2px 6px rgb(0 0 0 / 0.5), 0 40px 90px -20px rgb(0 0 0 / 1);
   --shadow-floating: var(--shadow-overlay);
   --shadow-pop: var(--shadow-floating);
   --shadow-accent: none;
@@ -256,17 +256,19 @@
   --dur-window: 240ms;
   --dur-exit: 160ms;
   --dur-emphasis: 320ms;
-  --dur-page: 320ms;
-  --dur-card: 420ms;
+  --dur-page: 420ms;
+  --dur-card: 560ms;
+  /* Ölçü dolması (kullanım halkası, sayaç): giriş hareketinden uzun, bir kez. */
+  --dur-dol: 1200ms;
   --dur-side: 300ms;
-  --stagger: 24ms;
-  --stagger-card: 45ms;
+  --stagger: 36ms;
+  --stagger-card: 70ms;
   --stagger-max: 6;
-  --view-shift: 4px;
-  --page-shift: 10px;
+  --view-shift: 8px;
+  --page-shift: 18px;
   --press-scale: 0.98;
   /* Vurgulu giriş (dikkat satırı): 8 px aşağıdan + 0.98 ölçekten. Yeni sekme 160 ms (P25 §4). */
-  --enter-shift: 8px;
+  --enter-shift: 14px;
   --enter-scale: 0.98;
   --dur-tab: 160ms;
   /* Dikkat nabzı: 3 vuruş ve durur. Sonsuz döngü yalnız açılış bekleme çizgisinde (tokens.test.ts denetler). */
@@ -277,6 +279,8 @@
   /* Çalışan ajanın dönen ışığı: 2,4 sn'lik tur, en çok iki dakika; durum değişince baştan başlar. */
   --canli-dur: 2400ms;
   --canli-tur: 50;
+  --canli-cubuk-dur: 620ms;
+  --canli-cubuk-tur: 200;
   /* Eski ad (sonsuz pulse kalktı); kırılmasın diye alias. */
   --pulse-dur: var(--ping-dur);
 }
@@ -406,6 +410,7 @@
   --dur-emphasis: 120ms;
   --dur-page: 120ms;
   --dur-card: 120ms;
+  --dur-dol: 0ms;
   --dur-side: 0ms;
   --stagger: 0ms;
   --stagger-card: 0ms;
@@ -431,6 +436,7 @@
     --dur-emphasis: 120ms;
     --dur-page: 120ms;
     --dur-card: 120ms;
+    --dur-dol: 0ms;
     --dur-side: 0ms;
     --stagger: 0ms;
     --stagger-card: 0ms;

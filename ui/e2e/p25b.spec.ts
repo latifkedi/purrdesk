@@ -158,7 +158,7 @@ test("P25b 420 px: terminal çubuğu ve + Yeni menüsü taşmaz; kayan alt çizg
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(420);
   // odak halkası: arama kutusu odakta, menü overlay katmanında
   await expect(menu.getByRole("textbox", { name: "Hedef ara" })).toBeFocused();
-  await expect(menu).toHaveCSS("background-color", "rgb(28, 28, 28)");
+  await expect(menu).toHaveCSS("background-color", "rgb(36, 36, 36)");
   await shot(page, "p25b-3-terminal-420");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);

@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, ChevronRight, MessageSquareText } from "lucide
 import { memo, useMemo, useState } from "react";
 import { openAgentTarget } from "../../app/actions";
 import { AccountBadge, NextAccountButton } from "../../components/AccountBadge";
+import { agentLook, LiveBars, LookIcon } from "../../components/AgentPulse";
 import { Dot, Icon } from "../../components/ui";
 import { accountLabelForAgent } from "../../lib/accounts";
 import {
@@ -104,13 +105,15 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
   const open = () => openAgentTarget(a ?? r.attention ?? {});
   // v0.3: A düzeni (iki satır): kim + nerede | şu an ne yapıyor + kısa son çıktı (yalnız olay türü ve araç adı).
   const provider = a?.provider ?? null;
+  const look = agentLook(r.row.tone, r.row.shape, r.row.ended);
   return (
     <div role="listitem" className="agent-row hoverable" data-ended={r.row.ended} data-external={r.row.external}
-      data-provider={provider ?? undefined}
+      data-provider={provider ?? undefined} data-look={look}
       data-attn={r.attention ? r.row.tone : undefined}
       style={r.attention ? ({ "--i": Math.min(index, STAGGER_MAX) } as React.CSSProperties) : undefined}>
       <button type="button" className="agent-row-main" onClick={open} title={r.row.tooltip}>
-        <span className="agent-mark mono" data-provider={provider ?? "ext"} aria-hidden="true">{provider ? PROVIDER_MARK[provider] ?? "··" : "··"}</span>
+        <span className="agent-mark mono" data-provider={provider ?? "ext"} aria-hidden="true">{provider ? PROVIDER_MARK[provider] ?? "··" : "··"}
+          {look !== "idle" && look !== "working" && <span className="mark-badge"><LookIcon look={look} size={10} /></span>}</span>
         <span className="agent-id">
           <span className="agent-name">{r.row.name}</span>
           <span className="agent-id-sub">
@@ -122,7 +125,7 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
         <span className="agent-now">
           <span className="agent-now-state">
             <span className="state-chip" data-tone={r.row.tone}>
-              <Dot tone={r.row.tone} pulse={r.row.pulse} shape={r.row.shape} />
+              {look === "working" ? <LiveBars /> : <Dot tone={r.row.tone} pulse={r.row.pulse} shape={r.row.shape} />}
               {r.attention
                 ? <span className="attn-kind">{r.row.stateText}</span>
                 : <span className="meta agent-state">{r.row.stateText}</span>}

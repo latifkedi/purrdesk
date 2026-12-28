@@ -376,6 +376,11 @@ function PaletteBody() {
       {filtered.length > PALETTE_CAP && (
         <div className="meta faint palette-item" role="status">{L(`${shown.length} / ${filtered.length} komut gösteriliyor · daraltmak için yaz`, `Showing ${shown.length} of ${filtered.length} commands · type to narrow down`)}</div>
       )}
+      <div className="palette-foot" aria-hidden="true">
+        <span><Kbd>↑</Kbd><Kbd>↓</Kbd> {t("gez", "move")}</span>
+        <span><Kbd>Enter</Kbd> {t("aç", "open")}</span>
+        <span><Kbd>Esc</Kbd> {t("kapat", "close")}</span>
+      </div>
     </>
   );
 }

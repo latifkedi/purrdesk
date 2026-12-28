@@ -141,7 +141,7 @@ describe("P25 hareket", () => {
   it("§4 süre ve eğri token'ları", () => {
     const want: Record<string, string> = {
       "dur-press": "80ms", "dur-hover": "120ms", "dur-view": "200ms", "dur-window": "240ms", "dur-exit": "160ms", "dur-emphasis": "320ms",
-      stagger: "24ms", "ease-out": "cubic-bezier(0.22, 1, 0.36, 1)", "ease-emph": "cubic-bezier(0.05, 0.7, 0.1, 1)",
+      stagger: "36ms", "ease-out": "cubic-bezier(0.22, 1, 0.36, 1)", "ease-emph": "cubic-bezier(0.05, 0.7, 0.1, 1)",
       "ease-in": "cubic-bezier(0.4, 0, 1, 1)", "ease-std": "cubic-bezier(0.2, 0, 0, 1)",
     };
     const root = tokens.slice(0, tokens.indexOf(":root[data-reduce-motion"));

@@ -6,7 +6,6 @@ import { Dot, WorkerText, Icon, Segmented } from "../../components/ui";
 import { projectAgentDots } from "../../lib/agents";
 import type { Shape, Tone } from "../../lib/format";
 import {
-  RECENT_PROJECT_LIMIT,
   classifyProject,
   formatShortDate,
   hasLiveWorker,
@@ -15,13 +14,15 @@ import {
   recentProjects,
   workerStale,
   writeShowAllProjects,
+  RECENT_PROJECT_LIMIT,
 } from "../../lib/projects";
 import type { Pin } from "../../lib/projects";
-import type { Project, SkippedCards } from "../../lib/protocol.gen";
+import type { Agent, Project, SkippedCards } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { t } from "../../lib/dil";
-import { foldSearch } from "../../lib/format";
+import { AGENT_LABEL, foldSearch } from "../../lib/format";
+import { agentLook, LookIcon } from "../../components/AgentPulse";
 
 const PAGE_SIZE = 50;
 
@@ -45,7 +46,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
   p: Project;
   bucket: "aktif" | "pasif";
   attention: boolean;
-  dots: { tone: Tone; pulse: boolean; shape?: Shape; sessionId: string }[];
+  dots: { tone: Tone; pulse: boolean; shape?: Shape; state: Agent["state"]; sessionId: string }[];
   now: number;
   expanded: boolean;
   onToggle(): void;
@@ -66,12 +67,24 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
         <Dot tone={headTone} pulse={dots[0]?.pulse ?? false} shape={dots[0]?.shape} />
         <span className="proj-row-copy">
           <span className="proj-row-name">{p.name}</span>
-          {!expanded && p.next_action && <span className="meta faint proj-row-sub">{p.next_action}</span>}
+          {(p.phase || p.status) && <span className="meta faint proj-row-sub">{p.phase || p.status}</span>}
+        </span>
+        <span className="proj-row-step">
+          {!expanded && p.next_action && <>
+            <span className="meta faint">{t("Sıradaki", "Next")}</span>
+            <span className="proj-row-step-text">{p.next_action}</span>
+          </>}
         </span>
         {dots.length > 1 && (
           <span className="proj-agent-dots">
             {dots.slice(1, 4).map((d) => <Dot key={d.sessionId} tone={d.tone} pulse={d.pulse} shape={d.shape} />)}
             {dots.length > 4 && <span className="meta faint">+{dots.length - 4}</span>}
+          </span>
+        )}
+        {dots[0] && (
+          <span className="state-chip" data-tone={dots[0].tone}>
+            <LookIcon look={agentLook(dots[0].tone, dots[0].shape, false)} />
+            <span className="meta agent-state">{AGENT_LABEL[dots[0].state].text}</span>
           </span>
         )}
         {shortDate && (

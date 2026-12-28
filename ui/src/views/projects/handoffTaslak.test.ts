@@ -29,7 +29,7 @@ it("proje değişince önceki projenin taslağı yeni projede görünmez", async
   const el = document.body.appendChild(document.createElement("div"));
   const root = createRoot(el);
   await act(async () => root.render(createElement(ProjectPage)));
-  await act(async () => el.querySelector<HTMLButtonElement>(".kv .vw-inline")?.click());
+  await act(async () => el.querySelector<HTMLButtonElement>(".box-edit")?.click());
   expect(el.querySelector<HTMLTextAreaElement>("#vw-next")?.value).toBe("A adımı");
   await act(async () => useStore.setState({ projectId: "b" }));
   expect(el.querySelector("h1")?.textContent).toBe("B");
@@ -43,7 +43,7 @@ it("yazılan taslak proje değişince, sayfadan çıkınca ve yan sütun gizleni
   let root = createRoot(el);
   const field = () => el.querySelector<HTMLTextAreaElement>("#vw-next");
   await act(async () => root.render(createElement(ProjectPage)));
-  await act(async () => el.querySelector<HTMLButtonElement>(".kv .vw-inline")?.click());
+  await act(async () => el.querySelector<HTMLButtonElement>(".box-edit")?.click());
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), "uzun uzun yazılan adım");
     field()!.dispatchEvent(new Event("input", { bubbles: true }));
@@ -78,7 +78,7 @@ it("yazma sürerken pencere kapanıp taslak değiştirildiyse yeni metin silinme
   });
   const yanit = (cmd: string, v: unknown) => act(async () => bekleyen.filter((x) => x.cmd === cmd).at(-1)!.done(v));
   await act(async () => root.render(createElement(ProjectPage)));
-  await act(async () => el.querySelector<HTMLButtonElement>(".kv .vw-inline")?.click());
+  await act(async () => el.querySelector<HTMLButtonElement>(".box-edit")?.click());
   await yaz("ilk hâli");
   await act(async () => el.querySelector<HTMLButtonElement>('.vw-edit .btn[data-variant="primary"]')?.click());
   await yanit("vault.propose", { path: "a.md", sha256: "x", diff: [], truncated: false });

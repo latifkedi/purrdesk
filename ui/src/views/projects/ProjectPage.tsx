@@ -1,6 +1,6 @@
 // Proje çalışma alanı: sol 320 px sütun (devir özeti, git durumu, son 5 karar) + sağda projenin terminalleri.
 // Vault/git metinleri yalnız React metin düğümü olarak basılır; HTML yorumlanmaz.
-import { FolderSearch, X } from "lucide-react";
+import { FolderSearch, Pencil, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { client } from "../../app/connection";
@@ -12,6 +12,7 @@ import { WorktreeSection } from "../../components/Worktrees";
 import { TR } from "../../metin/tr";
 import { AGENTS, LaunchButton, LaunchPanel, useLauncher } from "../../components/Launch";
 import { Dot, WorkerText, EmptyState, Icon, stepIndexByKey } from "../../components/ui";
+import { SlideMarker } from "../../components/SlideMarker";
 import { accountLabelForTerminal } from "../../lib/accounts";
 import { terminalAgentDot } from "../../lib/agents";
 import type { GitStatus, Handoff, Project, Terminal, VaultEditParams } from "../../lib/protocol.gen";
@@ -91,6 +92,7 @@ function HandoffBox({
     [t("Sıradaki adım", "Next step"), handoff.next_step ?? ""],
     [t("Açık soru", "Open question"), handoff.open_question ?? ""],
   ].filter(([, v]) => v.trim().length > 0) as [string, string][] : [];
+  const nextStep = (!loading || handoff) && handoff?.next_step?.trim() ? handoff.next_step : "";
   const raw = handoff?.raw?.trim() ?? "";
   const totalLen = fields.reduce((acc, [, v]) => acc + v.length, 0) + (fields.length === 0 ? raw.length : 0);
   const isLong = totalLen > LONG_HANDOFF_CHARS;
@@ -100,6 +102,13 @@ function HandoffBox({
       <div className="row">
         <h2 className="section-label">{t("Devir özeti", "Handoff summary")}</h2>
         {project.updated && <span className="meta faint">{project.updated}</span>}
+        {/* Satırın ortasında asılı kalıyordu; kutunun başlığında, sağ uçta durur. */}
+        {nextStep && nextDraft === null && (
+          <button type="button" className="btn vw-inline box-edit" data-variant="ghost" onClick={() => setNextDraft(nextStep)}
+            title={t("Sıradaki adımı düzenle", "Edit the next step")}>
+            <Icon as={Pencil} size={13} />{TR.yazma.duzenle}
+          </button>
+        )}
       </div>
 
       {loading && !handoff && (
@@ -122,11 +131,6 @@ function HandoffBox({
               <dt>{k}</dt>
               <dd>
                 <p className="long-text">{v}</p>
-                {k === t("Sıradaki adım", "Next step") && nextDraft === null && (
-                  <button type="button" className="btn vw-inline" data-variant="ghost" onClick={() => setNextDraft(v)}>
-                    {TR.yazma.duzenle}
-                  </button>
-                )}
               </dd>
             </div>
           ))}
@@ -323,6 +327,7 @@ function ProjectTerminals({
     <section className="proj-term" aria-label={t("Proje terminalleri", "Project terminals")}>
       <div className="proj-term-head">
         <div className="tabs" role="tablist" ref={stripRef} onWheel={wheelTabs} aria-label={t("Proje terminal sekmeleri", "Project terminal tabs")}>
+          <SlideMarker selector='.tab-wrap[data-active="true"]' active={current.id} className="tab-ind" />
           {terminals.map((t, ti) => {
             const dot = terminalAgentDot(t, agents);
             const fullTitle = (!t.hidden && t.title_full) ? t.title_full : t.title;
@@ -454,6 +459,7 @@ export function ProjectPage() {
         </div>
         <div className="proj-head-actions">
           <div className="tabs proj-tabs" role="tablist" aria-label={t("Proje görünümü", "Project view")}>
+            <SlideMarker selector='.tab[aria-selected="true"]' active={tab} className="tab-ind" />
             <button type="button" role="tab" className="tab" aria-selected={tab === "work"}
               aria-controls="proj-workspace-panel" tabIndex={tab === "work" ? 0 : -1}
               onClick={() => setTab("work")} onKeyDown={(e) => onViewTabKey(e, 0)}>
