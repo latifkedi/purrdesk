@@ -2,13 +2,14 @@
 // Tüm metinler React metin düğümü olarak basılır (HTML yorumlanmaz); çıktı özeti daemon tarafında maskelenir.
 import { ComponentCard } from "../panels/ComponentCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock, History, Pencil, Play, Plus, Power, Square, Trash2 } from "lucide-react";
+import { Bot, Clock, History, Pencil, Play, Plus, Power, Square, SquareTerminal as TerminalIcon, Trash2 } from "lucide-react";
 import { client } from "../../app/connection";
 import { accountsForTool, profileTool } from "../../lib/accounts";
 import { continueHistory, setSetting } from "../../app/actions";
 import { PathInput } from "../../components/PathInput";
 import { RichText } from "../../components/RichText";
 import { Button, Dot, EmptyState, Icon } from "../../components/ui";
+import { LiveBars } from "../../components/AgentPulse";
 import type { ProfileSummary, Routine, RoutineCreateParams, RoutineRun, RoutineUpdateParams } from "../../lib/protocol.gen";
 import {
   actionLabel, agentProfileLabel, ALL_DAYS, cronToDayTime, dayTimeToCron, formatArgs, fromDatetimeLocal, parseArgs, runStatusLabel, scheduleLabel,
@@ -517,7 +518,7 @@ export function Routines() {
             <b>{killSwitch ? copy.killSwitchAcik : copy.killSwitchKapali}</b>
             <span className="meta">{copy.killSwitchAciklama}</span>
           </div>
-          <Button variant="ghost" data-variant={killSwitch ? undefined : "danger"} disabled={busyId === "__kill__"} onClick={() => void toggleKillSwitch()}>
+          <Button variant={killSwitch ? "primary" : "ghost"} disabled={busyId === "__kill__"} onClick={() => void toggleKillSwitch()}>
             <Icon as={Power} size={14} />{killSwitch ? copy.killSwitchKapat : copy.killSwitchDurdur}
           </Button>
         </div>
@@ -545,8 +546,11 @@ export function Routines() {
             return (
               <li key={r.id} className="box routine-item" data-running={r.running || undefined} data-enabled={r.enabled}>
                 <div className="routine-head">
-                  <Dot tone={statusTone(r)} shape={r.running || r.last_status === "running" ? "circle" : undefined}
-                    label={runStatusLabel(r.last_status, copy)} />
+                  <span className="routine-mark" data-state={r.running ? "running" : !r.enabled ? "off" : statusTone(r) === "red" ? "error" : "on"}>
+                    {r.running ? <LiveBars /> : <Icon as={r.action === "agent" ? Bot : TerminalIcon} size={17} />}
+                    <Dot tone={statusTone(r)} shape={r.running || r.last_status === "running" ? "circle" : undefined}
+                      label={runStatusLabel(r.last_status, copy)} />
+                  </span>
                   <div className="routine-title-wrap">
                     <b className="routine-name">{r.name}</b>
                     {r.description && <span className="meta routine-desc">{r.description}</span>}
@@ -581,7 +585,7 @@ export function Routines() {
                     </Button>
                     {confirmId === r.id ? (
                       <>
-                        <Button data-variant="danger" disabled={busy} onClick={() => void remove(r)}>{copy.sil}</Button>
+                        <Button variant="danger" disabled={busy} onClick={() => void remove(r)}>{copy.sil}</Button>
                         <Button variant="ghost" disabled={busy} onClick={() => setConfirmId(null)}>{copy.vazgec}</Button>
                       </>
                     ) : (
@@ -593,9 +597,9 @@ export function Routines() {
                   </div>
                 </div>
                 <div className="meta routine-meta">
-                  <span>{copy.sonraki}: {r.enabled && r.next_run_at ? new Date(r.next_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR") : copy.planliDegil}</span>
-                  <span>· {copy.sonCalisma}: {r.last_run_at ? `${new Date(r.last_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")} (${runStatusLabel(r.last_status, copy)})` : copy.hicCalismadi}</span>
-                  {(r.failure_count ?? 0) > 0 && <span className="error-text">· {copy.hata}: {r.failure_count}</span>}
+                  <span className="routine-next" data-off={!r.enabled || !r.next_run_at || undefined}><Icon as={Clock} size={13} />{copy.sonraki}: {r.enabled && r.next_run_at ? new Date(r.next_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR") : copy.planliDegil}</span>
+                  <span>{copy.sonCalisma}: {r.last_run_at ? `${new Date(r.last_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")} (${runStatusLabel(r.last_status, copy)})` : copy.hicCalismadi}</span>
+                  {(r.failure_count ?? 0) > 0 && <span className="error-text">{copy.hata}: {r.failure_count}</span>}
                 </div>
                 {r.last_error && r.last_status !== "cancelled" && <p className="meta error-text routine-last-error">{copy.hata}: {routineHataText(r.last_error, copy.dil === "en" ? "en" : "tr")}</p>}
                 {open && (

@@ -18,7 +18,7 @@ function CloseConfirmBody({ req }: { req: CloseConfirmState }) {
   const bodyText = single ? TR.terminal.kapatOnayMetin : TR.terminal.kapatOnayCokluMetin;
 
   return (
-    <Dialog open onClose={cancelCloseConfirm} title={title} className="term-close-dialog">
+    <Dialog open onClose={cancelCloseConfirm} title={title} tone="ask" className="term-close-dialog">
       <div className="dialog-body stack">
         <span className="meta">{bodyText}</span>
         {!single && (

@@ -150,7 +150,7 @@ export function DeleteConfirm({ open, title, copy, busy, error, onCancel, onConf
   open: boolean; title: string; copy: SohbetCopy; busy: boolean; error: string; onCancel(): void; onConfirm(): void;
 }) {
   return (
-    <Dialog open={open} onClose={onCancel} title={copy.silBaslik} className="sohbet-confirm">
+    <Dialog open={open} onClose={onCancel} title={copy.silBaslik} tone="danger" className="sohbet-confirm">
       <div className="dialog-body stack">
         <p className="sohbet-confirm-title">{copy.silOnay(title)}</p>
         <p className="meta">{copy.silAciklama}</p>
@@ -158,7 +158,7 @@ export function DeleteConfirm({ open, title, copy, busy, error, onCancel, onConf
       </div>
       <div className="dialog-actions">
         <Button variant="ghost" onClick={onCancel} disabled={busy}>{copy.vazgec}</Button>
-        <Button data-variant="danger" onClick={onConfirm} disabled={busy}>{busy ? copy.siliniyor : copy.silOnayDugme}</Button>
+        <Button variant="danger" onClick={onConfirm} disabled={busy}>{busy ? copy.siliniyor : copy.silOnayDugme}</Button>
       </div>
     </Dialog>
   );
@@ -510,7 +510,7 @@ export function Sohbet() {
                   <div className="stack" role="alert">
                     <span className="meta error-text">{pendingLimit.key === "sohbet_max_gb" ? copy.sinirGb(pendingLimit.value) : copy.sinirGun(pendingLimit.value)}</span>
                     <div className="row">
-                      <Button data-variant="danger" onClick={() => void saveNumberSetting(pendingLimit.key, String(pendingLimit.value), true)}>{copy.sinirUygula}</Button>
+                      <Button variant="danger" onClick={() => void saveNumberSetting(pendingLimit.key, String(pendingLimit.value), true)}>{copy.sinirUygula}</Button>
                       <Button variant="ghost" onClick={() => setPendingLimit(null)}>{copy.vazgec}</Button>
                     </div>
                   </div>

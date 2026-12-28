@@ -3,7 +3,7 @@
 import { soldur } from "../lib/cikis";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { GitBranch, X } from "lucide-react";
+import { CircleHelp, GitBranch, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import type { Shape, Tone } from "../lib/format";
@@ -29,7 +29,7 @@ export function WorkerText({ text, now }: { text: string; now?: number }) {
   );
 }
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "primary" | "ghost" };
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "primary" | "ghost" | "danger" };
 export function Button({ variant = "default", type = "button", className = "", ...rest }: BtnProps) {
   return <button {...rest} className={`btn ${className}`} data-variant={variant} type={type} />;
 }
@@ -367,8 +367,10 @@ function firstFocusable(container: HTMLElement): HTMLElement | null {
   return first.closest('[role="radiogroup"]')?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? first;
 }
 
-export function Dialog({ open, onClose, title, hideTitle = false, className = "", children }: {
-  open: boolean; onClose(): void; title: string; hideTitle?: boolean; className?: string; children: ReactNode;
+export function Dialog({ open, onClose, title, hideTitle = false, className = "", tone, children }: {
+  open: boolean; onClose(): void; title: string; hideTitle?: boolean; className?: string;
+  /** Onay penceresi: başlığın solunda simge kutusu (geri dönüşü olmayan işte kırmızı, soruda nötr). */
+  tone?: "danger" | "ask"; children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -425,7 +427,12 @@ export function Dialog({ open, onClose, title, hideTitle = false, className = ""
     <>
       <div className="overlay" style={{ zIndex: overlayZ }} onClick={onClose} />
       <div ref={ref} className={`dialog ${className}`} style={{ zIndex: dialogZ }} data-dialog-depth={depth} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={onKey}>
-        <h2 id={titleId} className={hideTitle ? "sr-only" : "card-title dialog-head"}>{title}</h2>
+        {tone && !hideTitle ? (
+          <div className="dialog-head dialog-head-tone" data-tone={tone}>
+            <span className="dialog-ico" aria-hidden="true"><Icon as={tone === "danger" ? Trash2 : CircleHelp} size={18} /></span>
+            <h2 id={titleId} className="card-title">{title}</h2>
+          </div>
+        ) : <h2 id={titleId} className={hideTitle ? "sr-only" : "card-title dialog-head"}>{title}</h2>}
         {children}
       </div>
     </>

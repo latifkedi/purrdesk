@@ -62,7 +62,7 @@ function ConfirmRemove({ w, busy, error, onCancel, onConfirm }: {
   w: WorktreeInfo; busy: boolean; error: string; onCancel(): void; onConfirm(): void;
 }) {
   return (
-    <Dialog open onClose={busy ? () => undefined : onCancel} title={t("Worktree'yi sil", "Remove worktree")}>
+    <Dialog open onClose={busy ? () => undefined : onCancel} title={t("Worktree'yi sil", "Remove worktree")} tone="danger">
       <div className="dialog-body stack">
         <p style={{ margin: 0 }}>
           {t("Silinecek worktree:", "Worktree to remove:")} <b className="mono">{wtTitle(w)}</b>. {t("Dal ana dala birleşmiş, klasör temiz ve kilitsiz; commit'ler ana dalda kalır.", "The branch is merged into the main branch and the folder is clean and unlocked; the commits stay on the main branch.")}

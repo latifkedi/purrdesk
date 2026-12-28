@@ -13,6 +13,9 @@ A new look for the whole app: same black and white, with real depth, softer ligh
 - The command palette is deeper and easier to scan, with icon tiles and a key hint row. Chat history is split into two cards.
 - Project rows are taller and show phase, next step and agent state; the project page has a sliding tab line and its side column fades out instead of being cut.
 - Buttons, rows, icons and segmented switches react to hover and press; all of it stays still when reduced motion is on.
+- Routines, Chiefs and the task board use the same cards and tinted pills; the next run of a routine is easy to spot.
+- The terminal page is calm: nothing moves by itself there, its tools sit in one quiet group and the status bar shows the agent state as a pill. The new terminal menu no longer opens under the connection note.
+- Confirmation dialogs carry an icon, and the button that deletes is really red. Chat history no longer shows an empty scrollbar, and the diagnostics filters no longer overlap.
 
 ## 0.7.9 — 2026-12-27 (preview)
 

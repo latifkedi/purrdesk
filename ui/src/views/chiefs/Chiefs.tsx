@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { LaunchPanel } from "../../components/Launch";
 import { ListChecks, Users } from "lucide-react";
 import { Dot, WorkerText, EmptyState } from "../../components/ui";
+import { agentLook, LookIcon } from "../../components/AgentPulse";
 import { TaskBoard, splitTasks } from "../../components/TaskBoard";
 import { normalizeTsMs, openThresholdMs } from "./chiefTime";
 import { boundAgent, terminalAgentDot } from "../../lib/agents";
@@ -74,7 +75,10 @@ export function Chiefs() {
                     >
                       <Dot tone={dot.tone} pulse={dot.pulse} shape={dot.shape} />
                       <span className="chief-title">{t.title}</span>
-                      <span className="meta">{label}</span>
+                      <span className="state-chip" data-tone={dot.tone}>
+                        <LookIcon look={agentLook(dot.tone, dot.shape, t.status === "exited")} />
+                        <span className="meta agent-state">{label}</span>
+                      </span>
                       <span className="meta mono">{startedMs > 0 ? ago(startedMs, now) : "?"}</span>
                       {bloated && <span className="stale-tag">{L("bağlam şişiyor olabilir", "context may be getting large")}</span>}
                     </button>

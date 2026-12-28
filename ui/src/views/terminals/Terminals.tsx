@@ -1,6 +1,6 @@
 // Ajanlar ve terminaller: sekme şeridi + gerçek xterm terminali; sekme başına 1-4 bölme. Görünmeyen sekmelerin
 // soketi kapatılır, en son kullanılan 2'si açık tutulur (plan §4.5); geri dönülen terminal daemon'un tamponundan gelir.
-import { Columns2, EyeOff, Globe, History, Rows2, Undo2, X } from "lucide-react";
+import { Columns2, EyeOff, Globe, History, Rows2, SquareTerminal, Undo2, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
@@ -18,7 +18,7 @@ import { TR } from "../../metin/tr";
 import { contextLevel, contextText, SEAL_TEXT } from "../../lib/p27";
 import { profileTool } from "../../lib/accounts";
 import { LaunchPanel, NewMenu } from "../../components/Launch";
-import { Button, Icon, TabBar } from "../../components/ui";
+import { Button, Dot, Icon, TabBar } from "../../components/ui";
 import { nextAccountForTerminal, showsLimit } from "../../lib/accounts";
 import { boundAgent, terminalAgentDot } from "../../lib/agents";
 import { AGENT_LABEL, ago } from "../../lib/format";
@@ -474,6 +474,7 @@ export function Terminals() {
           })
         ) : (
           <div className="term-hold">
+            <span className="empty-ico" aria-hidden="true"><Icon as={SquareTerminal} size={22} /></span>
             <h1 className="card-title">{L("Henüz açık terminal yok", "No open terminals yet")}</h1>
             <span className="meta">{L("Bir ajan seç; terminal burada tam yükseklikte açılır.", "Pick an agent; the terminal opens here at full height.")}
               {comboOf("terminal.new") && L(` Sonra ${comboOf("terminal.new")} ile yenisini ekle.`, ` Then add another with ${comboOf("terminal.new")}.`)}</span>
@@ -488,14 +489,19 @@ export function Terminals() {
           <>
             <span>{current.profile}</span>
             <span>{projects.find((p) => p.id === current.project_id)?.name ?? L("Şef", "Chief")}</span>
-            {agent && <span>{AGENT_LABEL[agent.state]?.text}</span>}
+            {agent && (
+              <span className="state-chip" data-tone={AGENT_LABEL[agent.state]?.tone}>
+                <Dot tone={AGENT_LABEL[agent.state]?.tone} shape={AGENT_LABEL[agent.state]?.shape} />
+                <span className="agent-state">{AGENT_LABEL[agent.state]?.text}</span>
+              </span>
+            )}
             <ContextBadge agent={agent} />
             <SealControls term={current} />
             <HiddenToggle term={current} />
             <TerminalChanges term={current} />
             {(!agent || current.status === "exited") && <span>{current.status === "running" ? L("Çalışıyor", "Running") : `${L("Bitti", "Done")}${current.exit_code != null ? ` · ${L("çıkış", "exit")} ${current.exit_code}` : ""}`}</span>}
             <span className="mono term-path" title={current.cwd}><bdi dir="ltr">{current.cwd}</bdi></span>
-            <span>{L("Son etkinlik", "Last activity")} {ago(current.last_activity_at, now)}</span>
+            <span className="term-last">{L("Son etkinlik", "Last activity")} {ago(current.last_activity_at, now)}</span>
           </>
         ) : currentPage ? (
           <>

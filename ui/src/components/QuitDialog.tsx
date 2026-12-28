@@ -36,7 +36,7 @@ export function PlainQuitDialog() {
   const open = usePlainQuit((s) => s.open);
   const close = () => usePlainQuit.setState({ open: false });
   return (
-    <Dialog open={open} onClose={close} title={t("Purrdesk'ten çık", "Quit Purrdesk")}>
+    <Dialog open={open} onClose={close} title={t("Purrdesk'ten çık", "Quit Purrdesk")} tone="ask">
       <div className="dialog-body stack">
         <span className="meta">{t("Terminaller arka planda çalışmayı sürdürür.", "Your terminals keep running in the background.")}</span>
         <MemoryOnly />
@@ -74,7 +74,7 @@ export function QuitDialog() {
   };
 
   return (
-    <Dialog open={open} onClose={onCancel} title={t("Çık ve terminalleri kapat", "Quit and close terminals")}>
+    <Dialog open={open} onClose={onCancel} title={t("Çık ve terminalleri kapat", "Quit and close terminals")} tone="ask">
       <div className="dialog-body stack">
         <span className="meta">
           {t(`Açık ${running} terminal ve daemon süreci kapatılacak. Devam etmek istiyor musun?`, `${running} open terminal${running === 1 ? "" : "s"} and the daemon process will be closed. Continue?`)}

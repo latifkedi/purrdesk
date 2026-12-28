@@ -405,3 +405,85 @@
 .dialog:not(.palette) .dialog-body > * { animation: view-in var(--dur-page) var(--ease-glide) both; }
 .dialog:not(.palette) .dialog-body > :nth-child(2) { animation-delay: min(var(--stagger), 40ms); }
 .dialog:not(.palette) .dialog-body > :nth-child(n + 3) { animation-delay: min(calc(var(--stagger) * 2), 80ms); }
+
+/* ================= 3. tur: terminal, rutinler, şefler, pencereler ================= */
+
+/* Kaydırılan kartta kenar ışığı 1 px taşıp boş kaydırma çubuğu çıkarıyordu: kendisi kayan kutuda ışık yok. */
+.sohbet-left::after, .sohbet-reader::after { content: none; }
+
+/* ---------- Terminal: gün boyu açık kalan yer. Yazarken ve okurken hiçbir şey sürekli oynamaz; hareket yalnız tıklamaya yanıt. ---------- */
+.term-bar { z-index: 7; padding-right: var(--sp-2); }
+.term-bar .dot, .term-status .dot { animation: none; }
+.term-bar .dot::after, .app:has(.term-page, .proj-term) .dot[data-pulse="true"]::after { content: none; }
+.term-bar .tab-wrap[data-active="true"] { background: linear-gradient(180deg, var(--btn-face-hover), var(--btn-face)); box-shadow: var(--rim); }
+.term-bar .tab-wrap[data-active="true"] .tab { font-weight: var(--fw-medium); }
+.term-bar .pane-tools { border-radius: var(--radius-control); background: var(--btn-face); box-shadow: var(--rim); padding: 2px; gap: 1px; }
+.term-bar .pane-tools .btn:hover:not(:disabled) { background: var(--btn-face-hover); }
+.term-status { gap: var(--sp-3); height: 36px; }
+.term-status > span:not(.state-chip, .ctx-badge, .mono, .error-text) + span:not(.state-chip, .ctx-badge) { position: relative; }
+.term-status .state-chip { height: 22px; font-size: var(--fs-meta); }
+.term-status .state-chip .agent-state { color: inherit; }
+.term-status .state-chip[data-tone="violet"] .agent-state { color: var(--attn-text); }
+.term-status .state-chip[data-tone="green"] .agent-state { color: var(--ok-text); }
+.term-status .state-chip[data-tone="red"] .agent-state { color: var(--danger-text); }
+.term-status .btn { height: 26px; min-height: 26px; padding: 0 var(--sp-2); font-size: var(--fs-meta); }
+.term-status .term-last { margin-left: auto; color: var(--text-3); }
+.term-strip { background: var(--surface); background-image: var(--sheen); border-bottom-color: var(--edge); animation: view-in var(--dur-view) var(--ease-glide) both; }
+.term-hold { justify-items: center; gap: var(--sp-3); }
+.term-hold .card-title { font-size: var(--fs-title); }
+.new-pop { border-radius: 18px; padding: var(--sp-4); }
+
+/* ---------- Rutinler ---------- */
+.routine-page .page-head { align-items: flex-start; }
+.routine-kill { padding: var(--sp-3) var(--sp-4); border-color: var(--edge); box-shadow: none; background-color: transparent; background-image: none; border-style: dashed; }
+.routine-kill[data-on="true"] { border-style: solid; background-color: color-mix(in srgb, var(--dot-red) 12%, var(--surface)); box-shadow: var(--rim), var(--lift); }
+.routine-item { padding: var(--sp-4) var(--sp-5); gap: var(--sp-3); }
+.routine-item[data-running="true"] { border-color: color-mix(in srgb, var(--ok-text) 45%, transparent); }
+.routine-item[data-enabled="false"] .routine-name { color: var(--text-2); }
+.routine-mark {
+  position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--text-strong);
+  background: linear-gradient(180deg, var(--btn-face-hover), var(--btn-face)); box-shadow: var(--rim); border: var(--hairline) solid var(--edge);
+}
+.routine-mark > .dot { position: absolute; right: -3px; bottom: -3px; box-shadow: 0 0 0 3px var(--surface); }
+.routine-mark[data-state="running"] { background: var(--ok-soft); border-color: transparent; }
+.routine-mark[data-state="error"] { background: color-mix(in srgb, var(--dot-red) 14%, var(--surface)); color: var(--danger-text); }
+.routine-mark[data-state="off"] { background: transparent; border-style: dashed; color: var(--text-3); box-shadow: none; }
+.routine-name { font-size: var(--fs-card); font-weight: var(--fw-semibold); }
+.routine-item .account-badge { border-color: transparent; background: var(--hover-wash); border-radius: var(--radius-pill); height: 24px; padding: 0 var(--sp-3); }
+.routine-meta { align-items: center; gap: var(--sp-2) var(--sp-4); padding-top: var(--sp-3); border-top: var(--hairline) solid var(--edge); }
+.routine-next { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.routine-next[data-off="true"] { color: var(--text-3); }
+.routine-next > svg { color: var(--text-3); }
+.routine-form { animation: card-in var(--dur-card) var(--ease-glide) both; }
+.routine-days .btn { min-width: 48px; border-radius: var(--radius-pill); transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease), scale var(--dur-hover) var(--ease-out); }
+
+/* ---------- Şefler ve görev panosu ---------- */
+.chief-row { min-height: 52px; gap: var(--sp-3); }
+.chief-row + .chief-row, .chief-list > li + li { border-top: var(--hairline) solid var(--edge); }
+.chief-list { gap: 0; }
+.chief-row .mono, .task-row-when { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+.stale-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 var(--sp-2); border-radius: var(--radius-pill); background: var(--attn-soft); font-size: var(--fs-2xs); }
+.worker-line { min-height: 40px; }
+.task-row { min-height: 52px; border-radius: 0; }
+.task-list > * + * { border-top: var(--hairline) solid var(--edge); }
+.task-list { gap: 0; }
+.task-row-status { padding: 2px var(--sp-3); border-radius: var(--radius-pill); background: var(--hover-wash); color: var(--text-2); }
+.task-row-status[data-stale="true"] { background: transparent; color: var(--text-3); }
+
+/* ---------- Pencereler: onayda simge kutusu, eylem satırı ayrı zeminde ---------- */
+.dialog-head { padding: var(--sp-5) var(--sp-5) var(--sp-3); }
+.dialog-head-tone { display: flex; align-items: center; gap: var(--sp-3); }
+.dialog-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--text-strong); background: var(--btn-face); box-shadow: var(--rim); }
+.dialog-head-tone[data-tone="danger"] .dialog-ico { background: color-mix(in srgb, var(--dot-red) 16%, var(--overlay)); color: var(--danger-text); }
+.dialog-actions { padding: var(--sp-3) var(--sp-5); background: var(--btn-face); }
+.sohbet-confirm .sohbet-confirm-title { margin: 0; }
+.dialog-body > p { margin: 0; }
+.dialog .input, .dialog .select, .dialog textarea.input { background: var(--btn-face); }
+.tpl-list > .tpl-item + .tpl-item { border-top: var(--hairline) solid var(--edge); padding-top: var(--sp-3); }
+
+/* ---------- Tanılama süzgeçleri: seçim kutusu komşusunun altına giriyordu ---------- */
+.diag-field > :is(.input, .select) { width: 100%; min-width: 0; }
+.diag-filters { gap: var(--sp-3); }
+.routine-kill { padding: var(--sp-3) var(--sp-5); border-color: var(--line); }
+.routine-kill .dot { margin-right: var(--sp-1); }
+.worker-line :is(.mono, .worker-text) { font-family: var(--font-ui); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
