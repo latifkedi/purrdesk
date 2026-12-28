@@ -8,6 +8,10 @@ A new look for the whole app: same black and white, with real depth, softer ligh
 - Agent states show as tinted pills, a working agent gets a moving light around its mark, and the usage ring has a measuring scale.
 - Projects list shows the next step under each name, and the project terminal has a single quiet launch row under its tabs.
 - Empty, missing and error screens are centered with an icon and a clear next step.
+- The home screen opens with a soft light in the color of what matters now (amber when an agent waits, green while one works), counters roll to their value and the usage ring fills up with its scale.
+- Working, waiting, failed and finished agents are told apart at a glance by color, a corner icon and moving bars while they work.
+- The command palette is deeper and easier to scan, with icon tiles and a key hint row. Chat history is split into two cards.
+- Project rows are taller and show phase, next step and agent state; the project page has a sliding tab line and its side column fades out instead of being cut.
 - Buttons, rows, icons and segmented switches react to hover and press; all of it stays still when reduced motion is on.
 
 ## 0.7.9 — 2026-12-27 (preview)
