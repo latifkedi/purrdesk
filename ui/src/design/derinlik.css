@@ -502,7 +502,7 @@
 .side-sec-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .side-row { min-height: 30px; border-radius: 9px; color: var(--text); }
 .side-row-text { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, var(--mask-solid) calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, var(--mask-solid) calc(100% - 18px), transparent); }
-.side-name-rest { margin-left: var(--sp-1); color: var(--text-3); }
+.side-name-rest { color: var(--text-3); }
 .side-row:hover .side-name-rest { color: var(--text-2); }
 .side-look { display: inline-grid; place-items: center; width: 18px; color: var(--text-3); }
 .side-look[data-tone="violet"] { color: var(--attn-text); }

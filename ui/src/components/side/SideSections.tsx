@@ -61,7 +61,7 @@ function SideRow({ title, onClick, lead, end, children }: { title: string; onCli
 /** "yer · iş" adında yer önde ve tam, iş soluk; sığmayan ad noktayla kesilmez, ucu söner (tamamı ipucunda). */
 function SideName({ name }: { name: string }) {
   const i = name.indexOf(" · ");
-  return i < 0 ? <>{name}</> : <>{name.slice(0, i)}<span className="side-name-rest"> {name.slice(i + 3)}</span></>;
+  return i < 0 ? <>{name}</> : <>{name.slice(0, i)}<span className="side-name-rest">{name.slice(i)}</span></>;
 }
 
 function ActiveAgents() {
