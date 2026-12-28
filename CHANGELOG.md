@@ -6,6 +6,7 @@ Makes answering permission questions in the chat view safer, and keeps the last 
 
 - Permission buttons: a double click or a slow agent can no longer pass an answer on to the next question. The card stays locked until the answered question leaves the terminal screen, and the screen must stand still before the answer is sent.
 - When the terminal does not show the whole request, the card says so and offers the terminal instead of approve buttons, so you never approve something you cannot see. Lines split by a narrow terminal are read as one.
+- The file diff in the card is shown only when its lines match what the terminal asks about, so a previous change to the same file is never shown in its place.
 - When a permission card opens, the conversation moves up and its last lines stay above the card; a long diff in the card scrolls on its own.
 - New answers open paragraph by paragraph instead of appearing at once.
 

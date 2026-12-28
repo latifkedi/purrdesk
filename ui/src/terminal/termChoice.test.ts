@@ -1,6 +1,6 @@
 // Terminaldeki izin sorusunun okunması: seçenekler olduğu gibi, eksik ya da kuşkulu ekranda null.
 import { describe, expect, it } from "vitest";
-import { readTermChoice } from "./termChoice";
+import { readTermChoice, sameEdit } from "./termChoice";
 
 const rule = "─".repeat(60);
 const bash = (cmd: string, mark = 1) => [
@@ -45,5 +45,19 @@ describe("readTermChoice", () => {
     expect(readTermChoice([...ok, "a", "b", "c", "d", "e", "f"])).toBeNull();              // liste ekranda yukarıda kalmış
     expect(readTermChoice(ok.map((l) => l.replace("1. Yes", "1. [ ] Yes")))).toBeNull();   // çoklu seçim
     expect(readTermChoice(["Hangisi?", "1. bir", "2. iki"])).toBeNull();                   // ajan metnindeki düz liste
+  });
+
+  it("fark yalnız terminalde sorulan değişiklikse gösterilir", () => {
+    const ask = (body: string[], top = true) => readTermChoice([...(top ? ["─".repeat(60), " Edit file", " src/App.tsx"] : []), ...body,
+      " Do you want to make this edit to App.tsx?", " ❯ 1. Yes", "   2. No (esc)"])!;
+    const first = [" 12 -  const a = 1;", " 12 +  const a = 2;"];
+    expect(sameEdit(ask(first), "src/App.tsx", ["const a = 1;", "  const a = 2;"])).toBe(true);
+    expect(sameEdit(ask(first), "src/App.tsx", ["  const b = 1;", "  const b = 2;"])).toBe(false);   // aynı dosya, başka değişiklik
+    expect(sameEdit(ask(first), "src/Baska.tsx", ["  const a = 1;", "  const a = 2;"])).toBe(false);
+    // Kutunun başı ekrana sığmıyor: görünen son satırlar tutmalı.
+    const long = Array.from({ length: 9 }, (_, i) => `satir ${i}`);
+    expect(sameEdit(ask(long.slice(3).map((l, i) => ` ${i} + ${l}`), false), "src/App.tsx", long)).toBe(true);
+    expect(sameEdit(ask(long.slice(3).map((l, i) => ` ${i} + ${l}`), false), "src/App.tsx", [...long, "son"])).toBe(false);
+    expect(sameEdit(ask(first), "src/App.tsx", [])).toBe(false);
   });
 });

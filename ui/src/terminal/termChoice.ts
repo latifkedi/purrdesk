@@ -8,6 +8,8 @@ export interface TermChoice {
   /** İsteğin kendisi: aynı kutuda ya da sorunun hemen altında yazan komut, dosya, açıklama. Ekranda görünmüyorsa (kutu
    *  ekrana sığmıyor) null: o zaman neye onay verildiği bilinemez. */
   context: string[] | null;
+  /** Ekranda sorunun üstünde görünen her şey, boşluksuz: gösterilecek fark gerçekten bu mu, bununla sınanır. */
+  seen: string;
   /** Soru, seçenekler ve üstündeki satırlar. Aynı soru başka bir komut için de sorulabilir ("Do you want to proceed?"):
    *  ekrandaki istek değişti mi, bununla anlaşılır. */
   key: string;
@@ -28,6 +30,20 @@ function trimBlank(lines: string[]): string[] {
 
 /** Kutu çizgilerini atar; satırın girintisi korunur. */
 const bare = (line: string) => line.replace(/^\s*[│┃]/, " ").replace(/[│┃]\s*$/, "").replace(/\s+$/, "");
+
+const squeeze = (s: string) => s.replace(/[\s\u2500-\u257f]+/g, "");
+const ROW_CHARS = 24; // satırın başı yeter: uzun satırı terminal böler, araya satır numarası girer
+const TAIL_ROWS = 5;
+
+/** Dökümden bilinen değişiklik terminalde sorulanla aynı mı? Döküm bir adım geriden gelebilir ve aynı dosya art arda
+ *  değiştirilebilir. İstek ekrana sığıyorsa değişen her satır, sığmıyorsa son satırlar ekranda aranır; bulunmazsa fark gösterilmez. */
+export function sameEdit(choice: TermChoice, path: string, changed: readonly string[]): boolean {
+  const name = squeeze(path.split(/[\\/]/).pop() ?? path);
+  if (!name || !squeeze(choice.question + (choice.context ?? []).join("")).includes(name)) return false;
+  const rows = changed.map((r) => squeeze(r).slice(0, ROW_CHARS)).filter(Boolean);
+  const need = choice.context ? rows : rows.slice(-TAIL_ROWS);
+  return need.length > 0 && need.every((r) => choice.seen.includes(r));
+}
 
 export function readTermChoice(screen: readonly string[]): TermChoice | null {
   const lines = screen.map(bare);
@@ -86,5 +102,5 @@ export function readTermChoice(screen: readonly string[]): TermChoice | null {
   // Kutusuz düzende (Codex) komut sorunun altında yazar; üstteki satırlarda dönen süre sayacı olabilir ve anahtarı sürekli
   // değiştirirdi. Komut altta yoksa üstteki satırlar yine hesaba katılır.
   const proof = top < 0 && below ? [] : above;
-  return { question, options, selected, context, key: JSON.stringify([question, options, proof, between]) };
+  return { question, options, selected, context, seen: squeeze(above.join("")), key: JSON.stringify([question, options, proof, between]) };
 }

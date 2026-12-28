@@ -1,15 +1,15 @@
 // Sohbet görünümünde izin isteği. Soru ve seçenekler terminal ekranından olduğu gibi okunur; yanıt, terminalde istenen
 // seçenek işaretlendiği görülmeden gitmez (termPool.answerChoice). Okunamayan soruda yanıt terminalde verilir.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ShieldQuestion, SquareTerminal } from "lucide-react";
 import { Icon } from "../components/ui";
 import { shown } from "../lib/diff";
 import { t } from "../lib/dil";
 import { EditDiff } from "./ChatSteps";
-import { stepName } from "./toolSteps";
+import { editView, stepName } from "./toolSteps";
 import type { ToolCall } from "./chatView";
 import { answerChoice, pollChoice } from "./termPool";
-import type { TermChoice } from "./termChoice";
+import { sameEdit, type TermChoice } from "./termChoice";
 
 const READ_MS = 400;
 /** Düğmeler tam tıklama anında imlecin altına gelmesin: yeni soru bu kadar süre basılamaz. */
@@ -63,11 +63,14 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
       setBusy(false);
     });
   };
+  // Fark yalnız terminalde sorulanla satır satır aynıysa gösterilir: paralel ya da art arda adımda başkasının farkı çıkmasın.
+  const edits = useMemo(() => {
+    const all = call?.edits;
+    if (!choice || !all) return all;
+    return all.every((e) => sameEdit(choice, e.path, editView(e).rows.filter((r) => r.kind === "add" || r.kind === "del").map((r) => r.text))) ? all : undefined;
+  }, [choice, call]);
   if (asking && !choice) return null;
   const context = choice?.context?.length ? choice.context : null;
-  // Fark yalnız terminaldeki istek gerçekten o dosyayı anıyorsa gösterilir: paralel adımlarda başka adımın farkı çıkmasın.
-  const about = choice ? [choice.question, ...(choice.context ?? [])].join(" ") : "";
-  const edits = call?.edits?.filter((e) => !choice || about.includes(e.path.split(/[\\/]/).pop() ?? e.path));
   // Neye onay verildiği görünmüyorsa düğme çıkmaz: dökümdeki son adım yalnız tahmindir (paralel adımda yanlış olabilir).
   const clear = asking || context !== null || edits?.length === 1;
   return (
