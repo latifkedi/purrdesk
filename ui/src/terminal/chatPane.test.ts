@@ -123,7 +123,8 @@ it("ajanın kendi sorusu (AskUserQuestion) çalışırken de yanıtlanır; yazı
   expect(screen.queryByRole("group", { name: /Ajanın sorusu|Question from/ })).toBeNull(); // ekranda soru okunmadan kart yok
   expect(screen.getAllByText(/Hangi veritabanı\?/).length).toBeGreaterThan(0);
   m.choice = { question: "Hangi veritabanı?", options: ["SQLite", "Type something."], selected: 0, context: null, key: "k2" };
-  await wait(1400);
+  await wait(500);
+  await wait(600); // act içindeki durum değişikliği çıkışta çizilir: basılabilirlik süresi ondan sonra başlar
   const card = screen.getByRole("group", { name: /Ajanın sorusu|Question from/ });
   fireEvent.click(within(card).getByRole("button", { name: /Type something/ }));
   expect(toTerminal).toHaveBeenCalledTimes(1);
