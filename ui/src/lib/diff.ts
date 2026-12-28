@@ -10,7 +10,7 @@ export const MAX_LINE = 2000;
 const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
 
 /** `cr`: değişen satırların yalnız bir kısmı CRLF ise satır sonu farkı görünür olsun diye "␍" yazılır. */
-function shown(raw: string, cr = false): string {
+export function shown(raw: string, cr = false): string {
   const crlf = raw.endsWith("\r");
   const s = crlf ? raw.slice(0, -1) + (cr ? "␍" : "") : raw;
   const cut = s.length > MAX_LINE ? `${s.slice(0, MAX_LINE)}…` : s;

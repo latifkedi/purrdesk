@@ -2046,3 +2046,46 @@ def test_arama_basligi_da_bulur(env):
         assert [h.idx for h in store.search(p.SohbetAraParams(query="zemin")).hits] == [0]
     finally:
         store.close()
+
+
+def test_tek_oturum_okuma(env):
+    """Açık sohbet görünümü: yalnız istenen oturumun dosyası okunur; bilinmeyen, silinen ve arşivi kapalı oturumda okunmaz."""
+    db, home, cfg, _tmp, _vault = env
+    _write_all(home)
+    svc = SohbetService(db.path, cfg, lambda: {"alfa": Path("C:\\code\\alfa")}, db.settings, home=home,
+                        interval=3600, first_delay=3600, vault_name=VAULT)
+    try:
+        assert svc.scan_session("claude:yok").read is False
+        assert svc.scan_now() is True
+        rows = db.with_conn(lambda c: c.execute(
+            "SELECT id, source_path, message_count FROM archive_sessions WHERE provider='claude' AND message_count>0").fetchall())
+        sid, src, _n = rows[0]
+        before = svc.store.get(sid).total
+        others = {r[0]: svc.store.get(r[0]).total for r in rows[1:]}
+        line = json.dumps({"type": "assistant", "timestamp": "2026-12-28T05:00:00Z",
+                           "message": {"role": "assistant", "content": [{"type": "text", "text": "canlı satır"}]}}, ensure_ascii=False)
+        for r in rows:
+            with Path(r[1]).open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        got = svc.scan_session(sid)
+        assert got.read is True and got.started is False and got.already_running is False
+        assert svc.store.get(sid).total == before + 1
+        assert svc.store.get(sid, offset=before).messages[0].text == "canlı satır"
+        assert {k: svc.store.get(k).total for k in others} == others
+        # aynı satır ikinci kez eklenmez; tam tarama sürerken beklenmez
+        svc.scan_session(sid)
+        assert svc.store.get(sid).total == before + 1
+        assert svc._run_lock.acquire(blocking=False)
+        try:
+            assert svc.scan_session(sid).already_running is True
+        finally:
+            svc._run_lock.release()
+        # silinen oturum dosyası uzasa da geri gelmez
+        assert svc.store.delete(sid) is True
+        with Path(src).open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+        assert svc.scan_session(sid).read is False
+        assert svc.store.get(sid) is None
+    finally:
+        svc.stop_sync()
+        svc.store.close()

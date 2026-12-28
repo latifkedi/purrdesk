@@ -6,6 +6,8 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import type { ITheme } from "@xterm/xterm";
+import { readTermChoice } from "./termChoice";
+import type { TermChoice } from "./termChoice";
 import { openBrowserUrl } from "../app/actions";
 import { getDaemonInfo } from "../lib/daemon";
 import { profileTool } from "../lib/accounts";
@@ -539,4 +541,54 @@ export function interruptTerminal(id: string): boolean {
   if (!inst.pending) return inst.sock.write("\x1b");
   inst.pending.push(() => { inst.sock.write("\x1b"); });
   return true;
+}
+
+/** Ajanın terminalde o an sorduğu seçim (izin isteği); ekran henüz kuruluyorsa ya da biçim tanınmıyorsa null. */
+export function screenChoice(id: string): TermChoice | null {
+  const inst = pool.get(id);
+  if (!inst || inst.state !== "online" || inst.exitCode !== null || !inst.queue.idle) return null;
+  const buf = inst.term.buffer.active;
+  const lines: string[] = [];
+  for (let y = buf.baseY; y < buf.baseY + inst.term.rows; y++) lines.push(buf.getLine(y)?.translateToString(true) ?? "");
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return readTermChoice(lines);
+}
+
+/** sent: seçenek işaretlendi, ekrandan doğrulandı, Enter yazıldı · changed: soru ekranda artık aynı değil, onay yazılmadı ·
+ *  failed: terminal bağlı değil ya da işaret istenen seçeneğe gelmedi, onay yazılmadı. */
+export type AnswerResult = "sent" | "changed" | "failed";
+const STEP_MS = 1500;
+/** Sohbet görünümünden izin yanıtı. Rakam tuşu yazılmaz: oklarla istenen seçeneğe gidilir, her adımda ekran yeniden okunur ve
+ *  Enter ancak aynı soruda istenen seçenek işaretli görününce yazılır. Soru değiştiyse hiçbir onay gitmez. */
+export async function answerChoice(id: string, key: string, index: number): Promise<AnswerResult> {
+  const inst = pool.get(id);
+  if (!inst || inst.state !== "online" || inst.pending || inst.exitCode !== null) return "failed";
+  const connection = inst.sock.connection;
+  const alive = () => pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null;
+  const permission = () => agentForTerminal(useStore.getState().agents, id)?.state === "permission";
+  const held: (() => void)[] = [];
+  inst.pending = held; // arada başka yazım ya da istem araya giremez
+  try {
+    let now = screenChoice(id);
+    if (!now || now.key !== key || index < 0 || index >= now.options.length) return "changed";
+    while (now.selected !== index) {
+      const from: number = now.selected;
+      const app = inst.term.modes?.applicationCursorKeysMode ? "O" : "[";
+      if (!alive() || !inst.sock.write(`\x1b${app}${index > from ? "B" : "A"}`)) return "failed";
+      const until = Date.now() + STEP_MS;
+      do {
+        await new Promise((r) => setTimeout(r, 30));
+        if (!alive()) return "failed";
+        now = screenChoice(id);
+        if (now && now.key !== key) return "changed";
+      } while ((!now || now.selected === from) && Date.now() < until);
+      // İşaret kımıldamadı ya da beklenenden başka yöne gitti: tahminle Enter yazılmaz.
+      if (!now || Math.abs(index - now.selected) >= Math.abs(index - from)) return "failed";
+    }
+    if (!permission()) return "changed";
+    return alive() && inst.sock.write("\r") ? "sent" : "failed";
+  } finally {
+    if (inst.pending === held) inst.pending = null;
+    for (const write of held) write();
+  }
 }

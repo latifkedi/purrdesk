@@ -36,15 +36,24 @@ results.snapshot = {
 }
 const now = Date.now();
 const demo: Json[] = [
-  { idx: 0, role: "user", kind: "text", ts: now - 240_000, text: "Terminal bölmelerinin ayracını sürüklenebilir yap, boyutlar hatırlansın." },
-  { idx: 1, role: "assistant", kind: "text", ts: now - 230_000, text: "Önce bölme düzenini okuyorum, sonra **ayraç bileşenini** ekleyeceğim." },
-  { idx: 1.5, role: "assistant", kind: "tool_call", ts: now - 226_000, tool_name: "TodoWrite", tool_input_json: "{\"todos\":[{\"content\":\"Bölme ayracını incele\",\"status\":\"completed\"},{\"content\":\"Sürüklemeyi düzelt\",\"status\":\"completed\"},{\"content\":\"Testleri çalıştır\",\"status\":\"in_progress\"},{\"content\":\"Değişikliği özetle\",\"status\":\"pending\"}]}" },
-  { idx: 2, role: "assistant", kind: "tool_call", ts: now - 225_000, tool_name: "Read", tool_input_json: "{\"file_path\":\"ui/src/views/terminals/Terminals.tsx\"}" },
-  { idx: 3, role: "user", kind: "tool_result", ts: now - 224_000, tool_output_text: "520 satır okundu" },
-  { idx: 4, role: "assistant", kind: "tool_call", ts: now - 220_000, tool_name: "Edit", tool_input_json: "{\"file_path\":\"ui/src/terminal/PaneDivider.tsx\"}" },
-  { idx: 5, role: "assistant", kind: "tool_call", ts: now - 210_000, tool_name: "Bash", tool_input_json: "{\"command\":\"npx vitest run\"}" },
-  { idx: 6, role: "user", kind: "tool_result", ts: now - 200_000, tool_output_text: "Tests  806 passed (806)" },
-  { idx: 7, role: "assistant", kind: "text", ts: now - 190_000, text: "## Bitti\n\nAyraç artık sürüklenebiliyor:\n\n- Sürükleme başlangıç oranlarından mutlak hesaplanıyor.\n- `Home` ya da çift tıklama bölmeleri eşitliyor.\n- Oranlar sürükleme bitince `localStorage`'a yazılıyor.\n\nAsıl hesap şu:\n\n```ts\nexport function moveDivider(sizes: number[], i: number, delta: number) {\n  const pair = sizes[i] + sizes[i + 1];\n  const next = Math.min(pair - MIN_SHARE, Math.max(MIN_SHARE, sizes[i] + delta));\n  return [...sizes.slice(0, i), next, pair - next, ...sizes.slice(i + 2)];\n}\n```\n\nTestler geçti (806/806)." },
+  { idx: 0, role: "user", kind: "text", ts: now - 402_000, text: "Terminal bölmelerinin ayracını sürüklenebilir yap, boyutlar hatırlansın." },
+  { idx: 1, role: "assistant", kind: "text", ts: now - 396_000, text: "Önce bölme düzenini okuyorum, sonra **ayraç bileşenini** ekleyeceğim." },
+  { idx: 2, role: "assistant", kind: "tool_call", ts: now - 392_000, tool_name: "TodoWrite", tool_input_json: "{\"todos\": [{\"content\": \"Bölme ayracını incele\", \"status\": \"completed\"}, {\"content\": \"Sürüklemeyi düzelt\", \"status\": \"completed\"}, {\"content\": \"Testleri çalıştır\", \"status\": \"in_progress\"}, {\"content\": \"Değişikliği özetle\", \"status\": \"pending\"}]}" },
+  { idx: 3, role: "user", kind: "tool_result", ts: now - 391_000, tool_output_text: "Todos have been modified successfully." },
+  { idx: 4, role: "assistant", kind: "tool_call", ts: now - 390_000, tool_name: "Read", tool_input_json: "{\"file_path\": \"ui/src/views/terminals/Terminals.tsx\"}" },
+  { idx: 5, role: "user", kind: "tool_result", ts: now - 389_000, tool_output_text: "520 satır okundu" },
+  { idx: 6, role: "assistant", kind: "tool_call", ts: now - 388_000, tool_name: "Grep", tool_input_json: "{\"pattern\": \"pane-divider\"}" },
+  { idx: 7, role: "user", kind: "tool_result", ts: now - 387_000, tool_output_text: "ui/src/terminal/PaneDivider.tsx\nui/src/design/layout.css" },
+  { idx: 8, role: "assistant", kind: "tool_call", ts: now - 380_000, tool_name: "Edit", tool_input_json: "{\"file_path\": \"ui/src/terminal/paneSizes.ts\", \"old_string\": \"export function moveDivider(sizes: number[], i: number, delta: number) {\\n  sizes[i] += delta;\\n  sizes[i + 1] -= delta;\\n  return sizes;\\n}\", \"new_string\": \"export function moveDivider(sizes: number[], i: number, delta: number) {\\n  const pair = sizes[i] + sizes[i + 1];\\n  const next = Math.min(pair - MIN_SHARE, Math.max(MIN_SHARE, sizes[i] + delta));\\n  return [...sizes.slice(0, i), next, pair - next, ...sizes.slice(i + 2)];\\n}\"}" },
+  { idx: 9, role: "user", kind: "tool_result", ts: now - 379_000, tool_output_text: "The file has been updated." },
+  { idx: 10, role: "assistant", kind: "tool_call", ts: now - 370_000, tool_name: "Bash", tool_input_json: "{\"command\": \"npx vitest run src/terminal\"}" },
+  { idx: 11, role: "user", kind: "tool_result", ts: now - 361_000, tool_output_text: "Exit code 1\n × boyutlar sekme başına saklanır\n   AssertionError: expected 0.5 to be 0.62\n Tests  1 failed | 57 passed (58)" },
+  { idx: 12, role: "assistant", kind: "text", ts: now - 355_000, text: "Bir test düştü: oranlar kaydediliyor ama sekme değişince eskisi okunuyor. Anahtarı sekmeye göre ayırıyorum." },
+  { idx: 13, role: "assistant", kind: "tool_call", ts: now - 340_000, tool_name: "Edit", tool_input_json: "{\"file_path\": \"ui/src/terminal/PaneDivider.tsx\", \"old_string\": \"const KEY = \\\"masa.bolme\\\";\", \"new_string\": \"const keyFor = (tab: string) => `masa.bolme.${tab}`;\"}" },
+  { idx: 14, role: "user", kind: "tool_result", ts: now - 339_000, tool_output_text: "The file has been updated." },
+  { idx: 15, role: "assistant", kind: "tool_call", ts: now - 330_000, tool_name: "Bash", tool_input_json: "{\"command\": \"npx vitest run\"}" },
+  { idx: 16, role: "user", kind: "tool_result", ts: now - 300_000, tool_output_text: "Tests  1228 passed (1228)" },
+  { idx: 17, role: "assistant", kind: "text", ts: now - 290_000, text: "## Bitti\n\nAyraç artık sürüklenebiliyor:\n\n- Sürükleme başlangıç oranlarından **mutlak** hesaplanıyor.\n- Klavyeyle de çalışıyor:\n  - `←` ve `→` oranı %2 değiştirir\n  - `Home` ya da çift tıklama bölmeleri eşitler\n- Oranlar sürükleme bitince `localStorage`'a yazılıyor.\n\n| Durum | Önce | Şimdi |\n|---|---|---:|\n| En küçük bölme | sınırsız | %15 |\n| Kayıt | uygulama başına | sekme başına |\n| Test | 57 | **58** |\n\nAsıl hesap şu:\n\n```ts\nexport function moveDivider(sizes: number[], i: number, delta: number) {\n  const pair = sizes[i] + sizes[i + 1];\n  const next = Math.min(pair - MIN_SHARE, Math.max(MIN_SHARE, sizes[i] + delta));\n  return [...sizes.slice(0, i), next, pair - next, ...sizes.slice(i + 2)];\n}\n```\n\nBütün testler geçti (1228/1228)." },
 ];
 results["sohbet.get"] = {
   session: { id: "claude:s-masa", provider: "claude", title: "Bölme ayracı", message_count: demo.length },

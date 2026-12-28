@@ -3,6 +3,8 @@
 // (sohbet.get); eski terminal görünümü olduğu gibi kalır, bu yalnız üstüne açılan bir katmandır.
 import { foldSearch } from "../lib/format";
 import type { Agent, SlashItem, SohbetMessage } from "../lib/protocol.gen";
+import { commandText, editsOf, outputText } from "./chatSteps";
+import type { FileEdit } from "./chatSteps";
 
 export const CHAT_VIEW_KEY = "experimental_chat_view";
 
@@ -34,11 +36,20 @@ export function resumeCommand(agent: Pick<Agent, "provider" | "session_id">): st
   return agent.provider === "codex" ? `codex resume ${sid}` : agent.provider === "claude" ? `claude --resume ${sid}` : null;
 }
 
+/** edits: dosya değiştiren adımda ne değişti (fark, gösterilirken hesaplanır). ts: adımın başladığı an. */
+export interface ToolCall { name: string; summary: string; output?: string; edits?: FileEdit[]; ts?: number | null }
+
 export type ChatItem =
   | { kind: "user"; idx: number; text: string; ts?: number | null }
   | { kind: "assistant"; idx: number; text: string; ts?: number | null }
-  | { kind: "tools"; idx: number; calls: { name: string; summary: string; output?: string }[] }
+  | { kind: "tools"; idx: number; calls: ToolCall[] }
   | { kind: "note"; idx: number; note: "interrupted" };
+
+/** Bir adımın gösterilen en uzun çıktısı (tamamı terminalde ve Sohbet Geçmişi'nde). */
+const MAX_OUTPUT = 40_000;
+
+/** Uzun mutlak yol yerine son iki parça (klasör/dosya). */
+export const shortPath = (file: string): string => file.split(/[\\/]+/).filter(Boolean).slice(-2).join("/");
 
 function toolSummary(m: SohbetMessage): string {
   if (!m.tool_input_json) return "";
@@ -46,14 +57,15 @@ function toolSummary(m: SohbetMessage): string {
     const v = JSON.parse(m.tool_input_json) as Record<string, unknown>;
     // Uzun mutlak yollar yerine son iki parça (klasör/dosya) okunur; yapılacaklar listesi sayıyla özetlenir.
     const file = v.file_path ?? v.notebook_path;
-    if (typeof file === "string" && file) return file.split(/[\\/]+/).filter(Boolean).slice(-2).join("/");
+    if (typeof file === "string" && file) return shortPath(file);
     if (Array.isArray(v.todos)) {
       const done = v.todos.filter((x) => (x as { status?: string })?.status === "completed").length;
       return `${done}/${v.todos.length}`;
     }
-    const pick = v.command ?? v.path ?? v.pattern ?? v.url ?? v.query ?? v.description ?? v.prompt;
+    const pick = commandText(v.command ?? v.cmd) ?? v.path ?? v.pattern ?? v.url ?? v.query ?? v.description ?? v.prompt;
     if (typeof pick === "string") return pick.split("\n")[0].slice(0, 140);
   } catch { /* ham metin */ }
+  if (m.tool_input_json.trim() === "{}") return "";
   return m.tool_input_json.replace(/\s+/g, " ").slice(0, 140);
 }
 
@@ -83,13 +95,17 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
       const last = out[out.length - 1];
       const group = last && last.kind === "tools" ? last : null;
       if (m.kind === "tool_call") {
-        const call = { name: m.tool_name || "tool", summary: toolSummary(m) };
+        const name = m.tool_name || "tool";
+        const edits = editsOf(name, m.tool_input_json);
+        const call: ToolCall = { name, summary: edits ? edits.map((e) => shortPath(e.path)).join(", ") : toolSummary(m) };
+        if (edits) call.edits = edits;
+        if (m.ts) call.ts = m.ts;
         if (group) group.calls.push(call); else out.push({ kind: "tools", idx: m.idx, calls: [call] });
       } else if (group && group.calls.length) {
         // Paralel çağrılarda dökümde önce bütün çağrılar, sonra aynı sırayla sonuçlar gelir: sonuç, çıktısı henüz
         // gelmemiş ilk çağrınındır (son çağrıya yazmak çıktıları kaydırıyor, ötekileri düşürüyordu).
         const c = group.calls.find((x) => x.output === undefined);
-        if (c) c.output = (m.tool_output_text || "").slice(0, 600);
+        if (c) c.output = outputText(m.tool_output_text || "").slice(0, MAX_OUTPUT);
       }
       continue;
     }
@@ -104,6 +120,52 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
     out.push({ kind: m.role === "user" ? "user" : "assistant", idx: m.idx, text, ts: m.ts });
   }
   return out;
+}
+
+/** Yeni listede değişmeyen öğelerin yerine eski nesneler konur: her yoklamada bütün konuşma yeniden çizilmesin. */
+export function keepItems(prev: readonly ChatItem[], next: ChatItem[]): ChatItem[] {
+  if (!prev.length) return next;
+  const old = new Map(prev.map((it) => [`${it.kind}${it.idx}`, it]));
+  let same = prev.length === next.length;
+  const out = next.map((it, i) => {
+    const o = old.get(`${it.kind}${it.idx}`);
+    const equal = o !== undefined && (
+      o.kind === "tools" && it.kind === "tools"
+        ? o.calls.length === it.calls.length && o.calls.every((c, n) => c.output === it.calls[n].output && c.name === it.calls[n].name && c.summary === it.calls[n].summary)
+        : o.kind === "note" || ((o.kind === "user" || o.kind === "assistant") && (it.kind === "user" || it.kind === "assistant") && o.text === it.text));
+    const kept = equal ? o : it;
+    if (kept !== prev[i]) same = false;
+    return kept;
+  });
+  return same ? (prev as ChatItem[]) : out;
+}
+
+/** Terminale dönüp gelince konuşma yeniden yüklenmesin: son açılan oturumların yüklü dökümü ve okunan yeri (bellekte). */
+export interface KeptChat { messages: SohbetMessage[]; first: number; next: number; scroll: number | null; items: ChatItem[] }
+const kept = new Map<string, KeptChat>();
+const KEPT_MAX = 6;
+export const readKept = (sid: string): KeptChat | null => kept.get(sid) ?? null;
+export function saveKept(sid: string, v: KeptChat | null): void {
+  kept.delete(sid);
+  if (!v) return;
+  kept.set(sid, v);
+  if (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value!);
+}
+
+/** Terminale yazılan ama dökümde henüz görünmeyen istem. after: gönderildiği andaki son satırın sırası. */
+export interface SentPrompt { text: string; sid: string | null; after: number; at: number }
+/** Karşılığı hiç gelmezse (ajan istemi başka biçimde yazdıysa) bekleyen balon bu süre sonunda kalkar. */
+export const SENT_TTL_MS = 90_000;
+/** Dökümde karşılığı gelen (ya da çoktan gelmiş olması gereken) istemi listeden düşürür: aynı istem iki kez görünmesin. */
+export function stillWaiting(sent: readonly SentPrompt[], items: readonly ChatItem[]): SentPrompt[] {
+  const users = items.filter((it) => it.kind === "user");
+  let from = -1;
+  return sent.filter((p) => {
+    // Her istem ayrı bir kullanıcı satırıyla eşleşir: aynı metin iki kez gönderildiyse ikisi de sayılır.
+    const hit = users.find((u) => u.idx > Math.max(p.after, from));
+    if (hit) { from = hit.idx; return false; }
+    return true;
+  });
 }
 
 /** Yeni sayfayı eskiyle birleştirir (idx'e göre tekil, sıralı). */

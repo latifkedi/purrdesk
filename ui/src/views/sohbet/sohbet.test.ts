@@ -43,14 +43,19 @@ describe("sohbet yardımcıları", () => {
     expect(sinceDays(7, now)).toBe(now - 7 * 86_400_000);
   });
 
-  it("kod bloklarını ayırır, kapanmamış çiti düz metin sayar", () => {
+  it("kod bloklarını ayırır; kapanmamış çitin (süren yanıt) kalanı koddur, satır içindeki ``` çit değildir", () => {
     const blocks = splitCodeBlocks("önce\n```ts\nconst x = 1;\n```\nsonra");
     expect(blocks).toEqual([
-      { kind: "text", value: "önce\n" },
+      { kind: "text", value: "önce" },
       { kind: "code", lang: "ts", value: "const x = 1;" },
-      { kind: "text", value: "\nsonra" },
+      { kind: "text", value: "sonra" },
     ]);
-    expect(splitCodeBlocks("```py\nprint(1)")).toEqual([{ kind: "text", value: "```py\nprint(1)" }]);
+    expect(splitCodeBlocks("```py\nprint(1)")).toEqual([{ kind: "code", lang: "py", value: "print(1)" }]);
+    expect(splitCodeBlocks("1. adım:\n   ```sh\n   ls\n     -la\n   ```")).toEqual([
+      { kind: "text", value: "1. adım:" }, { kind: "code", lang: "sh", value: "ls\n  -la" },
+    ]);
+    expect(splitCodeBlocks("````md\n```ts\nx\n```\n````")).toEqual([{ kind: "code", lang: "md", value: "```ts\nx\n```" }]);
+    expect(splitCodeBlocks("üç ``` işareti")).toEqual([{ kind: "text", value: "üç ``` işareti" }]);
   });
 
   it("sohbet yönlendirmesi", () => {

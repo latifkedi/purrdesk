@@ -15292,11 +15292,26 @@
     },
     "SohbetIngestParams": {
       "additionalProperties": false,
+      "description": "id: yalnız bu oturumun dosyası okunur (açık sohbet görünümü); arşiv onu henüz tanımıyorsa hiçbir şey taranmaz.",
       "properties": {
         "full": {
           "default": false,
           "title": "Full",
           "type": "boolean"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
         }
       },
       "title": "SohbetIngestParams",
@@ -15342,6 +15357,11 @@
         },
         "already_running": {
           "title": "Already Running",
+          "type": "boolean"
+        },
+        "read": {
+          "default": false,
+          "title": "Read",
           "type": "boolean"
         }
       },

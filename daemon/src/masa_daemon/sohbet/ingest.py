@@ -1273,6 +1273,20 @@ class ArchiveIndexer:
         return self.stats
 
 
+    def run_session(self, sid: str, *, should_stop: Callable[[], bool] = lambda: False, retention_days: int = 0) -> bool:
+        """Yalnız bir oturumun bilinen dosyasını okur (açık sohbet görünümü): bütün dökümler gezilmez, gizlilik ve silme
+        denetimleri `ingest_file` içindekiyle aynıdır. Dosyası bilinmeyen oturumda False."""
+        self.stats = IngestStats()
+        self._should_stop = should_stop
+        rows = self.conn.execute(
+            "SELECT c.source_key, c.provider, s.account_id FROM archive_cursors c JOIN archive_sessions s ON s.id=c.session_id"
+            " WHERE c.session_id=? AND c.skip=0 AND c.source_key=s.source_path AND c.provider IN ('claude','codex')", (sid,)).fetchall()
+        cutoff_ms = int(time.time() * 1000) - retention_days * 86_400_000 if retention_days > 0 else None
+        for key, provider, account in rows:
+            self.ingest_file(Path(key), provider, account, retention_cutoff_ms=cutoff_ms)
+        return bool(rows)
+
+
 def _icerik_kayip(raw: Path, source: Path) -> bool:
     """Arşivdeki ham kopyanın baytları kaynağın başında artık yok mu (kısalmış, sıfırlanmış, üzerine yazılmış dosya)."""
     n = _safe_size(raw)

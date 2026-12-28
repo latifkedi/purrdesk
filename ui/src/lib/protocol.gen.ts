@@ -2518,6 +2518,7 @@ export interface SohbetHit {
 
 export interface SohbetIngestParams {
   full?: boolean;
+  id?: string | null;
 }
 
 export interface SohbetIngestRequest {
@@ -2530,6 +2531,7 @@ export interface SohbetIngestRequest {
 export interface SohbetIngestResult {
   started: boolean;
   already_running: boolean;
+  read?: boolean;
 }
 
 export interface SohbetIngestStats {

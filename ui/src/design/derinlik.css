@@ -193,18 +193,6 @@
 
 /* ---------- Terminal ve sohbet ---------- */
 .ctx-badge, .ctx-badge[data-level] { font-family: var(--font-ui); font-variant-numeric: tabular-nums; border: 0; padding: 0 7px; height: 20px; display: inline-flex; align-items: center; border-radius: var(--radius-pill); }
-.chat-pane { background: var(--sheet); }
-.pane-grid[data-split="false"] .chat-pane { inset: calc(var(--sp-3) * -1); }
-.chat-msg[data-role="user"] .chat-text { margin-bottom: 0; }
-.chat-msg[data-role="user"] .chat-bubble { background: var(--raised); background-image: var(--sheen); box-shadow: var(--rim); border-color: var(--edge); border-radius: 16px 16px 4px 16px; padding: var(--sp-2) var(--sp-4); }
-.chat-msg { animation: view-in var(--dur-page) var(--ease-glide) both; }
-.chat-composer { box-shadow: var(--rim), var(--lift); background-image: var(--sheen); border-radius: 16px; transition: border-color var(--dur-view) var(--ease), box-shadow var(--dur-view) var(--ease); }
-.chat-composer:focus-within { border-color: var(--line-strong); box-shadow: var(--rim), var(--lift), 0 0 0 4px var(--hover-wash); }
-.chat-send { transition: scale var(--dur-hover) var(--ease-out), opacity var(--dur-hover) var(--ease); }
-.chat-send:hover:not(:disabled) { scale: 1.06; }
-.chat-send:active:not(:disabled) { scale: 0.92; }
-.chat-badge { text-transform: none; letter-spacing: 0; border-color: transparent; background: var(--hover-wash); font-size: var(--fs-2xs); }
-.chat-code { border-color: var(--edge); box-shadow: var(--rim); }
 
 /* ---------- Hizalar ---------- */
 /* Yan panelin alt düğmesi üsttekilerle aynı genişlikte: kaydırma çubuğunun payı iki yerde de ayrılır. */

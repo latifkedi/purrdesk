@@ -1,6 +1,6 @@
 /* Sohbet istem kuyruğu: yazı kutusuyla aynı sütun, yalnız token renkleri. */
 .chat-queue {
-  margin: 0 max(var(--sp-4), calc((100% - 46rem) / 2)) var(--sp-2);
+  margin: 0 var(--chat-side, var(--sp-4)) var(--sp-2);
   padding: var(--sp-1) var(--sp-2);
   border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-card);

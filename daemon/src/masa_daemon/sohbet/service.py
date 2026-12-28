@@ -703,13 +703,33 @@ class SohbetService:
         max_gb = float(mg) if isinstance(mg, (int, float)) and not isinstance(mg, bool) and mg > 0 else 0.0
         return retention, int(max_gb * 1024 ** 3) if max_gb else 0
 
+    def _indexer(self) -> ArchiveIndexer:
+        return ArchiveIndexer(self.db_path, self.archive_dir, self.project_of, self.vault_name,
+                              vault_root=getattr(self.cfg, "vault_root", None), is_hidden=self.store.is_hidden,
+                              is_hidden_precheck=self.store.is_hidden_precheck)
+
+    def scan_session(self, sid: str) -> p.SohbetIngestResult:
+        """Açık sohbet görünümünün oturumu: yalnız onun dosyası okunur. Tam tarama sürüyorsa beklenmez."""
+        if not self._run_lock.acquire(blocking=False):
+            return p.SohbetIngestResult(started=False, already_running=True)
+        try:
+            idx = self._indexer()
+            try:
+                read = idx.run_session(sid, should_stop=self._stop.is_set, retention_days=self._limits()[0])
+            finally:
+                idx.close()
+            return p.SohbetIngestResult(started=False, already_running=False, read=read)
+        except Exception as e:  # noqa: BLE001 - arayüz tam taramaya düşer
+            LOG.warning("sohbet: oturum okunamadı (%s)", type(e).__name__)
+            return p.SohbetIngestResult(started=False, already_running=False)
+        finally:
+            self._run_lock.release()
+
     def _scan_locked(self, full: bool = False) -> None:
         if not self._enabled():
             return
         retention, max_bytes = self._limits()
-        idx = ArchiveIndexer(self.db_path, self.archive_dir, self.project_of, self.vault_name,
-                             vault_root=getattr(self.cfg, "vault_root", None), is_hidden=self.store.is_hidden,
-                             is_hidden_precheck=self.store.is_hidden_precheck)
+        idx = self._indexer()
         try:
             st = idx.run(self.cfg, self.home, full=full, should_stop=self._stop.is_set, pause=0.001,
                          pause_event=self._pause, retention_days=retention, max_bytes=max_bytes)
@@ -890,6 +910,8 @@ def setup_sohbet(app: Any, home: Path | None = None) -> SohbetService | None:
     async def ingest(params: p.SohbetIngestParams) -> p.SohbetIngestResult:
         if not svc._enabled():
             raise ControlError("bad_request", "sohbet arşivi kapalı")
+        if params.id is not None:
+            return await asyncio.to_thread(svc.scan_session, params.id)
         return svc.start_background(params.full)
 
     st.hub.register("sohbet.durum", durum)

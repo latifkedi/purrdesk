@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 // Görünüm dosyalarının kendi CSS'inden (home.css, tanisma.css…) sonra gelmeli: son söz ince katmanın.
 import "./design/ince.css";
+import "./design/sohbet.css";
 import "./design/derinlik.css";
 import { startSpotlight } from "./lib/spotlight";
 import { applyDocumentLang } from "./lib/dil";

@@ -280,15 +280,35 @@ export type TextBlock =
 /** Metni ``` dil\n...\n``` bloklarına ayırır; kapanmamış çit düz metin sayılır. HTML yorumlanmaz. */
 export function splitCodeBlocks(text: string): TextBlock[] {
   const out: TextBlock[] = [];
-  const re = /```([^\n`]*)\n([\s\S]*?)```/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) out.push({ kind: "text", value: text.slice(last, m.index) });
-    out.push({ kind: "code", lang: m[1].trim().slice(0, 24), value: m[2].endsWith("\n") ? m[2].slice(0, -1) : m[2] });
-    last = m.index + m[0].length;
+  let plain: string[] = [];
+  let code: { lang: string; mark: string; indent: number; lines: string[] } | null = null;
+  const flush = () => {
+    const value = plain.join("\n");
+    if (value.trim()) out.push({ kind: "text", value });
+    plain = [];
+  };
+  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    if (code) {
+      const end = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (end && end[1][0] === code.mark[0] && end[1].length >= code.mark.length) {
+        out.push({ kind: "code", lang: code.lang, value: code.lines.join("\n") });
+        code = null;
+      } else {
+        // Liste içindeki girintili çit: kod kendi girintisiyle değil, çitinkine göre yazılır.
+        const pad = /^ */.exec(line)![0].length;
+        code.lines.push(line.slice(Math.min(pad, code.indent)));
+      }
+      continue;
+    }
+    const open = /^( *)(`{3,}|~{3,})\s*([^`]*)$/.exec(line);
+    if (open) {
+      flush();
+      code = { lang: open[3].trim().slice(0, 24), mark: open[2], indent: open[1].length, lines: [] };
+    } else plain.push(line);
   }
-  if (last < text.length) out.push({ kind: "text", value: text.slice(last) });
+  // Kapanmamış çit (yanıt sürüyor ya da kesilmiş): kalanı koddur.
+  if (code) out.push({ kind: "code", lang: code.lang, value: code.lines.join("\n") });
+  else flush();
   return out.length ? out : [{ kind: "text", value: "" }];
 }
 

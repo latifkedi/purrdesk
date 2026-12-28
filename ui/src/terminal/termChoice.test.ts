@@ -1,0 +1,47 @@
+// Terminaldeki izin sorusunun okunması: seçenekler olduğu gibi, eksik ya da kuşkulu ekranda null.
+import { describe, expect, it } from "vitest";
+import { readTermChoice } from "./termChoice";
+
+const rule = "─".repeat(60);
+const bash = (cmd: string, mark = 1) => [
+  "● Testleri çalıştırıyorum.", "", rule, " Bash command", "", `   ${cmd}`, "   Run the tests", "",
+  " Do you want to proceed?",
+  ` ${mark === 1 ? "❯" : " "} 1. Yes`,
+  ` ${mark === 2 ? "❯" : " "} 2. Yes, and don't ask again for npm run test commands in`,
+  "      C:\\kod\\proje-alfa",
+  ` ${mark === 3 ? "❯" : " "} 3. No, and tell Claude what to do differently (esc)`,
+  "", " Esc to cancel · Tab to amend", "",
+];
+
+describe("readTermChoice", () => {
+  it("Claude Code izin kutusu: soru, sarılan seçenek, işaret ve komut", () => {
+    expect(readTermChoice(bash("npm run test", 2))).toMatchObject({
+      question: "Do you want to proceed?", selected: 1,
+      options: ["Yes", "Yes, and don't ask again for npm run test commands in C:\\kod\\proje-alfa", "No, and tell Claude what to do differently (esc)"],
+      context: ["Bash command", "", "  npm run test", "  Run the tests"],
+    });
+  });
+  it("aynı soru başka komut içinse anahtar değişir; yalnız işaret değişince değişmez", () => {
+    expect(readTermChoice(bash("rm -rf x"))!.key).not.toBe(readTermChoice(bash("npm run test"))!.key);
+    expect(readTermChoice(bash("npm run test", 3))!.key).toBe(readTermChoice(bash("npm run test"))!.key);
+  });
+  it("eski çerçeveli kutu ve Codex düzeni", () => {
+    const boxed = ["╭──────────────────────────╮", "│ Edit file                │", "│ Do you want to make this edit to a.ts? │", "│ ❯ 1. Yes                 │", "│   2. No (esc)            │", "╰──────────────────────────╯"];
+    expect(readTermChoice(boxed)).toMatchObject({ question: "Do you want to make this edit to a.ts?", options: ["Yes", "No (esc)"], selected: 0, context: ["Edit file"] });
+    const codex = ["", "  Would you like to run the following command?", "", "  $ git push", "", "› 1. Yes, proceed (y)", "  2. Yes, and don't ask again for this command (p)", "  3. No, and tell Codex what to do differently (esc)", "", "  Press enter to confirm or esc to cancel"];
+    const c = readTermChoice(codex)!;
+    expect(c).toMatchObject({ question: "Would you like to run the following command?", selected: 0, context: null });
+    expect(c.options).toHaveLength(3);
+    expect(readTermChoice(codex.map((l) => l.replace("git push", "git pull")))!.key).not.toBe(c.key);
+  });
+  it("kuşkulu ekranda yanıt terminale kalır", () => {
+    const ok = bash("npm run test");
+    expect(readTermChoice([])).toBeNull();
+    expect(readTermChoice(ok.map((l) => l.replace("❯", " ")))).toBeNull();                 // işaret yok
+    expect(readTermChoice(ok.filter((l) => !l.includes("1. Yes")))).toBeNull();            // baştaki seçenek görünmüyor
+    expect(readTermChoice(ok.map((l) => l.replace("proceed?", "proceed")))).toBeNull();    // soru yok
+    expect(readTermChoice([...ok, "a", "b", "c", "d", "e", "f"])).toBeNull();              // liste ekranda yukarıda kalmış
+    expect(readTermChoice(ok.map((l) => l.replace("1. Yes", "1. [ ] Yes")))).toBeNull();   // çoklu seçim
+    expect(readTermChoice(["Hangisi?", "1. bir", "2. iki"])).toBeNull();                   // ajan metnindeki düz liste
+  });
+});

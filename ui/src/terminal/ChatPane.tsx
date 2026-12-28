@@ -1,9 +1,9 @@
 // Deneysel sohbet görünümü: terminalin üstüne açılan katman. Terminal (xterm) altta canlı kalır; bu katman yalnız
-// ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin istekleri terminalde
-// yanıtlanır (onay arayüzü TUI'nin kendisinde).
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+// ajanın oturum dökümünü baloncuk olarak gösterir ve yazılan istemi terminale gönderir. İzin isteği terminal ekranından
+// okunur ve yanıt orada, seçenek işaretlendiği görülerek verilir (ChatPermission); okunamıyorsa terminalde yanıtlanır.
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowDown, ArrowUp, Check, ChevronRight, ClipboardCopy, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, Wrench, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ClipboardCopy, Copy, CornerDownLeft, MessageSquareText, Search, Square, SquareTerminal, X } from "lucide-react";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { RichText } from "../components/RichText";
@@ -11,9 +11,12 @@ import { useStore } from "../lib/store";
 import { t, uiLocale } from "../lib/dil";
 import { formatClock } from "../lib/sohbet";
 import type { SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, latestTodos, mergeByIdx, readDraft, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, slashSuggestions, stateAfterInterrupt, stepPromptHistory, toChatItems, withoutSent } from "./chatView";
+import { agentForTerminal, archiveIdFor, chatInserters, chatItemMatches, chatToMarkdown, composerState, fetchNew, fetchOlder, isSlashCommand, keepItems, latestTodos, mergeByIdx, readDraft, readKept, reducedScrollBehavior, rememberPrompt, resumeCommand, saveDraft, saveKept, SENT_TTL_MS, slashSuggestions, stateAfterInterrupt, stepPromptHistory, stillWaiting, toChatItems, withoutSent } from "./chatView";
 import type { SlashCommand } from "./chatView";
-import type { ChatItem } from "./chatView";
+import type { ChatItem, SentPrompt, ToolCall } from "./chatView";
+import { ChatPermission } from "./ChatPermission";
+import { Tools } from "./ChatSteps";
+import { commandText, stepName } from "./chatSteps";
 import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
 import { hasUnsentInput } from "./terminalInput";
@@ -28,32 +31,58 @@ import { formatToolName } from "../lib/agents";
 
 const PAGE = 200;
 const POLL_MS = 3500;
+/** Ajan çalışırken: yalnız bu oturumun dosyası okunduğu için sık sorulabilir. */
+const POLL_BUSY_MS = 1200;
 const INGEST_MS = 3000;
-// Arşiv taraması tüm dökümleri gezer: birden çok bölme sohbet görünümündeyken de en çok INGEST_MS'de bir istenir.
+// Tam tarama tüm dökümleri gezer: birden çok bölme sohbet görünümündeyken de en çok INGEST_MS'de bir istenir.
 const lastIngest = { at: 0 };
 
-const Tools = memo(function Tools({ item }: { item: Extract<ChatItem, { kind: "tools" }> }) {
+/** Bekleyen adımın girdisinin tamamı: komut olduğu gibi, öteki araçlarda okunur JSON. */
+function fullInput(messages: readonly SohbetMessage[], call: ToolCall | undefined): string {
+  if (!call) return "";
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.kind !== "tool_call" || (m.tool_name || "tool") !== call.name || !m.tool_input_json || (m.ts ?? null) !== (call.ts ?? null)) continue;
+    try {
+      const v = JSON.parse(m.tool_input_json) as Record<string, unknown>;
+      return commandText(v.command ?? v.cmd) ?? JSON.stringify(v, null, 2);
+    } catch { return m.tool_input_json; }
+  }
+  return call.summary;
+}
+
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+};
+/** Turun başından beri geçen süre; yalnız bu yazı her saniye yenilenir. */
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const h = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(h);
+  }, []);
+  return <span className="chat-elapsed" aria-hidden="true">{clock(now - since)}</span>;
+}
+
+/** Uzun istem (yapıştırılmış günlük, dosya) konuşmayı itmesin: ilk satırları görünür, tamamı tek tıkla açılır. */
+const PROMPT_LINES = 12;
+function UserText({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const names = [...new Set(item.calls.map((c) => c.name))].slice(0, 3).join(", ");
+  const long = text.length > 1400 || text.split("\n").length > PROMPT_LINES + 3;
+  const part = !long || open ? text : text.split("\n").slice(0, PROMPT_LINES).join("\n").slice(0, 1100);
   return (
-    <div className="chat-tools" data-open={open || undefined}>
-      <button type="button" className="chat-tools-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Icon as={Wrench} size={13} />
-        <span>{t(`${item.calls.length} araç adımı`, `${item.calls.length} tool step${item.calls.length === 1 ? "" : "s"}`)}</span>
-        <span className="meta faint chat-tools-names">{names}</span>
-        <span className="chat-tools-chev"><Icon as={ChevronRight} size={13} /></span>
-      </button>
-      {open && (
-        <ol className="chat-tools-list">
-          {item.calls.map((c, i) => (
-            <li key={i}><b className="mono">{c.name}</b> <span className="meta mono">{c.summary}</span>
-              {c.output ? <pre className="chat-tool-out">{c.output}</pre> : null}</li>
-          ))}
-        </ol>
+    <>
+      <RichText text={long && !open ? `${part}…` : part} />
+      {long && (
+        <button type="button" className="chat-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? t("Kısalt", "Show less") : t("Tamamını göster", "Show all")}
+        </button>
       )}
-    </div>
+    </>
   );
-});
+}
 
 function CopyMessage({ text }: { text: string }) {
   const [state, setState] = useState<"" | "ok" | "fail">("");
@@ -66,17 +95,20 @@ function CopyMessage({ text }: { text: string }) {
   );
 }
 
-const ChatBubble = memo(function ChatBubble({ item, providerName, canPutBack, onPutBack }: {
+const ChatBubble = memo(function ChatBubble({ item, providerName, isNew, canPutBack, onPutBack }: {
   item: Extract<ChatItem, { kind: "user" | "assistant" }>;
+  /** Yalnız turun ilk ajan mesajında: art arda mesajlarda ad yinelenmez. */
   providerName: string | null;
+  /** Görünüm açıkken gelen mesaj belirerek girer; açılışta yüklenenler hareket etmez. */
+  isNew: boolean;
   canPutBack: boolean;
   onPutBack: (text: string) => void;
 }) {
   return (
-    <div className="chat-msg" data-role={item.kind} title={item.ts ? formatClock(item.ts, uiLocale()) : undefined}>
+    <div className="chat-msg" data-role={item.kind} data-new={isNew || undefined}>
       <div className="chat-bubble">
-        {item.kind === "assistant" && providerName && <span className="chat-who">{providerName}</span>}
-        <RichText text={item.text} />
+        {item.kind === "assistant" && providerName && <span className="chat-who">{providerName}{item.ts ? <time>{formatClock(item.ts, uiLocale())}</time> : null}</span>}
+        {item.kind === "user" ? <UserText text={item.text} /> : <RichText text={item.text} />}
         {item.kind === "assistant" && <CopyMessage text={item.text} />}
         {item.kind === "user" && canPutBack && (
           <button type="button" className="chat-msg-copy" aria-label={t("İstemi kutuya al", "Put prompt back in the box")}
@@ -86,6 +118,7 @@ const ChatBubble = memo(function ChatBubble({ item, providerName, canPutBack, on
           </button>
         )}
       </div>
+      {item.kind === "user" && item.ts ? <time className="chat-time">{formatClock(item.ts, uiLocale())}</time> : null}
     </div>
   );
 });
@@ -102,8 +135,10 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const otherProvider = useMemo(() => (agent ? null : agents.find((a) => a.terminal_id === terminalId)?.provider ?? null), [agent, agents, terminalId]);
   // Gizli oturumlar sohbet arşivine yazılmaz; döküm hiç gelmeyeceği için hiç sorgulanmaz.
   const sid = agent && !isPrivate && !archiveOff ? archiveIdFor(agent) : null;
-  const [messages, setMessages] = useState<SohbetMessage[]>([]);
-  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  // Terminale dönüp gelince konuşma bellekteki hâliyle hemen açılır, yalnız yeni satırlar istenir.
+  const [first] = useState(() => (sid ? readKept(sid) : null));
+  const [messages, setMessages] = useState<SohbetMessage[]>(first?.messages ?? []);
+  const [loadedFor, setLoadedFor] = useState<string | null>(first ? sid : null);
   // Taslak terminal başına saklanır: terminale geçip dönünce yarım istem kaybolmaz.
   const [draft, setDraftState] = useState(() => readDraft(terminalId));
   const draftRef = useRef(draft);
@@ -124,30 +159,47 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const resume = agent?.state === "ended" ? resumeCommand(agent) : null;
   const paneRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
-  // Kullanıcı yukarıdayken yeni içerik gelirse "en alta" düğmesi çıkar; kendiliğinden kaydırılmaz.
-  const [behind, setBehind] = useState(false);
-  const nextOffset = useRef(0);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(first?.scroll == null);
+  const scrollTop = useRef(first?.scroll ?? 0);
+  // Kullanıcı yukarıdayken kendiliğinden kaydırılmaz: "en alta" düğmesi çıkar, bu arada gelen mesajlar sayılır.
+  const [away, setAway] = useState(first?.scroll != null);
+  const [seen, setSeen] = useState<number | null>(null); // yukarı çıkıldığında görülen son satır
+  const lastIdx = useRef(-1);
+  const nextOffset = useRef(first?.next ?? 0);
   // Uzun oturumda ilk açılış son sayfayı yükler; bu, yüklü ilk satırın arşiv sırasıdır (0 ise baştan yüklü).
-  const [firstOffset, setFirstOffset] = useState(0);
+  const [firstOffset, setFirstOffset] = useState(first?.first ?? 0);
+  const [sent, setSent] = useState<SentPrompt[]>([]);
   const [olderBusy, setOlderBusy] = useState(false);
   const keepScroll = useRef<{ top: number; height: number } | null>(null);
   const [find, setFind] = useState<string | null>(null);
   const [mdCopied, setMdCopied] = useState(false);
   const findRef = useRef<HTMLInputElement>(null);
-  const sidRef = useRef<string | null>(null);
+  const sidRef = useRef<string | null>(first ? sid : null);
   const stamp = agent?.updated_at ?? 0;
+  const working = useRef(false);
+  const keep = useRef<{ messages: SohbetMessage[]; first: number; items: ChatItem[] }>({ messages: [], first: 0, items: [] });
 
   useEffect(() => {
     if (!sid) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    if (sidRef.current !== sid) { sidRef.current = sid; nextOffset.current = 0; setFirstOffset(0); }
+    if (sidRef.current !== sid) {
+      const old = readKept(sid);
+      sidRef.current = sid;
+      nextOffset.current = old?.next ?? 0;
+      queueMicrotask(() => {
+        if (!alive) return;
+        setFirstOffset(old?.first ?? 0);
+        if (old) { setMessages(old.messages); setLoadedFor(sid); }
+      });
+    }
     const get = (offset: number, limit: number) => client.request("sohbet.get", { id: sid, offset, limit });
     const tick = async () => {
       try {
-        // Arşiv taraması tüm dökümleri gezer: ajan durumu sık değişse de en çok INGEST_MS'de bir istenir.
-        if (Date.now() - lastIngest.at >= INGEST_MS) {
+        // Önce yalnız bu oturumun dosyası okunur; arşiv onu henüz tanımıyorsa tam tarama istenir.
+        const one = await client.request("sohbet.ingest", { id: sid }).catch(() => null);
+        if (!one?.read && !one?.already_running && Date.now() - lastIngest.at >= INGEST_MS) {
           lastIngest.at = Date.now();
           const r = await client.request("sohbet.ingest", { full: false }).catch(() => null);
           // Tarama arka planda başlar; yeni satırlar arşive düşsün diye kısa bekle (yoksa bir tur geç görünür).
@@ -162,33 +214,75 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         setMessages((prev) => (d.first !== null ? d.messages : d.messages.length ? mergeByIdx(prev, d.messages) : prev));
         setLoadedFor(sid);
         setLoadNote("");
-      } catch {
-        if (alive) setLoadNote(t("Oturum dökümü henüz arşivde yok; ajan ilk yanıtı yazınca görünür.", "The session transcript is not in the archive yet; it shows up after the agent's first reply."));
+      } catch (e) {
+        if (alive) {
+          // Oturum arşivden silindiyse bellekteki kopya da gösterilmez.
+          if ((e as { code?: string } | null)?.code === "not_found") { saveKept(sid, null); nextOffset.current = 0; setLoadedFor(null); }
+          setLoadNote(t("Oturum dökümü henüz arşivde yok; ajan ilk yanıtı yazınca görünür.", "The session transcript is not in the archive yet; it shows up after the agent's first reply."));
+        }
       }
-      if (alive && document.visibilityState !== "hidden") timer = setTimeout(tick, POLL_MS);
-      else if (alive) timer = setTimeout(tick, POLL_MS * 4);
+      if (alive) timer = setTimeout(tick, document.visibilityState === "hidden" ? POLL_MS * 4 : working.current ? POLL_BUSY_MS : POLL_MS);
     };
     void tick();
     return () => { alive = false; if (timer) clearTimeout(timer); };
     // stamp: ajan durumu değişince hemen yeniden çek
-  }, [sid, stamp]);  
+  }, [sid, stamp]);
 
-  const items = useMemo(() => (loadedFor === sid ? toChatItems(messages) : []), [messages, loadedFor, sid]);
-  const todos = useMemo(() => (loadedFor === sid ? latestTodos(messages) : null), [messages, loadedFor, sid]);
+  const [itemsFor, setItemsFor] = useState<{ messages: SohbetMessage[] | null; items: ChatItem[] }>({ messages: null, items: [] });
+  const current = loadedFor === sid ? messages : null;
+  // Değişmeyen mesajlar aynı nesne kalır (keepItems): uzun konuşmada her yoklamada yalnız yeni gelen çizilir.
+  if (itemsFor.messages !== current) setItemsFor({ messages: current, items: current ? keepItems(itemsFor.items, toChatItems(current)) : [] });
+  const items = itemsFor.items;
+  const todos = useMemo(() => (current ? latestTodos(current) : null), [current]);
+  /** Görünüm açılırken yüklü olan son satır; sonrakiler "yeni"dir. */
+  const [openedAt, setOpenedAt] = useState<number | null>(null);
+  if (openedAt === null && items.length) setOpenedAt(items[items.length - 1].idx);
 
+  useEffect(() => { keep.current = { messages, first: firstOffset, items }; });
   useEffect(() => {
+    if (!sid) return;
+    return () => {
+      const k = keep.current;
+      if (sidRef.current === sid && k.items.length) saveKept(sid, { ...k, next: nextOffset.current, scroll: atBottom.current ? null : scrollTop.current });
+    };
+  }, [sid]);
+
+  const toEnd = useCallback(() => {
     const el = listRef.current;
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, []);
+  const restored = useRef(first?.scroll == null);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (items.length) lastIdx.current = items[items.length - 1].idx;
+    if (!el) return;
     // Eski mesajlar başa eklendiyse okunan yer kaymasın: yükseklik farkı kadar aşağı itilir.
-    if (el && keepScroll.current !== null) {
+    if (keepScroll.current !== null) {
       // Mutlak değer: tarayıcının kendi kaydırma sabitlemesi (scroll anchoring) de çalıştıysa iki kez kaymaz.
       el.scrollTop = keepScroll.current.top + el.scrollHeight - keepScroll.current.height;
       keepScroll.current = null;
       return;
     }
-    if (el && atBottom.current) el.scrollTop = el.scrollHeight;
-    else if (el && items.length > 0) setBehind(true);
-    // Uzayan son mesaj (aynı sayıda öğe) da alta kaydırır; kullanıcı yukarı kaydırdıysa dokunulmaz.
-  }, [items]);
+    if (!restored.current && items.length) { restored.current = true; el.scrollTop = scrollTop.current; return; }
+    toEnd();
+  }, [items, toEnd]);
+  // Gönderilen istem dökümde görününce beklemeden düşer. /clear sonrası yeni oturumda ilk satırdan aranır.
+  const waiting = useMemo(() => (sent.length ? stillWaiting(sent.map((p) => (p.sid === sid ? p : { ...p, after: -1 })), items) : sent), [sent, items, sid]);
+  useEffect(() => {
+    if (!sent.length) return;
+    const h = setTimeout(() => setSent([]), SENT_TTL_MS);
+    return () => clearTimeout(h);
+  }, [sent]);
+  useLayoutEffect(toEnd, [waiting, toEnd]);
+  // Uzayan mesaj, açılan plan ya da büyüyen yazı kutusu alttaki satırı saklamasın: alttaysa altta kalır.
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined" || !listRef.current || !bodyRef.current) return;
+    const ro = new ResizeObserver(toEnd);
+    ro.observe(listRef.current);
+    ro.observe(bodyRef.current);
+    return () => ro.disconnect();
+  }, [toEnd]);
+  const fresh = away && seen !== null ? items.filter((it) => it.idx > seen && it.kind !== "note").length : 0;
 
   const loadOlder = async () => {
     if (!sid || olderBusy || firstOffset <= 0) return;
@@ -210,6 +304,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
 
   const shown = useMemo(() => (find?.trim() ? items.filter((it) => chatItemMatches(it, find)) : items), [items, find]);
   const state = stateAfterInterrupt(composerState(agent), items);
+  useEffect(() => { working.current = state === "busy" || state === "permission" || waiting.length > 0; });
   // Dökümde yeni bir kesme kaydı belirdiyse (terminalde Esc) kuyruk duraklar; açılışta zaten orada olan sayılmaz.
   const noteSeen = useRef<number | null>(null);
   useEffect(() => {
@@ -221,6 +316,11 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   // İzin beklerken dökümdeki son araç çağrısı (çıktısı yoksa) büyük olasılıkla onay bekleyen adımdır (çıkarım; TUI kesin olanı gösterir).
   const lastItem = items[items.length - 1];
   const pendingCall = state === "permission" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;
+  const running = state === "busy" && lastItem?.kind === "tools" ? lastItem.calls.find((c) => c.output === undefined) : undefined;
+  const turnStart = useMemo(() => {
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.kind === "user") return it.ts ?? null; }
+    return null;
+  }, [items]);
   const [slashOff, setSlashOff] = useState(false);
   // Kullanıcının kendi komutları: kutuya "/" yazılınca okunur (arada dosya eklenmiş olabilir). Alınamazsa yerleşikler yeter.
   const [ownCommands, setOwnCommands] = useState<SlashItem[]>([]);
@@ -288,7 +388,9 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       again.current = false;
       if (more) setTimeout(() => sendRef.current(), 0);
       if (result === "sent") {
-        joinOk.current = false; noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true;
+        joinOk.current = false; noteDirectSend(terminalId); rememberPrompt(terminalId, text); histPos.current = -1; setNote(""); atBottom.current = true; setAway(false);
+        // Dökümde görünmesi birkaç saniye sürer: istem hemen konuşmaya yazılır. "/" komutları dökümde istem olarak görünmeyebilir.
+        if (!text.trim().startsWith("/")) setSent((p) => [...p, { text: text.trim(), sid, after: lastIdx.current, at: Date.now() }]);
         // Enter'ın hemen ardından yazılmaya başlandıysa kutuda "giden + yeni" durur: giden kısım düşer, yoksa sonraki
         // istemle ikinci kez giderdi. flushSync: bekleyen Enter (`more`) kutunun yeni hâlini göndersin.
         flushSync(() => setDraftState((cur) => withoutSent(cur, text)));
@@ -299,21 +401,31 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     });
   };
   useEffect(() => { sendRef.current = send; });
+  const openFind = () => {
+    setFind((v) => v ?? "");
+    requestAnimationFrame(() => { findRef.current?.focus(); findRef.current?.select(); });
+  };
+  const jump = () => {
+    const el = listRef.current;
+    const reduce = reduceMotion || document.documentElement?.dataset.reduceMotion === "true"
+      || (typeof window !== "undefined" && typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: reducedScrollBehavior(reduce) });
+  };
 
   return (
     <section ref={paneRef} className="chat-pane" data-chat-term={terminalId} aria-label={t("Sohbet görünümü (deneysel)", "Chat view (experimental)")}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
           e.preventDefault();
-          setFind((v) => v ?? "");
-          requestAnimationFrame(() => { findRef.current?.focus(); findRef.current?.select(); });
+          openFind();
           return;
         }
         if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); onShowTerminal(); }
       }}>
       <header className="chat-pane-head">
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
-        <span className="meta faint">{agent ? `${formatToolName(agent.provider ?? "claude")} · ${agent.session_id.slice(0, 8)}` : t("Ajan yok", "No agent")}</span>
+        <span className="chat-pane-agent" title={agent ? t(`Oturum ${agent.session_id}`, `Session ${agent.session_id}`) : undefined}>{agent ? formatToolName(agent.provider ?? "claude") : t("Ajan yok", "No agent")}</span>
         {agent && <ContextBadge agent={agent} />}
         {agent && contextLevel(agent.context_pct) === "high" && state !== "ended" && !draft && (
           // Bağlam doluyken tek tıkla /compact taslağa yazılır; gönderme kullanıcıda.
@@ -323,21 +435,21 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           </button>
         )}
         <span className="chat-pane-spacer" />
-        {state === "busy" && (
-          <button type="button" className="btn" data-variant="ghost" disabled={stopping} title={t("Ajanın çalışan turunu keser (Esc); oturum açık kalır", "Interrupts the agent's current turn (Esc); the session stays open")}
-            onClick={stop}>
-            <Icon as={Square} size={13} />{t("Durdur", "Stop")}
-          </button>
-        )}
         {items.length > 0 && (
-          <button type="button" className="btn" data-variant="ghost" title={t("Yüklü dökümü Markdown olarak kopyala", "Copy the loaded transcript as Markdown")}
-            onClick={() => void copyText(chatToMarkdown(items, formatToolName(agent?.provider ?? "claude"), t("Sen", "You"))).then((ok) => {
-              setNote(ok ? "" : t("Döküm kopyalanamadı.", "Could not copy the transcript."));
-              setMdCopied(ok);
-              if (ok) setTimeout(() => setMdCopied(false), 1400);
-            })}>
-            <Icon as={mdCopied ? Check : ClipboardCopy} size={14} />{mdCopied ? t("Kopyalandı", "Copied") : t("Dökümü kopyala", "Copy transcript")}
-          </button>
+          <>
+            <button type="button" className="chat-tool" aria-label={t("Sohbette ara", "Search the chat")} title={t("Sohbette ara (Ctrl+F)", "Search the chat (Ctrl+F)")} aria-pressed={find !== null}
+              onClick={() => { if (find !== null) setFind(null); else openFind(); }}>
+              <Icon as={Search} size={14} />
+            </button>
+            <button type="button" className="chat-tool" aria-label={t("Dökümü kopyala", "Copy transcript")} title={mdCopied ? t("Kopyalandı", "Copied") : t("Yüklü dökümü Markdown olarak kopyala", "Copy the loaded transcript as Markdown")}
+              onClick={() => void copyText(chatToMarkdown(items, formatToolName(agent?.provider ?? "claude"), t("Sen", "You"))).then((ok) => {
+                setNote(ok ? "" : t("Döküm kopyalanamadı.", "Could not copy the transcript."));
+                setMdCopied(ok);
+                if (ok) setTimeout(() => setMdCopied(false), 1400);
+              })}>
+              <Icon as={mdCopied ? Check : ClipboardCopy} size={14} />
+            </button>
+          </>
         )}
         <button type="button" className="btn" data-variant="ghost" onClick={onShowTerminal}>
           <Icon as={SquareTerminal} size={14} />{t("Terminale dön", "Back to terminal")}
@@ -355,12 +467,16 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           </button>
         </div>
       )}
-      <div className="chat-list" ref={listRef} role="log" aria-live="polite"
+      <div className="chat-scroll">
+      <div className="chat-list" ref={listRef} role="log" aria-live="polite" tabIndex={-1}
         onScroll={(e) => {
           const el = e.currentTarget;
+          scrollTop.current = el.scrollTop;
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-          if (atBottom.current) setBehind(false);
+          if (atBottom.current) { setAway(false); setSeen(null); }
+          else if (!away) { setAway(true); setSeen(lastIdx.current); }
         }}>
+      <div className="chat-body" ref={bodyRef}>
         {todos && (
           // Ajanın son planı listenin üstünde yapışık durur; açılınca adımlar görünür.
           <details className="chat-plan">
@@ -384,44 +500,52 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         {!isPrivate && !archiveOff && !agent && !otherProvider && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
         {!isPrivate && !archiveOff && agent && items.length === 0 && <p className="chat-empty meta">{loadNote || t("Döküm yükleniyor…", "Loading transcript…")}</p>}
         {find?.trim() && shown.length === 0 && items.length > 0 && <p className="chat-empty meta">{t("Yüklü mesajlarda eşleşme yok.", "No matches in the loaded messages.")}</p>}
-        {shown.map((it) => it.kind === "tools"
-          ? <Tools key={`t${it.idx}`} item={it} />
-          : it.kind === "note"
-          ? <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>
-          : (
-            <ChatBubble key={it.idx} item={it} canPutBack={state !== "ended" && state !== "none"}
-              providerName={it.kind === "assistant" && agent ? formatToolName(agent.provider ?? "claude") : null}
-              onPutBack={putBack} />
-          ))}
-        {behind && (
-          <button type="button" className="chat-jump" onClick={() => {
-            const el = listRef.current;
-            const reduce = reduceMotion || document.documentElement?.dataset.reduceMotion === "true"
-              || (typeof window !== "undefined" && typeof window.matchMedia === "function"
-                && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-            if (el) el.scrollTo({ top: el.scrollHeight, behavior: reducedScrollBehavior(reduce) });
-            atBottom.current = true;
-            setBehind(false);
-          }}>
-            <Icon as={ArrowDown} size={13} />{t("Yeni mesajlar", "New messages")}
-          </button>
-        )}
-        {state === "busy" && items.length > 0 && <div className="chat-typing" aria-label={t("Ajan çalışıyor", "Agent is working")}><i /><i /><i /></div>}
+        {shown.map((it, i) => {
+          if (it.kind === "tools") return <Tools key={`t${it.idx}`} item={it} live={state === "busy" && it === lastItem} find={!!find?.trim()} />;
+          if (it.kind === "note") return <p key={`n${it.idx}`} className="chat-turn-note meta faint">{t("Tur durduruldu", "Turn interrupted")}</p>;
+          // Ajan adı yalnız turun başında yazılır; aradaki mesaj ve adımlarda yinelenmez.
+          const opens = it.kind === "assistant" && (i === 0 || shown[i - 1].kind === "user" || shown[i - 1].kind === "note" || !!find?.trim());
+          return (
+            <ChatBubble key={it.idx} item={it} isNew={openedAt !== null && it.idx > openedAt} canPutBack={state !== "ended" && state !== "none"}
+              providerName={opens && agent ? formatToolName(agent.provider ?? "claude") : null} onPutBack={putBack} />
+          );
+        })}
+        {!find?.trim() && waiting.map((p) => (
+          <div key={`s${p.at}`} className="chat-msg" data-role="user" data-new="true" data-pending="true">
+            <div className="chat-bubble"><UserText text={p.text} /></div>
+            <span className="chat-time">{t("İletildi", "Sent")}</span>
+          </div>
+        ))}
       </div>
-      {state === "permission" && (
-        <div className="chat-perm" role="status">
-          <span>{t("Ajan izin bekliyor. Onayı terminalde ver.", "The agent is waiting for permission. Answer it in the terminal.")}
-            {pendingCall && <span className="meta mono chat-perm-call"> {pendingCall.name}{pendingCall.summary ? ` · ${pendingCall.summary}` : ""}</span>}</span>
-          <button type="button" className="btn" onClick={onShowTerminal}>{t("Terminale geç", "Go to terminal")}</button>
+      </div>
+      {away && items.length > 0 && (
+        <button type="button" className="chat-jump" data-new={fresh > 0 || undefined} onClick={jump}>
+          <Icon as={ArrowDown} size={13} />{fresh > 0 ? t(`${fresh} yeni`, `${fresh} new`) : t("En alta", "To the end")}
+        </button>
+      )}
+      </div>
+      {state === "busy" && (
+        <div className="chat-status">
+          <span className="chat-typing" aria-hidden="true"><i /><i /><i /></span>
+          <span className="chat-status-text"><span role="status">{t("Çalışıyor", "Working")}</span>
+            {turnStart ? <Elapsed since={turnStart} /> : null}
+            {running && <span className="mono faint chat-status-step" title={running.summary}>{stepName(running.name)} {running.summary}</span>}</span>
+          <button type="button" className="btn" data-variant="ghost" disabled={stopping} title={t("Ajanın çalışan turunu keser (Esc); oturum açık kalır", "Interrupts the agent's current turn (Esc); the session stays open")}
+            onClick={stop}>
+            <Icon as={Square} size={12} />{stopping ? t("Durduruluyor…", "Stopping…") : t("Durdur", "Stop")}
+          </button>
         </div>
       )}
+      {state === "permission" && !exited && (
+        <ChatPermission terminalId={terminalId} call={pendingCall} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
+      )}
       {exited ? (
-        <div className="chat-perm chat-ended" role="status">
+        <div className="chat-ended" role="status">
           <span>{t("Terminal kapandı.", "The terminal has ended.")}</span>
           <EndedActions id={terminalId} />
         </div>
       ) : state === "ended" && (
-        <div className="chat-perm chat-ended" role="status">
+        <div className="chat-ended" role="status">
           <span>{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</span>
           {agent && resume && (
             <button type="button" className="btn" disabled={resuming} title={t(`Terminale yazılır: ${resume}`, `Typed into the terminal: ${resume}`)}

@@ -955,12 +955,15 @@ class SohbetExportResult(M):
 
 
 class SohbetIngestParams(M):
+    """id: yalnız bu oturumun dosyası okunur (açık sohbet görünümü); arşiv onu henüz tanımıyorsa hiçbir şey taranmaz."""
     full: bool = False
+    id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
 
 
 class SohbetIngestResult(M):
     started: bool
     already_running: bool
+    read: bool = False
 
 
 # --- P30: önerili yazma (Ö12) ---
