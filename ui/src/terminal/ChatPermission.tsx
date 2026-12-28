@@ -6,7 +6,7 @@ import { Icon } from "../components/ui";
 import { shown } from "../lib/diff";
 import { t } from "../lib/dil";
 import { EditDiff } from "./ChatSteps";
-import { stepName } from "./chatSteps";
+import { stepName } from "./toolSteps";
 import type { ToolCall } from "./chatView";
 import { answerChoice, screenChoice } from "./termPool";
 import type { TermChoice } from "./termChoice";

@@ -3,8 +3,8 @@
 // (sohbet.get); eski terminal görünümü olduğu gibi kalır, bu yalnız üstüne açılan bir katmandır.
 import { foldSearch } from "../lib/format";
 import type { Agent, SlashItem, SohbetMessage } from "../lib/protocol.gen";
-import { commandText, editsOf, outputText } from "./chatSteps";
-import type { FileEdit } from "./chatSteps";
+import { commandText, editsOf, outputText } from "./toolSteps";
+import type { FileEdit } from "./toolSteps";
 
 export const CHAT_VIEW_KEY = "experimental_chat_view";
 

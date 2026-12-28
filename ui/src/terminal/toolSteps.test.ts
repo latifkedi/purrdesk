@@ -1,6 +1,6 @@
 // Araç adımları: dosya farkı, Codex yaması, çıktı durumu, grup anlatımı.
 import { describe, expect, it } from "vitest";
-import { commandText, editsOf, editView, groupText, lineDiff, outputState, outputText, patchEdits, stepName } from "./chatSteps";
+import { commandText, editsOf, editView, groupText, lineDiff, outputState, outputText, patchEdits, stepName } from "./toolSteps";
 
 const marks = (rows: { kind: string; text: string }[]) => rows.map((r) => `${{ ctx: " ", add: "+", del: "-", gap: "~" }[r.kind]}${r.text}`);
 

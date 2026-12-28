@@ -4,8 +4,8 @@ import { Bot, Check, ChevronRight, CircleSlash, FilePen, FileText, Globe, ListCh
 import { Icon } from "../components/ui";
 import { shown } from "../lib/diff";
 import { t } from "../lib/dil";
-import { editView, groupText, outputState, stepKind, stepName } from "./chatSteps";
-import type { FileEdit, StepKind } from "./chatSteps";
+import { editView, groupText, outputState, stepKind, stepName } from "./toolSteps";
+import type { FileEdit, StepKind } from "./toolSteps";
 import { shortPath } from "./chatView";
 import type { ChatItem, ToolCall } from "./chatView";
 

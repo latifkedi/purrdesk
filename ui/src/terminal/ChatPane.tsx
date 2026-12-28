@@ -16,7 +16,7 @@ import type { SlashCommand } from "./chatView";
 import type { ChatItem, SentPrompt, ToolCall } from "./chatView";
 import { ChatPermission } from "./ChatPermission";
 import { Tools } from "./ChatSteps";
-import { commandText, stepName } from "./chatSteps";
+import { commandText, stepName } from "./toolSteps";
 import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
 import { hasUnsentInput } from "./terminalInput";
@@ -451,7 +451,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             </button>
           </>
         )}
-        <button type="button" className="btn" data-variant="ghost" onClick={onShowTerminal}>
+        <button type="button" className="btn" data-variant="ghost" onClick={onShowTerminal} title={t("Terminale dön (Esc)", "Back to terminal (Esc)")}>
           <Icon as={SquareTerminal} size={14} />{t("Terminale dön", "Back to terminal")}
         </button>
       </header>
@@ -609,6 +609,13 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
               if (step) { e.preventDefault(); histPos.current = step.pos; setDraftState(step.text); saveDraft(terminalId, ""); }
               return;
             }
+            // Yazı kutusundan çıkmadan konuşmada gezinme.
+            if ((e.key === "PageUp" || e.key === "PageDown") && !e.shiftKey && !e.altKey && !e.ctrlKey) {
+              e.preventDefault();
+              listRef.current?.scrollBy({ top: (e.key === "PageUp" ? -0.85 : 0.85) * listRef.current.clientHeight });
+              return;
+            }
+            if (e.key === "End" && e.ctrlKey && !draft) { e.preventDefault(); jump(); return; }
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
           }} />
         <button type="submit" className="chat-send" aria-label={state === "busy" || state === "permission" ? t("Sıraya ekle", "Add to queue") : t("Gönder", "Send")} disabled={!draft.trim() || state === "ended" || !agent}>
