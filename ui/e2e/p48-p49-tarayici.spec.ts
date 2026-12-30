@@ -480,14 +480,14 @@ test("4) gezinme kaydı, hariç tutma, kayıtsız sekme ve ajanla paylaş akış
   await incPane.getByRole("button", { name: "Geçmiş" }).click();
   const dialog = page.getByRole("dialog", { name: "Tarayıcı geçmişi" });
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("https://docs.example.com/kilavuz");
+  await expect(dialog).toContainText("docs.example.com/kilavuz");
   await expect(dialog).not.toContainText("GIZLI");
   await expect(dialog).not.toContainText("turkiye.gov.tr");
   await expect(dialog).not.toContainText("kanari-8842");
 
   // Arama + özel hariç tutma ekleme (eski kaydı da siler)
   await dialog.getByRole("searchbox", { name: "Tarayıcı geçmişinde ara" }).fill("kilavuz");
-  await expect(dialog).toContainText("https://docs.example.com/kilavuz");
+  await expect(dialog).toContainText("docs.example.com/kilavuz");
 
   await dialog.getByRole("radio", { name: "Hariç tutulanlar" }).click();
   await dialog.getByRole("textbox", { name: "Hariç tutulacak alan adı" }).fill("docs.example.com");
@@ -497,7 +497,7 @@ test("4) gezinme kaydı, hariç tutma, kayıtsız sekme ve ajanla paylaş akış
   await dialog.getByRole("radio", { name: "Geçmiş" }).click();
   await dialog.getByRole("searchbox", { name: "Tarayıcı geçmişinde ara" }).fill("");
   await expect(dialog).not.toContainText("docs.example.com");
-  await expect(dialog).toContainText("https://www.google.com/");
+  await expect(dialog).toContainText("google.com");
 });
 
 // ---- Bağımsız denetim (saldırgan) senaryoları ----

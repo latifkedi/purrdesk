@@ -1,10 +1,10 @@
 // Tarayıcı "⋯" menüsü: yakınlaştırma, ses, adres kopyalama, kapanan sekme, kasa, geçmiş, kayıtsız sekme, dış tarayıcı.
 import {
-  Copy, ExternalLink, EyeOff, History, KeyRound, Minus, MoreHorizontal, Plus, Undo2, Volume2, VolumeX,
+  Copy, ExternalLink, EyeOff, History, KeyRound, Minus, MoreHorizontal, Plus, RotateCcw, SquareTerminal, Undo2, Volume2, VolumeX,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { openBrowserTab, reopenClosedBrowserTab, toggleBrowserMute, zoomBrowserPage } from "../app/actions";
+import { openBrowserTab, reopenClosedBrowserTab, reopenLastSession, terminalBesidePane, toggleBrowserMute, zoomBrowserPage } from "../app/actions";
 import { Icon } from "../components/ui";
 import { copyText } from "../lib/buildInfo";
 import { isSafeHttpUrl, openExternalUrl } from "../lib/daemon";
@@ -12,6 +12,7 @@ import { t } from "../lib/dil";
 import { useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
+import { lastSessionTabs } from "./closedTabs";
 
 export function BrowserMore({ page, paneId, fillDisabled, onFill }: {
   page: BrowserPageState; paneId: string; fillDisabled: boolean; onFill(): void;
@@ -21,6 +22,8 @@ export function BrowserMore({ page, paneId, fillDisabled, onFill }: {
   const btn = useRef<HTMLButtonElement>(null);
   const closed = useStore((s) => s.browserClosed);
   const zoom = Math.round((page.zoom ?? 1) * 100);
+  const lastCount = open ? lastSessionTabs().length : 0;
+  const beside = open ? terminalBesidePane(paneId) : null;
   const external = isSafeHttpUrl(page.url);
 
   useEffect(() => {
@@ -87,9 +90,19 @@ export function BrowserMore({ page, paneId, fillDisabled, onFill }: {
               notice: ok ? t("Adres kopyalandı.", "Address copied.") : t("Panoya kopyalanamadı.", "Could not copy to the clipboard."),
             }));
           }, { disabled: !page.url })}
+          {beside && item(SquareTerminal, t("Adresi yandaki terminale yaz", "Type address into the terminal"), () => {
+            // Yalnız yazılır, Enter basılmaz: ajana ne soracağını kullanıcı ekler.
+            void Promise.all([import("../terminal/termPool"), import("../terminal/chatView")]).then(([pool, chat]) => {
+              const toChat = chat.openChatPanes.has(beside) ? chat.chatInserters.get(beside) : undefined;
+              if (toChat) toChat(`${page.url} `);
+              else if (!pool.pasteToTerminal(beside, `${page.url} `)) return;
+              useStore.getState().go("terminals", { terminalId: beside });
+            });
+          }, { disabled: !page.url || page.incognito })}
           {item(ExternalLink, TR.tarayici.disTarayici, () => { if (external) void openExternalUrl(page.url); }, { disabled: !external })}
           {sep}
           {item(Undo2, t("Kapanan sekmeyi aç", "Reopen closed tab"), () => { reopenClosedBrowserTab(paneId); }, { disabled: closed.length === 0 })}
+          {lastCount > 0 && item(RotateCcw, t(`Önceki oturumu aç (${lastCount} sekme)`, `Reopen last session (${lastCount} tabs)`), () => reopenLastSession(paneId))}
           {item(EyeOff, TR.tarayici.kayitsizAc, () => { openBrowserTab(paneId, "", { incognito: true }); })}
           {item(History, TR.tarayici.gecmis, () => useStore.getState().set({ browserHistoryOpen: true }), { hint: "Ctrl+H" })}
           {item(KeyRound, TR.tarayici.kasadanDoldur, onFill, { disabled: fillDisabled, narrow: true })}

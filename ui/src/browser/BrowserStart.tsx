@@ -1,7 +1,7 @@
 // Boş sekmenin başlangıç sayfası: son gezilen siteler, kapanan sekmeler ve önceki oturum. Kayıtsız sekmede yalnız açıklama.
 import { EyeOff, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { navigateBrowserPage, openBrowserTab, reopenClosedBrowserTab } from "../app/actions";
+import { navigateBrowserPage, reopenClosedBrowserTab, reopenLastSession } from "../app/actions";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { t } from "../lib/dil";
@@ -93,8 +93,7 @@ export function BrowserStart({ page, paneId }: { page: BrowserPageState; paneId:
           <ul className="browser-start-list">{last.slice(0, 4).map((x) => row(x, () => void navigateBrowserPage(page.id, x.url)))}</ul>
           {last.length > 1 && (
             <button type="button" className="btn" data-variant="ghost" onClick={() => {
-              void navigateBrowserPage(page.id, last[0].url);
-              for (const x of last.slice(1)) openBrowserTab(paneId, x.url, { background: true });
+              reopenLastSession(paneId);
               setLast([]);
             }}>
               <Icon as={RotateCcw} size={14} />{t(`${last.length} sekmenin hepsini aç`, `Open all ${last.length} tabs`)}

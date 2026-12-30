@@ -36,6 +36,8 @@ import { STILL_WAIT_MS, subscribeBrowserRelayout } from "./useBrowserBridge";
 import { t } from "../lib/dil";
 
 const MIN_VIEWPORT_PX = 10;
+/** Yalnız sunucu https'te hiç yanıt vermediyse; sertifika hatasında şifresiz yol önerilmez. */
+const HTTP_DENENIR = new Set(["baglanilamadi", "sunucu-erisilemez", "baglanti-sifirlandi", "baglanti-kesildi", "zaman-asimi"]);
 
 function hostOfUrl(url: string): string {
   try {
@@ -117,15 +119,19 @@ export function BrowserPane({
 
   const pageUrl = page?.url ?? "";
 
+  // Örtü açıkken sekme ya da adres değişse de sayfa pencerenin üstüne çıkmasın diye bunlar bağımlılık değil, ref'tir.
+  const onScreenRef = useRef({ id: activeTabId, url: pageUrl });
+  useEffect(() => { onScreenRef.current = { id: activeTabId, url: pageUrl }; }, [activeTabId, pageUrl]);
   useEffect(() => {
     if (!wantCover) return;
+    const { id: tabId, url } = onScreenRef.current;
     let gone = false;
     const ready = () => { if (!gone) setCoverReady(true); };
     // Yalnız o anda görünen sayfanın resmi alınır; gelmezse (şifre alanı, eski kabuk) sayfa resimsiz gizlenir.
-    if (tauriMode && lastVisibleRef.current && isPageMounted(activeTabId)) {
-      void tryInvokeBrowser("browser_still", { pageId: activeTabId }).then((data) => {
+    if (tauriMode && lastVisibleRef.current && isPageMounted(tabId)) {
+      void tryInvokeBrowser("browser_still", { pageId: tabId }).then((data) => {
         if (gone) return;
-        setStill(data && /^[A-Za-z0-9+/=]+$/.test(data) ? { tabId: activeTabId, url: pageUrl, src: `data:image/jpeg;base64,${data}` } : null);
+        setStill(data && /^[A-Za-z0-9+/=]+$/.test(data) ? { tabId, url, src: `data:image/jpeg;base64,${data}` } : null);
         ready();
       });
     }
@@ -135,7 +141,7 @@ export function BrowserPane({
       clearTimeout(id);
       setCoverReady(false);
     };
-  }, [wantCover, tauriMode, activeTabId, pageUrl]);
+  }, [wantCover, tauriMode]);
 
   // Aktif sekme değiştiğinde yalnız dış sistem ref'lerini sıfırla (setState kullanılmaz)
   useEffect(() => {
@@ -773,6 +779,12 @@ export function BrowserPane({
                 <Icon as={RefreshCw} size={14} />
                 {hataKarti.yenidenDene}
               </button>
+              {isHttpsPage && HTTP_DENENIR.has(navError.tur) && (
+                <button type="button" className="btn" data-variant="ghost" title={t("Bağlantı şifrelenmez: parola yazma.", "The connection won't be encrypted: don't type passwords.")}
+                  onClick={() => { void navigateBrowserPage(activeTabId, page.url.replace(/^https:/i, "http:")); }}>
+                  {t("Şifresiz (http) dene", "Try without encryption (http)")}
+                </button>
+              )}
               {safeExternal && (
                 <button type="button" className="btn" data-variant="ghost" onClick={() => void openExternalUrl(page.url)}>
                   <Icon as={ExternalLink} size={14} />

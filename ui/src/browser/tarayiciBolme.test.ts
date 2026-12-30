@@ -148,6 +148,10 @@ describe("menü açılınca sayfa", () => {
     await wait();
     expect(last("browser_set_visible", a)?.visible).toBe(false);
     expect(host.querySelector<HTMLImageElement>(".browser-still")?.getAttribute("src")).toBe("data:image/jpeg;base64,/9j/AAAA");
+    // Pencere açıkken sayfa kendiliğinden başka adrese geçse de üste çıkmaz.
+    await act(async () => state(a, { url: "https://a.example.com/yeni" }));
+    await wait();
+    expect(last("browser_set_visible", a)?.visible).toBe(false);
     await act(async () => useStore.setState({ browserDomOverlay: false }));
     await wait();
     expect(last("browser_set_visible", a)?.visible).toBe(true);
@@ -224,6 +228,16 @@ describe("bağlantılar ve sekmeler", () => {
     // Sonraki açılışta son oturum sorgusuz adreslerle önerilir; "Tümünü temizle" onu da siler.
     resetSessionTabsForTest();
     expect(lastSessionTabs().map((x) => x.url)).toEqual(["https://a.example.com/sayfa", "https://b.example.com/yol"]);
+    A.reopenLastSession(a);
+    expect(lastSessionTabs()).toEqual([]);
+    expect(A.activeTabOfPane(useStore.getState().browserPages[0]).url).toBe("https://a.example.com/sayfa");
+    expect(A.paneTabs(useStore.getState().browserPages[0]).at(-1)!.url).toBe("https://b.example.com/yol");
+    resetSessionTabsForTest();
+    expect(lastSessionTabs().length).toBeGreaterThan(0);
+    // Alan adı sonradan hariç tutulursa buradaki izi de silinir.
+    answers["browser.exclusions.set"] = { defaults: [], custom: ["b.example.com"] };
+    await A.saveBrowserExclusions(["b.example.com"]);
+    expect(localStorage.getItem(LAST_SESSION_KEY)).not.toContain("b.example.com");
     await A.clearBrowserVisits({ all: true });
     expect(lastSessionTabs()).toEqual([]);
     expect(localStorage.getItem(LAST_SESSION_KEY)).toBeNull();
@@ -255,5 +269,17 @@ describe("bağlantılar ve sekmeler", () => {
     expect(host.querySelector(".browser-tab-icon img")?.getAttribute("src")).toBe(png);
     await act(async () => state(a, { url: "https://baska.example.org/" }));
     expect(host.querySelector(".browser-tab-icon img")).toBeNull();
+  });
+
+  it("https'te bağlanamayan site için şifresiz deneme önerilir, sertifika hatasında önerilmez", async () => {
+    const a = A.openBrowserPage("https://eski.example.com/x", { newTab: true })!;
+    await show(a);
+    const has = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Şifresiz (http) dene");
+    await act(async () => state(a, { error: "sayfa yüklenemedi (5)" }));
+    expect(host.querySelector("[data-testid='browser-error-card']")).toBeTruthy();
+    expect(has()).toBeUndefined();
+    await act(async () => state(a, { error: "sayfa yüklenemedi (12)" }));
+    await act(async () => has()!.click());
+    expect(tab(a)!.url).toBe("http://eski.example.com/x");
   });
 });

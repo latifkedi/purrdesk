@@ -68,22 +68,25 @@ export function BrowserAddress({ page, focusKey, onGo, onError, onSuggest, onLea
   }, [focusKey]);
 
   // Geçmiş: odakta son ziyaretler, iki harften sonra tam metin araması eklenir. Yazılan yalnız yerel daemon'a gider.
-  const query = focused && typed ? draft.trim() : "";
+  const addVisits = useCallback((rows: { url: string; title: string }[]) => {
+    setVisits((cur) => [...cur, ...rows.filter((r) => !cur.some((c) => c.url === r.url && c.title === r.title))].slice(-200));
+  }, []);
   useEffect(() => {
     if (!focused) return;
     let gone = false;
-    const add = (rows: { url: string; title: string }[]) => {
-      if (!gone) setVisits((cur) => [...cur, ...rows.filter((r) => !cur.some((c) => c.url === r.url && c.title === r.title))].slice(-200));
-    };
+    client.request("browser.visit.recent", { limit: 50 }).then((r) => { if (!gone) addVisits(r.visits ?? []); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [focused, addVisits]);
+  const query = focused && typed ? draft.trim() : "";
+  useEffect(() => {
+    if (query.length < 2) return;
+    let gone = false;
     const id = setTimeout(() => {
-      if (query.length < 2) {
-        client.request("browser.visit.recent", { limit: 50 }).then((r) => add(r.visits ?? [])).catch(() => undefined);
-      } else {
-        client.request("browser.visit.search", { query, limit: 20 }).then((r) => add((r.hits ?? []).map((h) => h.visit))).catch(() => undefined);
-      }
-    }, query ? SEARCH_DEBOUNCE_MS : 0);
+      client.request("browser.visit.search", { query, limit: 20 })
+        .then((r) => { if (!gone) addVisits((r.hits ?? []).map((h) => h.visit)); }).catch(() => undefined);
+    }, SEARCH_DEBOUNCE_MS);
     return () => { gone = true; clearTimeout(id); };
-  }, [focused, query]);
+  }, [query, addVisits]);
 
   const leave = useCallback((toPage: boolean) => {
     setFocusTab(null);
@@ -199,7 +202,7 @@ export function BrowserAddress({ page, focusKey, onGo, onError, onSuggest, onLea
                 {s.kind === "search" ? t(`${engine.inTr} ara`, `Search ${engine.label}`)
                   : s.kind === "go" ? t("Adrese git", "Go to address")
                     : s.kind === "tab" ? <><Icon as={PanelsTopLeft} size={12} />{t("Açık sekmeye geç", "Switch to tab")}</>
-                      : <><Icon as={Clock} size={12} />{shortUrl(s.url)}</>}
+                      : <><Icon as={Clock} size={12} /><span>{shortUrl(s.url)}</span></>}
               </span>
             </li>
           ))}

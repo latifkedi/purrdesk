@@ -108,12 +108,14 @@
   display: inline-flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; justify-content: flex-end; overflow: hidden; white-space: nowrap;
   color: var(--text-2); font-size: var(--fs-meta);
 }
+.browser-suggest-side svg { flex: none; }
+.browser-suggest-side > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .browser-more { position: relative; flex: none; }
 .browser-more .browser-more-menu { position: absolute; top: calc(100% + 6px); right: 0; width: 272px; max-height: calc(100vh - 160px); overflow-y: auto; transform-origin: top right; background-color: var(--overlay); }
 .browser-more-item { gap: 10px; }
 .browser-more-item svg { color: var(--text-2); flex: none; }
 .browser-more-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.browser-more-item[data-narrow] { display: none; }
+.browser-more .browser-more-item[data-narrow] { display: none; }
 .browser-zoom { display: flex; align-items: center; gap: 2px; padding: 2px var(--sp-1) 2px var(--sp-3); font-size: var(--fs-body); }
 .browser-zoom > span { flex: 1; }
 .browser-pane .browser-zoom-value { min-width: 54px; height: 30px; padding: 0; justify-content: center; font-variant-numeric: tabular-nums; }
@@ -180,11 +182,13 @@
 
 /* --- Dar bölme --- */
 @container tarayici (max-width: 620px) {
-  .browser-wide-only { display: none; }
-  .browser-more-item[data-narrow] { display: flex; }
   .browser-pane .browser-share-btn { width: 30px; padding: 0; justify-content: center; }
   .browser-share-btn > span { display: none; }
   .browser-badge[data-tone="info"] { display: none; }
+}
+@container tarayici (max-width: 440px) {
+  .browser-pane .browser-actions .browser-wide-only { display: none; }
+  .browser-more .browser-more-item[data-narrow] { display: flex; }
 }
 @container tarayici (max-width: 400px) {
   .browser-nav > :nth-child(2) { display: none; }

@@ -12,7 +12,7 @@ import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvok
 import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
 import { lastTabNumber } from "../../browser/reloadTabs";
-import { forgetSessionTabs, pushClosed, saveSessionTabs } from "../../browser/closedTabs";
+import { dropSessionTabs, forgetSessionTabs, pushClosed, saveSessionTabs, takeLastSession } from "../../browser/closedTabs";
 import { faviconFor, forgetFavicons, isFaviconData, rememberFavicon } from "../../browser/favicons";
 import { isLoopbackUrl, loopbackMessage, resolveAddressInput } from "../../browser/search";
 import { copyText } from "../../lib/buildInfo";
@@ -178,7 +178,8 @@ export async function refreshBrowserExclusions(): Promise<BrowserExclusions | nu
 /** Özel hariç tutma listesini daemon'a kaydeder; daemon eşleşen eski kayıtları da siler (G9.6). */
 export async function saveBrowserExclusions(custom: string[]): Promise<BrowserExclusions> {
   const ex = await client.request("browser.exclusions.set", { custom });
-  useStore.setState({ browserExclusions: ex });
+  useStore.setState((cur) => ({ browserExclusions: ex, browserClosed: cur.browserClosed.filter((x) => !isHostExcluded(x.url, ex)) }));
+  dropSessionTabs((url) => isHostExcluded(url, ex));
   for (const p of allBrowserTabs(useStore.getState().browserPages)) {
     if (!p.url) continue;
     const excluded = isHostExcluded(p.url, ex);
@@ -639,6 +640,25 @@ export function reopenClosedBrowserTab(paneId: string, url?: string): string | n
   } else id = openBrowserTab(paneId, hit.url);
   if (id) useStore.setState((cur) => ({ browserClosed: cur.browserClosed.filter((x) => x.url !== hit.url) }));
   return id;
+}
+
+/** Önceki oturumun sekmelerini bu bölmede geri açar: ilki öne gelir, kalanlar seçilince yüklenir. */
+export function reopenLastSession(paneId: string): void {
+  const [first, ...rest] = takeLastSession();
+  if (!first) return;
+  const pane = useStore.getState().browserPages.find((p) => p.id === paneId);
+  const active = pane ? activeTabOfPane(pane) : null;
+  if (active && !active.url && !active.incognito) void navigateBrowserPage(active.id, first.url);
+  else openBrowserTab(paneId, first.url);
+  for (const x of rest) if (openBrowserTab(paneId, x.url, { background: true }) === null) break;
+}
+
+/** Tarayıcı bölmesiyle aynı sekmede duran ilk terminal ("Adresi terminale yaz" buraya yazar). */
+export function terminalBesidePane(paneId: string): string | null {
+  const s = useStore.getState();
+  const own = paneIdForPage(paneId);
+  const tab = liveLayout().tabs.find((x) => x.panes.includes(own));
+  return tab?.panes.find((id) => s.terminals.some((x) => x.id === id && x.status === "running")) ?? null;
 }
 
 /** Aynı bölmede sonraki/önceki sekme; tek sekmede false (kısayol uygulamaya kalır). */

@@ -33,6 +33,13 @@ export function lastSessionTabs(): SavedTab[] {
   return previous;
 }
 
+/** Önceki oturum bir kez geri açılır; açılınca öneri kalkar. */
+export function takeLastSession(): SavedTab[] {
+  const out = lastSessionTabs();
+  previous = [];
+  return out;
+}
+
 export function saveSessionTabs(tabs: readonly BrowserPageState[]): void {
   lastSessionTabs(); // önce eskisi okunsun
   try {
@@ -45,6 +52,15 @@ export function saveSessionTabs(tabs: readonly BrowserPageState[]): void {
 export function forgetSessionTabs(): void {
   previous = [];
   try { localStorage.removeItem(LAST_SESSION_KEY); } catch { /* depo kapalı */ }
+}
+
+/** Alan adı hariç tutulunca eski izleri de silinir (geçmiş kayıtları gibi). */
+export function dropSessionTabs(excluded: (url: string) => boolean): void {
+  previous = lastSessionTabs().filter((x) => !excluded(x.url));
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(LAST_SESSION_KEY) ?? "[]");
+    if (Array.isArray(raw)) localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(raw.filter((x) => !excluded(String(x?.url ?? "")))));
+  } catch { /* depo kapalı */ }
 }
 
 export const resetSessionTabsForTest = () => { previous = null; };
