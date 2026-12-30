@@ -5,20 +5,23 @@
 // 3) 15 dakikalık "Ajanla paylaş" TTL süresini izler ve süresi dolan paylaşımı sıfırlar (G10.2).
 import { useEffect } from "react";
 import {
-  abortAgentBrowserAction, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent,
-  applyBrowserStateEvent, BROWSER_AGENT_CONTROL_KEY, closeBrowserPage, evaluateBrowserSharePolicy,
-  executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, openBrowserPage, openBrowserTab,
+  abortAgentBrowserAction, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent, applyBrowserDetailEvent,
+  applyBrowserStateEvent, BROWSER_AGENT_CONTROL_KEY, closeBrowserPage, cycleBrowserTab, evaluateBrowserSharePolicy,
+  executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, focusBrowserPage, getNewTabStartPage, openBrowserPage, openBrowserTab,
   refreshBrowserExclusions, resyncBrowserAfterReconnect, unshareBrowserPage,
 } from "../app/actions";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
+import { paneIdForPage } from "../terminal/layout";
 import { stashTabs, takeDroppedTabs } from "./reloadTabs";
 import { listMountedPages, listenBrowserEvent, tryInvokeBrowser } from "./bridge";
 import {
-  BROWSER_EVENT_BLOCKED, BROWSER_EVENT_CRASHED, BROWSER_EVENT_NEW_TAB, BROWSER_EVENT_RELAYOUT,
+  BROWSER_EVENT_BLOCKED, BROWSER_EVENT_CRASHED, BROWSER_EVENT_DETAIL, BROWSER_EVENT_NEW_TAB, BROWSER_EVENT_RELAYOUT,
   BROWSER_EVENT_SHORTCUT, BROWSER_EVENT_SHUTDOWN, BROWSER_EVENT_STATE,
 } from "./ipc";
 
 const OVERLAY_SELECTOR = ".overlay, [role='dialog'], [role='menu'], .limit-pop, .new-pop, .launch-menu, .bildirimler[data-acik]";
+/** Menü açılınca sayfanın resmi en çok bu kadar beklenir; sonra sayfa resimsiz de olsa gizlenir. */
+export const STILL_WAIT_MS = 140;
 const SHARE_TTL_POLL_MS = 30_000;
 
 /** DOM'da herhangi bir üst katman (modal/açılır menü) açık mı? */
@@ -27,6 +30,9 @@ export function detectDomOverlay(root: ParentNode | null = typeof document !== "
   // Kapanış kopyası (data-cikis) 120 ms solarken asıl katman kapanmış sayılır; kısayolları kilitlemez.
   return Array.from(root.querySelectorAll(OVERLAY_SELECTOR)).some((el) => !el.closest("[data-cikis]"));
 }
+
+/** Sayfanın içindeyken kısayolla açılan pencere (palet, geçmiş, başlatma): kapanınca klavye bu sayfaya döner. */
+let returnFocusTo: string | null = null;
 
 /** Relayout olayı geldiğinde mounted `<BrowserPane>` bileşenlerini bilgilendirir. */
 const relayoutListeners = new Set<() => void>();
@@ -117,12 +123,35 @@ export function useBrowserBridge(): void {
   // Herhangi bir üst katman açıkken veya Terminaller görünümü dışındayken tüm native webview'ları hemen gizle
   useEffect(() => {
     if (view === "terminals" && !overlayOpen) return;
-    const pages = allBrowserTabs(useStore.getState().browserPages);
-    const ids = new Set([...pages.map((p) => p.id), ...listMountedPages()]);
-    for (const pageId of ids) {
-      void tryInvokeBrowser("browser_set_visible", { pageId, visible: false });
+    const hideAll = () => {
+      const pages = allBrowserTabs(useStore.getState().browserPages);
+      const ids = new Set([...pages.map((p) => p.id), ...listMountedPages()]);
+      for (const pageId of ids) {
+        void tryInvokeBrowser("browser_set_visible", { pageId, visible: false });
+      }
+    };
+    if (view !== "terminals") {
+      hideAll();
+      return;
     }
+    // Üst katman: görünen bölme önce sayfanın resmini alıp kendisi gizler (BrowserPane); burası emniyet ağıdır.
+    const id = setTimeout(hideAll, STILL_WAIT_MS + 60);
+    return () => clearTimeout(id);
   }, [view, overlayOpen]);
+
+  useEffect(() => {
+    if (overlayOpen || !returnFocusTo) return;
+    const pageId = returnFocusTo;
+    // Pencereden bir yere gidildiyse (terminal seçildi, yazı kutusu odak aldı) klavye oraya aittir.
+    const id = setTimeout(() => {
+      returnFocusTo = null;
+      const s = useStore.getState();
+      const pane = findBrowserTab(s.browserPages, pageId)?.pane;
+      const idle = !document.activeElement || document.activeElement === document.body;
+      if (idle && pane && s.view === "terminals" && s.terminalId === paneIdForPage(pane.id) && !isAnyOverlayOpen(s)) focusBrowserPage(pageId);
+    }, 150);
+    return () => clearTimeout(id);
+  }, [overlayOpen]);
 
   // 15 dakikalık paylaşım süresi dolan sayfaları otomatik sıfırla
   useEffect(() => {
@@ -149,12 +178,15 @@ export function useBrowserBridge(): void {
     };
 
     bind(listenBrowserEvent(BROWSER_EVENT_STATE, (ev) => applyBrowserStateEvent(ev)));
+    bind(listenBrowserEvent(BROWSER_EVENT_DETAIL, (ev) => applyBrowserDetailEvent(ev)));
     bind(listenBrowserEvent(BROWSER_EVENT_BLOCKED, (ev) => applyBrowserBlockedEvent(ev)));
     bind(listenBrowserEvent(BROWSER_EVENT_CRASHED, (ev) => applyBrowserCrashedEvent(ev)));
     bind(listenBrowserEvent(BROWSER_EVENT_NEW_TAB, (ev) => {
       const found = findBrowserTab(useStore.getState().browserPages, ev.fromPageId);
       if (found) {
-        openBrowserTab(found.pane.id, ev.url, { incognito: found.tab.incognito });
+        openBrowserTab(found.pane.id, ev.url, {
+          incognito: found.tab.incognito, afterTabId: found.tab.id, background: ev.background === true,
+        });
       } else {
         openBrowserPage(ev.url, { newTab: true, incognito: false });
       }
@@ -165,6 +197,7 @@ export function useBrowserBridge(): void {
     }));
     bind(listenBrowserEvent(BROWSER_EVENT_SHORTCUT, (ev) => {
       const s = useStore.getState();
+      if (ev.key === "Ctrl+K" || ev.key === "Ctrl+H" || ev.key === "Ctrl+Shift+T") returnFocusTo = ev.pageId;
       switch (ev.key) {
         case "Ctrl+K":
           s.set({ paletteOpen: !s.paletteOpen });
@@ -178,7 +211,7 @@ export function useBrowserBridge(): void {
         case "Ctrl+T": {
           const found = findBrowserTab(s.browserPages, ev.pageId);
           const nextId = found
-            ? openBrowserTab(found.pane.id, "", { incognito: found.tab.incognito, useHomepage: !found.tab.incognito })
+            ? openBrowserTab(found.pane.id, "", { incognito: found.tab.incognito, useHomepage: !found.tab.incognito && !getNewTabStartPage() })
             : openBrowserPage("", { newTab: true, useHomepage: true });
           if (nextId && typeof requestAnimationFrame === "function") {
             requestAnimationFrame(() => {
@@ -191,6 +224,17 @@ export function useBrowserBridge(): void {
         }
         case "Ctrl+W":
           void closeBrowserPage(ev.pageId);
+          break;
+        case "Ctrl+Tab":
+        case "Ctrl+Shift+Tab": {
+          const step = ev.key === "Ctrl+Tab" ? 1 : -1;
+          if (cycleBrowserTab(ev.pageId, step)) break;
+          // Tek sekmeli bölmede kısayol uygulamanın sekmelerine kalır (sayfa odağı alsa da).
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: step < 0 }));
+          break;
+        }
+        case "Ctrl+H":
+          s.set({ browserHistoryOpen: true });
           break;
         case "Ctrl+Shift+T":
           s.set({ launchOpen: true });

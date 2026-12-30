@@ -1,9 +1,9 @@
 // P49 tarayıcı geçmişi ve hariç tutma yönetimi diyaloğu.
 // Arama (FTS5), tek/tüm kayıt silme, varsayılan (silinemez) ve özel hariç tutma listesi düzenleme.
-import { ExternalLink, Plus, Trash, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Plus, Trash, X } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
 import {
-  clearBrowserVisits, openBrowserPage, refreshBrowserExclusions, saveBrowserExclusions,
+  clearBrowserVisits, openBrowserVisit, refreshBrowserExclusions, saveBrowserExclusions,
 } from "../app/actions";
 import { client } from "../app/connection";
 import { Snippet } from "../components/History";
@@ -13,11 +13,26 @@ import type { BrowserVisit, BrowserVisitHit } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import { useNow } from "../lib/useNow";
 import { TR } from "../metin/tr";
+import { SiteIcon } from "./SiteIcon";
+import { shortUrl } from "./suggest";
 import { DEFAULT_EXCLUSION_PATTERNS, normalizeExclusionPatternInput } from "./url";
 import { t } from "../lib/dil";
 
 type DialogTab = "history" | "exclusions";
 const SEARCH_DEBOUNCE_MS = 180;
+
+const two = (n: number) => String(n).padStart(2, "0");
+const clockOf = (at: number) => { const d = new Date(at); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+/** Geçmişteki gün başlığı: Bugün, Dün ya da tarih. */
+export function historyDay(at: number, now: number): string {
+  const d = new Date(at);
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (at >= start.getTime()) return t("Bugün", "Today");
+  start.setDate(start.getDate() - 1);
+  if (at >= start.getTime()) return t("Dün", "Yesterday");
+  return d.toLocaleDateString(t("tr-TR", "en-GB"), { day: "numeric", month: "long", weekday: "long", ...(d.getFullYear() === start.getFullYear() ? {} : { year: "numeric" }) });
+}
 
 export function BrowserHistoryDialog() {
   const open = useStore((s) => s.browserHistoryOpen);
@@ -119,7 +134,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
   };
 
   const onOpenVisit = (url: string) => {
-    openBrowserPage(url, { newTab: true });
+    openBrowserVisit(url);
     onClose();
   };
 
@@ -226,20 +241,24 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
             <EmptyState title={TR.tarayici.gecmisBos} hint={TR.tarayici.gecmisBosIpucu} />
           ) : (
             <ul className="browser-hist-list" role="list" aria-label={t("Gezinme kayıtları", "Browsing records")}>
-              {rows.map(({ visit, snippet }) => (
-                <li key={visit.id} className="browser-hist-row">
+              {rows.map(({ visit, snippet }, i) => (
+                <Fragment key={visit.id}>
+                {!searching && (i === 0 || historyDay(rows[i - 1].visit.visited_at, now) !== historyDay(visit.visited_at, now)) && (
+                  <li className="browser-hist-day" role="presentation">{historyDay(visit.visited_at, now)}</li>
+                )}
+                <li className="browser-hist-row">
                   <button
                     type="button"
                     className="browser-hist-item"
                     onClick={() => onOpenVisit(visit.url)}
                   >
+                    <span className="browser-hist-icon"><SiteIcon url={visit.url} size={16} letter /></span>
                     <span className="browser-hist-main">
                       <span className="browser-hist-title">{visit.title || visit.host}</span>
-                      <span className="meta faint mono browser-hist-url" title={visit.url}>{visit.url}</span>
+                      <span className="meta faint mono browser-hist-url" title={visit.url}>{shortUrl(visit.url)}</span>
                       {snippet && snippet.length > 0 && <Snippet parts={snippet} />}
                     </span>
-                    <span className="meta faint">{ago(visit.visited_at, now)}</span>
-                    <Icon as={ExternalLink} size={13} />
+                    <span className="meta faint" title={ago(visit.visited_at, now)}>{searching ? ago(visit.visited_at, now) : clockOf(visit.visited_at)}</span>
                   </button>
                   <Button
                     variant="ghost"
@@ -250,6 +269,7 @@ function BrowserHistoryBody({ onClose }: { onClose(): void }) {
                     <Icon as={Trash} size={13} />
                   </Button>
                 </li>
+                </Fragment>
               ))}
             </ul>
           )}

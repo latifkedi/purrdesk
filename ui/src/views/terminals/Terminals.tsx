@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
 import {
-  cancelSeal, cleanStart, closePane, commitLayout, continuesElsewhere, focusPaneAction, focusTerminalAction, hasTerminalAttention,
+  activeTabOfPane, cancelSeal, cleanStart, closeBrowserPage, closePane, commitLayout, continuesElsewhere, focusPaneAction, focusTerminalAction, hasTerminalAttention,
   liveLayout, notifyActionError, openBrowserPage, renameTabAction, sealTerminal, setTerminalHidden, splitTab,
 } from "../../app/actions";
 import { BrowserPane } from "../../browser/BrowserPane";
@@ -285,7 +285,11 @@ export function Terminals() {
         if (ref && ref.liveSelectedTabs.length > 1) {
           ref.closeTabsList(ref.layout.tabs.filter((x) => ref.liveSelectedTabs.includes(x.id)));
         } else if (ref) {
-          ref.closeOne(cur.focus);
+          // Tarayıcı bölmesinde Ctrl+W yalnız etkin web sekmesini kapatır (sayfanın içindeyken olduğu gibi); bölmeyi Ctrl+Shift+W kapatır.
+          const pid = isCtrlW ? pageIdOf(cur.focus) : null;
+          const web = pid ? s.browserPages.find((p) => p.id === pid) : undefined;
+          if (web) void closeBrowserPage(activeTabOfPane(web).id);
+          else ref.closeOne(cur.focus);
         }
       } else if (hit?.id === "tab.next" || hit?.id === "tab.prev") {
         const step = hit.id === "tab.next" ? 1 : -1;

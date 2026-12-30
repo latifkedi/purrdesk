@@ -176,7 +176,10 @@ pub fn run() {
             browser::browser_agent_snapshot,
             browser::browser_agent_act,
             browser::browser_agent_screenshot,
-            browser::browser_close
+            browser::browser_close,
+            browser::browser_focus,
+            browser::browser_set_zoom,
+            browser::browser_still
         ])
         .on_page_load(|w, p| {
             // Pencere gizli doğar (zemin kömür, beyaz parlama yok); sayfa yüklenince bir kez gösterilir.

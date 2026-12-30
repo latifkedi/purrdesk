@@ -22,6 +22,7 @@ const MIN_SIDE: f64 = 10.0;
 const UNAUTHORIZED: &str = "yetkisiz görünüm";
 
 const EV_STATE: &str = "masa://browser-state";
+const EV_DETAIL: &str = "masa://browser-detail";
 const EV_NEW_TAB: &str = "masa://browser-new-tab";
 const EV_BLOCKED: &str = "masa://browser-blocked";
 const EV_CRASHED: &str = "masa://browser-crashed";
@@ -92,8 +93,42 @@ pub(crate) fn shortcut_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Optio
         (0x52, true, false, false) | (0x74, false, false, false) => "F5",
         (0x25, false, false, true) => "Alt+Left",
         (0x27, false, false, true) => "Alt+Right",
+        (0x09, true, false, false) => "Ctrl+Tab",
+        (0x09, true, true, false) => "Ctrl+Shift+Tab",
+        (0x48, true, false, false) => "Ctrl+H",
         _ => return None,
     })
+}
+
+/// Kısayol arayüzde yazı yazılacak bir yer mi açıyor? Öyleyse klavye odağı sayfadan arayüze geçmelidir: gizlenen ya da
+/// arkada kalan sayfa odağı tutarsa yazılanlar adres çubuğuna değil sayfaya giderdi.
+pub(crate) fn shortcut_needs_ui_focus(key: &str) -> bool {
+    matches!(key, "Ctrl+K" | "Ctrl+L" | "Ctrl+T" | "Ctrl+Shift+T" | "Ctrl+H")
+}
+
+/// Yakınlaştırma sınırı arayüzdeki basamaklarla aynıdır (%50 - %300); sayı değilse reddedilir.
+pub(crate) fn clamp_zoom(factor: f64) -> Option<f64> {
+    factor.is_finite().then(|| factor.clamp(0.5, 3.0))
+}
+
+pub(crate) const FAVICON_MAX: usize = 64 * 1024;
+
+/// Site simgesi: yalnız PNG ve en çok FAVICON_MAX bayt; arayüze `data:` adresi olarak gider (dış istek yok).
+pub(crate) fn favicon_data_url(bytes: &[u8]) -> Option<String> {
+    (bytes.len() <= FAVICON_MAX && bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
+        .then(|| format!("data:image/png;base64,{}", base64(bytes)))
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            out.push(if i <= chunk.len() { ABC[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
+        }
+    }
+    out
 }
 
 /// Sayfa metni: görünmez/yön denetim karakterleri ve satır sonu dışı denetim karakterleri silinir, 12 288 ile kesilir.
@@ -467,6 +502,23 @@ struct BlockedPayload<'a> {
     reason: &'static str,
 }
 
+/// Sekmenin ikincil durumu (ipc.ts `masa://browser-detail`): yalnız değişen alan gönderilir.
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+struct DetailPayload {
+    page_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    favicon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    audible: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    muted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    zoom: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    focused: Option<bool>,
+}
+
 fn emit_blocked(app: &AppHandle, page_id: &str, kind: &'static str, url: &str, reason: &'static str) {
     let url: String = url.chars().take(2048).collect();
     let _ = app.emit_to("main", EV_BLOCKED, BlockedPayload { page_id, kind, url, reason });
@@ -600,7 +652,7 @@ fn build_browser_webview(app: &AppHandle, label: &str, incognito: bool, page_id:
         .browser_extensions_enabled(false)
         .devtools(false)
         .disable_drag_drop_handler()
-        .background_color(Color(14, 11, 20, 255))
+        .background_color(Color(10, 10, 10, 255))
         .on_web_resource_request(|_, resp| block_tauri_protocol_response(resp))
         .on_navigation(move |u| {
             if !is_allowed_navigation(u.as_str()) {
@@ -800,6 +852,45 @@ pub(crate) async fn browser_set_muted(caller: Webview, state: State<'_, Browser>
 }
 
 /// Görünür düz metin (G10.3). Kayıtsız sekmede paylaşım kilitlidir; 5 sn'de yanıt gelmezse hata.
+/// Klavye odağını sayfaya verir (adres girilince, sekme fareyle seçilince).
+#[tauri::command]
+pub(crate) async fn browser_focus(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    let (wv, visible) = {
+        let tabs = state.lock();
+        let t = tabs.get(&page_id).ok_or("sekme yok")?;
+        (t.webview.clone(), t.visible)
+    };
+    if !visible {
+        return Ok(()); // gizli sayfa odağı alırsa klavye görünmeyen bir yere yazar
+    }
+    wv.set_focus().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub(crate) async fn browser_set_zoom(caller: Webview, state: State<'_, Browser>, page_id: String, factor: f64) -> Result<(), String> {
+    ensure_main_webview(caller.label())?;
+    let factor = clamp_zoom(factor).ok_or("geçersiz yakınlaştırma")?;
+    state.webview(&page_id)?.set_zoom(factor).map_err(|e| e.to_string())
+}
+
+/// Üst katman açılırken arayüzün sayfanın yerine koyacağı JPEG. Yalnız arayüzün belleğinde durur; ajanlara verilmez
+/// (onların yolu `browser_agent_screenshot`). Şifre alanı görülen sayfada ve gizli sekmede verilmez.
+#[tauri::command]
+pub(crate) async fn browser_still(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<String, String> {
+    ensure_main_webview(caller.label())?;
+    check_page_id(&page_id)?;
+    let wv = {
+        let tabs = state.lock();
+        let t = tabs.get(&page_id).ok_or("sekme yok")?;
+        if !t.visible || t.password_seen.load(Ordering::SeqCst) {
+            return Err("resim alınmaz".into());
+        }
+        t.webview.clone()
+    };
+    com::capture_still_jpeg(&wv).await
+}
+
 #[tauri::command]
 pub(crate) async fn browser_extract_text(caller: Webview, state: State<'_, Browser>, page_id: String) -> Result<String, String> {
     ensure_main_webview(caller.label())?;
@@ -1231,18 +1322,21 @@ mod com {
     use webview2_com::{
         take_pwstr, AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
         CallDevToolsProtocolMethodCompletedHandler, ContentLoadingEventHandler, DocumentTitleChangedEventHandler,
-        DownloadStartingEventHandler, HistoryChangedEventHandler, LaunchingExternalUriSchemeEventHandler,
+        DownloadStartingEventHandler, FaviconChangedEventHandler, FocusChangedEventHandler, GetFaviconCompletedHandler,
+        HistoryChangedEventHandler, IsDocumentPlayingAudioChangedEventHandler, LaunchingExternalUriSchemeEventHandler,
         NavigationCompletedEventHandler, NavigationStartingEventHandler, NewWindowRequestedEventHandler,
         PermissionRequestedEventHandler,
         ProcessFailedEventHandler, SourceChangedEventHandler, TrySuspendCompletedHandler,
-        WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler,
+        WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler, ZoomFactorChangedEventHandler,
     };
     use windows::core::{Interface, HSTRING, PWSTR};
+    use windows::Win32::System::Com::IStream;
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 
     use super::{
-        display_url, emit_blocked, guard_js, navigation_error_message, navigation_resets_password_seen,
-        new_window_decision, shortcut_key, Browser, StatePayload, EV_CRASHED, EV_NEW_TAB, EV_SHORTCUT, EV_STATE,
+        display_url, emit_blocked, favicon_data_url, guard_js, navigation_error_message, navigation_resets_password_seen,
+        new_window_decision, shortcut_key, shortcut_needs_ui_focus, Browser, DetailPayload, StatePayload, EV_CRASHED, EV_DETAIL,
+        EV_NEW_TAB, EV_SHORTCUT, EV_STATE, FAVICON_MAX,
     };
     use crate::daemon::log;
     use crate::url::{is_allowed_navigation, is_forbidden_resource};
@@ -1314,6 +1408,23 @@ mod com {
 
     /// v0.3 (6): Harici CDP portu AÇMADAN süreç içi WebView2 COM ile PNG ekran görüntüsü (base64) alır.
     pub(super) async fn capture_screenshot_png(wv: &Webview) -> Result<String, String> {
+        let b64 = capture(wv, r#"{"format":"png"}"#, Duration::from_secs(5)).await?;
+        if !b64.starts_with("iVBORw0KGgo") || b64.len() > 2_800_000 {
+            return Err("geçersiz veya aşırı büyük ekran görüntüsü".into());
+        }
+        Ok(b64)
+    }
+
+    /// Menü açılırken sayfanın yerinde duracak JPEG; geç kalırsa işe yaramaz, bu yüzden kısa beklenir.
+    pub(super) async fn capture_still_jpeg(wv: &Webview) -> Result<String, String> {
+        let b64 = capture(wv, r#"{"format":"jpeg","quality":72,"optimizeForSpeed":true}"#, Duration::from_secs(1)).await?;
+        if !b64.starts_with("/9j/") || b64.len() > 4_000_000 {
+            return Err("geçersiz veya aşırı büyük sayfa resmi".into());
+        }
+        Ok(b64)
+    }
+
+    async fn capture(wv: &Webview, params: &'static str, wait: Duration) -> Result<String, String> {
         let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
         wv.with_webview(move |pw| {
             let tx_cb = tx.clone();
@@ -1321,7 +1432,7 @@ mod com {
                 pw.controller().CoreWebView2().and_then(|core| {
                     core.CallDevToolsProtocolMethod(
                         &HSTRING::from("Page.captureScreenshot"),
-                        &HSTRING::from(r#"{"format":"png"}"#),
+                        &HSTRING::from(params),
                         &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, json_pwstr| {
                             if let Err(e) = hr {
                                 let _ = tx_cb.send(Err(e.to_string()));
@@ -1338,20 +1449,12 @@ mod com {
             }
         })
         .map_err(|e| e.to_string())?;
-        let raw_json = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(5)))
+        let raw_json = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(wait))
             .await
             .map_err(|e| e.to_string())?
             .map_err(|_| "ekran görüntüsü zaman aşımı".to_string())??;
         let val: serde_json::Value = serde_json::from_str(&raw_json).map_err(|_| "ekran görüntüsü çözülemedi")?;
-        let b64 = val
-            .get("data")
-            .and_then(|v| v.as_str())
-            .ok_or("ekran görüntüsü verisi boş")?
-            .to_string();
-        if !b64.starts_with("iVBORw0KGgo") || b64.len() > 2_800_000 {
-            return Err("geçersiz veya aşırı büyük ekran görüntüsü".into());
-        }
-        Ok(b64)
+        Ok(val.get("data").and_then(|v| v.as_str()).ok_or("ekran görüntüsü verisi boş")?.to_string())
     }
 
     /// Sonuç `done` kanalına yazılır: Ok yalnız tüm kancalar ve koruma betiği kayda girdikten sonra.
@@ -1405,6 +1508,20 @@ mod com {
         }
     }
 
+    /// Akışı en çok FAVICON_MAX + 1 bayt okur (fazlası `favicon_data_url`de reddedilir).
+    unsafe fn read_stream(stream: &IStream) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut buf = [0u8; 8192];
+        while out.len() <= FAVICON_MAX {
+            let mut n = 0u32;
+            if stream.Read(buf.as_mut_ptr().cast(), buf.len() as u32, Some(&mut n)).is_err() || n == 0 {
+                break;
+            }
+            out.extend_from_slice(&buf[..n as usize]);
+        }
+        out
+    }
+
     unsafe fn hooks(
         controller: ICoreWebView2Controller,
         env: ICoreWebView2Environment,
@@ -1424,6 +1541,8 @@ mod com {
             s4.SetIsPasswordAutosaveEnabled(false)?;
             s4.SetIsGeneralAutofillEnabled(false)?;
         }
+        // Ctrl + tekerlek ve Ctrl +/-/0 ile yakınlaştırma (wry varsayılanı kapalıdır).
+        settings.SetIsZoomControlEnabled(true)?;
 
         let (a, p) = (app.clone(), pid.clone());
         controller.add_AcceleratorKeyPressed(
@@ -1442,6 +1561,12 @@ mod com {
                     let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
                     args.PhysicalKeyStatus(&mut status)?;
                     if !status.WasKeyDown.as_bool() {
+                        if shortcut_needs_ui_focus(key) {
+                            if let Some(main) = a.get_webview("main") {
+                                // Olay işleyicisinin içinde MoveFocus çağrılmaz: ana döngüye bırakılır.
+                                tauri::async_runtime::spawn(async move { let _ = main.set_focus(); });
+                            }
+                        }
                         let _ = a.emit_to("main", EV_SHORTCUT, serde_json::json!({ "pageId": p, "key": key }));
                     }
                 }
@@ -1449,6 +1574,61 @@ mod com {
             })),
             &mut token,
         )?;
+
+        // Sayfa klavye odağını aldı: arayüz bölmeyi de odaklı sayar.
+        let (a, p) = (app.clone(), pid.clone());
+        controller.add_GotFocus(
+            &FocusChangedEventHandler::create(Box::new(move |_, _| {
+                let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), focused: Some(true), ..Default::default() });
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        let (a, p) = (app.clone(), pid.clone());
+        controller.add_ZoomFactorChanged(
+            &ZoomFactorChangedEventHandler::create(Box::new(move |c, _| {
+                if let Some(c) = c {
+                    let mut zoom = 1.0f64;
+                    c.ZoomFactor(&mut zoom)?;
+                    let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), zoom: Some(zoom), ..Default::default() });
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // Ses ve site simgesi süs sayılır: eski WebView2'de arabirim yoksa sekme yine açılır.
+        if let Ok(core8) = core.cast::<ICoreWebView2_8>() {
+            let (a, p) = (app.clone(), pid.clone());
+            core8.add_IsDocumentPlayingAudioChanged(
+                &IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |wv, _| {
+                    if let Some(c) = wv.and_then(|w| w.cast::<ICoreWebView2_8>().ok()) {
+                        let mut on = Default::default();
+                        c.IsDocumentPlayingAudio(&mut on)?;
+                        let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), audible: Some(on.as_bool()), ..Default::default() });
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+        }
+        if let Ok(core15) = core.cast::<ICoreWebView2_15>() {
+            let (a, p) = (app.clone(), pid.clone());
+            core15.add_FaviconChanged(
+                &FaviconChangedEventHandler::create(Box::new(move |wv, _| {
+                    let Some(c) = wv.and_then(|w| w.cast::<ICoreWebView2_15>().ok()) else { return Ok(()) };
+                    let (a, p) = (a.clone(), p.clone());
+                    c.GetFavicon(
+                        COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG,
+                        &GetFaviconCompletedHandler::create(Box::new(move |res, stream| {
+                            let icon = res.ok().and(stream).and_then(|s| favicon_data_url(&read_stream(&s))).unwrap_or_default();
+                            let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p, favicon: Some(icon), ..Default::default() });
+                            Ok(())
+                        })),
+                    )
+                })),
+                &mut token,
+            )?;
+        }
 
         // ORTA-1: hata durumu tek yerde tutulur; başlık/geçmiş olayları onu ezmez, yeni gezinme sıfırlar.
         let nav = Rc::new(Nav::default());
@@ -1593,7 +1773,11 @@ mod com {
                 match new_window_decision(user.as_bool(), &uri, recent.len(), open) {
                     Ok(target) => {
                         recent.push_back(now);
-                        let _ = a.emit_to("main", EV_NEW_TAB, serde_json::json!({ "fromPageId": p, "url": target.as_str() }));
+                        // Ctrl ile tıklanan bağlantı arkada açılır (Ctrl+Shift öne getirir); düğme bırakılırken Ctrl hâlâ basılıdır.
+                        let background = GetKeyState(VK_CONTROL.0 as i32) < 0 && GetKeyState(VK_SHIFT.0 as i32) >= 0;
+                        let _ = a.emit_to("main", EV_NEW_TAB, serde_json::json!({
+                            "fromPageId": p, "url": target.as_str(), "background": background,
+                        }));
                     }
                     Err(reason) => emit_blocked(&a, &p, "popup", &uri, reason),
                 }
@@ -1725,6 +1909,9 @@ mod com {
     pub(super) async fn capture_screenshot_png(_: &Webview) -> Result<String, String> {
         Err("yalnız Windows".into())
     }
+    pub(super) async fn capture_still_jpeg(_: &Webview) -> Result<String, String> {
+        Err("yalnız Windows".into())
+    }
     pub(super) fn install_hooks(
         _: &Webview,
         _: AppHandle,
@@ -1791,12 +1978,46 @@ mod tests {
     }
 
     #[test]
+    fn typing_shortcuts_take_focus_and_zoom_is_clamped() {
+        for k in ["Ctrl+K", "Ctrl+L", "Ctrl+T", "Ctrl+Shift+T", "Ctrl+H"] {
+            assert!(shortcut_needs_ui_focus(k), "{k}");
+        }
+        for k in ["Ctrl+W", "Ctrl+Tab", "Alt+Left", "F5"] {
+            assert!(!shortcut_needs_ui_focus(k), "{k}: klavye sayfada kalmalı");
+        }
+        assert_eq!(clamp_zoom(1.25), Some(1.25));
+        assert_eq!(clamp_zoom(0.01), Some(0.5));
+        assert_eq!(clamp_zoom(99.0), Some(3.0));
+        assert_eq!(clamp_zoom(f64::NAN), None);
+        assert_eq!(clamp_zoom(f64::INFINITY), None);
+    }
+
+    #[test]
+    fn favicon_only_small_png_becomes_data_url() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(&[0xff, 0xfe, 0xfd, 0x00]), "//79AA==");
+        let png = b"\x89PNG\r\n\x1a\nabc";
+        assert_eq!(favicon_data_url(png).as_deref(), Some("data:image/png;base64,iVBORw0KGgphYmM="));
+        assert_eq!(favicon_data_url(b"<svg onload=alert(1)>"), None);
+        let mut big = png.to_vec();
+        big.resize(FAVICON_MAX + 1, 0);
+        assert_eq!(favicon_data_url(&big), None);
+    }
+
+    #[test]
     fn page_id_shortcuts_text_and_suspension() {
         assert!(check_page_id("p-1_a:2").is_ok());
         for bad in ["", "a b", "../x", "ş", &"x".repeat(65)] {
             assert!(check_page_id(bad).is_err(), "{bad:?}");
         }
         assert_eq!(shortcut_key(0x4B, true, false, false), Some("Ctrl+K"));
+        assert_eq!(shortcut_key(0x09, true, false, false), Some("Ctrl+Tab"));
+        assert_eq!(shortcut_key(0x09, true, true, false), Some("Ctrl+Shift+Tab"));
+        assert_eq!(shortcut_key(0x09, false, false, false), None, "düz Tab sayfada kalır");
+        assert_eq!(shortcut_key(0x48, true, false, false), Some("Ctrl+H"));
         assert_eq!(shortcut_key(0x54, true, true, false), Some("Ctrl+Shift+T"));
         assert_eq!(shortcut_key(0x52, true, false, false), Some("F5"));
         assert_eq!(shortcut_key(0x25, false, false, true), Some("Alt+Left"));

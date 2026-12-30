@@ -55,6 +55,12 @@ export interface BrowserPageState {
   visitId: number | null;
   visitStartedAt: number | null;
   redirectChain: string[];
+  /** Site simgesi (data:image/png); kabuk bildirir. */
+  favicon?: string | null;
+  /** Sayfa ses çıkarıyor (susturulmuş olsa da). */
+  audible?: boolean;
+  /** Yakınlaştırma oranı; 1 = %100. */
+  zoom?: number;
   /** Tek bölmede Chrome tarzı çoklu sekme: bu bölmedeki etkin sekmenin kimliği. */
   activeTabId?: string;
   /** Tek bölmede Chrome tarzı çoklu sekme: bu bölmedeki tüm sekmeler (yoksa yalnız kendisi). */
@@ -268,6 +274,8 @@ interface UiState {
   /** P48/P49: dahili tarayıcı sekmeleri, geçmiş diyaloğu, hariç tutma listesi ve üst katman izleyici. */
   browserPages: BrowserPageState[];
   browserHistoryOpen: boolean;
+  /** Kapanan tarayıcı sekmeleri (yalnız bellekte; kayıtsız ve hariç tutulanlar girmez). */
+  browserClosed: { url: string; title: string }[];
   browserExclusions: BrowserExclusions | null;
   browserDomOverlay: boolean;
   /** v0.3 (6): ajan tarayıcıda işlem yürütürken görünür şerit + Esc durdurma durumu. */
@@ -345,7 +353,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: takeTabs(), browserHistoryOpen: false, browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: takeTabs(), browserHistoryOpen: false, browserClosed: [], browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

@@ -12,6 +12,10 @@ import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvok
 import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
 import { lastTabNumber } from "../../browser/reloadTabs";
+import { forgetSessionTabs, pushClosed, saveSessionTabs } from "../../browser/closedTabs";
+import { faviconFor, forgetFavicons, isFaviconData, rememberFavicon } from "../../browser/favicons";
+import { isLoopbackUrl, loopbackMessage, resolveAddressInput } from "../../browser/search";
+import { copyText } from "../../lib/buildInfo";
 import {
   containsForbiddenLocalPath, isAuthPath, isHostExcluded, normalizeAddressInput, originOf, sanitizeSharedText,
   sanitizeTitle, stripQueryFragment,
@@ -24,6 +28,8 @@ import { t } from "../../lib/dil";
 
 export const DEFAULT_BROWSER_HOMEPAGE = "https://www.google.com";
 export const BROWSER_HOMEPAGE_KEY = "browser_homepage";
+/** Yeni sekmede ne açılır: "home" (ana sayfa, varsayılan) ya da "start" (Purrdesk başlangıç sayfası). */
+export const BROWSER_NEW_TAB_KEY = "browser_new_tab";
 export const BROWSER_SHARE_AUTO_OFF_KEY = "browser_share_auto_off_on_nav";
 export const BROWSER_AGENT_CONTROL_KEY = "browser_agent_control_enabled";
 
@@ -41,6 +47,9 @@ export function getBrowserHomepage(settings: Record<string, unknown> = useStore.
   }
   return DEFAULT_BROWSER_HOMEPAGE;
 }
+
+export const getNewTabStartPage = (settings: Record<string, unknown> = useStore.getState().settings): boolean =>
+  settings[BROWSER_NEW_TAB_KEY] === "start";
 
 /** Ayarlardan sayfa değişince "Ajanla paylaş"ın otomatik kapanma tercihini okur (varsayılan: false). */
 export function getShareAutoOffOnNav(settings: Record<string, unknown> = useStore.getState().settings): boolean {
@@ -119,6 +128,7 @@ export function syncOpenBrowserTabs(): void {
   }
   if (tabs.length === 0 && !hadSyncedTabs) return;
   hadSyncedTabs = tabs.length > 0;
+  saveSessionTabs(allBrowserTabs(s.browserPages));
   void client.request("browser.tabs.sync", { tabs }).catch(() => undefined);
 }
 
@@ -183,6 +193,12 @@ export async function saveBrowserExclusions(custom: string[]): Promise<BrowserEx
 /** Tarayıcı geçmişini (tek kayıt, alan adı veya tümü) temizler. */
 export async function clearBrowserVisits(params: BrowserVisitClearParams): Promise<void> {
   await client.request("browser.visit.clear", params);
+  if (params.all) {
+    // "Tümünü temizle" yalnız daemon kaydını değil, buradaki izleri de siler.
+    forgetSessionTabs();
+    forgetFavicons();
+    useStore.setState({ browserClosed: [] });
+  }
 }
 
 /**
@@ -442,6 +458,10 @@ export function openBrowserPage(
     newTab?: boolean;
     preferSplit?: boolean;
     useHomepage?: boolean;
+    /** Sekme bu sekmenin hemen sağında açılır (bağlantıdan açılanlar). */
+    afterTabId?: string;
+    /** Sekme arkada açılır: etkin sekme değişmez, sayfa seçilince yüklenir. */
+    background?: boolean;
   },
 ): string | null {
   const s = useStore.getState();
@@ -468,7 +488,7 @@ export function openBrowserPage(
     id,
     url: cleanUrl,
     title: "",
-    loading: Boolean(cleanUrl && insideTauri()),
+    loading: Boolean(cleanUrl && insideTauri() && !opts?.background),
     canGoBack: false,
     canGoForward: false,
     incognito,
@@ -486,6 +506,7 @@ export function openBrowserPage(
     visitId: null,
     visitStartedAt: null,
     redirectChain: [],
+    favicon: cleanUrl ? faviconFor(cleanUrl) : null,
   };
 
   // Mevcut bir tarayıcı bölmesinin içine Chrome tarzı yeni sekme ekleme
@@ -493,10 +514,19 @@ export function openBrowserPage(
     const targetPane = s.browserPages.find((p) => p.id === opts.inPaneId);
     if (targetPane) {
       const prevActive = activeTabOfPane(targetPane);
+      const list = paneTabs(targetPane);
+      const after = opts.afterTabId ? list.findIndex((p) => p.id === opts.afterTabId) : -1;
+      const nextTabs = after < 0 ? [...list, tab] : [...list.slice(0, after + 1), tab, ...list.slice(after + 1)];
+      if (opts.background) {
+        useStore.setState((cur) => ({
+          browserPages: cur.browserPages.map((p) => (p.id === targetPane.id ? mirrorActiveTabOnPane(p, nextTabs, prevActive.id) : p)),
+        }));
+        if (!incognito) syncOpenBrowserTabs();
+        return id;
+      }
       if (insideTauri() && isPageMounted(prevActive.id)) {
         void tryInvokeBrowser("browser_set_visible", { pageId: prevActive.id, visible: false });
       }
-      const nextTabs = [...paneTabs(targetPane), tab];
       useStore.setState((cur) => ({
         browserPages: cur.browserPages.map((p) => (p.id === targetPane.id ? mirrorActiveTabOnPane(p, nextTabs, id) : p)),
       }));
@@ -544,7 +574,7 @@ export function openBrowserPage(
 export function openBrowserTab(
   paneId: string,
   rawUrl = "",
-  opts?: { incognito?: boolean; useHomepage?: boolean },
+  opts?: { incognito?: boolean; useHomepage?: boolean; afterTabId?: string; background?: boolean },
 ): string | null {
   return openBrowserPage(rawUrl, { ...opts, inPaneId: paneId });
 }
@@ -571,9 +601,96 @@ export function selectBrowserTab(tabId: string): boolean {
   return true;
 }
 
+/** Bakılan terminal sekmesinde zaten duran (kayıtsız olmayan) tarayıcı bölmesi: bağlantı yeni bölme açmak yerine oraya gider. */
+function visibleBrowserPane(): BrowserPageState | null {
+  const s = useStore.getState();
+  const tab = liveLayout().tabs.find((x) => x.panes.includes(s.terminalId ?? ""));
+  for (const paneId of tab?.panes ?? []) {
+    const pid = pageIdOf(paneId);
+    const pane = pid ? s.browserPages.find((p) => p.id === pid) : undefined;
+    if (pane && !activeTabOfPane(pane).incognito) return pane;
+  }
+  return null;
+}
+
+/** Geçmişten ya da önerilerden seçilen adres: görünen tarayıcı bölmesinde sekme olarak, yoksa yeni sekmede açılır. */
+export function openBrowserVisit(url: string): string | null {
+  const pane = visibleBrowserPane();
+  if (!pane) return openBrowserPage(url, { newTab: true });
+  const active = activeTabOfPane(pane);
+  if (!active.url) {
+    void navigateBrowserPage(active.id, url);
+    return active.id;
+  }
+  return openBrowserTab(pane.id, url, { afterTabId: active.id });
+}
+
+/** Son kapanan sekmeyi (ya da listeden seçileni) geri açar. */
+export function reopenClosedBrowserTab(paneId: string, url?: string): string | null {
+  const list = useStore.getState().browserClosed;
+  const hit = url ? list.find((x) => x.url === url) : list[0];
+  if (!hit) return null;
+  const pane = useStore.getState().browserPages.find((p) => p.id === paneId);
+  const active = pane ? activeTabOfPane(pane) : null;
+  let id: string | null;
+  if (active && !active.url && !active.incognito) {
+    void navigateBrowserPage(active.id, hit.url);
+    id = active.id;
+  } else id = openBrowserTab(paneId, hit.url);
+  if (id) useStore.setState((cur) => ({ browserClosed: cur.browserClosed.filter((x) => x.url !== hit.url) }));
+  return id;
+}
+
+/** Aynı bölmede sonraki/önceki sekme; tek sekmede false (kısayol uygulamaya kalır). */
+export function cycleBrowserTab(tabId: string, step: 1 | -1): boolean {
+  const found = findBrowserTab(useStore.getState().browserPages, tabId);
+  if (!found) return false;
+  const tabs = paneTabs(found.pane);
+  if (tabs.length < 2) return false;
+  const at = tabs.findIndex((p) => p.id === tabId);
+  return selectBrowserTab(tabs[(at + step + tabs.length) % tabs.length].id);
+}
+
+export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
+/** Yakınlaştırma basamağı: +1 büyüt, -1 küçült, 0 %100. */
+export function zoomBrowserPage(pageId: string, step: 1 | -1 | 0): void {
+  const page = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
+  if (!page) return;
+  const cur = page.zoom ?? 1;
+  const next = step === 0 ? 1
+    : step > 0 ? ZOOM_STEPS.find((z) => z > cur + 0.005) ?? cur
+      : [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.005) ?? cur;
+  if (next === cur) return;
+  updateBrowserPage(pageId, { zoom: next });
+  void tryInvokeBrowser("browser_set_zoom", { pageId, factor: next });
+}
+
+export function toggleBrowserMute(pageId: string): void {
+  const page = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
+  if (!page) return;
+  updateBrowserPage(pageId, { muted: !page.muted });
+  void tryInvokeBrowser("browser_set_muted", { pageId, muted: !page.muted });
+}
+
+/** Klavye odağı sayfaya geçer (adres girilince, sekme seçilince). */
+export function focusBrowserPage(pageId: string): void {
+  if (insideTauri() && isPageMounted(pageId)) void tryInvokeBrowser("browser_focus", { pageId });
+}
+
 /** Günlük Bakış, Notlar ve terminal içi http(s) bağlantılarını dahili tarayıcıda açar. */
 export function openBrowserUrl(url: string, opts?: { preferSplit?: boolean }): boolean {
-  if (!isSafeHttpUrl(url) || containsForbiddenLocalPath(url)) return false;
+  if (!isSafeHttpUrl(url) || containsForbiddenLocalPath(url)) {
+    // Yerel sunucu bağlantısı (ör. http://localhost:5173): sessizce hiçbir şey olmasın diye nedeni söylenir.
+    if (isLoopbackUrl(url)) {
+      void copyText(url).then((ok) => useStore.getState().set({ notice: loopbackMessage(ok) }));
+    }
+    return false;
+  }
+  const pane = opts?.preferSplit ? visibleBrowserPane() : null;
+  if (pane) {
+    const same = paneTabs(pane).find((p) => p.url === url);
+    return same ? selectBrowserTab(same.id) : openBrowserTab(pane.id, url) !== null;
+  }
   return openBrowserPage(url, { preferSplit: opts?.preferSplit, newTab: !opts?.preferSplit }) !== null;
 }
 
@@ -583,11 +700,9 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
   const page = findBrowserTab(s.browserPages, pageId)?.tab;
   if (!page) return { ok: false, error: t("Sayfa bulunamadı.", "Page not found.") };
 
-  const norm = normalizeAddressInput(rawUrl);
-  if (!norm.ok) {
-    updateBrowserPage(pageId, { error: norm.error });
-    return { ok: false, error: norm.error };
-  }
+  const norm = resolveAddressInput(rawUrl, s.settings);
+  // Yazım hatası sayfanın durumu değildir: açık sayfa olduğu gibi kalır, uyarıyı yazan yer gösterir.
+  if (!norm.ok) return { ok: false, error: isLoopbackUrl(rawUrl) ? loopbackMessage() : norm.error };
 
   // Önceki normal ziyaretin süresini güncelle
   if (!page.incognito && !page.excluded && page.visitId != null && page.url) {
@@ -620,6 +735,7 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
     visitId: null,
     visitStartedAt: null,
     redirectChain: [],
+    favicon: nextOrigin === originOf(page.url) ? page.favicon : faviconFor(norm.url),
   });
   useStore.setState((cur) => ({
     kasaFillPrompts: cur.kasaFillPrompts.filter((p) => p.page_id !== pageId),
@@ -644,6 +760,10 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
   return { ok: true };
 }
 
+function rememberClosed(tabs: readonly BrowserPageState[]): void {
+  useStore.setState((cur) => ({ browserClosed: tabs.reduce(pushClosed, cur.browserClosed) }));
+}
+
 /** Tarayıcı sekmesini kapatır; bölmede başka sekme kalıyorsa yalnız bu sekmeyi kapatıp komşuya geçer. */
 export async function closeBrowserPage(pageId: string): Promise<void> {
   const s = useStore.getState();
@@ -656,6 +776,7 @@ export async function closeBrowserPage(pageId: string): Promise<void> {
     }
   }
 
+  if (page) rememberClosed([page]);
   lastRecordedUrlByPage.delete(pageId);
   markPageMounted(pageId, false);
   void tryInvokeBrowser("browser_close", { pageId });
@@ -711,6 +832,7 @@ export async function closeBrowserPaneAll(paneKey: string): Promise<void> {
   const tabs = paneTabs(pane);
   const tabIds = new Set(tabs.map((t) => t.id));
   let anyEphemeral = false;
+  rememberClosed(tabs);
   for (const t of tabs) {
     if (t.incognito || t.excluded) anyEphemeral = true;
     if (t.shared) await unshareBrowserPage(t.id, !t.incognito);
@@ -789,6 +911,10 @@ export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]
     hasPasswordField: documentCommitted ? false : page.hasPasswordField,
     pendingDocumentChange: nextPendingDocumentChange,
     error: ev.error,
+    // Yeni belge açılıyor: önceki sayfanın "engellendi" şeridi artık bu sayfayı anlatmaz.
+    blocked: ev.loading && baseChanged ? null : page.blocked,
+    // Yeni sitenin simgesi gelene dek eskisi durmasın.
+    favicon: urlChanged && originOf(nextUrl) !== originOf(page.url) ? faviconFor(nextUrl) : page.favicon,
     redirectChain: nextChain,
   });
 
@@ -804,8 +930,31 @@ export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]
   }
 }
 
+/** Rust `masa://browser-detail`: site simgesi, ses, yakınlaştırma ve klavye odağı. */
+export function applyBrowserDetailEvent(ev: BrowserEvents["masa://browser-detail"]): void {
+  const s = useStore.getState();
+  const found = findBrowserTab(s.browserPages, ev.pageId);
+  if (!found) return;
+  const patch: Partial<BrowserPageState> = {};
+  if (typeof ev.favicon === "string") {
+    patch.favicon = isFaviconData(ev.favicon) ? ev.favicon : null;
+    if (patch.favicon && !found.tab.incognito) rememberFavicon(found.tab.url, patch.favicon);
+  }
+  if (typeof ev.audible === "boolean") patch.audible = ev.audible;
+  if (typeof ev.muted === "boolean") patch.muted = ev.muted;
+  if (typeof ev.zoom === "number" && ev.zoom > 0) patch.zoom = Math.round(ev.zoom * 100) / 100;
+  if (Object.keys(patch).length > 0) updateBrowserPage(ev.pageId, patch);
+  // Sayfaya tıklanınca bölme de odaklanır: sonraki kısayol ve "Böl" doğru bölmeye gider.
+  if (ev.focused) {
+    const paneId = paneIdForPage(found.pane.id);
+    if (s.view === "terminals" && s.terminalId !== paneId) s.go("terminals", { terminalId: paneId });
+  }
+}
+
 /** Rust `masa://browser-blocked` olayını uygular (indirme / gezinme / dış şema / popup). */
 export function applyBrowserBlockedEvent(ev: BrowserEvents["masa://browser-blocked"]): void {
+  // Sayfanın içindeki bir çerçevenin (reklam, izleyici) engellenmesi kullanıcıyı ilgilendirmez: sayfa çalışmaya devam eder.
+  if (ev.kind === "navigation" && ev.reason.includes("çerçeve")) return;
   updateBrowserPage(ev.pageId, {
     blocked: { kind: ev.kind, url: ev.url, reason: ev.reason, at: Date.now() },
   });

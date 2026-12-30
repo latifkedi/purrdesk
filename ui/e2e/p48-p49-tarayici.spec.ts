@@ -246,6 +246,7 @@ async function installTauriMock(page: Page) {
           if (cmd === "browser_extract_text") {
             return "Görünür sayfa metni ornek icerik";
           }
+          if (cmd === "browser_still") return "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//";
           return null;
         },
       };
@@ -271,7 +272,7 @@ test("1) yan yana terminal ve sayfa bölmesi açılır, 5 sn Geri al çalışır
   expect(Math.abs(firstBox.y - secondBox.y)).toBeLessThan(4);
 
   // Adres çubuğuna güvenli adres yaz → 5173 web kipinde iframe OLMADAN yer tutucu + Dış tarayıcıda aç
-  const urlInput = page.getByRole("textbox", { name: "Adres çubuğu" });
+  const urlInput = page.getByRole("combobox", { name: "Adres çubuğu" });
   await urlInput.fill("https://docs.rs/tauri");
   await urlInput.press("Enter");
 
@@ -328,7 +329,7 @@ test("2) dahili bağlantı açıcı: güvenli http(s) adresler dahili tarayıcı
   });
   expect(safe).toBe(true);
   await expect(page).toHaveURL(/#\/terminaller/);
-  await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/p48");
+  await expect(page.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/p48");
 
   const before = daemon.sent.length;
   for (const bad of ["javascript:alert(1)", "file:///C:/Windows/win.ini", "data:text/html,<b>x</b>"]) {
@@ -340,7 +341,7 @@ test("2) dahili bağlantı açıcı: güvenli http(s) adresler dahili tarayıcı
     expect(ok, bad).toBe(false);
   }
   await expect(page).toHaveURL(/#\/terminaller/);
-  await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/p48");
+  await expect(page.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/p48");
   expect(daemon.sent.length).toBe(before);
 });
 
@@ -350,7 +351,7 @@ test("3) Tauri kipinde modal açılınca webview gizlenir, yasaklı şemalar red
   await open(page);
 
   await page.getByRole("button", { name: "Tarayıcıyı aç" }).click();
-  const urlInput = page.getByRole("textbox", { name: "Adres çubuğu" });
+  const urlInput = page.getByRole("combobox", { name: "Adres çubuğu" });
 
   // v0.3: "Tarayıcıyı aç" varsayılan ana sayfayı (Google) hemen bağlar
   await expect.poll(async () => {
@@ -412,7 +413,7 @@ test("3) Tauri kipinde modal açılınca webview gizlenir, yasaklı şemalar red
       reason: "indirme kapalı",
     });
   }, pageId);
-  await expect(page.getByTestId("browser-blocked-banner")).toContainText("İndirme engellendi — Dış tarayıcıda aç");
+  await expect(page.getByTestId("browser-blocked-banner")).toContainText("Purrdesk dosya indirmez");
 
   // Çökme olayı -> yalnız ilgili bölmede çökme kartı, terminal bölmesi etkilenmez
   await page.evaluate((pid) => {
@@ -432,7 +433,7 @@ test("4) gezinme kaydı, hariç tutma, kayıtsız sekme ve ajanla paylaş akış
   await expect.poll(() => daemon.getVisits().length).toBe(1);
   expect(daemon.getVisits()[0].url).toBe("https://www.google.com/");
 
-  const urlInput = page.locator(".browser-pane").getByRole("textbox", { name: "Adres çubuğu" });
+  const urlInput = page.locator(".browser-pane").getByRole("combobox", { name: "Adres çubuğu" });
   await urlInput.fill("https://docs.example.com/kilavuz?token=GIZLI#bolum");
   await urlInput.press("Enter");
 
@@ -465,7 +466,7 @@ test("4) gezinme kaydı, hariç tutma, kayıtsız sekme ve ajanla paylaş akış
   const incPane = page.locator('.browser-pane[data-incognito="true"]');
   await expect(incPane).toBeVisible();
   await expect(incPane).toContainText("Kayıtsız");
-  const incUrl = incPane.getByRole("textbox", { name: "Adres çubuğu" });
+  const incUrl = incPane.getByRole("combobox", { name: "Adres çubuğu" });
   await incUrl.fill("https://ornek.com/kanari-8842");
   await incUrl.press("Enter");
   await expect(incPane.getByRole("button", { name: /Ajanla paylaş/ })).toBeDisabled();
@@ -509,7 +510,7 @@ const emitTauri = (page: Page, event: string, payload: unknown) =>
 /** Tauri kipinde bir tarayıcı bölmesi açar ve browser_mount çağrısını bekler; pageId döner. */
 async function openMountedPage(page: Page, url = "https://docs.example.com/intro"): Promise<string> {
   await page.getByRole("button", { name: "Tarayıcıyı aç" }).click();
-  const input = page.locator(".browser-pane").getByRole("textbox", { name: "Adres çubuğu" });
+  const input = page.locator(".browser-pane").getByRole("combobox", { name: "Adres çubuğu" });
   await input.fill(url);
   await input.press("Enter");
   await expect.poll(async () => (await tauriCalls(page)).some((c) => c.cmd === "browser_mount")).toBe(true);
@@ -565,7 +566,7 @@ test("6b) sayfa açılırken yazılan yeni adres kaybolmaz: açılış bitince o
   await page.addInitScript(() => { (window as unknown as { __mountDelay: number }).__mountDelay = 3000; });
   await open(page);
   const id = await openMountedPage(page);
-  const input = page.locator(".browser-pane").getByRole("textbox", { name: "Adres çubuğu" });
+  const input = page.locator(".browser-pane").getByRole("combobox", { name: "Adres çubuğu" });
   await input.fill("https://docs.example.com/ikinci");
   await input.press("Enter");
   await expect.poll(async () => (await tauriCalls(page))
@@ -596,7 +597,7 @@ test("8) kısayol olayları: Ctrl+L adres çubuğuna odaklanır, Ctrl+T yeni sek
   await installTauriMock(page);
   await open(page);
   const id = await openMountedPage(page);
-  const input = page.locator(".browser-pane").getByRole("textbox", { name: "Adres çubuğu" });
+  const input = page.locator(".browser-pane").getByRole("combobox", { name: "Adres çubuğu" });
 
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await emitTauri(page, "masa://browser-shortcut", { pageId: id, key: "Ctrl+L" });
@@ -614,7 +615,7 @@ test("8) kısayol olayları: Ctrl+L adres çubuğuna odaklanır, Ctrl+T yeni sek
   await expect(page.locator(".browser-pane .browser-tab-item")).toHaveCount(2);
   await expect.poll(() => page.locator(".browser-pane").getAttribute("data-page-id")).not.toBe(id);
   const newId = (await page.locator(".browser-pane").getAttribute("data-page-id"))!;
-  const activeInput = page.locator(".browser-pane[data-page-id]:visible").getByRole("textbox", { name: "Adres çubuğu" });
+  const activeInput = page.locator(".browser-pane[data-page-id]:visible").getByRole("combobox", { name: "Adres çubuğu" });
   await expect(activeInput).toHaveValue("https://www.google.com");
   await expect(activeInput).toBeFocused();
   await expect.poll(async () => (await tauriCalls(page)).some((c) => c.cmd === "browser_mount" && c.args.pageId === newId && c.args.url === "https://www.google.com")).toBe(true);
@@ -636,4 +637,62 @@ test("9) Ajanla paylaş 15 dk sonra kendiliğinden kapanır (TTL) ve daemon'a sh
   await page.clock.fastForward("16:00");
   await expect(share).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => daemon.shares.at(-1)?.shared).toBe(false);
+});
+
+test("10) adres kutusunda kelime aranır, öneri listesi açılınca sayfanın resmi kalır, araç çubuğunda Ctrl+W yalnız sekmeyi kapatır", async ({ page }) => {
+  await mockBrowserDaemon(page);
+  await installTauriMock(page);
+  await open(page);
+  const id = await openMountedPage(page);
+  await expect.poll(() => lastVisible(page, id)).toBe(true);
+  const pane = page.locator(".browser-pane");
+  const input = pane.getByRole("combobox", { name: "Adres çubuğu" });
+
+  await input.click();
+  await input.pressSequentially("vite nedir");
+  await expect(pane.getByRole("option", { name: /Google'da ara/ })).toBeVisible();
+  await expect.poll(() => lastVisible(page, id)).toBe(false);
+  await expect(page.getByTestId("browser-still")).toHaveCount(1);
+  await input.press("Enter");
+  await expect.poll(async () => (await tauriCalls(page)).some((c) => c.cmd === "browser_navigate" && c.args.url === "https://www.google.com/search?q=vite%20nedir")).toBe(true);
+  await expect(page.getByTestId("browser-suggest")).toHaveCount(0);
+  await expect.poll(() => lastVisible(page, id)).toBe(true);
+  await expect.poll(async () => (await tauriCalls(page)).some((c) => c.cmd === "browser_focus" && c.args.pageId === id)).toBe(true);
+
+  // Sayfada Ctrl ile tıklanan bağlantı arkada, açanın yanında açılır
+  await emitTauri(page, "masa://browser-new-tab", { fromPageId: id, url: "https://docs.example.com/arka", background: true });
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(2);
+  await expect(pane).toHaveAttribute("data-page-id", id);
+
+  await input.focus();
+  await page.keyboard.press("Control+w");
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(1);
+  await expect(page.locator(".pane-grid:not([hidden]) .pane")).toHaveCount(2);
+});
+
+test("11) tarayıcı menüsü: kapanan sekme geri açılır, yakınlaştırma kabuğa gider, Esc menüyü kapatır", async ({ page }) => {
+  await mockBrowserDaemon(page);
+  await installTauriMock(page);
+  await open(page);
+  const id = await openMountedPage(page);
+  const pane = page.locator(".browser-pane");
+  await emitTauri(page, "masa://browser-new-tab", { fromPageId: id, url: "https://docs.example.com/ikinci" });
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(2);
+  await pane.locator('.browser-tab-item[data-active="true"]').getByRole("button", { name: /Sekmeyi kapat/ }).click();
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(1);
+
+  const menuBtn = pane.getByRole("button", { name: "Tarayıcı menüsü" });
+  await menuBtn.click();
+  const menu = pane.getByRole("menu", { name: "Tarayıcı menüsü" });
+  await expect.poll(() => lastVisible(page, id)).toBe(false);
+  await menu.getByRole("button", { name: "Büyüt" }).click();
+  await expect.poll(async () => (await tauriCalls(page)).some((c) => c.cmd === "browser_set_zoom" && c.args.factor === 1.1)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect.poll(() => lastVisible(page, id)).toBe(true);
+
+  await menuBtn.click();
+  await menu.getByRole("menuitem", { name: "Kapanan sekmeyi aç" }).click();
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(2);
+  await expect(pane.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue("https://docs.example.com/ikinci");
 });

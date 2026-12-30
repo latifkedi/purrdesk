@@ -53,6 +53,11 @@ export interface BrowserCommands {
   /** v0.3 (6): harici CDP portu açmadan süreç içi PNG ekran görüntüsü (base64). */
   browser_agent_screenshot: { args: { pageId: string }; result: string };
   browser_close: { args: { pageId: string }; result: void };
+  /** Klavye odağını sayfaya verir. */
+  browser_focus: { args: { pageId: string }; result: void };
+  browser_set_zoom: { args: { pageId: string; factor: number }; result: void };
+  /** Menü ya da pencere açılırken sayfanın yerinde duracak JPEG (base64); şifre görülen sayfada verilmez. */
+  browser_still: { args: { pageId: string }; result: string };
 }
 
 export type BrowserCommandName = keyof BrowserCommands;
@@ -61,10 +66,12 @@ export const BROWSER_COMMANDS = [
   "browser_mount", "browser_navigate", "browser_go_back", "browser_go_forward", "browser_reload", "browser_stop",
   "browser_set_bounds", "browser_set_visible", "browser_set_muted", "browser_extract_text",
   "browser_has_password_field", "browser_kasa_fill", "browser_agent_snapshot", "browser_agent_act",
-  "browser_agent_screenshot", "browser_close",
+  "browser_agent_screenshot", "browser_close", "browser_focus", "browser_set_zoom", "browser_still",
 ] as const satisfies readonly BrowserCommandName[];
 
 export const BROWSER_EVENT_STATE = "masa://browser-state";
+/** Sekmenin ikincil durumu: simge, ses, yakınlaştırma, klavye odağı (yalnız değişen alan gelir). */
+export const BROWSER_EVENT_DETAIL = "masa://browser-detail";
 export const BROWSER_EVENT_NEW_TAB = "masa://browser-new-tab";
 export const BROWSER_EVENT_BLOCKED = "masa://browser-blocked";
 export const BROWSER_EVENT_CRASHED = "masa://browser-crashed";
@@ -79,7 +86,8 @@ export const BROWSER_UNRESPONSIVE = "render_process_unresponsive";
 
 export type BrowserBlockedKind = "navigation" | "download" | "external_scheme" | "popup";
 export type BrowserShortcutKey =
-  | "Ctrl+K" | "Ctrl+L" | "Ctrl+T" | "Ctrl+W" | "Ctrl+Shift+T" | "Alt+Left" | "Alt+Right" | "F5";
+  | "Ctrl+K" | "Ctrl+L" | "Ctrl+T" | "Ctrl+W" | "Ctrl+Shift+T" | "Alt+Left" | "Alt+Right" | "F5"
+  | "Ctrl+Tab" | "Ctrl+Shift+Tab" | "Ctrl+H";
 
 /** Rust → "main" olay yükleri (alan adları camelCase). */
 export interface BrowserEvents {
@@ -87,7 +95,9 @@ export interface BrowserEvents {
     pageId: string; url: string; title: string; loading: boolean;
     canGoBack: boolean; canGoForward: boolean; error: string | null;
   };
-  "masa://browser-new-tab": { fromPageId: string; url: string };
+  "masa://browser-detail": { pageId: string; favicon?: string; audible?: boolean; muted?: boolean; zoom?: number; focused?: boolean };
+  /** `background`: Ctrl ile tıklandı; sekme arkada açılır. */
+  "masa://browser-new-tab": { fromPageId: string; url: string; background?: boolean };
   "masa://browser-blocked": { pageId: string; kind: BrowserBlockedKind; url: string; reason: string };
   "masa://browser-crashed": { pageId: string; reason: string };
   "masa://browser-shortcut": { pageId: string; key: BrowserShortcutKey };

@@ -128,7 +128,7 @@ test("P14b: 1) günlük bakış verisi ana ekranda basılmaz; güvenli adres dah
   });
   expect(openedBrowser).toBe(true);
   await expect(page).toHaveURL(/#\/terminaller/);
-  await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/1");
+  await expect(page.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/1");
   const opened = await page.evaluate(() => (window as unknown as { __openedUrls: string[] }).__openedUrls);
   expect(opened).toEqual([]);
 
@@ -231,7 +231,7 @@ test("P14b: 4) tehlikeli şemalar (javascript:, file:, data:) ve HTML/XSS engell
   });
   expect(ok).toBe(true);
   await expect(page).toHaveURL(/#\/terminaller/);
-  await expect(page.getByRole("textbox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/safe");
+  await expect(page.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue("https://sahtekisi.github.io/ahbar/safe");
   expect(await page.evaluate(() => (window as unknown as { __openedUrls: string[] }).__openedUrls)).toEqual([]);
 
   const xss = await page.evaluate(() => (window as unknown as { __xss: boolean }).__xss);

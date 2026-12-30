@@ -2,11 +2,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
-  abortAgentBrowserAction, BROWSER_AGENT_CONTROL_KEY, BROWSER_HOMEPAGE_KEY, BROWSER_SHARE_AUTO_OFF_KEY,
-  DEFAULT_BROWSER_HOMEPAGE, getBrowserAgentControlEnabled, getBrowserHomepage, getShareAutoOffOnNav, setSetting,
+  abortAgentBrowserAction, BROWSER_AGENT_CONTROL_KEY, BROWSER_HOMEPAGE_KEY, BROWSER_NEW_TAB_KEY, BROWSER_SHARE_AUTO_OFF_KEY,
+  DEFAULT_BROWSER_HOMEPAGE, getBrowserAgentControlEnabled, getBrowserHomepage, getNewTabStartPage, getShareAutoOffOnNav, setSetting,
 } from "../../app/actions";
+import { BROWSER_SEARCH_ENGINE_KEY, getSearchEngine, SEARCH_ENGINES } from "../../browser/search";
 import { normalizeAddressInput } from "../../browser/url";
-import { Input } from "../../components/ui";
+import { Input, Segmented } from "../../components/ui";
 import { useStore } from "../../lib/store";
 import { TR } from "../../metin/tr";
 import { t } from "../../lib/dil";
@@ -42,7 +43,7 @@ export function BrowserSection() {
     }
   };
 
-  const toggleSetting = async (key: string, next: boolean) => {
+  const toggleSetting = async (key: string, next: boolean | string) => {
     setError("");
     setNote("");
     setBusy(true);
@@ -101,6 +102,32 @@ export function BrowserSection() {
           )}
         </div>
       </form>
+
+      <div className="setting-row">
+        <div className="setting-copy">
+          <span className="launch-name">{t("Yeni sekmede açılan", "New tab opens")}</span>
+          <span className="meta">{t("Başlangıç sayfası son gezdiğin siteleri ve kapanan sekmeleri gösterir; internete bağlanmaz.", "The start page shows your recent sites and closed tabs; it doesn't go online.")}</span>
+        </div>
+        <Segmented<"home" | "start">
+          label={t("Yeni sekmede açılan", "New tab opens")}
+          value={getNewTabStartPage(settings) ? "start" : "home"}
+          onChange={(v) => void toggleSetting(BROWSER_NEW_TAB_KEY, v)}
+          options={[{ id: "home", label: TR.tarayici.anaSayfaBaslik }, { id: "start", label: t("Başlangıç sayfası", "Start page") }]}
+        />
+      </div>
+
+      <div className="setting-row">
+        <div className="setting-copy">
+          <span className="launch-name">{t("Arama motoru", "Search engine")}</span>
+          <span className="meta">{t("Adres çubuğuna adres yerine kelime yazınca burada aranır.", "Words typed in the address bar are searched here.")}</span>
+        </div>
+        <Segmented
+          label={t("Arama motoru", "Search engine")}
+          value={getSearchEngine(settings).id}
+          onChange={(v) => void toggleSetting(BROWSER_SEARCH_ENGINE_KEY, v)}
+          options={SEARCH_ENGINES.map((e) => ({ id: e.id, label: e.label }))}
+        />
+      </div>
 
       <div className="setting-row">
         <div className="setting-copy">

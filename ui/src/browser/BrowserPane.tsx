@@ -1,16 +1,17 @@
 // P48/P49 dahili tarayıcı bölmesi:
-// - Araç çubuğu: Geri, İleri, Yenile/Durdur, yalnız http(s) adres çubuğu, Kayıtsız / Kayıt dışı alan adı rozetleri,
-//   Ajanla paylaş (aria-pressed), Geçmiş, Kayıtsız sekme aç, Dış tarayıcıda aç.
+// - Araç çubuğu: Geri, İleri, Yenile/Durdur, adres ve arama kutusu (BrowserAddress), rozetler, Ajanla paylaş (aria-pressed),
+//   Kasadan doldur, Geçmiş ve "⋯" menüsü (BrowserMore). Sekme şeridi BrowserTabs, boş sekme BrowserStart.
+// - Üst katman ya da öneri listesi açılınca sayfanın o anki resmi yerinde kalır; native görünüm HTML'in üstünde çizildiği için gizlenir.
 // - Tauri kipinde ResizeObserver + rAF coalescing ile browser_set_bounds, üst katman/sekme dışı gizlemede browser_set_visible.
 // - Tauri dışı (5173 web) kipinde iframe KULLANMADAN güvenli yer tutucu + "Dış tarayıcıda aç" düğmesi.
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, EyeOff, Globe, History, KeyRound, Plus, RefreshCw, Share2, ShieldAlert, X,
+  AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Globe, History, KeyRound, RefreshCw, Share2, ShieldAlert, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
-  abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, findBrowserTab, navigateBrowserPage,
-  openBrowserTab, paneTabs, selectBrowserTab, toggleBrowserShare,
+  abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage,
+  getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, toggleBrowserShare, zoomBrowserPage,
 } from "../app/actions";
 import {
   dismissKasaFillPrompt, kasaErrorText, kasaFillBrowserPage, kasaFillCandidates,
@@ -25,9 +26,13 @@ import { ajanEylem, tarayiciDugme, tarayiciHataKarti, tarayiciNeden, tarayiciSay
 import {
   beginPageMount, endPageMount, isPageMounted, isPageMounting, markPageMounted, mountBrowserPage, tryInvokeBrowser,
 } from "./bridge";
+import { BrowserAddress } from "./BrowserAddress";
+import { BrowserMore } from "./BrowserMore";
+import { BrowserStart } from "./BrowserStart";
+import { BrowserTabs } from "./BrowserTabs";
 import "./browserTabs.css";
 import type { BrowserBounds } from "./ipc";
-import { subscribeBrowserRelayout } from "./useBrowserBridge";
+import { STILL_WAIT_MS, subscribeBrowserRelayout } from "./useBrowserBridge";
 import { t } from "../lib/dil";
 
 const MIN_VIEWPORT_PX = 10;
@@ -38,18 +43,6 @@ function hostOfUrl(url: string): string {
   } catch {
     return url;
   }
-}
-
-function tabLabel(tab: BrowserPageState): string {
-  if (tab.title && tab.title.trim()) return tab.title.trim();
-  if (tab.url) {
-    try {
-      return new URL(tab.url).hostname || tab.url;
-    } catch {
-      return tab.url;
-    }
-  }
-  return tab.incognito ? TR.tarayici.kayitsizRozet : TR.tarayici.yeniSekme;
 }
 
 function readLogicalBounds(el: HTMLElement | null): BrowserBounds | null {
@@ -93,50 +86,62 @@ export function BrowserPane({
   const view = useStore((s) => s.view);
   const setStore = useStore((s) => s.set);
 
-  const [draftUrl, setDraftUrl] = useState(page?.url ?? "");
-  const [urlFocusTab, setUrlFocusTab] = useState<string | null>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [coverReady, setCoverReady] = useState(false);
+  const [still, setStill] = useState<{ tabId: string; url: string; src: string } | null>(null);
   const [formErrorState, setFormErrorState] = useState<{ tabId: string; msg: string }>({ tabId: "", msg: "" });
   const [fillNoticeState, setFillNoticeState] = useState<{ tabId: string; msg: string }>({ tabId: "", msg: "" });
   const [fillBusy, setFillBusy] = useState(false);
   const [fillChoicesState, setFillChoicesState] = useState<{ tabId: string; items: KasaFillCandidate[] } | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
 
-  const urlFocused = urlFocusTab === activeTabId;
   const formError = formErrorState.tabId === activeTabId ? formErrorState.msg : "";
   const fillNotice = fillNoticeState.tabId === activeTabId ? fillNoticeState.msg : "";
   const fillChoices = fillChoicesState && fillChoicesState.tabId === activeTabId ? fillChoicesState.items : null;
-  const setUrlFocused = (v: boolean) => setUrlFocusTab(v ? activeTabId : null);
   const setFormError = (msg: string) => setFormErrorState({ tabId: activeTabId, msg });
   const setFillNotice = (msg: string) => setFillNoticeState({ tabId: activeTabId, msg });
   const setFillChoices = (items: KasaFillCandidate[] | null) =>
     setFillChoicesState(items ? { tabId: activeTabId, items } : null);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastBoundsRef = useRef<BrowserBounds | null>(null);
   const lastVisibleRef = useRef<boolean | null>(null);
 
   const tauriMode = insideTauri();
   const loadFailed = useMemo(() => Boolean(tarayiciSayfaHatasi(page?.error ?? "")), [page?.error]);
-  const activeNative = tauriMode && view === "terminals" && visible && !overlayOpen && Boolean(page?.url) && !page?.crashed && !loadFailed;
+  // Üst katman (menü, pencere) ya da adres önerileri: sayfa resmi alınana dek en çok STILL_WAIT_MS yerinde kalır.
+  const wantCover = overlayOpen || suggestOpen;
+  const covered = wantCover && coverReady;
+  const activeNative = tauriMode && view === "terminals" && visible && !covered && Boolean(page?.url) && !page?.crashed && !loadFailed;
 
-  // Dışarıdan sayfa URL'si değiştiğinde (odakta değilken) adres çubuğunu eşitle
   const pageUrl = page?.url ?? "";
-  const shownUrl = urlFocused ? draftUrl : pageUrl;
+
+  useEffect(() => {
+    if (!wantCover) return;
+    let gone = false;
+    const ready = () => { if (!gone) setCoverReady(true); };
+    // Yalnız o anda görünen sayfanın resmi alınır; gelmezse (şifre alanı, eski kabuk) sayfa resimsiz gizlenir.
+    if (tauriMode && lastVisibleRef.current && isPageMounted(activeTabId)) {
+      void tryInvokeBrowser("browser_still", { pageId: activeTabId }).then((data) => {
+        if (gone) return;
+        setStill(data && /^[A-Za-z0-9+/=]+$/.test(data) ? { tabId: activeTabId, url: pageUrl, src: `data:image/jpeg;base64,${data}` } : null);
+        ready();
+      });
+    }
+    const id = setTimeout(ready, tauriMode && lastVisibleRef.current ? STILL_WAIT_MS : 0);
+    return () => {
+      gone = true;
+      clearTimeout(id);
+      setCoverReady(false);
+    };
+  }, [wantCover, tauriMode, activeTabId, pageUrl]);
 
   // Aktif sekme değiştiğinde yalnız dış sistem ref'lerini sıfırla (setState kullanılmaz)
   useEffect(() => {
     lastBoundsRef.current = null;
     lastVisibleRef.current = null;
   }, [activeTabId]);
-
-  // Boş yeni sekme açıldığında adres çubuğuna odaklan
-  useEffect(() => {
-    if (focused && visible && !pageUrl) {
-      inputRef.current?.focus();
-    }
-  }, [focused, visible, pageUrl]);
 
   // Bounds + mount/visible senkronizasyonu (ResizeObserver + window.resize + relayout, rAF birleştirmeli)
   const syncNativeLayoutRef = useRef<() => void>(() => {});
@@ -152,7 +157,7 @@ export function BrowserPane({
   const syncNativeLayout = useCallback(() => {
     if (!tauriMode || !page) return;
     const bounds = readLogicalBounds(viewportRef.current);
-    const shouldShow = view === "terminals" && visible && !overlayOpen && Boolean(page.url) && !page.crashed && !loadFailed && bounds !== null;
+    const shouldShow = view === "terminals" && visible && !covered && Boolean(page.url) && !page.crashed && !loadFailed && bounds !== null;
 
     if (!page.url || page.crashed || loadFailed) {
       if (isPageMounted(activeTabId) && lastVisibleRef.current !== false) {
@@ -184,6 +189,10 @@ export function BrowserPane({
             markPageMounted(activeTabId, true);
             // B4: mount sırasında gelen NavigationCompleted hatası kart görünürken WebView2'yi gizlesin.
             scheduleSync();
+            const fresh = findBrowserTab(useStore.getState().browserPages, activeTabId)?.tab;
+            // Yeniden açılan (çökme sonrası) sekme sessizliğini ve yakınlaştırmasını korur.
+            if (fresh?.muted) void tryInvokeBrowser("browser_set_muted", { pageId: activeTabId, muted: true });
+            if (fresh?.zoom && fresh.zoom !== 1) void tryInvokeBrowser("browser_set_zoom", { pageId: activeTabId, factor: fresh.zoom });
             if (typed) void tryInvokeBrowser("browser_navigate", { pageId: activeTabId, url: typed });
             // Bölme bu arada başka sekmeye geçtiyse kendi eşitlemesi bu sekmeyi bilmez: üstte kalmasın.
             const pane = findBrowserTab(useStore.getState().browserPages, activeTabId)?.pane;
@@ -216,7 +225,7 @@ export function BrowserPane({
       lastVisibleRef.current = shouldShow;
       void tryInvokeBrowser("browser_set_visible", { pageId: activeTabId, visible: shouldShow });
     }
-  }, [tauriMode, page, activeTabId, view, visible, overlayOpen, loadFailed, scheduleSync]);
+  }, [tauriMode, page, activeTabId, view, visible, covered, loadFailed, scheduleSync]);
 
   useEffect(() => {
     syncNativeLayoutRef.current = syncNativeLayout;
@@ -273,16 +282,37 @@ export function BrowserPane({
     }));
   };
 
-  const onSubmitUrl = async (e: FormEvent) => {
+  const onGo = async (raw: string) => {
+    const res = await navigateBrowserPage(activeTabId, raw);
+    if (!res.ok) setFormError(res.error ?? t("Geçersiz adres.", "Invalid address."));
+    return res.ok;
+  };
+
+  /** Bölmenin içindeyken (sekme şeridi, araç çubuğu) tarayıcı kısayolları; sayfanın içinden gelenler useBrowserBridge'de. */
+  const onPaneKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented) return;
+    const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
+    const key = e.key.toLowerCase();
+    let run: (() => void) | null = null;
+    if (ctrl && !e.shiftKey && key === "w") run = () => void closeBrowserPage(activeTabId);
+    else if (ctrl && !e.shiftKey && key === "t") run = () => { openBrowserTab(pane.id, "", { incognito: page.incognito, useHomepage: !page.incognito && !getNewTabStartPage() }); };
+    else if (ctrl && !e.shiftKey && key === "l") run = () => {
+      const input = e.currentTarget?.querySelector<HTMLInputElement>(".browser-url-input");
+      input?.focus();
+      input?.select();
+    };
+    else if (ctrl && !e.shiftKey && key === "h") run = () => setStore({ browserHistoryOpen: true });
+    else if (ctrl && e.key === "Tab") { if (cycleBrowserTab(activeTabId, e.shiftKey ? -1 : 1)) run = () => undefined; }
+    else if (ctrl && (key === "+" || key === "=")) run = () => zoomBrowserPage(activeTabId, 1);
+    else if (ctrl && key === "-") run = () => zoomBrowserPage(activeTabId, -1);
+    else if (ctrl && key === "0") run = () => zoomBrowserPage(activeTabId, 0);
+    else if (e.key === "F5" || (ctrl && !e.shiftKey && key === "r")) run = () => { if (!page.loading) onReloadOrStop(); };
+    else if (e.altKey && !e.ctrlKey && e.key === "ArrowLeft") run = () => { if (page.canGoBack) void tryInvokeBrowser("browser_go_back", { pageId: activeTabId }); };
+    else if (e.altKey && !e.ctrlKey && e.key === "ArrowRight") run = () => { if (page.canGoForward) void tryInvokeBrowser("browser_go_forward", { pageId: activeTabId }); };
+    if (!run) return;
     e.preventDefault();
-    setFormError("");
-    const res = await navigateBrowserPage(activeTabId, shownUrl);
-    if (!res.ok) {
-      setFormError(res.error ?? t("Geçersiz adres.", "Invalid address."));
-      return;
-    }
-    setUrlFocused(false);
-    inputRef.current?.blur();
+    e.stopPropagation();
+    run();
   };
 
   const onShareToggle = async () => {
@@ -403,55 +433,14 @@ export function BrowserPane({
           : TR.tarayici.gezinmeEngelli
     : null;
 
+  // Resim native görünümün altında durur; menü kapanınca görünüm geri gelene dek de boşluk olmaz.
+  const shownStill = still && still.tabId === activeTabId && still.url === page.url ? still.src : null;
+  const blockedHost = page.blocked && page.blocked.url && page.blocked.kind !== "external_scheme" ? hostOfUrl(page.blocked.url) : "";
+
   return (
-    <div className="browser-pane" data-page-id={activeTabId} data-pane-id={pane.id} data-incognito={page.incognito || undefined}>
-      <div className="browser-tabs" role="tablist" aria-label={TR.tarayici.sekmeSeridi} data-testid="browser-tab-strip">
-        {tabs.map((t) => {
-          const isActive = t.id === activeTabId;
-          const label = tabLabel(t);
-          const hasPrompt = allPrompts.some((pr) => pr.page_id === t.id);
-          return (
-            <div
-              key={t.id}
-              className="browser-tab-item"
-              data-active={isActive || undefined}
-              data-incognito={t.incognito || undefined}
-            >
-              <button
-                type="button"
-                role="tab"
-                className="browser-tab-btn"
-                aria-selected={isActive}
-                title={t.url ? `${label} — ${t.url}` : label}
-                onClick={() => selectBrowserTab(t.id)}
-              >
-                <Icon as={t.incognito ? EyeOff : Globe} size={12} />
-                <span className="browser-tab-title">{label}</span>
-                {hasPrompt && <span className="browser-tab-dot" aria-hidden="true" />}
-              </button>
-              <button
-                type="button"
-                className="browser-tab-close"
-                aria-label={`${TR.tarayici.sekmeKapat}: ${label}`}
-                title={TR.tarayici.sekmeKapat}
-                onClick={() => void closeBrowserPage(t.id)}
-              >
-                <Icon as={X} size={11} />
-              </button>
-            </div>
-          );
-        })}
-        <button
-          type="button"
-          className="btn browser-tab-add"
-          data-variant="ghost"
-          aria-label={TR.tarayici.yeniSekme}
-          title={`${TR.tarayici.yeniSekme} (Ctrl+T)`}
-          onClick={() => openBrowserTab(pane.id, "", { useHomepage: true })}
-        >
-          <Icon as={Plus} size={13} />
-        </button>
-      </div>
+    <div className="browser-pane" data-page-id={activeTabId} data-pane-id={pane.id} data-incognito={page.incognito || undefined}
+      onKeyDown={onPaneKeyDown}>
+      <BrowserTabs paneId={pane.id} tabs={tabs} activeId={activeTabId} />
       <div className="browser-bar" role="toolbar" aria-label={t("Tarayıcı araç çubuğu", "Browser toolbar")}>
         <div className="browser-nav">
           <button
@@ -489,32 +478,14 @@ export function BrowserPane({
           </button>
         </div>
 
-        <form className="browser-url-form" onSubmit={(e) => void onSubmitUrl(e)}>
-          <input
-            ref={inputRef}
-            type="text"
-            className="input browser-url-input"
-            aria-label={TR.tarayici.adresEtiket}
-            data-page-url={activeTabId}
-            placeholder={TR.tarayici.adresYer}
-            value={shownUrl}
-            autoComplete="off"
-            spellCheck={false}
-            onFocus={(e) => {
-              setUrlFocused(true);
-              setDraftUrl(pageUrl);
-              e.currentTarget.select();
-            }}
-            onBlur={() => setUrlFocused(false)}
-            onChange={(e) => {
-              // Odak kutudayken sekme değişirse onFocus yeniden gelmez; yazılanın görünmesi için burada da işaretlenir.
-              if (!urlFocused) setUrlFocused(true);
-              setDraftUrl(e.target.value);
-              if (formError) setFormError("");
-            }}
-          />
-        </form>
-
+        <BrowserAddress
+          page={page}
+          focusKey={focused && visible && !pageUrl ? activeTabId : null}
+          onGo={onGo}
+          onError={setFormError}
+          onSuggest={setSuggestOpen}
+          onLeave={() => focusBrowserPage(activeTabId)}
+          badges={(
         <div className="browser-badges">
           {page.incognito && (
             <span className="browser-badge" data-tone="incognito" title={TR.tarayici.kayitsizIpucu}>
@@ -537,11 +508,13 @@ export function BrowserPane({
             </span>
           )}
         </div>
+          )}
+        />
 
         <div className="browser-actions">
           <button
             type="button"
-            className="btn browser-icon-btn"
+            className="btn browser-icon-btn browser-wide-only"
             data-variant="ghost"
             disabled={!isHttpsPage || fillBusy}
             aria-label={TR.tarayici.kasadanDoldur}
@@ -553,6 +526,7 @@ export function BrowserPane({
           <button
             type="button"
             className="btn browser-share-btn"
+            aria-label={page.shared ? TR.tarayici.paylasiliyor : TR.tarayici.paylas}
             data-variant={page.shared ? "primary" : "ghost"}
             aria-pressed={page.shared}
             disabled={shareDisabled}
@@ -564,39 +538,19 @@ export function BrowserPane({
           </button>
           <button
             type="button"
-            className="btn browser-icon-btn"
+            className="btn browser-icon-btn browser-wide-only"
             data-variant="ghost"
             aria-label={TR.tarayici.gecmis}
-            title={TR.tarayici.gecmis}
+            title={`${TR.tarayici.gecmis} (Ctrl+H)`}
             onClick={() => setStore({ browserHistoryOpen: true })}
           >
             <Icon as={History} size={14} />
           </button>
-          <button
-            type="button"
-            className="btn browser-icon-btn"
-            data-variant="ghost"
-            aria-label={TR.tarayici.kayitsizAc}
-            title={TR.tarayici.kayitsizAc}
-            onClick={() => openBrowserTab(pane.id, "", { incognito: true })}
-          >
-            <Icon as={EyeOff} size={14} />
-          </button>
-          <button
-            type="button"
-            className="btn browser-icon-btn"
-            data-variant="ghost"
-            disabled={!safeExternal}
-            aria-label={TR.tarayici.disTarayici}
-            title={TR.tarayici.disTarayici}
-            onClick={() => {
-              if (safeExternal) void openExternalUrl(page.url);
-            }}
-          >
-            <Icon as={ExternalLink} size={14} />
-          </button>
+          <BrowserMore page={page} paneId={pane.id} fillDisabled={!isHttpsPage || fillBusy} onFill={() => void onKasaFillClick()} />
         </div>
       </div>
+
+      <div className="browser-progress" data-on={page.loading || undefined} aria-hidden="true">{page.loading && <i key={activeTabId + pageUrl} />}</div>
 
       {showAgentBanner && agentActivity && (
         <div className="browser-banner" data-tone="warn" role="status" data-testid="browser-agent-banner">
@@ -721,10 +675,19 @@ export function BrowserPane({
       {page.blocked && blockedMessage && (
         <div className="browser-banner" data-tone="warn" role="status" data-testid="browser-blocked-banner">
           <Icon as={AlertTriangle} size={14} />
-          <span className="browser-banner-text">
+          <span className="browser-banner-text" title={page.blocked.reason || undefined}>
             {blockedMessage}
-            {page.blocked.reason ? ` (${page.blocked.reason})` : ""}
+            {blockedHost && <em>{blockedHost}</em>}
           </span>
+          {page.blocked.kind === "popup" && isSafeHttpUrl(page.blocked.url) && (
+            <button type="button" className="btn" data-variant="default" onClick={() => {
+              const url = page.blocked!.url;
+              dismissBlocked();
+              openBrowserTab(pane.id, url, { incognito: page.incognito, afterTabId: activeTabId });
+            }}>
+              {t("Sekmede aç", "Open in a tab")}
+            </button>
+          )}
           {page.blocked.kind === "download" && isSafeHttpUrl(page.blocked.url) && (
             <button
               type="button"
@@ -749,27 +712,21 @@ export function BrowserPane({
       )}
 
       <div ref={viewportRef} className="browser-viewport" data-testid="browser-viewport">
+        {shownStill && !page.crashed && !navError && (
+          <img className="browser-still" data-testid="browser-still" src={shownStill} alt="" aria-hidden="true" draggable={false} />
+        )}
         {page.crashed ? (
-          <div className="browser-card" role="alert" data-testid="browser-crash-card">
+          <div className="browser-card" role="alert" data-testid="browser-crash-card" title={page.crashed}>
             <Icon as={AlertTriangle} size={20} />
             <h2 className="card-title">{TR.tarayici.cokmeBaslik}</h2>
             <p className="meta">{TR.tarayici.cokmeAciklama}</p>
-            <p className="meta faint mono">{page.crashed}</p>
             <button type="button" className="btn" data-variant="primary" onClick={onRecoverCrash}>
               <Icon as={RefreshCw} size={14} />
               {TR.tarayici.yenile}
             </button>
           </div>
         ) : !page.url ? (
-          <div className="browser-card" data-testid="browser-empty-card">
-            <Icon as={page.incognito ? EyeOff : Globe} size={20} />
-            <h2 className="card-title">
-              {page.incognito ? TR.tarayici.kayitsizRozet : TR.tarayici.bosSekmeBaslik}
-            </h2>
-            <p className="meta">
-              {page.incognito ? TR.tarayici.kayitsizIpucu : TR.tarayici.bosSekmeAciklama}
-            </p>
-          </div>
+          <BrowserStart key={activeTabId} page={page} paneId={pane.id} />
         ) : !tauriMode ? (
           <div className="browser-web-fallback" data-testid="browser-web-fallback">
             <Icon as={Globe} size={20} />
@@ -790,8 +747,8 @@ export function BrowserPane({
               {TR.tarayici.disTarayici}
             </button>
           </div>
-        ) : overlayOpen ? (
-          <div className="browser-card browser-overlay-hold" data-testid="browser-overlay-hold">
+        ) : covered && !shownStill && !navError ? (
+          <div className="browser-overlay-hold" data-testid="browser-overlay-hold">
             <span className="meta faint">{TR.tarayici.ustKatmanAcik}</span>
           </div>
         ) : navError ? (
