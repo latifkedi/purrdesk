@@ -93,7 +93,7 @@ export function useBrowserBridge(): void {
   // v0.3 (6): İzin kapatıldığında süren ajan tarayıcı işlemini hemen durdur
   useEffect(() => {
     if (!agentControlEnabled) {
-      useStore.setState({ browserAgentPaused: false, browserAgentSession: null });
+      useStore.setState({ browserAgentSession: null });
       if (agentActivity) abortAgentBrowserAction("izin kapatıldı");
     }
   }, [agentControlEnabled, agentActivity]);

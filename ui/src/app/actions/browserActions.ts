@@ -1,6 +1,6 @@
 // P48 / P49: dahili tarayıcı sayfaları, gezinme kaydı ve ajanla sayfa paylaşımı eylemleri.
 import { client } from "../connection";
-import { insideTauri, isSafeHttpUrl } from "../../lib/daemon";
+import { insideTauri, isLocalPageUrl, isSafeHttpUrl } from "../../lib/daemon";
 import type { BrowserAgentPrompt, BrowserExclusions, BrowserVisitClearParams } from "../../lib/protocol.gen";
 import { useStore } from "../../lib/store";
 import type { BrowserPageState } from "../../lib/store";
@@ -17,10 +17,9 @@ import { BROWSER_BOOKMARKS_KEY, BOOKMARK_MAX, readBookmarks, toggledBookmarks } 
 import { faviconFor, forgetFavicons, isFaviconData, rememberFavicon } from "../../browser/favicons";
 import { forgetSiteZoom, rememberSiteZoom, siteZoom } from "../../browser/siteZoom";
 import { isLoopbackUrl, loopbackMessage, resolveAddressInput } from "../../browser/search";
-import { copyText } from "../../lib/buildInfo";
 import {
   containsForbiddenLocalPath, isAuthPath, isHostExcluded, normalizeAddressInput, originOf, sanitizeSharedText,
-  sanitizeTitle, stripQueryFragment,
+  sanitizeTitle, historyUrl, stripQueryFragment,
 } from "../../browser/url";
 import { TR } from "../../metin/tr";
 import { setSetting } from "./sessionActions";
@@ -250,7 +249,7 @@ export async function recordBrowserVisit(
     }
     return;
   }
-  const cleanUrl = stripQueryFragment(rawUrl);
+  const cleanUrl = historyUrl(rawUrl);
   if (!cleanUrl) return;
   const cleanTitle = sanitizeTitle(title);
 
@@ -315,6 +314,7 @@ export async function unshareBrowserPage(pageId: string, notifyDaemon = true): P
  * Sekmeler yeniden bildirilir; daemon'da kalmayan paylaşım süresi dolmadıysa baştan kurulur.
  */
 export async function resyncBrowserAfterReconnect(): Promise<void> {
+  if (useStore.getState().browserAgentPaused) syncAgentPaused();
   syncOpenBrowserTabs();
   const shared = allBrowserTabs(useStore.getState().browserPages).filter((p) => p.shared && !p.incognito);
   if (shared.length === 0) return;
@@ -776,11 +776,8 @@ export function focusBrowserPageSoon(pageId: string): void {
 
 /** Günlük Bakış, Notlar ve terminal içi http(s) bağlantılarını dahili tarayıcıda açar. */
 export function openBrowserUrl(url: string, opts?: { preferSplit?: boolean }): boolean {
-  if (!isSafeHttpUrl(url) || containsForbiddenLocalPath(url)) {
-    // Yerel sunucu bağlantısı (ör. http://localhost:5173): sessizce hiçbir şey olmasın diye nedeni söylenir.
-    if (isLoopbackUrl(url)) {
-      void copyText(url).then((ok) => useStore.getState().set({ notice: loopbackMessage(ok) }));
-    }
+  if ((!isSafeHttpUrl(url) && !isLocalPageUrl(url)) || containsForbiddenLocalPath(url)) {
+    if (isLoopbackUrl(url)) useStore.getState().set({ notice: loopbackMessage() });
     return false;
   }
   const pane = opts?.preferSplit ? visibleBrowserPane() : null;
@@ -840,6 +837,14 @@ export async function navigateBrowserPage(pageId: string, rawUrl: string): Promi
   if (!page.incognito) syncOpenBrowserTabs();
 
   if (insideTauri()) {
+    // Yerel (localhost) ve genel sayfalar ayrı ortamda açılır: tür değişince sekme kapatılıp yenisiyle yüklenir.
+    const swap = isPageMounted(pageId) && isLocalPageUrl(norm.url) !== isLocalPageUrl(page.url) && Boolean(page.url);
+    if (swap) {
+      await tryInvokeBrowser("browser_close", { pageId });
+      markPageMounted(pageId, false);
+      updateBrowserPage(pageId, { canGoBack: false, canGoForward: false });
+      useStore.setState((cur) => ({ browserPages: [...cur.browserPages] }));
+    }
     if (isPageMounted(pageId)) {
       try {
         await invokeBrowser("browser_navigate", { pageId, url: norm.url });
@@ -1024,7 +1029,7 @@ export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]
   }
 
   if (!ev.loading && !ev.error && nextUrl && isSafeHttpUrl(nextUrl)) {
-    const clean = stripQueryFragment(nextUrl);
+    const clean = historyUrl(nextUrl);
     if (!page.incognito && !excluded && clean && lastRecordedUrlByPage.get(page.id) !== clean) {
       void recordBrowserVisit(page.id, nextUrl, cleanTitle);
     }
@@ -1099,21 +1104,62 @@ export async function flushBrowserVisits(): Promise<void> {
 }
 
 /** v0.3 (6): Süren ajan tarayıcı işlemini anında durdurur (Esc veya izin kapatma). */
-export function abortAgentBrowserAction(reason = "kullanıcı durdurdu (Esc)"): void {
+export function abortAgentBrowserAction(reason = "kullanıcı durdurdu (Esc)", paused?: boolean): void {
   agentAbortGen += 1;
+  answerAgentAsk(false);
   if (agentSessionTimer) clearTimeout(agentSessionTimer);
   useStore.setState({ browserAgentActivity: null, browserAgentRequests: [], browserAgentSession: null });
-  void client.request("browser.agent.stop", { reason }).catch(() => undefined);
+  void client.request("browser.agent.stop", paused === undefined ? { reason } : { reason, paused }).catch(() => undefined);
 }
 
 /** Durdur düğmesi ve Esc: süren adımı keser, kullanıcı Devam et diyene kadar yeni isteği de yürütmez. */
 export function pauseAgentBrowser(): void {
-  useStore.setState({ browserAgentPaused: true });
-  abortAgentBrowserAction("kullanıcı durdurdu; Devam et diyene kadar tarayıcıyı kullanma");
+  setAgentPaused(true);
+  abortAgentBrowserAction("kullanıcı durdurdu; Devam et diyene kadar tarayıcıyı kullanma", true);
+}
+
+/** Durdur uygulama yeniden açılınca da geçerlidir; daemon da bilir, paylaşılan sayfa metni de kapanır. */
+function setAgentPaused(paused: boolean): void {
+  useStore.setState({ browserAgentPaused: paused });
+  try {
+    if (paused) localStorage.setItem(AGENT_PAUSED_STORE, "1"); else localStorage.removeItem(AGENT_PAUSED_STORE);
+  } catch { /* depo kapalı */ }
+}
+
+/** Bağlantı kurulunca daemon'a son durumu bildirir (daemon yeniden başlamışsa Durdur'u unutmuştur). */
+function syncAgentPaused(): void {
+  const paused = useStore.getState().browserAgentPaused;
+  void client.request("browser.agent.stop", { reason: "bağlantı yenilendi", paused }).catch(() => undefined);
 }
 
 export function resumeAgentBrowser(): void {
-  useStore.setState({ browserAgentPaused: false });
+  setAgentPaused(false);
+  syncAgentPaused();
+}
+
+/** Ajanın sorulan adımı (para, kalıcı silme, şifre/kart): kullanıcı tek tuşla yanıtlar; Durdur ve süre dolması "hayır"dır. */
+const AGENT_PAUSED_STORE = "masa.ajan_tarayicida_durdu";
+const AGENT_ASK_MS = 60_000;
+let askDone: ((ok: boolean) => void) | null = null;
+/** Şifre/kart izni aynı sayfadaki öteki alanlar için de geçerlidir (form her kutuda sormasın); ödeme ve silme her seferinde sorulur. */
+let secretOk: { page: string; until: number } | null = null;
+
+export function answerAgentAsk(ok: boolean): void {
+  askDone?.(ok);
+}
+
+const hostOf = (url: string) => { try { return new URL(url).host; } catch { return ""; } };
+
+async function askAgentStep(tab: BrowserPageState, kind: string, label: string): Promise<boolean> {
+  const page = `${tab.id} ${stripQueryFragment(tab.url)}`;
+  if (kind === "secret" && secretOk?.page === page && Date.now() < secretOk.until) return true;
+  const ok = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => askDone?.(false), AGENT_ASK_MS);
+    askDone = (v) => { clearTimeout(timer); askDone = null; useStore.setState({ browserAgentAsk: null }); resolve(v); };
+    useStore.setState({ browserAgentAsk: { pageId: tab.id, kind, label: sanitizeTitle(label), host: hostOf(tab.url) } });
+  });
+  if (ok && kind === "secret") secretOk = { page, until: Date.now() + 5 * 60_000 };
+  return ok;
 }
 
 const AGENT_SESSION_MS = 20_000;
@@ -1128,18 +1174,105 @@ function noteAgentStep(pageId: string, action: string): void {
   agentSessionTimer = setTimeout(() => useStore.setState({ browserAgentSession: null }), AGENT_SESSION_MS);
 }
 
-/** Sayfanın açılıp yüklenmesini bekler (en çok 8 sn); sekme kapanır, çöker, hata verir ya da iş durursa hemen döner. */
-async function waitForAgentPage(tabId: string, aborted: () => boolean, settleMs = 0, mounted = true): Promise<BrowserPageState | null> {
+const agentAct = (pageId: string, action: string, refId = "", text = "", deltaY = 0) =>
+  invokeBrowser("browser_agent_act", { pageId, action, refId, text, deltaY });
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Sayfanın okunabilir olmasını bekler: belge açılmış ve 100 ms'dir değişmiyor. Görsellerin, reklamların bitmesi beklenmez.
+ * `expectNew`: gezinme başladı, eski belge gidene kadar beklenir. Hep oynayan sayfada (sayaç, animasyon) 1,2 sn sonra bırakılır.
+ */
+async function settleAgentPage(tabId: string, aborted: () => boolean, deadline: number, expectNew = false): Promise<{ tab: BrowserPageState | null; fresh: boolean }> {
   const find = () => findBrowserTab(useStore.getState().browserPages, tabId)?.tab ?? null;
-  if (!insideTauri()) return find();
-  if (settleMs) await new Promise((r) => setTimeout(r, settleMs));
-  const endAt = Date.now() + AGENT_LOAD_MS;
-  while (Date.now() < endAt && !aborted()) {
+  if (!insideTauri()) return { tab: find(), fresh: false };
+  const endAt = Math.min(deadline, Date.now() + AGENT_LOAD_MS);
+  const startedAt = Date.now();
+  let cap = startedAt + 1200;
+  let fresh = false;
+  while (!aborted() && Date.now() < endAt) {
     const tab = find();
-    if (!tab || tab.crashed || tab.error || (!tab.loading && (!mounted || isPageMounted(tabId)))) return tab;
-    await new Promise((r) => setTimeout(r, 60));
+    if (!tab || tab.crashed || tab.error) return { tab, fresh };
+    if (isPageMounted(tabId)) {
+      const st = /^ok:(same|new):(quiet|busy|loading)$/.exec((await agentAct(tabId, "state").catch(() => "")) ?? "");
+      if (!st && !tab.loading) return { tab, fresh };
+      if (st) {
+        if (st[1] === "new" && !fresh) { fresh = true; cap = Date.now() + 1200; }
+        const calm = st[2] === "quiet" || (st[2] === "busy" && Date.now() > cap);
+        // Aynı sayfanın içinde gezinme (#bölüm) belgeyi değiştirmez: yükleme bittiyse beklenmez.
+        if (calm && (fresh || (!tab.loading && (!expectNew || Date.now() - startedAt > 600)))) return { tab: find(), fresh };
+      }
+    }
+    await pause(20);
   }
-  return find();
+  return { tab: find(), fresh };
+}
+
+type AgentStep = Pick<BrowserAgentPrompt, "ref" | "text" | "delta_y" | "wait_ms" | "submit"> & { action: string };
+interface AgentRun { aborted: () => boolean; deadline: number; asking: () => Promise<void> }
+
+/** Tek ajan adımı. Olmazsa nedenini hata olarak fırlatır. `changed`: sayfa değişti, öğe numaraları geçersiz. */
+async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRun): Promise<{ note: string; changed: boolean }> {
+  if (step.action === "wait") {
+    const endAt = Math.min(run.deadline, Date.now() + Math.max(50, Math.min(10_000, step.wait_ms ?? 500)));
+    while (Date.now() < endAt && !run.aborted()) {
+      if (step.text && await agentAct(tab.id, "find", "", step.text) === "ok:found") return { note: "metin göründü", changed: false };
+      await pause(Math.min(50, Math.max(5, endAt - Date.now())));
+    }
+    if (step.text && !run.aborted()) throw new Error("beklenen metin görünmedi");
+    return { note: "beklendi", changed: false };
+  }
+  noteAgentStep(tab.id, step.action);
+  let res: string | null;
+  if (step.action === "back") {
+    if (!tab.canGoBack) throw new Error("geri gidilecek sayfa yok");
+    await agentAct(tab.id, "mark").catch(() => "");
+    await invokeBrowser("browser_go_back", { pageId: tab.id });
+    res = "önceki sayfaya dönüldü";
+  } else {
+    const action = step.action === "type" && step.submit ? "submit" : step.action;
+    const act = (sure: string) => agentAct(tab.id, action + sure, step.ref ?? "", step.text ?? "", step.delta_y ?? 0);
+    res = await act("");
+    const asked = /^ask:(\w+):(.*)$/s.exec(res ?? "");
+    if (asked) {
+      await run.asking();
+      if (!await askAgentStep(tab, asked[1], asked[2])) throw new Error("kullanıcı bu adıma izin vermedi; yeniden deneme, ona sor");
+      run.deadline = Date.now() + 12_000;
+      if (run.aborted()) throw new Error("işlem durduruldu");
+      // Soru beklerken düğme değiştiyse izin ona geçmez.
+      const again = await act("");
+      if (again !== res) {
+        if (!again?.startsWith("ok:")) throw new Error("soru beklerken sayfa değişti; yeniden özetle");
+        res = again;
+      } else res = await act("!");
+    }
+    if (action === "type") return { note: res || "tamam", changed: false };
+    if (action === "scroll") return { note: res === "ok:scroll_end" ? "sayfanın sonu, daha kaymıyor" : res || "tamam", changed: false };
+  }
+  const { tab: after, fresh } = await settleAgentPage(tab.id, run.aborted, run.deadline);
+  if (!after) return { note: `${res}; sekme kapandı`, changed: true };
+  const changed = fresh || stripQueryFragment(after.url) !== stripQueryFragment(tab.url);
+  return {
+    note: [res || "tamam", changed ? "sayfa değişti" : "", after.error ? `sayfa açılamadı: ${after.error}` : ""].filter(Boolean).join("; "),
+    changed,
+  };
+}
+
+/** Yerel dosya yolu geçen satır gizlenir, gerisi okunur (ozel/ ve .depolar/ geçen sayfa yine verilmez). */
+const maskLocalLines = (text: string) => text.split("\n")
+  .map((ln) => (containsForbiddenLocalPath(ln) && !/(?:ozel|özel|\.depolar)/i.test(ln) ? "[yerel yol geçen satır gizlendi]" : ln)).join("\n");
+
+/** Sayfanın ajana verilecek özeti; verilemiyorsa nedeni. */
+async function readAgentPage(tabId: string): Promise<{ text: string; tab: BrowserPageState } | { error: string }> {
+  const snap = await invokeBrowser("browser_agent_snapshot", { pageId: tabId });
+  // Beklerken sayfa hariç tutulan bir siteye geçtiyse içeriği verilmez.
+  const tab = findBrowserTab(useStore.getState().browserPages, tabId)?.tab;
+  const real = /^URL: (\S+)/.exec(snap ?? "")?.[1] ?? "";
+  if (!tab || tab.excluded || [tab.url, real].some((u) => u && isHostExcluded(u, useStore.getState().browserExclusions))) {
+    return { error: "hariç tutulan sitede ajan işlemi yasak" };
+  }
+  if (!snap) return { error: tab.error ? `sayfa açılamadı: ${tab.error}` : "sayfa okunamadı; bekleyip yeniden dene" };
+  const text = maskLocalLines(sanitizeSharedText(snap));
+  return containsForbiddenLocalPath(text) ? { error: "sayfa özetinde yasaklı yerel yol tespit edildi" } : { text, tab };
 }
 
 /** Ajan hedef sekme vermediğinde: odaktaki tarayıcı bölmesinin (odak terminaldeyse ilk bölmenin) etkin normal sekmesi. */
@@ -1170,6 +1303,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
     snapshot?: string;
     image_b64?: string;
     message?: string;
+    pending?: boolean;
   }) => {
     try {
       await client.request("browser.agent.reply", {
@@ -1181,6 +1315,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
         snapshot: payload.snapshot ?? "",
         image_b64: payload.image_b64 ?? "",
         message: payload.message ?? "",
+        ...(payload.pending ? { pending: true } : {}),
       });
     } catch {
       // daemon kapandı / zaman aşımı
@@ -1204,6 +1339,9 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
   }
   // Sırada beklerken daemon zaman aşımına uğradıysa ajan hata aldı: geç kalan tıklama yapılmaz.
   if (Date.now() - at > 14_000) return;
+  const run: AgentRun = {
+    aborted, deadline: at + (req.action === "batch" ? 38_000 : 13_500), asking: () => reply({ ok: true, page_id: req.page_id, pending: true }),
+  };
   useStore.setState({
     browserAgentActivity: { requestId: req.request_id, pageId: req.page_id ?? null, action: req.action },
   });
@@ -1236,31 +1374,42 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
           return;
         }
       } else {
+        const picked = req.page_id ? null : focusedBrowserTab();
         const found = req.page_id ? findBrowserTab(s.browserPages, req.page_id) : null;
         if (req.page_id && (!found || found.tab.incognito)) {
           await reply({ ok: false, message: "hedef sekme açık değil veya kayıtsız sekme" });
           return;
         }
         // Kimlik verilmediyse ajanın öteki eylemleri gibi etkin sekme; o kullanılamıyorsa ilk normal sekme.
-        const tab = found?.tab ?? focusedBrowserTab() ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed);
+        const tab = found?.tab ?? picked ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed && !t.excluded);
         if (!tab) {
           await reply({ ok: false, message: "açık normal tarayıcı sekmesi yok" });
           return;
         }
-        selectBrowserTab(tab.id, { keepFocus: true });
-        const navRes = await navigateBrowserPage(tab.id, cleanUrl);
-        if (!navRes.ok) {
-          await reply({ ok: false, page_id: tab.id, message: navRes.error ?? "gezinme başarısız" });
-          return;
+        if (tab.excluded) {
+          // Bakılan sayfa hariç tutulan bir site (banka gibi): ajan onu değiştirmez, yanında yeni sekme açar.
+          targetId = openBrowserTab(findBrowserTab(s.browserPages, tab.id)!.pane.id, cleanUrl, { incognito: false, keepFocus: true });
+          if (!targetId) {
+            await reply({ ok: false, message: "yeni sekme açılamadı" });
+            return;
+          }
+        } else {
+          selectBrowserTab(tab.id, { keepFocus: true });
+          if (isPageMounted(tab.id)) await agentAct(tab.id, "mark").catch(() => "");
+          const navRes = await navigateBrowserPage(tab.id, cleanUrl);
+          if (!navRes.ok) {
+            await reply({ ok: false, page_id: tab.id, message: navRes.error ?? "gezinme başarısız" });
+            return;
+          }
+          targetId = tab.id;
         }
-        targetId = tab.id;
       }
       if (aborted()) {
         await reply({ ok: false, message: "işlem durduruldu" });
         return;
       }
       noteAgentStep(targetId, req.action);
-      const after = await waitForAgentPage(targetId, aborted);
+      const { tab: after, fresh } = await settleAgentPage(targetId, aborted, run.deadline, true);
       if (aborted()) {
         await reply({ ok: false, message: "işlem durduruldu" });
         return;
@@ -1269,12 +1418,19 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
         await reply({ ok: false, page_id: targetId, message: `sayfa açılamadı: ${after.error ?? after.crashed}` });
         return;
       }
+      const read = req.snapshot && (fresh || !after?.loading) ? await readAgentPage(targetId) : null;
+      if (aborted()) {
+        await reply({ ok: false, message: "işlem durduruldu" });
+        return;
+      }
       await reply({
         ok: true,
         page_id: targetId,
         url: after?.url ?? cleanUrl,
         title: after?.title ?? "",
-        message: after?.loading && insideTauri() ? "sayfa hâlâ yükleniyor; masa_tarayici_bekle ile bekleyip özetle" : "sayfaya gidildi",
+        snapshot: read && "text" in read ? read.text : "",
+        message: [!fresh && after?.loading && insideTauri() ? "sayfa hâlâ yükleniyor; masa_tarayici_ozet ile oku" : "sayfaya gidildi",
+          read && "error" in read ? read.error : ""].filter(Boolean).join("; "),
       });
       return;
     }
@@ -1304,17 +1460,10 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
       return;
     }
 
-    if (req.action === "wait") {
-      const total = Math.max(50, Math.min(10_000, req.wait_ms ?? 500));
-      const endAt = Date.now() + total;
-      while (Date.now() < endAt) {
-        if (aborted()) {
-          await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
-          return;
-        }
-        await new Promise((r) => setTimeout(r, Math.min(50, Math.max(10, endAt - Date.now()))));
-      }
-      await reply({ ok: true, page_id: tab.id, url: tab.url, title: tab.title, message: `${total} ms beklendi` });
+    if (req.action === "wait" && !req.text) {
+      await runAgentStep(tab, req, run);
+      await reply(aborted() ? { ok: false, page_id: tab.id, message: "işlem durduruldu" }
+        : { ok: true, page_id: tab.id, url: tab.url, title: tab.title, message: `${req.wait_ms ?? 500} ms beklendi` });
       return;
     }
 
@@ -1338,64 +1487,64 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
     if (req.action === "snapshot") {
       // Arkada açılmış sekme ancak öne gelince yüklenir; yüklenen sayfa yarım okunmaz.
       if (!isPageMounted(tab.id)) selectBrowserTab(tab.id, { keepFocus: true });
-      const ready = await waitForAgentPage(tab.id, aborted);
-      const snap = await invokeBrowser("browser_agent_snapshot", { pageId: tab.id });
-      if (aborted()) {
-        await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
-        return;
-      }
-      // Beklerken sayfa hariç tutulan bir siteye geçtiyse içeriği verilmez.
-      const now = findBrowserTab(useStore.getState().browserPages, tab.id)?.tab;
-      const real = /^URL: (\S+)/.exec(snap ?? "")?.[1] ?? "";
-      if (!now || now.excluded || [now.url, real].some((u) => u && isHostExcluded(u, useStore.getState().browserExclusions))) {
-        await reply({ ok: false, page_id: tab.id, message: "hariç tutulan sitede ajan işlemi yasak" });
-        return;
-      }
-      if (!snap) {
-        await reply({ ok: false, page_id: tab.id, message: ready?.error ? `sayfa açılamadı: ${ready.error}` : "sayfa okunamadı; bekleyip yeniden dene" });
+      if (!isPageMounted(tab.id) || tab.loading) await settleAgentPage(tab.id, aborted, run.deadline);
+      const read = await readAgentPage(tab.id);
+      if (aborted() || "error" in read) {
+        await reply({ ok: false, page_id: tab.id, message: "error" in read && !aborted() ? read.error : "işlem durduruldu" });
         return;
       }
       noteAgentStep(tab.id, req.action);
-      const cleanSnap = sanitizeSharedText(snap);
-      if (containsForbiddenLocalPath(cleanSnap)) {
-        await reply({ ok: false, page_id: tab.id, message: "sayfa özetinde yasaklı yerel yol tespit edildi" });
-        return;
-      }
-      await reply({ ok: true, page_id: tab.id, url: now.url, title: now.title, snapshot: cleanSnap, message: now.loading ? "özet alındı; sayfa hâlâ yükleniyor" : "özet alındı" });
+      await reply({ ok: true, page_id: tab.id, url: read.tab.url, title: read.tab.title, snapshot: read.text, message: "özet alındı" });
       return;
     }
 
-    if (req.action === "back" && !tab.canGoBack) {
-      await reply({ ok: false, page_id: tab.id, message: "geri gidilecek sayfa yok" });
-      return;
-    }
-    if (req.action === "back" || req.action === "click" || req.action === "type" || req.action === "scroll") {
+    if (["batch", "back", "click", "type", "key", "scroll", "wait"].includes(req.action)) {
       const known = new Set(allBrowserTabs(s.browserPages).map((p) => p.id));
-      noteAgentStep(tab.id, req.action);
-      const res = req.action === "back" ? (await invokeBrowser("browser_go_back", { pageId: tab.id }), "önceki sayfaya dönüldü")
-        : await invokeBrowser("browser_agent_act", {
-        pageId: tab.id,
-        action: req.action === "type" && req.submit ? "submit" : req.action,
-        refId: req.ref ?? "",
-        text: req.text ?? "",
-        deltaY: req.delta_y ?? 0,
-      });
-      // Tıklama sayfa açtıysa yanıt yeni sayfayı anlatır; eskisini anlatırsa ajan bir sonraki adımda şaşar.
-      const after = req.action === "scroll" ? tab : await waitForAgentPage(tab.id, aborted, 180, false);
+      const steps: AgentStep[] = req.action === "batch" ? req.steps ?? [] : [req];
+      const last = () => findBrowserTab(useStore.getState().browserPages, tab.id)?.tab ?? null;
+      let note = "", done = 0, changed = false;
+      for (const step of steps) {
+        // Durdur her adımın arasında geçerlidir.
+        if (aborted()) break;
+        const cur = last();
+        const stop = !cur ? "sekme kapandı"
+          : cur.excluded || isHostExcluded(cur.url, useStore.getState().browserExclusions) ? "sayfa hariç tutulan siteye geçti"
+            : changed && step.ref ? "sayfa değişti, numaralar geçersiz"
+              : Date.now() > run.deadline ? "süre doldu" : "";
+        if (stop) { note = stop; break; }
+        try {
+          const out = await runAgentStep(cur!, step, run);
+          note = out.note;
+          changed ||= out.changed;
+          done += 1;
+        } catch (e) {
+          note = e instanceof Error ? e.message : String(e);
+          if (req.action !== "batch") throw e;
+          break;
+        }
+      }
       if (aborted()) {
         await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
         return;
       }
+      if (req.action === "batch") {
+        note = done === steps.length ? `${done} adımın hepsi yapıldı; ${note}` : `${done}/${steps.length} adım yapıldı, ${done + 1}. adımda durdu: ${note}`;
+        await settleAgentPage(tab.id, aborted, run.deadline);
+      }
       const opened = allBrowserTabs(useStore.getState().browserPages).filter((p) => !p.incognito && !known.has(p.id)).map((p) => p.id);
+      const after = last();
       const blocked = after?.blocked && after.blocked !== tab.blocked ? after.blocked.kind : null;
-      const notes = [
-        res || "tamam",
-        !after ? "sekme kapandı" : after.url !== tab.url ? "sayfa değişti, yeniden özetle" : "",
-        after?.error ? `sayfa açılamadı: ${after.error}` : after?.loading && insideTauri() ? "sayfa hâlâ yükleniyor" : "",
-        opened.length ? `yeni sekme: ${opened.join(", ")}` : "",
-        blocked ? `Purrdesk engelledi: ${blocked}` : "",
-      ].filter(Boolean).join("; ");
-      await reply({ ok: true, page_id: tab.id, url: after?.url ?? tab.url, title: after?.title ?? tab.title, message: notes });
+      const read = after && (req.snapshot || changed) ? await readAgentPage(tab.id) : null;
+      if (aborted()) {
+        await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
+        return;
+      }
+      await reply({
+        ok: true, page_id: tab.id, url: after?.url ?? tab.url, title: after?.title ?? tab.title,
+        snapshot: read && "text" in read ? read.text : "",
+        message: [note, opened.length ? `yeni sekme: ${opened.join(", ")}` : "", blocked ? `Purrdesk engelledi: ${blocked}` : "",
+          read && "error" in read ? read.error : ""].filter(Boolean).join("; "),
+      });
       return;
     }
 
@@ -1403,7 +1552,11 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
       // Arkadaki sekmenin görüntüsü alınamaz: bölmesinde öne gelir (klavye odağı değişmez).
       if (!isPageMounted(tab.id) || activeTabOfPane(findBrowserTab(s.browserPages, tab.id)!.pane).id !== tab.id) {
         selectBrowserTab(tab.id, { keepFocus: true });
-        await waitForAgentPage(tab.id, aborted, 180);
+        await settleAgentPage(tab.id, aborted, run.deadline);
+      }
+      if (aborted()) {
+        await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
+        return;
       }
       noteAgentStep(tab.id, req.action);
       // Ekranda çizilmeyen sayfanın görüntüsü gelmez; ajan boşuna beklemesin.
@@ -1437,6 +1590,8 @@ export function resetBrowserActionState(): void {
   hadSyncedTabs = false;
   agentAbortGen = 0;
   agentChain = Promise.resolve();
+  askDone = null;
+  secretOk = null;
   if (agentSessionTimer) clearTimeout(agentSessionTimer);
   sharingPages.clear();
   lastRecordedUrlByPage.clear();

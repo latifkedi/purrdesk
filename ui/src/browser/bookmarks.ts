@@ -1,5 +1,5 @@
 // Yer imleri: kullanıcı yıldıza basınca eklenir; Purrdesk ayarlarında (bu bilgisayarda) durur, ajanla paylaşılmaz.
-import { isSafeHttpUrl } from "../lib/daemon";
+import { isLocalPageUrl, isSafeHttpUrl } from "../lib/daemon";
 import { containsForbiddenLocalPath, sanitizeTitle } from "./url";
 
 export const BROWSER_BOOKMARKS_KEY = "browser_bookmarks";
@@ -7,7 +7,7 @@ export const BOOKMARK_MAX = 100;
 export interface Bookmark { url: string; title: string }
 
 const valid = (url: unknown): url is string =>
-  typeof url === "string" && url.length <= 2048 && isSafeHttpUrl(url) && !containsForbiddenLocalPath(url);
+  typeof url === "string" && url.length <= 2048 && (isSafeHttpUrl(url) || isLocalPageUrl(url)) && !containsForbiddenLocalPath(url);
 
 /** Ayardaki liste; bozuk ya da açılamayacak satır atlanır. */
 export function readBookmarks(settings: Record<string, unknown>): Bookmark[] {

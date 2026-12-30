@@ -24,7 +24,9 @@ export function lastSessionTabs(): SavedTab[] {
   if (previous) return previous;
   previous = [];
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(LAST_SESSION_KEY) ?? "[]");
+    const text = sessionStorage.getItem(LAST_SESSION_KEY) ?? localStorage.getItem(LAST_SESSION_KEY) ?? "[]";
+    sessionStorage.setItem(LAST_SESSION_KEY, text); // pencere yenilenirse açık sekmeler "önceki oturum" sanılmasın
+    const raw: unknown = JSON.parse(text);
     if (Array.isArray(raw)) {
       previous = raw.filter((x): x is SavedTab => typeof x?.url === "string" && typeof x?.title === "string")
         .filter((x) => saveable({ url: x.url, incognito: false, excluded: false })).slice(0, 10);
@@ -37,6 +39,7 @@ export function lastSessionTabs(): SavedTab[] {
 export function takeLastSession(): SavedTab[] {
   const out = lastSessionTabs();
   previous = [];
+  try { sessionStorage.setItem(LAST_SESSION_KEY, "[]"); } catch { /* depo kapalı */ }
   return out;
 }
 
@@ -51,16 +54,17 @@ export function saveSessionTabs(tabs: readonly BrowserPageState[]): void {
 
 export function forgetSessionTabs(): void {
   previous = [];
-  try { localStorage.removeItem(LAST_SESSION_KEY); } catch { /* depo kapalı */ }
+  try { localStorage.removeItem(LAST_SESSION_KEY); sessionStorage.setItem(LAST_SESSION_KEY, "[]"); } catch { /* depo kapalı */ }
 }
 
 /** Alan adı hariç tutulunca eski izleri de silinir (geçmiş kayıtları gibi). */
 export function dropSessionTabs(excluded: (url: string) => boolean): void {
   previous = lastSessionTabs().filter((x) => !excluded(x.url));
   try {
+    sessionStorage.setItem(LAST_SESSION_KEY, JSON.stringify(previous));
     const raw: unknown = JSON.parse(localStorage.getItem(LAST_SESSION_KEY) ?? "[]");
     if (Array.isArray(raw)) localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(raw.filter((x) => !excluded(String(x?.url ?? "")))));
   } catch { /* depo kapalı */ }
 }
 
-export const resetSessionTabsForTest = () => { previous = null; };
+export const resetSessionTabsForTest = () => { previous = null; sessionStorage.removeItem(LAST_SESSION_KEY); };

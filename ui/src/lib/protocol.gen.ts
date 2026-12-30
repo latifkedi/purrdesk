@@ -409,7 +409,7 @@ export interface AttentionItem {
 }
 
 export interface BrowserAgentExecParams {
-  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot" | "back";
+  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot" | "back" | "key" | "batch";
   page_id?: string | null;
   url?: string;
   new_tab?: boolean;
@@ -418,6 +418,8 @@ export interface BrowserAgentExecParams {
   delta_y?: number;
   wait_ms?: number;
   submit?: boolean;
+  snapshot?: boolean;
+  steps?: BrowserAgentStep[];
 }
 
 export interface BrowserAgentExecRequest {
@@ -441,7 +443,7 @@ export interface BrowserAgentExecResult {
 
 export interface BrowserAgentPrompt {
   request_id: string;
-  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot" | "back";
+  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot" | "back" | "key" | "batch";
   page_id?: string | null;
   url?: string;
   new_tab?: boolean;
@@ -450,6 +452,8 @@ export interface BrowserAgentPrompt {
   delta_y?: number;
   wait_ms?: number;
   submit?: boolean;
+  snapshot?: boolean;
+  steps?: BrowserAgentStep[];
 }
 
 export interface BrowserAgentReplyParams {
@@ -461,6 +465,7 @@ export interface BrowserAgentReplyParams {
   snapshot?: string;
   image_b64?: string;
   message?: string;
+  pending?: boolean;
 }
 
 export interface BrowserAgentReplyRequest {
@@ -477,8 +482,18 @@ export interface BrowserAgentRequestEvent {
   data: BrowserAgentPrompt;
 }
 
+export interface BrowserAgentStep {
+  action: "click" | "type" | "key" | "scroll" | "wait";
+  ref?: string | null;
+  text?: string;
+  delta_y?: number;
+  wait_ms?: number;
+  submit?: boolean;
+}
+
 export interface BrowserAgentStopParams {
   reason?: string;
+  paused?: boolean | null;
 }
 
 export interface BrowserAgentStopRequest {

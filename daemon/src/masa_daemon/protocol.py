@@ -2014,9 +2014,19 @@ class BrowserSharedList(M):
 
 
 BrowserAgentAction = Literal[
-    "tabs", "navigate", "snapshot", "click", "type", "scroll", "wait", "screenshot", "back",
+    "tabs", "navigate", "snapshot", "click", "type", "scroll", "wait", "screenshot", "back", "key", "batch",
 ]
 BrowserAgentRef = Annotated[str, Field(pattern=r"^e[1-9][0-9]{0,3}$")]
+
+
+class BrowserAgentStep(M):
+    """Tek çağrıda yapılan adımlardan biri (`batch`)."""
+    action: Literal["click", "type", "key", "scroll", "wait"]
+    ref: BrowserAgentRef | None = None
+    text: Annotated[str, Field(max_length=2000)] = ""
+    delta_y: Annotated[int, Field(ge=-10000, le=10000)] = 0
+    wait_ms: Annotated[int, Field(ge=50, le=10000)] = 500
+    submit: bool = False
 
 
 class BrowserAgentExecParams(M):
@@ -2029,6 +2039,8 @@ class BrowserAgentExecParams(M):
     delta_y: Annotated[int, Field(ge=-10000, le=10000)] = 0
     wait_ms: Annotated[int, Field(ge=50, le=10000)] = 500
     submit: bool = False  # type: yazdıktan sonra Enter
+    snapshot: bool = False  # işlemden sonra sayfa özetini de döndür
+    steps: Annotated[list[BrowserAgentStep], Field(max_length=25)] = Field(default_factory=list)
 
 
 class BrowserAgentExecResult(M):
@@ -2054,6 +2066,8 @@ class BrowserAgentPrompt(M):
     delta_y: Annotated[int, Field(ge=-10000, le=10000)] = 0
     wait_ms: Annotated[int, Field(ge=50, le=10000)] = 500
     submit: bool = False  # type: yazdıktan sonra Enter
+    snapshot: bool = False  # işlemden sonra sayfa özetini de döndür
+    steps: Annotated[list[BrowserAgentStep], Field(max_length=25)] = Field(default_factory=list)
 
 
 class BrowserAgentReplyParams(M):
@@ -2065,10 +2079,12 @@ class BrowserAgentReplyParams(M):
     snapshot: Annotated[str, Field(max_length=20000)] = ""
     image_b64: Annotated[str, Field(max_length=3_000_000)] = ""
     message: Annotated[str, Field(max_length=400)] = ""
+    pending: bool = False  # kullanıcıya soruldu: yanıt için süre uzar, sonuç ayrıca gelir
 
 
 class BrowserAgentStopParams(M):
     reason: Annotated[str, Field(max_length=200)] = "kullanıcı durdurdu (Esc)"
+    paused: bool | None = None  # True: Durdur (Devam et'e kadar her tarayıcı yolu kapalı) · False: Devam et · None: yalnız iptal
 
 
 # Yetki: read_token yalnız recent/search/exclusions.get/page.shared/agent.exec çağırabilir (auth.READ_COMMANDS).

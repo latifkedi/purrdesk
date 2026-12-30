@@ -1,6 +1,6 @@
 // P48/P49 tarayıcı URL doğrulama, temizleme ve hariç tutma eşleşmesi (G3, G4, G8, G9, G11).
 // Saf işlevler: DOM veya ağ bağımlılığı yok; Vitest ile doğrudan doğrulanır.
-import { isRebindingHost, isSafeHttpUrl } from "../lib/daemon";
+import { isRebindingHost, isLocalPageUrl, isSafeHttpUrl } from "../lib/daemon";
 import type { BrowserExclusions } from "../lib/protocol.gen";
 import { BROWSER_TEXT_MAX } from "./ipc";
 import { t } from "../lib/dil";
@@ -86,7 +86,7 @@ export function normalizeAddressInput(
   let candidate = trimmed;
   // `ornek.com:8080/yol` ve `localhost:3000` şema değil, port taşıyan şemasız adrestir (adı noktalı ya da
   // localhost, iki noktadan sonra yalnız rakam). Aksi halde "Desteklenmeyen şema (ornek.com:)" hatası çıkıyordu.
-  const hostWithPort = /^(?:[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]*|localhost):\d+(?:[/?#]|$)/i.test(trimmed);
+  const hostWithPort = /^(?:[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]*|localhost|\[::1\]):\d+(?:[/?#]|$)/i.test(trimmed);
   const schemeMatch = hostWithPort ? null : /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed);
   if (schemeMatch) {
     const scheme = schemeMatch[1].toLowerCase();
@@ -98,7 +98,7 @@ export function normalizeAddressInput(
     if (trimmed.startsWith("/") || trimmed.includes("\\")) {
       return { ok: false, error: t("Yalnız http:// ve https:// adresleri açılabilir.", "Only http:// and https:// addresses can be opened.") };
     }
-    candidate = `https://${trimmed}`;
+    candidate = `${/^(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/?#]|$)/i.test(trimmed) ? "http" : "https"}://${trimmed}`;
   }
 
   // Kimlik bilgisi (user:pass@) açık hata verdirsin (G8a)
@@ -114,7 +114,9 @@ export function normalizeAddressInput(
     return { ok: false, error: t("Geçerli bir web adresi değil.", "Not a valid web address.") };
   }
 
-  if (!isSafeHttpUrl(candidate)) {
+  // Yerel sayfa yalnız açıkça yazılınca açılır; 2130706433, 0x7f.1 gibi gizlenmiş biçimler reddedilir.
+  const local = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/?#]|$)/i.test(trimmed) && isLocalPageUrl(candidate);
+  if (!isSafeHttpUrl(candidate) && !local) {
     return { ok: false, error: t("Yerel ağ, loopback veya yasaklı adreslere erişilemez.", "Local network, loopback and blocked addresses can't be opened.") };
   }
   if (containsForbiddenLocalPath(candidate)) {
@@ -136,6 +138,14 @@ export function stripQueryFragment(rawUrl: string): string {
   } catch {
     return "";
   }
+}
+
+/** Geçmişe yazılan adres: sorgusuz; yalnız YouTube videosunun kimliği (v=) kalır, yoksa geçmişten açılamaz. */
+export function historyUrl(rawUrl: string): string {
+  const clean = stripQueryFragment(rawUrl);
+  if (!/^https?:\/\/(?:(?:www|m|music)\.)?youtube\.com\/watch$/.test(clean)) return clean;
+  const v = new URL(rawUrl.trim()).searchParams.get("v") ?? "";
+  return /^[\w-]{11}$/.test(v) ? `${clean}?v=${v}` : clean;
 }
 
 /** URL origin'ini döndürür; geçersizse null. */

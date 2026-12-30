@@ -47,7 +47,7 @@ export function resolveAddressInput(raw: string, settings: Record<string, unknow
   return normalizeAddressInput(raw);
 }
 
-/** http://localhost:5173 gibi bu bilgisayarın adresi mi? Uygulama içinde açılmaz; kullanıcıya nedeni söylenir. */
+/** http://localhost:5173 gibi bu bilgisayarın adresi mi? Açılamıyorsa (Purrdesk'in kendi portu, 0.0.0.0) nedeni söylenir. */
 export function isLoopbackUrl(raw: string): boolean {
   const s = raw.trim();
   try {
@@ -59,8 +59,6 @@ export function isLoopbackUrl(raw: string): boolean {
   }
 }
 
-export const loopbackMessage = (copied = false) => copied
-  ? t("Bu bilgisayardaki adresler (localhost) güvenlik için Purrdesk içinde açılmaz. Adres panoya kopyalandı; kendi tarayıcına yapıştır.",
-    "Addresses on this computer (localhost) aren't opened inside Purrdesk for safety. The address was copied; paste it into your own browser.")
-  : t("Bu bilgisayardaki adresler (localhost) güvenlik için Purrdesk içinde açılmaz; kendi tarayıcında aç.",
-    "Addresses on this computer (localhost) aren't opened inside Purrdesk for safety; open it in your own browser.");
+export const loopbackMessage = () => t(
+  "Bu yerel adres açılamaz: yalnız localhost, 127.0.0.1 ve [::1] açılır; Purrdesk'in kendi servisinin portu kapalıdır.",
+  "This local address can't be opened: only localhost, 127.0.0.1 and [::1] open, and Purrdesk's own service port is closed.");

@@ -31,13 +31,14 @@ LOG = logging.getLogger("masa.mcp")
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "masa"
-SERVER_VERSION = "0.8.4"
+SERVER_VERSION = "0.8.5"
 # MCP spesifikasyon sürümleri (modelcontextprotocol.io/specification); istemcininki desteklenirse aynısı döner
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)
 MAX_LINE = 1_000_000  # bundan uzun JSON-RPC satırı ayrıştırılmaz
 DEVIR_MAX = 6_000
 WS_TIMEOUT = 5.0
+AGENT_ASK_TIMEOUT = 140.0  # kullanıcıya sorulan adım: daemon 40 + 90 sn bekleyebilir, kendi süresi dolunca hata verir
 AGENT_EXEC_TIMEOUT = 15.0  # daemon'daki AGENT_EXEC_TIMEOUT_S ile aynı
 GIT_TIMEOUT = 10
 
@@ -628,6 +629,7 @@ _BROWSER_E4_RE = re.compile(
     r"(?i)(?:^|[^a-z0-9_])(file:(?://|\\)|[a-z]:[\\/]|\\\\|(?:ozel|özel|\.depolar)[. ]*[/\\])"
     r"|[/\\](?:ozel|özel|\.depolar)[. ]*(?:[/\\?#\s\"')]|$)"
 )
+_E4_DIR_RE = re.compile(r"(?i)(?:ozel|özel|\.depolar)[. ]*(?:[/\\]|$)")
 _UNTRUSTED_TAG_RE = re.compile(
     r"(?i)[<\uff1c]\s*(/?)\s*"
     r"[u\uff55\uff35][n\uff4e\uff2e][t\uff54\uff34][r\uff52\uff32][u\uff55\uff35][s\uff53\uff33][t\uff54\uff34][e\uff45\uff25][d\uff44\uff24]"
@@ -995,7 +997,9 @@ def _agent_browser_call(payload: dict[str, Any]) -> dict[str, Any]:
     # Daemon işlemi arayüzün yanıtına kadar bekletir (15 sn ya da bekleme süresi + 5 sn). Varsayılan 5 sn ile
     # yavaş sayfada "daemon'a bağlanılamadı" denirdi; işlem ise arkada sürerdi.
     wait_s = float(payload.get("wait_ms") or 0) / 1000.0
-    return daemon_call("browser.agent.exec", payload, timeout=max(AGENT_EXEC_TIMEOUT, wait_s + 5.0) + WS_TIMEOUT)
+    asks = payload.get("action") in ("click", "type", "key", "batch")
+    limit = AGENT_ASK_TIMEOUT if asks else max(AGENT_EXEC_TIMEOUT, wait_s + 5.0) + WS_TIMEOUT
+    return daemon_call("browser.agent.exec", payload, timeout=limit)
 
 
 def _opt_page_id(args: dict[str, Any]) -> dict[str, Any]:
@@ -1011,7 +1015,9 @@ def _format_agent_result(data: dict[str, Any]) -> str:
     url = str(data.get("url") or "")
     host = str(data.get("host") or "")
     title = str(data.get("title") or "")
-    snap = _mask_password_values(str(data.get("snapshot") or ""))
+    snap = "\n".join(  # yerel yol geçen satır gizlenir; ozel/ ve .depolar/ geçen metin aşağıda yine reddedilir
+        "[yerel yol geçen satır gizlendi]" if _BROWSER_E4_RE.search(ln) and not _E4_DIR_RE.search(ln) else ln
+        for ln in _mask_password_values(str(data.get("snapshot") or "")).split("\n"))
     if _BROWSER_E4_RE.search(url) or _BROWSER_E4_RE.search(title) or _BROWSER_E4_RE.search(snap):
         raise ToolError("forbidden_path: yerel veya özel/E4 yolu okunamaz.")
     out: dict[str, Any] = {
@@ -1051,6 +1057,7 @@ def tool_tarayici_git(args: dict[str, Any]) -> str:
     if not isinstance(url, str) or not url.strip():
         raise ToolError("'url' parametresi gerekli.")
     payload: dict[str, Any] = {"action": "navigate", "url": url.strip()[:2048], **_opt_page_id(args)}
+    payload["snapshot"] = True
     if args.get("yeni_sekme") is True:
         payload["new_tab"] = True
     return _format_agent_result(_agent_browser_call(payload))
@@ -1064,7 +1071,7 @@ def tool_tarayici_tikla(args: dict[str, Any]) -> str:
     ref = args.get("ref")
     if not isinstance(ref, str) or not re.match(r"^e[1-9][0-9]{0,3}$", ref.strip()):
         raise ToolError("'ref' parametresi e1, e2 gibi geçerli bir öğe numarası olmalı.")
-    return _format_agent_result(_agent_browser_call({"action": "click", "ref": ref.strip(), **_opt_page_id(args)}))
+    return _format_agent_result(_agent_browser_call({"action": "click", "ref": ref.strip(), **_ozet(args), **_opt_page_id(args)}))
 
 
 def tool_tarayici_yaz(args: dict[str, Any]) -> str:
@@ -1075,27 +1082,86 @@ def tool_tarayici_yaz(args: dict[str, Any]) -> str:
     if not isinstance(text, str):
         raise ToolError("'metin' parametresi gerekli.")
     return _format_agent_result(_agent_browser_call({
-        "action": "type", "ref": ref.strip(), "text": text[:2000], **_opt_page_id(args),
+        "action": "type", "ref": ref.strip(), "text": text[:2000], **_ozet(args), **_opt_page_id(args),
         **({"submit": True} if args.get("gonder") is True else {}),
     }))
 
 
+_TUSLAR = ("Enter", "Tab", "Escape", "Backspace", "Delete", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+           "PageUp", "PageDown", "Home", "End")
+_ADIMLAR = {"tikla": "click", "yaz": "type", "tus": "key", "kaydir": "scroll", "bekle": "wait"}
+
+
+def _ozet(args: dict[str, Any]) -> dict[str, Any]:
+    return {"snapshot": True} if args.get("ozet") is True else {}
+
+
+def _adim(raw: Any, n: int) -> dict[str, Any]:
+    """`masa_tarayici_islem` adımını daemon biçimine çevirir; bilinmeyen alan ve tuş reddedilir."""
+    if not isinstance(raw, dict) or raw.get("islem") not in _ADIMLAR:
+        raise ToolError(f"{n}. adım: 'islem' şunlardan biri olmalı: {', '.join(_ADIMLAR)}.")
+    out: dict[str, Any] = {"action": _ADIMLAR[raw["islem"]]}
+    ref = raw.get("ref")
+    if ref is not None:
+        if not isinstance(ref, str) or not re.match(r"^e[1-9][0-9]{0,3}$", ref.strip()):
+            raise ToolError(f"{n}. adım: 'ref' e1, e2 gibi bir öğe numarası olmalı.")
+        out["ref"] = ref.strip()
+    text = raw.get("tus") if out["action"] == "key" else raw.get("metin")
+    if out["action"] == "key" and text not in _TUSLAR:
+        raise ToolError(f"{n}. adım: 'tus' şunlardan biri olmalı: {', '.join(_TUSLAR)}.")
+    if out["action"] == "type" and not isinstance(text, str):
+        raise ToolError(f"{n}. adım: 'metin' gerekli.")
+    if isinstance(text, str):
+        out["text"] = text[:2000]
+    if raw.get("gonder") is True:
+        out["submit"] = True
+    for key, name, low, high in (("delta_y", "delta_y", -10000, 10000), ("ms", "wait_ms", 50, 10000)):
+        val = raw.get(key)
+        if val is None:
+            continue
+        if isinstance(val, bool) or not isinstance(val, int) or not low <= val <= high:
+            raise ToolError(f"{n}. adım: '{key}' {low} ile {high} arasında tam sayı olmalı.")
+        out[name] = val
+    if out["action"] == "scroll" and "delta_y" not in out:
+        out["delta_y"] = 500
+    return out
+
+
+def tool_tarayici_islem(args: dict[str, Any]) -> str:
+    steps = args.get("adimlar")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 25:
+        raise ToolError("'adimlar' 1 ile 25 arasında adım içeren bir liste olmalı.")
+    return _format_agent_result(_agent_browser_call({
+        "action": "batch", "steps": [_adim(s, n) for n, s in enumerate(steps, 1)], "snapshot": True, **_opt_page_id(args)}))
+
+
+def tool_tarayici_tus(args: dict[str, Any]) -> str:
+    step = _adim({"islem": "tus", "tus": args.get("tus"), "ref": args.get("ref")}, 1)
+    return _format_agent_result(_agent_browser_call({**step, **_ozet(args), **_opt_page_id(args)}))
+
+
 def tool_tarayici_geri(args: dict[str, Any]) -> str:
-    return _format_agent_result(_agent_browser_call({"action": "back", **_opt_page_id(args)}))
+    return _format_agent_result(_agent_browser_call({"action": "back", "snapshot": True, **_opt_page_id(args)}))
 
 
 def tool_tarayici_kaydir(args: dict[str, Any]) -> str:
     dy = args.get("delta_y", 500)
     if isinstance(dy, bool) or not isinstance(dy, int) or not -10000 <= dy <= 10000:
         raise ToolError("'delta_y' -10000 ile 10000 arasında tam sayı olmalı.")
-    return _format_agent_result(_agent_browser_call({"action": "scroll", "delta_y": dy, **_opt_page_id(args)}))
+    return _format_agent_result(_agent_browser_call({"action": "scroll", "delta_y": dy, "snapshot": True, **_opt_page_id(args)}))
 
 
 def tool_tarayici_bekle(args: dict[str, Any]) -> str:
     ms = args.get("ms", 500)
     if isinstance(ms, bool) or not isinstance(ms, int) or not 50 <= ms <= 10000:
         raise ToolError("'ms' 50 ile 10000 arasında tam sayı olmalı.")
-    return _format_agent_result(_agent_browser_call({"action": "wait", "wait_ms": ms, **_opt_page_id(args)}))
+    metin = args.get("metin")
+    if metin is not None and not isinstance(metin, str):
+        raise ToolError("'metin' metin olmalı.")
+    if metin and "ms" not in args:
+        ms = 8000
+    return _format_agent_result(_agent_browser_call({
+        "action": "wait", "wait_ms": ms, "text": (metin or "")[:200], **_ozet(args), **_opt_page_id(args)}))
 
 
 def tool_tarayici_ekran_goruntusu(args: dict[str, Any]) -> ImageResult:
@@ -1112,10 +1178,29 @@ TOOLS.update({
         "Dahili tarayıcıdaki açık (kayıtsız/hariç olmayan) sekmeleri listeler (izin açık olmalı).",
         {"type": "object", "properties": {}},
     ),
+    "masa_tarayici_islem": (
+        tool_tarayici_islem,
+        "Birden çok adımı TEK çağrıda yapar ve sonunda sayfanın yeni özetini döner; en hızlı yol budur (form doldurma, arama, "
+        "art arda tıklama). islem: tikla (ref) | yaz (ref, metin, gonder) | tus (tus, ref) | kaydir (delta_y) | bekle (ms ya da metin). "
+        "Sayfa değişirse ya da bir adım olmazsa kalan adımlar yapılmaz, nedeni 'durum' içinde yazar. Para ödeme, kalıcı silme, "
+        "şifre ve kart alanlarında Purrdesk kullanıcıya sorar.",
+        {"type": "object", "properties": {
+            "adimlar": {"type": "array", "maxItems": 25, "items": {"type": "object", "properties": {
+                "islem": {"type": "string", "enum": list(_ADIMLAR)}, "ref": {"type": "string"}, "metin": {"type": "string"},
+                "gonder": {"type": "boolean"}, "tus": {"type": "string", "enum": list(_TUSLAR)},
+                "delta_y": {"type": "integer"}, "ms": {"type": "integer"}}, "required": ["islem"]}},
+            "sayfa_id": {"type": "string"}}, "required": ["adimlar"]},
+    ),
+    "masa_tarayici_tus": (
+        tool_tarayici_tus,
+        "Sayfada bir tuşa basar (Enter, Tab, Escape, oklar, PageDown...); ref verilirse önce o öğeye odaklanır.",
+        {"type": "object", "properties": {"tus": {"type": "string", "enum": list(_TUSLAR)}, "ref": {"type": "string"},
+                                          "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}}, "required": ["tus"]},
+    ),
     "masa_tarayici_git": (
         tool_tarayici_git,
         "Dahili tarayıcıda bir http(s) adresine gider veya yeni sekme açar (izin açık olmalı); sayfa yüklenince döner. "
-        "Sonra masa_tarayici_ozet ile oku. Kullanıcının baktığı sekmeyi bozmamak için kendi işine yeni_sekme=true ile başla, "
+        "Yanıtta sayfanın özeti (öğe numaraları ve metin) de gelir, ayrıca okuma. Kullanıcının baktığı sekmeyi bozmamak için kendi işine yeni_sekme=true ile başla, "
         "dönen sayfa_id'yi sonraki çağrılarda ver. "
         "Güvenlik için adresin ?sorgu ve #parça bölümü atılır; arama için sayfadaki arama alanına yazın.",
         {
@@ -1137,17 +1222,18 @@ TOOLS.update({
     "masa_tarayici_tikla": (
         tool_tarayici_tikla,
         "Sayfa özetindeki ref numaralı öğeye (ör. e1) tıklar (izin açık olmalı). Tıklama sayfa açarsa yüklenmesini bekler; "
-        "yeni sekme açılırsa kimliğini 'durum' içinde söyler.",
-        {"type": "object", "properties": {"ref": {"type": "string"}, "sayfa_id": {"type": "string"}}, "required": ["ref"]},
+        "yeni sekme açılırsa kimliğini 'durum' içinde söyler. Sayfa değişirse yeni özet de gelir; değişmezse ozet=true ile iste. "
+        "Birden çok adım için masa_tarayici_islem kullan.",
+        {"type": "object", "properties": {"ref": {"type": "string"}, "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}}, "required": ["ref"]},
     ),
     "masa_tarayici_yaz": (
         tool_tarayici_yaz,
         "Sayfa özetindeki ref numaralı alana metin yazar ya da açılır listeden seçenek seçer. gonder=true yazdıktan sonra "
-        "Enter'a basar (ör. arama). Şifre alanlarına yazma yasaktır.",
+        "Enter'a basar (ör. arama). Şifre ve kart alanlarında Purrdesk önce kullanıcıya sorar.",
         {
             "type": "object",
             "properties": {"ref": {"type": "string"}, "metin": {"type": "string"}, "gonder": {"type": "boolean"},
-                           "sayfa_id": {"type": "string"}},
+                           "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}},
             "required": ["ref", "metin"],
         },
     ),
@@ -1163,8 +1249,8 @@ TOOLS.update({
     ),
     "masa_tarayici_bekle": (
         tool_tarayici_bekle,
-        "Tarayıcıda kısa süre bekler (50-10000 ms; Esc ile hemen durdurulur).",
-        {"type": "object", "properties": {"ms": {"type": "integer"}, "sayfa_id": {"type": "string"}}},
+        "Tarayıcıda kısa süre ya da 'metin' sayfada görünene kadar bekler (50-10000 ms). Sayfa açılışını öteki araçlar zaten bekler.",
+        {"type": "object", "properties": {"ms": {"type": "integer"}, "metin": {"type": "string"}, "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}}},
     ),
     "masa_tarayici_ekran_goruntusu": (
         tool_tarayici_ekran_goruntusu,

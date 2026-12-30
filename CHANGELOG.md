@@ -1,5 +1,20 @@
 # Değişiklik günlüğü
 
+## 0.8.5 — 2026-12-30 (preview)
+
+Agents work on web pages for you, faster, and ask only when it matters.
+
+- Several steps in one call: an agent can fill a form, press keys, scroll and wait for a text in a single request, and gets the new page summary back with it. A form with four boxes takes 2 calls instead of 7. If the page changes or a step fails, the remaining steps are not carried out and the reason is given. Stop works between every two steps.
+- No fixed waits: typing no longer waits 180 ms, and a click waits only until the page is still. A page is read as soon as its content is there, not after every image has loaded.
+- New abilities: pressing keys (Enter, Tab, Escape, arrows, Page Down and others), waiting until a text appears, and scrolling pages whose content sits in an inner box. A control covered by something else is no longer clicked blindly.
+- With the agent permission on, agents act without asking, except at three steps: paying or ordering, deleting, and typing a password or card. One press answers; no answer within a minute counts as No. These steps are recognized from the text of the button or field in Turkish and English, so an icon-only button or another language can be missed.
+- Stop now closes everything: text of a page shared with agents and the tab list can't be read either until you press Continue, also after Purrdesk is restarted.
+- Pages on this computer (localhost, 127.0.0.1, [::1]) open inside Purrdesk, in a separate browser environment that ordinary sites don't share. Purrdesk's own service stays closed to them, and agents still can't act on local pages.
+- YouTube videos open again from history: the video's id is kept, everything else after the "?" is still dropped.
+- If a page contains a local file path, only that line is hidden from agents instead of the whole page. Pages that mention protected folders are still refused.
+- An agent going to an address without naming a tab stays in its own tab and never replaces an excluded site you have open.
+- Reloading the window no longer offers the tabs that are already open as "last session"; two saved YouTube videos are suggested separately.
+
 ## 0.8.4 — 2026-12-30 (preview)
 
 The in-app browser, reworked: a new look, search from the address bar, and many small annoyances gone.

@@ -185,12 +185,11 @@ describe("bağlantılar ve sekmeler", () => {
     expect(liveLayout().tabs).toHaveLength(1);
   });
 
-  it("localhost bağlantısı açılmaz ama nedeni söylenir", async () => {
-    const write = vi.fn(async () => undefined);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
-    expect(A.openBrowserUrl("http://localhost:5173/", { preferSplit: true })).toBe(false);
-    await new Promise((r) => setTimeout(r, 5));
-    expect(write).toHaveBeenCalledWith("http://localhost:5173/");
+  it("localhost bağlantısı Purrdesk içinde açılır; kendi servisi açılmaz ve nedeni söylenir", () => {
+    expect(A.openBrowserUrl("http://localhost:5173/", { preferSplit: true })).toBe(true);
+    expect(useStore.getState().browserPages[0].url).toBe("http://localhost:5173/");
+    useStore.setState({ browserPages: [] });
+    expect(A.openBrowserUrl("http://localhost:8770/", { preferSplit: true })).toBe(false);
     expect(useStore.getState().notice).toContain("localhost");
     expect(useStore.getState().browserPages).toEqual([]);
   });

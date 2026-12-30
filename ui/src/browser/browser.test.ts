@@ -7,7 +7,7 @@ import { isSafeHttpUrl } from "../lib/daemon";
 import { resetLangCache } from "../lib/dil";
 import { useStore } from "../lib/store";
 import {
-  containsForbiddenLocalPath, isAuthPath, isHostExcluded, matchesExclusionPattern, normalizeAddressInput,
+  containsForbiddenLocalPath, isAuthPath, isHostExcluded, matchesExclusionPattern, historyUrl, normalizeAddressInput,
   normalizeExclusionPatternInput, sanitizeSharedText, stripQueryFragment,
 } from "./url";
 import { BROWSER_TEXT_MAX, MAX_BROWSER_TABS } from "./ipc";
@@ -156,12 +156,16 @@ describe("G3/G4/G11 URL ve yerel yol güvenliği", () => {
   it("normalizeAddressInput şemasız host:port adresini şema sanmaz", () => {
     expect(normalizeAddressInput("example.com:8080/x")).toEqual({ ok: true, url: "https://example.com:8080/x" });
     expect(normalizeAddressInput("docs.rs:443")).toEqual({ ok: true, url: "https://docs.rs:443" });
-    const yerel = normalizeAddressInput("localhost:3000");
-    expect(yerel.ok).toBe(false);
-    if (!yerel.ok) expect(yerel.error).not.toContain("şema");
+    expect(normalizeAddressInput("localhost:3000")).toEqual({ ok: true, url: "http://localhost:3000" });
     expect(normalizeAddressInput("tel:5551234").ok).toBe(false);
     expect(normalizeAddressInput("javascript:1").ok).toBe(false);
     expect(normalizeAddressInput("https://example.com/.depolar/repo").ok).toBe(false);
+  });
+
+  it("historyUrl yalnız YouTube videosunun kimliğini korur", () => {
+    expect(historyUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=GIZLI#t=3")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(historyUrl("https://www.youtube.com/watch?token=x&v=kisa")).toBe("https://www.youtube.com/watch");
+    expect(historyUrl("https://ornek.com/watch?v=dQw4w9WgXcQ")).toBe("https://ornek.com/watch");
   });
 
   it("containsForbiddenLocalPath yerel yol ve E4 dizinlerini yakalar (G11)", () => {

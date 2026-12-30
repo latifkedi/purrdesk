@@ -3495,7 +3495,9 @@
             "scroll",
             "wait",
             "screenshot",
-            "back"
+            "back",
+            "key",
+            "batch"
           ],
           "title": "Action",
           "type": "string"
@@ -3562,6 +3564,19 @@
           "default": false,
           "title": "Submit",
           "type": "boolean"
+        },
+        "snapshot": {
+          "default": false,
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/BrowserAgentStep"
+          },
+          "maxItems": 25,
+          "title": "Steps",
+          "type": "array"
         }
       },
       "required": [
@@ -3682,7 +3697,9 @@
             "scroll",
             "wait",
             "screenshot",
-            "back"
+            "back",
+            "key",
+            "batch"
           ],
           "title": "Action",
           "type": "string"
@@ -3749,6 +3766,19 @@
           "default": false,
           "title": "Submit",
           "type": "boolean"
+        },
+        "snapshot": {
+          "default": false,
+          "title": "Snapshot",
+          "type": "boolean"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/BrowserAgentStep"
+          },
+          "maxItems": 25,
+          "title": "Steps",
+          "type": "array"
         }
       },
       "required": [
@@ -3809,6 +3839,11 @@
           "maxLength": 400,
           "title": "Message",
           "type": "string"
+        },
+        "pending": {
+          "default": false,
+          "title": "Pending",
+          "type": "boolean"
         }
       },
       "required": [
@@ -3880,6 +3915,66 @@
       "title": "BrowserAgentRequestEvent",
       "type": "object"
     },
+    "BrowserAgentStep": {
+      "additionalProperties": false,
+      "description": "Tek çağrıda yapılan adımlardan biri (`batch`).",
+      "properties": {
+        "action": {
+          "enum": [
+            "click",
+            "type",
+            "key",
+            "scroll",
+            "wait"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "pattern": "^e[1-9][0-9]{0,3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Text",
+          "type": "string"
+        },
+        "delta_y": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": -10000,
+          "title": "Delta Y",
+          "type": "integer"
+        },
+        "wait_ms": {
+          "default": 500,
+          "maximum": 10000,
+          "minimum": 50,
+          "title": "Wait Ms",
+          "type": "integer"
+        },
+        "submit": {
+          "default": false,
+          "title": "Submit",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "BrowserAgentStep",
+      "type": "object"
+    },
     "BrowserAgentStopParams": {
       "additionalProperties": false,
       "properties": {
@@ -3888,6 +3983,18 @@
           "maxLength": 200,
           "title": "Reason",
           "type": "string"
+        },
+        "paused": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paused"
         }
       },
       "title": "BrowserAgentStopParams",

@@ -47,7 +47,7 @@ export interface BrowserCommands {
   browser_agent_snapshot: { args: { pageId: string }; result: string };
   /** v0.3 (6): ref numaralı öğeye tıkla / yaz (şifre yasak) / kaydır. */
   browser_agent_act: {
-    args: { pageId: string; action: "click" | "type" | "submit" | "scroll"; refId: string; text: string; deltaY: number };
+    args: { pageId: string; action: string; refId: string; text: string; deltaY: number };
     result: string;
   };
   /** v0.3 (6): harici CDP portu açmadan süreç içi PNG ekran görüntüsü (base64). */

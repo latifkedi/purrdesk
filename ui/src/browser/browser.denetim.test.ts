@@ -78,9 +78,9 @@ describe("adres çubuğu saldırıları (G3/G4/G11)", () => {
     "view-source:https://a.com", "about:blank", "chrome://settings", "edge://flags", "blob:https://a.com/x", "tauri://localhost",
     "ms-settings:about", "search-ms:query=x", "mailto:a@b.c",
     "https://exa mple.com", "https://example.com/a b", "https://example.com/\r\nHost: evil", "https://example.com/\nX: y", "https://example.com/\u0000",
-    "localhost", "localhost:3000", "LOCALHOST", "localhost.", "http://localhost./", "foo.localhost", "tauri.localhost", "host.local",
-    "127.0.0.1", "127.1", "0177.0.0.1", "0x7f.1", "0x7f000001", "2130706433", "017700000001", "0", "0.0.0.0",
-    "http://127。0。0。1/", "http://１２７.０.０.１/", "[::1]", "http://[::1]/", "http://[::ffff:7f00:1]/", "http://[0:0:0:0:0:ffff:127.0.0.1]/",
+    "localhost:8770", "http://127.0.0.1:8770/", "http://[::1]:8770/", "http://a:b@localhost:3000/", "localhost.", "http://localhost./", "foo.localhost", "tauri.localhost", "host.local",
+    "127.0.0.2", "127.1", "0177.0.0.1", "0x7f.1", "0x7f000001", "2130706433", "017700000001", "0", "0.0.0.0",
+    "http://127。0。0。1/", "http://１２７.０.０.１/", "http://[::ffff:7f00:1]/", "http://[0:0:0:0:0:ffff:127.0.0.1]/",
     "http://[::ffff:10.0.0.1]/", "http://10.1.2.3/", "http://192.168.0.1/", "http://169.254.169.254/", "http://100.64.1.1/",
     "example.com:8770", "https://example.com:08770/", "http://localhost.:8770/", "https://user@example.com/", "https://a:b@example.com/",
     "//evil.com", "/etc/passwd", "\\\\host\\share", "C:\\Windows\\win.ini", "https://ornek.com/ozel/x", "https://ornek.com/özel/x",
@@ -91,6 +91,12 @@ describe("adres çubuğu saldırıları (G3/G4/G11)", () => {
       expect(normalizeAddressInput(raw).ok, raw).toBe(false);
     });
   }
+
+  it("bu bilgisayardaki geliştirme sayfaları açılır; Purrdesk'in kendi servisi açılmaz", () => {
+    for (const [raw, url] of [["localhost:3000/a", "http://localhost:3000/a"], ["LOCALHOST", "http://LOCALHOST"], ["127.0.0.1:5173", "http://127.0.0.1:5173"], ["[::1]:80", "http://[::1]:80"], ["https://localhost:8443/", "https://localhost:8443/"]]) {
+      expect(normalizeAddressInput(raw), raw).toEqual({ ok: true, url });
+    }
+  });
 
   it("kabul edilen biçimler yalnız http(s) çıktısı verir", () => {
     for (const raw of ["example.com", "http://example.com", "HTTPS://Example.COM/Yol?x=1#y", "docs.rs/tauri", "xn--trkiye-3ya.gov.tr", "8.8.8.8"]) {

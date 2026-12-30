@@ -234,13 +234,19 @@ def test_izin_acikken_ozet_ve_ekran_goruntusu_calisir_e4_engellenir(env):
         shot = await svc.agent_exec(p.BrowserAgentExecParams(action="screenshot", page_id="p1"))
         assert shot.ok and shot.image_b64.startswith("iVBORw0KGgo")
 
-        # E4 yolu sızdıran özet daemon kapısından geçemez
+        masked = True
+        # Yerel yol geçen satır gizlenir (Cebrail kararı, 30.12.2026); ozel/ geçen özet yine tümüyle reddedilir
         def _e4_reply(_name: str, data: Any):
+            nonlocal masked
             svc.agent_reply(p.BrowserAgentReplyParams(
                 request_id=data.request_id, ok=True, page_id="p1",
-                snapshot="dosya C:\\Temp\\ozel\\gizli.md",
+                snapshot="başlık\ndosya C:\\Temp\\gizli.md\nson satır" if masked else "bkz. ozel/gizli.md",
             ))
         svc.publish = _e4_reply
+        masked = True
+        snap = await svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p1"))
+        assert "son satır" in snap.snapshot and "gizli.md" not in snap.snapshot
+        masked = False
         with pytest.raises(BrowserError) as e_e4:
             await svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p1"))
         assert e_e4.value.code == "forbidden_path"
@@ -358,3 +364,75 @@ def test_kimliksiz_tiklama_ajanin_sekmesinde_kalir_okuma_etkin_sekmeyi_acar(env)
     with pytest.raises(BrowserError) as exc:
         asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="click", ref="e1")))
     assert exc.value.code == "not_found"
+
+
+def test_durdur_paylasilan_metni_ve_butun_ajan_yollarini_kapatir(env):
+    db, svc, events = env
+    _set_agent_permission(db, True)
+    svc.page_share(p.BrowserPageShareParams(page_id="p1", url="https://docs.example.com/guide", title="K", text="metin", shared=True, incognito=False))
+    assert len(svc.page_shared().pages) == 1
+    svc.agent_stop(p.BrowserAgentStopParams(paused=True))
+    for call in (svc.page_shared, lambda: asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="tabs"))),
+                 lambda: asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p1")))):
+        with pytest.raises(BrowserError) as exc:
+            call()
+        assert exc.value.code == "forbidden_path" and "Devam et" in str(exc.value)
+    assert not events
+    # İzni kapatan iptal Durdur'u kaldırmaz; yalnız Devam et kaldırır
+    svc.agent_stop(p.BrowserAgentStopParams(reason="izin kapatıldı"))
+    with pytest.raises(BrowserError):
+        svc.page_shared()
+    svc.agent_stop(p.BrowserAgentStopParams(paused=False))
+    assert len(svc.page_shared().pages) == 1
+
+
+def test_kimliksiz_gezinme_ajanin_sekmesinde_surer_toplu_adimlar_iletilir(env):
+    db, svc, events = env
+    _set_agent_permission(db, True)
+    _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="snapshot", page_id="p2"), {"snapshot": "a"})
+    ev, _ = _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="navigate", url="https://docs.example.com/b"), {})
+    assert ev.page_id == "p2"
+    steps = [{"action": "type", "ref": "e1", "text": "x"}, {"action": "key", "text": "Enter"}]
+    ev, res = _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="batch", steps=steps), {"snapshot": "yeni", "message": "2 adım yapıldı"})
+    assert [s.action for s in ev.steps] == ["type", "key"] and res.snapshot == "yeni"
+    with pytest.raises(BrowserError):
+        asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="batch", steps=[{"action": "click"}])))
+
+
+def test_kullaniciya_sorulunca_sure_uzar(env, monkeypatch):
+    db, svc, _events = env
+    _set_agent_permission(db, True)
+    monkeypatch.setattr("masa_daemon.browser.AGENT_EXEC_TIMEOUT_S", 0.2)
+
+    async def _go():
+        def _ask(_name, data):
+            svc.agent_reply(p.BrowserAgentReplyParams(request_id=data.request_id, ok=True, pending=True))
+            asyncio.get_running_loop().call_later(0.6, lambda: svc.agent_reply(
+                p.BrowserAgentReplyParams(request_id=data.request_id, ok=True, page_id="p1", message="tıklandı")))
+        svc.publish = _ask
+        return await svc.agent_exec(p.BrowserAgentExecParams(action="click", page_id="p1", ref="e1", wait_ms=50))
+    assert asyncio.run(_go()).message == "tıklandı"
+
+
+def test_youtube_videosu_gecmiste_kalir_baska_sorgu_silinir():
+    from masa_daemon.browser import sanitize_visit_url
+    yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    assert sanitize_visit_url(yt + "&list=GIZLI&t=3", keep_video=True) == yt
+    assert sanitize_visit_url(yt) == "https://www.youtube.com/watch"
+    assert sanitize_visit_url("https://www.youtube.com/watch?v=<x>&token=a", keep_video=True) == "https://www.youtube.com/watch"
+    assert sanitize_visit_url("https://ornek.com/watch?v=dQw4w9WgXcQ", keep_video=True) == "https://ornek.com/watch"
+
+
+def test_mcp_toplu_adimlari_cevirir_ve_hataliyi_reddeder(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(mcp, "daemon_call", lambda cmd, payload, timeout=0: sent.update(payload) or {"ok": True})
+    mcp.tool_tarayici_islem({"adimlar": [{"islem": "yaz", "ref": "e2", "metin": "a", "gonder": True}, {"islem": "tus", "tus": "Tab"}, {"islem": "kaydir"}, {"islem": "bekle", "metin": "Hazır"}]})
+    assert sent["steps"] == [{"action": "type", "ref": "e2", "text": "a", "submit": True}, {"action": "key", "text": "Tab"},
+                             {"action": "scroll", "delta_y": 500}, {"action": "wait", "text": "Hazır"}]
+    for bad in ({"islem": "eval"}, {"islem": "tikla", "ref": "#x"}, {"islem": "tus", "tus": "Ctrl+W"}, {"islem": "yaz", "ref": "e1"}):
+        with pytest.raises(mcp.ToolError):
+            mcp.tool_tarayici_islem({"adimlar": [bad]})
+    out = mcp._format_agent_result({"ok": True, "page_id": "p1", "snapshot": "bir\nC:\\Users\\falanca\nüç"})
+    assert "falanca" not in out and "üç" in out
+    with pytest.raises(mcp.ToolError):
+        mcp._format_agent_result({"ok": True, "page_id": "p1", "snapshot": "ozel/gizli.md"})

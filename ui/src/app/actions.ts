@@ -91,6 +91,7 @@ export {
 export {
   abortAgentBrowserAction,
   agentTabOnScreen,
+  answerAgentAsk,
   pauseAgentBrowser,
   resumeAgentBrowser,
   activeTabOfPane,

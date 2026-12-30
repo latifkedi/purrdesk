@@ -117,6 +117,28 @@ pub fn parse_http_url(url: &str) -> Result<Url, String> {
     }
 }
 
+/// Bu bilgisayardaki geliştirme sayfası (Cebrail kararı, 30.12.2026): yalnız `localhost`, `127.0.0.1` ve `[::1]`; başka
+/// yerel ağ adresi, userinfo ve Purrdesk'in kendi servisinin portu (hangi adla yazılırsa yazılsın) reddedilir.
+pub fn parse_local_url(url: &str) -> Result<Url, String> {
+    let parsed = Url::parse(precheck(url, false, false)?).map_err(|_| "geçersiz adres".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") || !is_local_page(&parsed) {
+        return Err("yerel veya özel ağ adreslerine izin verilmez".into());
+    }
+    Ok(parsed)
+}
+
+fn is_local_page(u: &Url) -> bool {
+    u.username().is_empty()
+        && u.password().is_none()
+        && !is_daemon_port(u.port_or_known_default())
+        && matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+/// Sekmenin türüne göre adres kapısı: yerel sekme yalnız yerel sayfada, genel sekme yalnız genel ağda gezinir.
+pub fn parse_page_url(url: &str, local: bool) -> Result<Url, String> {
+    if local { parse_local_url(url) } else { parse_http_url(url) }
+}
+
 /// Ham metin kapısı: ayrıştırıcı esnekliğine (eksik eğik çizgi, ters eğik çizgi, userinfo) güvenmeden reddeder.
 fn precheck(url: &str, check_host: bool, strict_shell: bool) -> Result<&str, String> {
     let u = url.trim();
@@ -160,8 +182,12 @@ fn precheck(url: &str, check_host: bool, strict_shell: bool) -> Result<&str, Str
 
 /// Alt kaynak istekleri için (WebResourceRequested, tüm istekler): fail-closed. Yalnız http/https/ws/wss
 /// (genel sunucu, userinfo yok, daemon portu değil) ile sunucusuz data:/blob: geçer; ayrıştırılamayan reddedilir.
-pub fn is_forbidden_resource(uri: &str) -> bool {
+/// `local`: istek yerel sekmeden geliyor; o sekme kendi geliştirme sunucusuna da ulaşabilir (Purrdesk servisine değil).
+pub fn is_forbidden_resource(uri: &str, local: bool) -> bool {
     let Ok(u) = Url::parse(uri) else { return true };
+    if local && matches!(u.scheme(), "http" | "https" | "ws" | "wss") && is_local_page(&u) {
+        return false;
+    }
     match u.scheme() {
         "data" | "blob" => false,
         "http" | "https" | "ws" | "wss" => {
@@ -175,8 +201,8 @@ pub fn is_forbidden_resource(uri: &str) -> bool {
 }
 
 /// Gezinme kancaları için: dahili boş sayfa (ve iframe srcdoc) dışında yalnız `parse_http_url` geçenler.
-pub fn is_allowed_navigation(url: &str) -> bool {
-    matches!(url, "about:blank" | "about:srcdoc") || parse_http_url(url).is_ok()
+pub fn is_allowed_navigation(url: &str, local: bool) -> bool {
+    matches!(url, "about:blank" | "about:srcdoc") || parse_page_url(url, local).is_ok()
 }
 
 #[cfg(test)]
@@ -341,9 +367,9 @@ mod tests {
             "http://LVH.ME/",
         ] {
             assert!(parse_http_url(bad).is_err(), "reddedilmeliydi: {bad:?}");
-            assert!(!is_allowed_navigation(bad) || bad == "about:blank", "gezinme reddedilmeliydi: {bad:?}");
+            assert!(!is_allowed_navigation(bad, false) || bad == "about:blank", "gezinme reddedilmeliydi: {bad:?}");
         }
-        assert!(is_allowed_navigation("about:blank"));
+        assert!(is_allowed_navigation("about:blank", false));
         for res in [
             "http://127.0.0.1:8770/health",
             "ws://127.0.0.1:8770/ws/control",
@@ -370,10 +396,10 @@ mod tests {
             "not a url",
             "",
         ] {
-            assert!(is_forbidden_resource(res), "kaynak engellenmeliydi: {res}");
+            assert!(is_forbidden_resource(res, false), "kaynak engellenmeliydi: {res}");
         }
         for res in ["https://cdn.example.com/a.js", "wss://example.com/s", "data:image/png;base64,AA", "blob:https://example.com/1", "http://198.17.0.1/"] {
-            assert!(!is_forbidden_resource(res), "kaynak engellenmemeliydi: {res}");
+            assert!(!is_forbidden_resource(res, false), "kaynak engellenmemeliydi: {res}");
         }
     }
 
@@ -384,7 +410,7 @@ mod tests {
         assert_eq!(parse_http_url("https://8.8.8.8/").unwrap().host_str(), Some("8.8.8.8"));
         assert!(parse_http_url("https://example.com/?q=1#x").is_ok());
         assert!(parse_http_url("https://[2606:4700::1111]/").is_ok());
-        assert!(is_allowed_navigation("https://example.com/"));
+        assert!(is_allowed_navigation("https://example.com/", false));
         // Unicode IDN adres çubuğundan gelebilir; xn-- biçimine çevrilir (open_url ise ASCII ister).
         assert_eq!(parse_http_url("https://türkiye.gov.tr/a").unwrap().host_str(), Some("xn--trkiye-3ya.gov.tr"));
         assert!(validate_http_url("https://türkiye.gov.tr/a").is_err());
@@ -399,7 +425,7 @@ mod tests {
         let too_long = format!("https://example.com/?q={}", "a".repeat(16_385));
 
         assert!(parse_http_url(oreilly).is_ok(), "O'Reilly dahili gezinmede açılmalı");
-        assert!(is_allowed_navigation(oreilly));
+        assert!(is_allowed_navigation(oreilly, false));
         assert!(parse_http_url(istanbul).is_ok(), "tek tırnaklı Türkçe Vikipedi açılmalı");
         assert!(parse_http_url(&long_ok).is_ok(), ">2048 bayt OAuth URL dahili gezinmede açılmalı");
         assert!(parse_http_url(&max_ok).is_ok(), "16384 bayt sınırında URL açılmalı");
@@ -422,7 +448,29 @@ mod tests {
             "http://[feff::ffff]/",
         ] {
             assert!(parse_http_url(bad).is_err(), "SIIT/fec0 gezinmede reddedilmeli: {bad}");
-            assert!(is_forbidden_resource(bad), "SIIT/fec0 alt kaynakta reddedilmeli: {bad}");
+            assert!(is_forbidden_resource(bad, false), "SIIT/fec0 alt kaynakta reddedilmeli: {bad}");
         }
+    }
+
+    #[test]
+    fn yerel_sayfa_yalniz_kendi_sekmesinde_ve_servis_portu_haric() {
+        for ok in ["http://localhost:5173/", "http://127.0.0.1:3000/a?b=1", "http://[::1]:8080/", "http://2130706433:5173/", "https://localhost/"] {
+            assert!(parse_local_url(ok).is_ok(), "{ok}");
+            assert!(parse_http_url(ok).is_err(), "genel sekmede reddedilmeli: {ok}");
+            assert!(is_forbidden_resource(ok, false), "genel sayfadan ulaşılmamalı: {ok}");
+            assert!(!is_forbidden_resource(ok, true), "{ok}");
+        }
+        let own = daemon_port();
+        for bad in [
+            "http://localhost:8770/".to_string(), "http://127.0.0.1:8770/".into(), "http://[::1]:8770/".into(), "http://0x7f000001:8770/".into(),
+            format!("http://localhost:{own}/"), format!("ws://127.0.0.1:{own}/ws/control"),
+            "http://192.168.1.1/".into(), "http://127.0.0.2:5173/".into(), "http://a.localhost:5173/".into(), "http://10.0.0.5/".into(),
+            "http://a:b@localhost:5173/".into(), "file:///C:/x".into(), "http://nip.io/".into(),
+        ] {
+            assert!(parse_local_url(&bad).is_err(), "{bad}");
+            assert!(is_forbidden_resource(&bad, true), "yerel sekmeden de yasak: {bad}");
+        }
+        assert!(!is_allowed_navigation("https://example.com/", true) && !is_allowed_navigation("http://localhost:5173/", false));
+        assert!(!is_forbidden_resource("https://cdn.example.com/a.js", true));
     }
 }

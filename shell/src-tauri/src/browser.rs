@@ -12,7 +12,7 @@ use tauri::webview::{Color, DownloadEvent, NewWindowResponse};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, State, Webview, WebviewBuilder, WebviewUrl};
 
 use crate::daemon::env;
-use crate::url::{is_allowed_navigation, parse_http_url};
+use crate::url::{is_allowed_navigation, parse_http_url, parse_local_url, parse_page_url};
 use crate::window_state::main_window;
 
 pub(crate) const MAX_TABS: usize = 10;
@@ -145,11 +145,12 @@ pub(crate) fn sanitize_text(s: &str) -> String {
 
 /// G5 kararı (YÜKSEK-3): yalnız kullanıcı tıklamasıyla gelen, URL kapısından geçen, sekme başına 2 sn'de 2'yi
 /// ve toplam sekme sınırını aşmayan istek arayüze yeni sekme olarak bildirilir; gerisi "popup" engeli.
-pub(crate) fn new_window_decision(user: bool, uri: &str, recent: usize, open_tabs: usize) -> Result<tauri::Url, &'static str> {
+/// `local`: yerel sekmedeki bağlantı başka yerel sayfayı da açabilir; genel sayfa yerel adres açtıramaz.
+pub(crate) fn new_window_decision(user: bool, uri: &str, recent: usize, open_tabs: usize, local: bool) -> Result<tauri::Url, &'static str> {
     if !user {
         return Err("kullanıcı etkileşimi olmayan açılır pencere");
     }
-    let target = parse_http_url(uri).map_err(|_| "izin verilmeyen adres")?;
+    let target = parse_http_url(uri).or_else(|e| if local { parse_local_url(uri) } else { Err(e) }).map_err(|_| "izin verilmeyen adres")?;
     if recent >= 2 {
         return Err("çok sık açılır pencere");
     }
@@ -293,7 +294,7 @@ pub(crate) fn build_fill_js(expected_origin: &str, username: &str, password: &st
 /// Her belgede (çocuk çerçeveler dahil) sayfa betiklerinden önce çalışan ek JS savunma katmanı (YÜKSEK-1):
 /// yerleşik kurucu/prototip getter'larını yükleme anında dondurur, serviceWorker/WebTransport/WebRTC'yi kapatır,
 /// yerel/IP/daemon portu hedefli WebSocket'i ve senkron about:blank iframe erişimini engeller.
-pub(crate) fn guard_js() -> String {
+pub(crate) fn guard_js(allow_local: bool) -> String {
     let port = crate::url::daemon_port();
     let suffixes = crate::url::REBIND_SUFFIXES
         .iter()
@@ -331,6 +332,7 @@ pub(crate) fn guard_js() -> String {
     const po = gPort(x);
     if (gUser(x) || gPass(x) || po === '8770' || po === '{port}') return true;
     const h = replace(toLower(gHost(x)), TrimDotRe, '');
+    if ({allow_local} && (h === 'localhost' || h === '127.0.0.1' || h === '[::1]')) return false;
     if (!h || h === 'localhost' || endsWith(h, '.localhost') || endsWith(h, '.local')) return true;
     if (reTest(IpRe, h) || startsWith(h, '[')) return true;
     for (let i = 0; i < Suffixes.length; i++) {{
@@ -391,6 +393,26 @@ pub(crate) fn guard_js() -> String {
 /// yalnız daemon için vardır (Host+Origin+token denetimi); daemon dışı yerel servisler runtime desteğine bağlıdır.
 /// DÜŞÜK-1: genel sayfadan yerel/özel ağa isteği izne bağlayan Chromium özellikleri (en iyi çaba).
 const LNA_FEATURES: &str = "LocalNetworkAccessChecks";
+
+/// Yerel sekmelerin ayrı ortamı: `localhost`, `127.0.0.1`, `[::1]` çözülür ama Purrdesk'in kendi portu ad çözümünde de kapalıdır.
+/// Aynı profildeki sekmeler aynı ayarla doğmalıdır; port sonradan değişirse istek süzgeci ve koruma betiği güncel portu bilir.
+pub(crate) fn local_browser_args() -> String {
+    static ARGS: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ARGS.get_or_init(|| {
+        let mut ports = vec![crate::url::DAEMON_PORT, crate::url::daemon_port()];
+        ports.dedup();
+        let own: Vec<String> = ports
+            .iter()
+            .flat_map(|p| [format!("MAP localhost:{p} ~NOTFOUND"), format!("MAP 127.0.0.1:{p} ~NOTFOUND"), format!("MAP [::1]:{p} ~NOTFOUND")])
+            .collect();
+        let mut args = browser_args();
+        for r in ["MAP localhost ~NOTFOUND, ", "MAP 127.* ~NOTFOUND, ", "MAP [::1] ~NOTFOUND, ", "MAP ::1 ~NOTFOUND, "] {
+            args = args.replacen(r, "", 1);
+        }
+        args.replacen("--host-resolver-rules=\"", &format!("--host-resolver-rules=\"{}, ", own.join(", ")), 1)
+    })
+    .clone()
+}
 
 pub(crate) fn browser_args() -> String {
     let mut rules = vec![
@@ -528,6 +550,8 @@ fn emit_blocked(app: &AppHandle, page_id: &str, kind: &'static str, url: &str, r
 struct Tab {
     webview: Webview,
     incognito: bool,
+    /// Bu bilgisayardaki geliştirme sayfası (ayrı WebView2 ortamı).
+    local: bool,
     rect: LRect,
     visible: bool,
     used: u64,
@@ -580,6 +604,9 @@ impl Browser {
         let tab = tabs.get(page_id).ok_or_else(|| "sekme yok".to_string())?;
         if tab.incognito {
             return Err("kayıtsız sekmede ajan işlemi yasak".into());
+        }
+        if !tab.visible {
+            com::resume(&tab.webview);
         }
         Ok(tab.webview.clone())
     }
@@ -637,14 +664,14 @@ fn apply_suspension(state: &Browser) {
 }
 
 /// Tek fabrika: aynı `data_directory`'yi paylaşan tüm sekmeler birebir aynı ortam ayarlarıyla doğar (0x80070057 önlemi).
-fn build_browser_webview(app: &AppHandle, label: &str, incognito: bool, page_id: &str) -> Result<WebviewBuilder<tauri::Wry>, String> {
-    let dir = env()?.data.join("runtime").join("browser-profile");
+fn build_browser_webview(app: &AppHandle, label: &str, incognito: bool, page_id: &str, local: bool) -> Result<WebviewBuilder<tauri::Wry>, String> {
+    let dir = env()?.data.join("runtime").join(if local { "browser-profile-local" } else { "browser-profile" });
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let (nav_app, nav_id) = (app.clone(), page_id.to_string());
     let (dl_app, dl_id) = (app.clone(), page_id.to_string());
     let redirects = Mutex::new(VecDeque::<Instant>::new());
     let blank = tauri::Url::parse("about:blank").map_err(|e| e.to_string())?;
-    let args = browser_args();
+    let args = if local { local_browser_args() } else { browser_args() };
     Ok(WebviewBuilder::new(label, WebviewUrl::External(blank))
         .data_directory(dir)
         .additional_browser_args(&args)
@@ -658,7 +685,12 @@ fn build_browser_webview(app: &AppHandle, label: &str, incognito: bool, page_id:
         .background_color(Color(10, 10, 10, 255))
         .on_web_resource_request(|_, resp| block_tauri_protocol_response(resp))
         .on_navigation(move |u| {
-            if !is_allowed_navigation(u.as_str()) {
+            if !is_allowed_navigation(u.as_str(), local) {
+                // Yerel sayfadan genel siteye giden bağlantı, korumaları tam olan normal bir sekmede açılır.
+                if local && parse_http_url(u.as_str()).is_ok() {
+                    let _ = nav_app.emit_to("main", EV_NEW_TAB, serde_json::json!({ "fromPageId": nav_id, "url": u.as_str(), "background": false }));
+                    return false;
+                }
                 emit_blocked(&nav_app, &nav_id, "navigation", u.as_str(), "izin verilmeyen adres");
                 return false;
             }
@@ -702,7 +734,8 @@ pub(crate) async fn browser_mount(
     if state.closing.load(Ordering::SeqCst) {
         return Err("uygulama kapanıyor".into());
     }
-    let target = parse_http_url(&url)?;
+    let local = parse_local_url(&url).is_ok();
+    let target = parse_page_url(&url, local)?;
     let rect = LRect { x, y, w: width, h: height };
     let existing = state.lock().get(&page_id).map(|t| (t.webview.clone(), t.incognito));
     if let Some((wv, was_incognito)) = existing {
@@ -716,7 +749,7 @@ pub(crate) async fn browser_mount(
     }
     let win = main_window(&app).ok_or("ana pencere yok")?;
     let label = next_label();
-    let builder = build_browser_webview(&app, &label, incognito, &page_id)?;
+    let builder = build_browser_webview(&app, &label, incognito, &page_id, local)?;
     let initial = window_logical_size(&app).and_then(|(w, h)| clamp_rect(rect, w, h));
     let r = initial.unwrap_or(LRect { x: 0.0, y: 0.0, w: MIN_SIDE, h: MIN_SIDE });
     let wv = win
@@ -732,7 +765,7 @@ pub(crate) async fn browser_mount(
     let loading = Arc::new(AtomicBool::new(true));
     let password_seen = Arc::new(AtomicBool::new(false));
     let (tx, rx) = std::sync::mpsc::channel();
-    com::install_hooks(&wv, app.clone(), page_id.clone(), loading.clone(), password_seen.clone(), tx);
+    com::install_hooks(&wv, app.clone(), page_id.clone(), local, loading.clone(), password_seen.clone(), tx);
     let wait = hook_timeout(state.warm.load(Ordering::SeqCst));
     let hooked = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(wait))
         .await
@@ -750,7 +783,7 @@ pub(crate) async fn browser_mount(
         match can_insert_tab(state.closing.load(Ordering::SeqCst), tabs.contains_key(&page_id), tabs.len()) {
             Ok(()) => {
                 tabs.insert(page_id.clone(), Tab {
-                    webview: wv.clone(), incognito, rect, visible, used, loading, password_seen,
+                    webview: wv.clone(), incognito, local, rect, visible, used, loading, password_seen,
                 });
                 None
             }
@@ -796,7 +829,9 @@ fn set_layout(app: &AppHandle, state: &Browser, page_id: &str, rect: Option<LRec
 #[tauri::command]
 pub(crate) async fn browser_navigate(caller: Webview, state: State<'_, Browser>, page_id: String, url: String) -> Result<String, String> {
     ensure_main_webview(caller.label())?;
-    let target = parse_http_url(&url)?;
+    // Yerel ve genel sayfalar ayrı ortamda yaşar: tür değişecekse arayüz sekmeyi kapatıp yeniden açar.
+    let local = state.lock().get(&page_id).is_some_and(|t| t.local);
+    let target = parse_page_url(&url, local)?;
     state.webview(&page_id)?.navigate(target.clone()).map_err(|e| e.to_string())?;
     Ok(target.to_string())
 }
@@ -1060,16 +1095,24 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     // Kullanıcının bu sayfada son tuş vuruşu: ajan onun yazdığı sırada odağı başka alana almaz (build_agent_act_js).
     if (!window.__masaUser) {
       window.__masaUser = { t: 0 };
-      addEventListener("keydown", (e) => { if (e.isTrusted) window.__masaUser.t = Date.now(); }, true);
+      addEventListener("keydown", (e) => { if (e.isTrusted && Date.now() > (window.__masaUser.agent || 0)) window.__masaUser.t = Date.now(); }, true);
     }
     const refs = [];
     const lines = [];
     const cleanUrl = (location.origin || "") + (location.pathname || "");
     lines.push("URL: " + cleanUrl);
     lines.push("Başlık: " + clean(document.title));
-    const root = document.scrollingElement || document.documentElement;
-    const span = Math.max(1, root.scrollHeight - innerHeight);
-    if (root.scrollHeight > innerHeight + 40) lines.push("Kaydırma: %" + Math.min(100, Math.round(root.scrollTop / span * 100)));
+    const root = (() => {
+      const doc = document.scrollingElement || document.documentElement;
+      if (doc.scrollHeight > innerHeight + 40 || !document.elementFromPoint) return doc;
+      for (let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); e && e !== document.body; e = e.parentElement) {
+        if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+      }
+      return doc;
+    })();
+    const tall = root === (document.scrollingElement || document.documentElement) ? innerHeight : root.clientHeight;
+    const span = Math.max(1, root.scrollHeight - tall);
+    if (root.scrollHeight > tall + 40) lines.push("Kaydırma: %" + Math.min(100, Math.round(root.scrollTop / span * 100)));
     const frames = Array.from(document.querySelectorAll("iframe")).filter(vis).length;
     if (frames) lines.push("Not: sayfada " + frames + " çerçeve var, içleri okunamaz");
     const sel = 'h1,h2,h3,a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="checkbox"],[role="switch"],[role="radio"],[role="tab"],[role="option"],[role="menuitem"],[contenteditable="true"]';
@@ -1130,7 +1173,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     if (body) {
       const room = Math.max(2000, 12000 - lines.join("\n").length);
       let from = 0;
-      if (body.length > room && root.scrollTop > innerHeight / 2) {
+      if (body.length > room && root.scrollTop > tall / 2) {
         from = Math.min(body.length - room, Math.floor(body.length * (root.scrollTop / Math.max(1, root.scrollHeight))));
       }
       lines.push("--- sayfa metni" + (body.length > room ? " (" + (from + 1) + "-" + (from + room) + " / " + body.length + " harf; gerisi için kaydırıp yeniden özetle)" : ""));
@@ -1143,13 +1186,17 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
 /// v0.3 (6): Ajan tarayıcı eylem betiği (tıkla / yaz / kaydır). Şifre alanına yazma KESİNLİKLE yasaktır.
 pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y: i32) -> Result<String, String> {
     // "submit" = yaz, sonra Enter.
+    // Sondaki "!": kullanıcı sorulan adıma izin verdi.
+    let sure = action.ends_with('!');
+    let action = action.trim_end_matches('!');
     let submit = action == "submit";
     let action = if submit { "type" } else { action };
     let act_j = serde_json::to_string(action).unwrap_or_else(|_| "\"\"".into());
     let text_j = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     let ref_idx: usize = match action {
-        "scroll" => 0,
-        "click" | "type" => {
+        "scroll" | "mark" | "state" | "find" => 0,
+        "key" if ref_id.is_empty() => 0,
+        "click" | "type" | "key" => {
             let num = ref_id.strip_prefix('e').ok_or("geçersiz ref numarası")?;
             let n: usize = num.parse().map_err(|_| "geçersiz ref numarası")?;
             if n == 0 || n > 1000 {
@@ -1165,9 +1212,68 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
   try {{
     if (window.top !== window) return "err:subframe";
     const act = {act_j};
+    // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, şifre/kart. Yazıya bakan yaklaşık tanıma: yalnız
+    // Türkçe ve İngilizce; yazısız simge düğmelerini ve başka dilleri kaçırabilir.
+    const low = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
+    const attrOf = (x, n) => (x.getAttribute && x.getAttribute(n)) || "";
+    const nameOf = (x) => low([x.innerText || x.value && /^(submit|button|reset)$/i.test(x.type || "") && x.value, attrOf(x, "aria-label"), attrOf(x, "title")].filter(Boolean).join(" ")).slice(0, 160);
+    const secretField = (x) => {{
+      const ac = low(attrOf(x, "autocomplete"));
+      if (low(x.type) === "password" || ac.includes("password") || /\bcc-/.test(ac)) return true;
+      const lb = x.labels && x.labels[0] ? x.labels[0].innerText : "";
+      return /kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
+    }};
+    const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayla|tamamla)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate/.test(w) ? "pay"
+      : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b/.test(w) ? "delete" : "";
+    const ask = (why, x) => "ask:" + why + ":" + String((/^(input|textarea|select)$/i.test(x.tagName) ? "" : x.innerText) || attrOf(x, "aria-label") || (x.labels && x.labels[0] && x.labels[0].innerText) || (/^(submit|button)$/i.test(x.type || "") && x.value) || x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    const riskOf = (x, enter) => {{
+      const hit = x.closest ? x.closest("button,a,[role='button'],[role='menuitem'],input,summary") || x : x;
+      const f = hit.form || (hit.closest && hit.closest("form"));
+      const sends = enter ? /^input$/i.test(hit.tagName) : /^(submit|image)$/i.test(hit.type || "");
+      const own = enter && /^(input|textarea|select)$/i.test(hit.tagName) ? "" : riskWord(nameOf(hit));
+      if (own || !f || !sends) return own;
+      if (Array.from(f.elements).some((y) => /\bcc-/.test(low(attrOf(y, "autocomplete"))))) return "pay";
+      const b = Array.from(f.elements).find((y) => /^submit$/i.test(y.type || ""));
+      return enter && b ? riskWord(nameOf(b)) : "";
+    }};
     if (act === "scroll") {{
-      window.scrollBy(0, {dy});
-      return "ok:scrolled";
+      // Asıl kayan alan sayfanın içindeki bir kutu olabilir (uygulama düzeni): belge kaymıyorsa o kaydırılır.
+      const box = (() => {{
+      const doc = document.scrollingElement || document.documentElement;
+      if (doc.scrollHeight > innerHeight + 40 || !document.elementFromPoint) return doc;
+      for (let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); e && e !== document.body; e = e.parentElement) {{
+        if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+      }}
+      return doc;
+    }})();
+      const before = box.scrollTop;
+      box.scrollBy({{ top: {dy}, behavior: "instant" }});
+      return box.scrollTop === before ? "ok:scroll_end" : "ok:scrolled";
+    }}
+    const now = Date.now();
+    const watch = () => {{
+      if (!window.__masaMut) {{
+        window.__masaMut = {{ t: now }};
+        new MutationObserver(() => {{ window.__masaMut.t = Date.now(); }}).observe(document, {{ subtree: true, childList: true, attributes: true, characterData: true }});
+      }}
+    }};
+    if (act === "mark") {{ window.__masaMark = 1; watch(); window.__masaMut.t = now; return "ok:marked"; }}
+    if (act === "state") {{
+      // Sayfa durumu: işaret duruyorsa aynı belge; "quiet" = belge okunabilir ve 100 ms'dir değişmiyor.
+      watch();
+      const early = document.readyState === "loading" || location.href === "about:blank";
+      return (window.__masaMark ? "ok:same:" : "ok:new:") + (early ? "loading" : now - window.__masaMut.t >= 100 ? "quiet" : "busy");
+    }}
+    if (act === "find") return ((document.body && document.body.innerText) || "").toLowerCase().includes({text_j}.toLowerCase()) ? "ok:found" : "ok:missing";
+    const editable = (x) => !!x && (x.isContentEditable || /^(input|textarea)$/i.test(x.tagName || ""));
+    const typing = editable(document.activeElement) && document.hasFocus() && now - ((window.__masaUser || {{}}).t || 0) < 3000;
+    if (act === "key" && !{ref_idx}) {{
+      if (typing) return "err:user_busy";
+      const at = document.activeElement;
+      if ({text_j} === "Enter" && !{sure} && at) {{ const why = riskOf(at, true); if (why) return ask(why, at); }}
+      if (window.__masaUser) window.__masaUser.agent = now + 400;
+      window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      return "ok:key";
     }}
     const refs = window.__masaRefs;
     if (!Array.isArray(refs)) return "err:no_snapshot";
@@ -1177,14 +1283,25 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return "err:hidden";
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return "err:hidden";
-    if (el.disabled || (el.getAttribute && el.getAttribute("aria-disabled") === "true")) return "err:disabled";
-    const editable = (x) => !!x && (x.isContentEditable || /^(input|textarea)$/i.test(x.tagName || ""));
     const cur = document.activeElement;
-    if (editable(cur) && cur !== el && document.hasFocus() && Date.now() - ((window.__masaUser || {{}}).t || 0) < 3000) return "err:user_busy";
+    if (el.disabled || (el.getAttribute && el.getAttribute("aria-disabled") === "true")) return "err:disabled";
+    if (typing && cur !== el) return "err:user_busy";
+    if (act === "key") {{
+      if ({text_j} === "Enter" && !{sure}) {{ const why = riskOf(el, true); if (why) return ask(why, el); }}
+      if (typeof el.focus === "function") el.focus();
+      if (window.__masaUser) window.__masaUser.agent = now + 400;
+      window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      return "ok:key";
+    }}
     if (act === "click") {{
-      el.scrollIntoView({{ block: "center", inline: "nearest" }});
+      if (!{sure}) {{ const why = riskOf(el, false); if (why) return ask(why, el); }}
+      if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
       if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
       const at = el.getBoundingClientRect();
+      // Üstünü başka bir şey (çerez kutusu, pencere) örtüyorsa kullanıcı da tıklayamazdı: ajan önce onu kapatmalı.
+      const top = document.elementFromPoint && document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+      if (top && top !== el && !el.contains(top) && !top.contains(el) && !(el.labels && Array.from(el.labels).some((l) => l.contains(top)))) return "err:covered";
+      window.__masaMark = 1; watch(); window.__masaMut.t = now;
       const init = {{ bubbles: true, cancelable: true, composed: true, button: 0, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
       el.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
       el.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
@@ -1195,8 +1312,8 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     }}
     if (act === "type") {{
       const t = (el.type || "").toLowerCase();
-      const ac = (el.getAttribute && (el.getAttribute("autocomplete") || "").toLowerCase()) || "";
-      if (t === "password" || ac.includes("password")) return "err:password_forbidden";
+      if (!{sure} && secretField(el)) return ask("secret", el);
+      if (!{sure} && {submit}) {{ const why = riskOf(el, true); if (why) return ask(why, el); }}
       const val = {text_j};
       const tag = (el.tagName || "").toLowerCase();
       if (el.readOnly) return "err:disabled";
@@ -1232,6 +1349,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         }}
       }} else return "err:not_editable";
       if (!{submit}) return "ok:typed";
+      window.__masaMark = 1; watch(); window.__masaMut.t = now;
       const key = {{ key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }};
       const go = el.dispatchEvent(new KeyboardEvent("keydown", key)) && el.dispatchEvent(new KeyboardEvent("keypress", key));
       el.dispatchEvent(new KeyboardEvent("keyup", key));
@@ -1242,6 +1360,32 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
   }} catch (_) {{ return "err:exception"; }}
 }})()"#
     ))
+}
+
+/// Ajanın basabildiği tuşlar: yalnız adı belli gezinme ve düzenleme tuşları (harf yazmak için `type` vardır).
+pub(crate) fn key_events(name: &str) -> Result<Vec<String>, String> {
+    let (vk, text) = match name {
+        "Enter" => (13, "\r"),
+        "Tab" => (9, ""),
+        "Escape" => (27, ""),
+        "Backspace" => (8, ""),
+        "Delete" => (46, ""),
+        "Space" => (32, " "),
+        "ArrowUp" => (38, ""),
+        "ArrowDown" => (40, ""),
+        "ArrowLeft" => (37, ""),
+        "ArrowRight" => (39, ""),
+        "PageUp" => (33, ""),
+        "PageDown" => (34, ""),
+        "Home" => (36, ""),
+        "End" => (35, ""),
+        _ => return Err("bilinmeyen tuş".into()),
+    };
+    let key = if name == "Space" { " " } else { name };
+    let ev = |kind: &str, text: &str| {
+        serde_json::json!({ "type": kind, "key": key, "code": name, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "text": text }).to_string()
+    };
+    Ok(vec![ev(if text.is_empty() { "rawKeyDown" } else { "keyDown" }, text), ev("keyUp", "")])
 }
 
 #[tauri::command]
@@ -1280,6 +1424,7 @@ pub(crate) async fn browser_agent_act(
     check_page_id(&page_id)?;
     let wv = state.non_incognito_webview(&page_id)?;
     let js = build_agent_act_js(&action, &ref_id, &text, delta_y)?;
+    let keys = if action.starts_with("key") { key_events(&text)? } else { Vec::new() };
     let (tx, rx) = std::sync::mpsc::channel();
     wv.eval_with_callback(&js, move |json| {
         let _ = tx.send(json);
@@ -1290,9 +1435,12 @@ pub(crate) async fn browser_agent_act(
         .map_err(|e| e.to_string())?
         .map_err(|_| "tarayıcı eylemi zaman aşımı".to_string())?;
     let status: String = serde_json::from_str(&raw).unwrap_or_default();
+    if status == "ok:key" {
+        com::press(&wv, keys)?;
+    }
     match status.as_str() {
-        "ok:clicked" | "ok:typed" | "ok:scrolled" | "ok:selected" | "ok:submitted" => Ok(status),
-        "err:password_forbidden" => Err("şifre alanına ajanla yazma yasaktır".into()),
+        s if s.starts_with("ok:") || s.starts_with("ask:") => Ok(status),
+        "err:covered" => Err("öğenin üstünü başka bir şey örtüyor (pencere, çerez kutusu); yeniden özetleyip önce onu kapatın".into()),
         "err:no_snapshot" => Err("önce masa_tarayici_ozet ile sayfa özeti alınmalı".into()),
         "err:ref_not_found" => Err("hedef öğe bulunamadı; sayfayı yeniden özetleyin".into()),
         "err:hidden" => Err("hedef öğe görünür değil".into()),
@@ -1448,6 +1596,20 @@ mod com {
         });
     }
 
+    /// Arkada uyutulan sekme betik çalıştırmaz: ajan ona dokunmadan önce uyandırılır (uyanıksa etkisiz).
+    pub(super) fn resume(wv: &Webview) {
+        let _ = with_core(wv, |core| unsafe { core.cast::<ICoreWebView2_3>()?.Resume() });
+    }
+
+    /// Süreç içi DevTools çağrısı (dış port açılmaz): ajanın adı belli tuşları gerçek tuş olarak basması için.
+    pub(super) fn send_key(core: &ICoreWebView2, params: &str) -> windows::core::Result<()> {
+        core_call(core, "Input.dispatchKeyEvent", params, std::sync::mpsc::channel().0)
+    }
+
+    pub(super) fn press(wv: &Webview, events: Vec<String>) -> Result<(), String> {
+        with_core(wv, move |core| events.iter().try_for_each(|e| send_key(&core, e)))
+    }
+
     /// H2: WebView2 COM üzerinden gerçek üst çerçeve URL'sini okur; yükleniyorsa veya https değilse reddeder.
     pub(super) async fn current_https_source(wv: &Webview, loading: &AtomicBool) -> Result<(String, String, String), String> {
         if loading.load(Ordering::SeqCst) {
@@ -1508,14 +1670,23 @@ mod com {
         params: &str,
         tx: std::sync::mpsc::Sender<Result<String, String>>,
     ) -> windows::core::Result<()> {
-        core.CallDevToolsProtocolMethod(
-            &HSTRING::from("Page.captureScreenshot"),
+        core_call(core, "Page.captureScreenshot", params, tx)
+    }
+
+    fn core_call(
+        core: &ICoreWebView2,
+        method: &str,
+        params: &str,
+        tx: std::sync::mpsc::Sender<Result<String, String>>,
+    ) -> windows::core::Result<()> {
+        unsafe { core.CallDevToolsProtocolMethod(
+            &HSTRING::from(method),
             &HSTRING::from(params),
             &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, json| {
                 let _ = tx.send(hr.map(|()| json).map_err(|e| e.to_string()));
                 Ok(())
             })),
-        )
+        ) }
     }
 
     pub(super) const STILL_PARAMS: &str = r#"{"format":"jpeg","quality":72,"optimizeForSpeed":true}"#;
@@ -1545,6 +1716,7 @@ mod com {
         wv: &Webview,
         app: AppHandle,
         page_id: String,
+        local: bool,
         loading: Arc<AtomicBool>,
         password_seen: Arc<AtomicBool>,
         done: Hooked,
@@ -1552,7 +1724,7 @@ mod com {
         let fail = done.clone();
         let res = wv.with_webview(move |pw| {
             if let Err(e) = unsafe {
-                hooks(pw.controller(), pw.environment(), app, page_id, loading, password_seen, done)
+                hooks(pw.controller(), pw.environment(), app, page_id, local, (loading, password_seen), done)
             } {
                 let _ = fail.send(Err(e.to_string()));
             }
@@ -1673,8 +1845,8 @@ mod com {
         env: ICoreWebView2Environment,
         app: AppHandle,
         pid: String,
-        loading_flag: Arc<AtomicBool>,
-        password_seen: Arc<AtomicBool>,
+        local: bool,
+        (loading_flag, password_seen): (Arc<AtomicBool>, Arc<AtomicBool>),
         done: Hooked,
     ) -> windows::core::Result<()> {
         let core = controller.CoreWebView2()?;
@@ -1866,7 +2038,7 @@ mod com {
                 let now = Instant::now();
                 recent.retain(|t| now.duration_since(*t) < Duration::from_secs(2));
                 let open = a.try_state::<Browser>().map_or(super::MAX_TABS, |st| st.lock().len());
-                match new_window_decision(user.as_bool(), &uri, recent.len(), open) {
+                match new_window_decision(user.as_bool(), &uri, recent.len(), open, local) {
                     Ok(target) => {
                         recent.push_back(now);
                         // Ctrl ile tıklanan bağlantı arkada açılır (Ctrl+Shift öne getirir); düğme bırakılırken Ctrl hâlâ basılıdır.
@@ -1901,7 +2073,7 @@ mod com {
                 let mut uri = PWSTR::null();
                 args.Uri(&mut uri)?;
                 let uri = take_pwstr(uri);
-                if !is_allowed_navigation(&uri) {
+                if !is_allowed_navigation(&uri, local) {
                     args.SetCancel(true)?;
                     emit_blocked(&a, &p, "navigation", &uri, "izin verilmeyen çerçeve adresi");
                 }
@@ -1961,7 +2133,7 @@ mod com {
                     args.SetResponse(&resp)?;
                     return Ok(());
                 }
-                if is_forbidden_resource(&uri) {
+                if is_forbidden_resource(&uri, local) {
                     let resp = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Forbidden"), &HSTRING::new())?;
                     args.SetResponse(&resp)?;
                 }
@@ -1971,7 +2143,7 @@ mod com {
         )?;
 
         // Koruma betiği en son: kaydı tamamlanınca (ve ancak o zaman) mount hedefe gider.
-        let script = guard_js();
+        let script = guard_js(local);
         core.AddScriptToExecuteOnDocumentCreated(
             &HSTRING::from(script.as_str()),
             &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |res, _| {
@@ -1999,6 +2171,10 @@ mod com {
         Err("desteklenmiyor".into())
     }
     pub(super) fn suspend(_: &Webview) {}
+    pub(super) fn resume(_: &Webview) {}
+    pub(super) fn press(_: &Webview, _: Vec<String>) -> Result<(), String> {
+        Err("yalnız Windows".into())
+    }
     pub(super) async fn current_https_source(_: &Webview, _: &AtomicBool) -> Result<(String, String, String), String> {
         Err("yalnız Windows".into())
     }
@@ -2012,6 +2188,7 @@ mod com {
         _: &Webview,
         _: AppHandle,
         _: String,
+        _: bool,
         _: Arc<AtomicBool>,
         _: Arc<AtomicBool>,
         done: std::sync::mpsc::Sender<Result<(), String>>,
@@ -2032,6 +2209,22 @@ mod tests {
         assert!(args.contains("--enable-features=LocalNetworkAccessChecks "));
         assert!(args.contains("--host-resolver-rules="), "ad/IP kuralları korunmalı");
         assert!(args.contains("MAP nip.io ~NOTFOUND"));
+    }
+
+    #[test]
+    fn yerel_ortam_yalniz_uc_adi_acar_ve_kendi_portunu_kapatir() {
+        let args = local_browser_args();
+        for gone in ["MAP localhost ~", "MAP 127.* ~", "MAP [::1] ~"] {
+            assert!(!args.contains(gone), "{gone}");
+            assert!(browser_args().contains(gone), "genel ortamda kapalı kalmalı: {gone}");
+        }
+        for kept in ["MAP localhost:8770 ~NOTFOUND", "MAP 127.0.0.1:8770 ~NOTFOUND", "MAP *.localhost ~NOTFOUND", "MAP 192.168.* ~NOTFOUND", "MAP 10.* ~NOTFOUND"] {
+            assert!(args.contains(kept), "{kept}");
+        }
+        assert_eq!(args.matches("--host-resolver-rules=").count(), 1);
+        assert!(new_window_decision(true, "http://localhost:5173/", 0, 1, false).is_err());
+        assert!(new_window_decision(true, "http://localhost:5173/", 0, 1, true).is_ok());
+        assert!(new_window_decision(true, "http://localhost:8770/", 0, 1, true).is_err());
     }
 
     #[test]
@@ -2133,13 +2326,13 @@ mod tests {
     #[test]
     fn new_window_requests_become_new_tab_events_only_when_safe() {
         // YÜKSEK-3: kullanıcı tıklaması + güvenli adres + hız/sekme sınırı -> yeni sekme; mevcut sekme ezilmez.
-        assert_eq!(new_window_decision(true, "https://ornek.com/a", 0, 1).unwrap().as_str(), "https://ornek.com/a");
-        assert_eq!(new_window_decision(true, "https://ornek.com/", 1, 9).map(|u| u.to_string()), Ok("https://ornek.com/".into()));
-        assert!(new_window_decision(false, "https://ornek.com/", 0, 1).is_err(), "kullanıcısız popup");
-        assert!(new_window_decision(true, "https://ornek.com/", 2, 1).is_err(), "2 sn'de 3. istek");
-        assert!(new_window_decision(true, "https://ornek.com/", 0, MAX_TABS).is_err(), "sekme sınırı");
+        assert_eq!(new_window_decision(true, "https://ornek.com/a", 0, 1, false).unwrap().as_str(), "https://ornek.com/a");
+        assert_eq!(new_window_decision(true, "https://ornek.com/", 1, 9, false).map(|u| u.to_string()), Ok("https://ornek.com/".into()));
+        assert!(new_window_decision(false, "https://ornek.com/", 0, 1, false).is_err(), "kullanıcısız popup");
+        assert!(new_window_decision(true, "https://ornek.com/", 2, 1, false).is_err(), "2 sn'de 3. istek");
+        assert!(new_window_decision(true, "https://ornek.com/", 0, MAX_TABS, false).is_err(), "sekme sınırı");
         for bad in ["javascript:alert(1)", "http://127.0.0.1:8770/", "ms-settings:about", "about:blank", "http://x@example.com/"] {
-            assert!(new_window_decision(true, bad, 0, 1).is_err(), "{bad}");
+            assert!(new_window_decision(true, bad, 0, 1, false).is_err(), "{bad}");
         }
     }
 
@@ -2185,7 +2378,7 @@ mod tests {
 
     #[test]
     fn guard_and_extract_scripts_contain_required_rules() {
-        let g = guard_js();
+        let g = guard_js(false);
         // DÜŞÜK-1: görünmezlik kuralları.
         for rule in [
             "parseFloat(s.opacity) < 0.1",
@@ -2240,7 +2433,7 @@ mod tests {
 
     #[test]
     fn yuksek1_guard_js_blocks_webtransport_webrtc_and_captures_natives() {
-        let g = guard_js();
+        let g = guard_js(false);
         for rule in ["WebTransport", "RTCPeerConnection", "traefik.me", "localhost.run", "getOwnPropertyDescriptor"] {
             assert!(g.contains(rule), "YÜKSEK-1 guard_js kuralı eksik: {rule}");
         }
@@ -2687,7 +2880,7 @@ mod tests {
                         args.SetResponse(&resp)?;
                         return Ok(());
                     }
-                    if crate::url::is_forbidden_resource(&uri) {
+                    if crate::url::is_forbidden_resource(&uri, false) {
                         let resp = env_hook.CreateWebResourceResponse(None, 403, &HSTRING::from("Forbidden"), &HSTRING::new())?;
                         args.SetResponse(&resp)?;
                     }
@@ -2698,7 +2891,7 @@ mod tests {
             .unwrap();
 
             let (stx, srx) = std::sync::mpsc::channel();
-            let script = guard_js();
+            let script = guard_js(false);
             core.AddScriptToExecuteOnDocumentCreated(
                 &HSTRING::from(script.as_str()),
                 &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |res, _| {
@@ -2815,8 +3008,39 @@ mod tests {
                 agent_act("type", "e2", "iki"),
                 agent_act("click", "e3", ""),
                 agent_act("type", "e4", "x"),
+                agent_act("type!", "e4", "x"),
                 eval(r#"window.__olay.join(",") + "|" + document.querySelector("select").value"#),
             ];
+
+            // 7) Gerçek tuş, sorulan düğme, sayfa durumu ve süreler
+            eval(r#"document.body.innerHTML = '<form id="g"><input id="k"></form><button id="p">Satın al</button><div style="height:3000px"></div>';
+                window.__olay = []; document.getElementById("g").addEventListener("submit", (e) => { e.preventDefault(); window.__olay.push("enter"); });
+                document.getElementById("p").addEventListener("click", () => window.__olay.push("odeme")); "hazir""#);
+            eval(AGENT_SNAPSHOT_JS);
+            let key_status = agent_act("key", "e1", "Enter");
+            for e in key_events("Enter").unwrap() {
+                com::send_key(&core, &e).unwrap();
+            }
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(3) && eval("window.__olay.length") == "0" {
+                pump();
+            }
+            let ask = agent_act("click", "e2", "");
+            let events = eval(r#"window.__olay.join(",")"#);
+            let scrolled = agent_act("scroll", "", "");
+            for _ in 0..4 {
+                pump();
+            }
+            let page_state = agent_act("state", "", "");
+            let timed = |js: &str| {
+                let at = Instant::now();
+                for _ in 0..10 {
+                    eval(js);
+                }
+                at.elapsed().as_micros() / 10
+            };
+            let (snap_us, act_us) = (timed(AGENT_SNAPSHOT_JS), timed(&build_agent_act_js("state", "", "", 0).unwrap()));
+            let agent_step7 = [key_status, ask, events, scrolled, page_state];
 
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
@@ -2826,7 +3050,7 @@ mod tests {
             let hit_paths = paths.lock().unwrap().clone();
 
             eprintln!(
-                "LIVE_WEBVIEW2_REPORT:\n  hits={total_hits}\n  paths={hit_paths:?}\n  report={report_str}\n  extracted={extracted:?}\n  oreilly={oreilly_title:?}\n  example={example_title:?}\n  detay={detail_report}\n  resim={still_head} ({still_ms} ms)"
+                "LIVE_WEBVIEW2_REPORT:\n  hits={total_hits}\n  paths={hit_paths:?}\n  report={report_str}\n  extracted={extracted:?}\n  oreilly={oreilly_title:?}\n  example={example_title:?}\n  detay={detail_report}\n  resim={still_head} ({still_ms} ms)\n  ajan özeti={snap_us} us, durum={act_us} us, adımlar={agent_step7:?}"
             );
 
             assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
@@ -2843,7 +3067,8 @@ mod tests {
             assert!((zoom - 1.25).abs() < 0.001, "yakınlaştırma uygulanmadı: {zoom}");
             assert!(agent_snap.contains("SON-SOZ") && agent_snap.contains("[seçili: Bir]"), "ajan özeti eksik: {agent_snap}");
             assert!(!agent_snap.contains("gizli-deger"), "şifre değeri özete girdi: {agent_snap}");
-            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "err:password_forbidden", "gonder:merhaba,tik|2"]);
+            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "ask:secret:", "ok:typed", "gonder:merhaba,tik|2"]);
+            assert_eq!(agent_step7, ["ok:key", "ask:pay:Satın al", "enter", "ok:scroll_end", "ok:same:quiet"]);
             assert!(still_head.contains("/9j/"), "sayfa resmi JPEG değil ({still_ms} ms): {still_head}");
         }
     }
@@ -2859,7 +3084,9 @@ mod tests {
         assert!(!AGENT_SNAPSHOT_JS.contains(".value"));
         // Yazma betiği şifre alanını kesin engeller
         let js = build_agent_act_js("type", "e1", "merhaba", 0).unwrap();
-        assert!(js.contains("err:password_forbidden"));
+        assert!(js.contains("!false && secretField"), "izin verilmeden şifre alanına yazılmaz");
+        assert!(build_agent_act_js("type!", "e1", "x", 0).unwrap().contains("!true && secretField"));
+        assert!(key_events("a").is_err() && key_events("Ctrl+W").is_err() && key_events("Enter").is_ok());
         assert!(js.contains("window.top !== window"));
         // Geçersiz ref / eylem reddedilir
         assert!(build_agent_act_js("click", "bad", "", 0).is_err());

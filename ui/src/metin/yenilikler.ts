@@ -3,6 +3,21 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.5",
+    items: [
+      { tr: "Ajanlar web sayfalarında senin yerine daha hızlı iş yapar: form doldurma gibi birçok adımı tek seferde bitirir, boşuna beklemez.",
+        en: "Agents work faster on web pages for you: they finish several steps, like filling a form, in one go and don't wait for nothing." },
+      { tr: "Ajan yalnız ödeme, silme ve şifre ya da kart yazma adımında sorar; tek tuşla yanıtlarsın.",
+        en: "An agent asks only before paying, deleting, or typing a password or card; you answer with one press." },
+      { tr: "Durdur artık ajanın paylaştığın sayfayı okumasını da kapatır.",
+        en: "Stop now also keeps agents from reading a page you shared." },
+      { tr: "Bu bilgisayardaki sayfalar (localhost) Purrdesk içinde açılır.",
+        en: "Pages on this computer (localhost) open inside Purrdesk." },
+      { tr: "YouTube videoları geçmişten açılır.",
+        en: "YouTube videos open from history." },
+    ],
+  },
+  {
     version: "0.8.4",
     items: [
       { tr: "Tarayıcının adres kutusu artık arama da yapar; yazarken açık sekmeleri ve gezdiğin sayfaları önerir.",

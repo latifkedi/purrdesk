@@ -10,7 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
-  activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage, focusBrowserPageSoon,
+  activeTabOfPane, answerAgentAsk, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage, focusBrowserPageSoon,
   getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, pauseAgentBrowser, resumeAgentBrowser, toggleBookmark, toggleBrowserShare, zoomBrowserPage,
 } from "../app/actions";
 import {
@@ -85,6 +85,7 @@ export function BrowserPane({
   const agentActivity = useStore((s) => s.browserAgentActivity);
   const showAgentBanner = Boolean(agentActivity && (!agentActivity.pageId || agentActivity.pageId === activeTabId));
   const agentPaused = useStore((s) => s.browserAgentPaused);
+  const agentAsk = useStore((s) => (s.browserAgentAsk?.pageId === activeTabId ? s.browserAgentAsk : null));
   const agentSession = useStore((s) => (s.browserAgentSession?.pageId === activeTabId ? s.browserAgentSession : null));
   const agentAction = (showAgentBanner ? agentActivity?.action : null) ?? agentSession?.action ?? null;
   const overlayOpen = useStore((s) => isAnyOverlayOpen(s));
@@ -570,7 +571,16 @@ export function BrowserPane({
 
       <div className="browser-progress" data-on={page.loading || undefined} aria-hidden="true">{page.loading && <i key={activeTabId + pageUrl} />}</div>
 
-      {(agentPaused || agentAction) && (
+      {agentAsk && (
+        <div className="browser-banner" data-tone="warn" role="alertdialog" aria-label={TR.tarayici.ajanSoruIzin} data-testid="browser-agent-ask">
+          <Icon as={Bot} size={14} />
+          <span className="browser-banner-text">{TR.tarayici.ajanSoru(agentAsk.kind, agentAsk.label, agentAsk.host)}</span>
+          <button type="button" className="btn" data-variant="primary" onClick={() => answerAgentAsk(true)}>{TR.tarayici.ajanSoruIzin}</button>
+          <button type="button" className="btn" onClick={() => answerAgentAsk(false)}>{TR.tarayici.ajanSoruHayir}</button>
+        </div>
+      )}
+
+      {!agentAsk && (agentPaused || agentAction) && (
         <div className="browser-banner" data-tone="warn" role="status" data-testid="browser-agent-banner">
           <Icon as={agentPaused ? Pause : Bot} size={14} />
           <span className="browser-banner-text">

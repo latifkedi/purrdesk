@@ -63,7 +63,8 @@ describe("ajan istekleri", () => {
 
   it("tıklama sayfa açarsa yanıt yeni sayfayı anlatır ve açılan sekmeyi söyler", async () => {
     const id = open("https://a.example.com/");
-    answer.browser_agent_act = () => {
+    answer.browser_agent_act = (x: { action: string }) => {
+      if (x.action !== "click") return null;
       state(id, { url: "https://a.example.com/yeni", loading: true });
       setTimeout(() => { A.openBrowserTab(id, "https://b.example.com/", { background: true }); state(id, { url: "https://a.example.com/yeni", title: "Yeni sayfa" }); }, 250);
       return "ok:clicked";
@@ -100,13 +101,112 @@ describe("ajan istekleri", () => {
     const id = open("https://a.example.com/");
     answer.browser_agent_snapshot = "URL: https://a.example.com/\nKurulum\nC:\\Users\\ali\\x klasörü\nSon satır";
     await run({ action: "snapshot", page_id: id });
-    expect(replies()[0].ok).toBe(false);
-    expect(JSON.stringify(replies()[0])).not.toContain("ali");
-    answer.browser_agent_snapshot = "URL: https://www.banka.com.tr/hesap\nBakiye";
+    expect(replies()[0]).toMatchObject({ ok: true, snapshot: "URL: https://a.example.com/\nKurulum\n[yerel yol geçen satır gizlendi]\nSon satır" });
+    answer.browser_agent_snapshot = "URL: https://a.example.com/\n/a/ozel/gizli.md";
     await run({ action: "snapshot", page_id: id });
     expect(replies()[1].ok).toBe(false);
-    expect(JSON.stringify(replies()[1])).not.toContain("Bakiye");
+    expect(JSON.stringify(replies()[1])).not.toContain("gizli.md");
+    answer.browser_agent_snapshot = "URL: https://www.banka.com.tr/hesap\nBakiye";
+    await run({ action: "snapshot", page_id: id });
+    expect(replies()[2].ok).toBe(false);
+    expect(JSON.stringify(replies()[2])).not.toContain("Bakiye");
   });
+
+  /** Kabuğun act yanıtlarını taklit eder: sayfa her zaman hazır; `on` verilen eylemi yanıtlar. */
+  const shell = (on: (a: { action: string; refId: string; text: string }) => string) => {
+    answer.browser_agent_act = (a: { action: string; refId: string; text: string }) => (a.action === "state" ? "ok:same:quiet" : on(a));
+    answer.browser_agent_snapshot = "URL: https://a.example.com/\nyeni özet";
+  };
+  const acts = () => calls.filter((c) => c.cmd === "browser_agent_act" && c.args.action !== "state").map((c) => `${String(c.args.action)}:${String(c.args.refId)}`);
+
+  it("çok adımlı işlem tek yanıtla biter, sonunda özet gelir ve boşuna beklemez", async () => {
+    const id = open("https://a.example.com/");
+    shell(() => "ok:typed");
+    const t0 = performance.now();
+    await run({ action: "batch", page_id: id, snapshot: true, steps: [1, 2, 3, 4].map((n) => ({ action: "type", ref: `e${n}`, text: "x" })).concat([{ action: "key", text: "Enter" } as never]) });
+    expect(performance.now() - t0).toBeLessThan(400);
+    expect(replies()).toHaveLength(1);
+    expect(replies()[0]).toMatchObject({ ok: true, snapshot: "URL: https://a.example.com/\nyeni özet" });
+    expect(replies()[0].message).toMatch(/^5 adımın hepsi yapıldı/);
+    expect(acts()).toEqual(["type:e1", "type:e2", "type:e3", "type:e4", "key:"]);
+  });
+
+  it("çok adımlı işlem: hata, sayfa değişimi ve Durdur kalan adımları yaptırmaz", async () => {
+    const id = open("https://a.example.com/");
+    const steps = [1, 2, 3].map((n) => ({ action: "click", ref: `e${n}` }));
+    shell((a) => { if (a.refId === "e2") throw new Error("öğe bulunamadı"); return "ok:clicked"; });
+    await run({ action: "batch", page_id: id, steps });
+    expect(replies()[0].message).toMatch(/^1\/3 adım yapıldı, 2\. adımda durdu: öğe bulunamadı/);
+    shell((a) => { if (a.refId === "e1") state(id, { url: "https://a.example.com/baska" }); return "ok:clicked"; });
+    calls.length = 0;
+    await run({ action: "batch", page_id: id, steps });
+    expect(replies()[1].message).toMatch(/2\. adımda durdu: sayfa değişti/);
+    expect(acts()).toEqual(["click:e1"]);
+    shell((a) => { if (a.refId === "e1") A.pauseAgentBrowser(); return "ok:clicked"; });
+    calls.length = 0;
+    await run({ action: "batch", page_id: id, steps });
+    expect(replies()[2]).toMatchObject({ ok: false });
+    expect(acts()).toEqual(["click:e1"]);
+    expect(calls.some((c) => c.cmd === "browser_agent_snapshot")).toBe(false);
+  });
+
+  it("ödeme, silme ve şifre adımı bir kez sorulur: Hayır ve Durdur yaptırmaz, şifre izni aynı sayfada hatırlanır", async () => {
+    const id = open("https://a.example.com/");
+    shell((a) => (a.action.endsWith("!") ? "ok:clicked" : a.action === "type" ? "ask:secret:Şifre" : "ask:pay:Satın al"));
+    const ask = async (req: object, answerIt: () => void) => {
+      const done = run({ page_id: id, ...req });
+      await wait(40);
+      expect(useStore.getState().browserAgentAsk).toMatchObject({ pageId: id });
+      answerIt();
+      await done;
+      expect(useStore.getState().browserAgentAsk).toBeNull();
+    };
+    await ask({ action: "click", ref: "e1" }, () => A.answerAgentAsk(false));
+    expect(replies().map((r) => [r.ok, r.pending ?? false])).toEqual([[true, true], [false, false]]);
+    expect(acts()).toEqual(["click:e1"]);
+    await ask({ action: "click", ref: "e1" }, () => A.answerAgentAsk(true));
+    expect(acts().at(-1)).toBe("click!:e1");
+    await ask({ action: "click", ref: "e1" }, () => A.pauseAgentBrowser());
+    expect(acts().at(-1)).toBe("click:e1");
+    A.resumeAgentBrowser();
+    await ask({ action: "type", ref: "e2", text: "x" }, () => A.answerAgentAsk(true));
+    await run({ action: "type", page_id: id, ref: "e3", text: "x" });
+    expect(acts().at(-1)).toBe("type!:e3");
+    // Soru beklerken düğme başka bir şeye dönüştüyse izin ona geçmez.
+    let n = 0;
+    shell((a) => (a.action.endsWith("!") ? "ok:clicked" : n++ ? "ask:delete:Hesabı sil" : "ask:pay:Satın al"));
+    calls.length = 0;
+    await ask({ action: "click", ref: "e1" }, () => A.answerAgentAsk(true));
+    expect(acts()).toEqual(["click:e1", "click:e1"]);
+    expect(replies().at(-1)).toMatchObject({ ok: false });
+  });
+
+  it("Durdur daemon'a da bildirilir, yeniden açılışta geçerlidir; hariç tutulan sekme gezinmeyle değişmez", async () => {
+    A.pauseAgentBrowser();
+    expect(sent.find((r) => r.method === "browser.agent.stop")!.params.paused).toBe(true);
+    expect(localStorage.getItem("masa.ajan_tarayicida_durdu")).toBe("1");
+    A.resumeAgentBrowser();
+    expect(sent.at(-1)!.params.paused).toBe(false);
+    expect(localStorage.getItem("masa.ajan_tarayicida_durdu")).toBeNull();
+    const id = open("https://www.banka.com.tr/hesap");
+    useStore.setState({ terminalId: paneIdForPage(id) });
+    const nav = run({ action: "navigate", url: "https://c.example.com/" });
+    await wait(30);
+    const all = useStore.getState().browserPages.flatMap((p) => p.tabs?.length ? p.tabs : [p]);
+    expect(all.find((x) => x.id === id)!.url).toBe("https://www.banka.com.tr/hesap");
+    expect(all.some((x) => x.url === "https://c.example.com/")).toBe(true);
+    A.pauseAgentBrowser();
+    await nav;
+  });
+});
+
+it("yerel ve genel sayfa aynı sekmede ayrı ortamda açılır: tür değişince sekme yeniden kurulur", async () => {
+  const id = open("https://a.example.com/");
+  await A.navigateBrowserPage(id, "http://localhost:5173/");
+  expect(calls.map((c) => c.cmd)).toContain("browser_close");
+  expect(calls.some((c) => c.cmd === "browser_navigate")).toBe(false);
+  expect(useStore.getState().browserPages[0].url).toBe("http://localhost:5173/");
+  // Ajan yerel sayfaya dokunamaz (varsayılan hariç tutma listesi)
 });
 
 it("sayfa ekranda değilken: üst çubuk ajanı gösterir ve durdurur; ekran görüntüsü boşuna beklemez", async () => {
@@ -138,10 +238,10 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
   const rust = readFileSync("../shell/src-tauri/src/browser.rs", "utf8");
   const snapshotJs = /AGENT_SNAPSHOT_JS: &str = r##"([\s\S]*?)"##;/.exec(rust)![1];
   const actTemplate = /Ok\(format!\(\s*r#"([\s\S]*?)"#\s*\)\)/.exec(rust.slice(rust.indexOf("fn build_agent_act_js")))![1];
-  const doAct = (a: { action: string; ref?: number; text?: string; submit?: boolean }) => (0, eval)(actTemplate
+  const doAct = (a: { action: string; ref?: number; text?: string; submit?: boolean; sure?: boolean }) => (0, eval)(actTemplate
     .replaceAll("{{", "\u0001").replaceAll("}}", "\u0002")
     .replace("{act_j}", JSON.stringify(a.action)).replaceAll("{text_j}", JSON.stringify(a.text ?? ""))
-    .replaceAll("{ref_idx}", String(a.ref ?? 0)).replaceAll("{dy}", "0").replaceAll("{submit}", String(a.submit ?? false))
+    .replaceAll("{ref_idx}", String(a.ref ?? 0)).replaceAll("{dy}", "0").replaceAll("{submit}", String(a.submit ?? false)).replaceAll("{sure}", String(a.sure ?? false))
     .replaceAll("\u0001", "{").replaceAll("\u0002", "}")) as string;
   const snap = () => (0, eval)(snapshotJs) as string;
 
@@ -185,7 +285,7 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     expect(document.querySelector("select")!.value).toBe("35");
     expect(doAct({ action: "type", ref: 2, text: "Mars" })).toBe("err:no_option");
     expect(doAct({ action: "click", ref: 3 })).toBe("err:disabled");
-    expect(doAct({ action: "type", ref: 4, text: "x" })).toBe("err:password_forbidden");
+    expect(doAct({ action: "type", ref: 4, text: "x" })).toMatch(/^ask:secret:/);
     expect(doAct({ action: "click", ref: 5 })).toBe("ok:clicked");
     expect(down).toBe(1);
   });

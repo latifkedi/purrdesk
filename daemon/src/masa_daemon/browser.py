@@ -39,7 +39,11 @@ EXCLUSIONS_KEY = "browser_exclusions"
 AGENT_CONTROL_KEY = "browser_agent_control_enabled"
 AGENT_RATE_LIMIT_PER_MIN = 60
 AGENT_EXEC_TIMEOUT_S = 15.0
+AGENT_BATCH_TIMEOUT_S = 40.0
+AGENT_ASK_TIMEOUT_S = 90.0  # arayüz kullanıcıya 60 sn sorar, sonra işlemi bitirir
 AGENT_PAGE_TTL_S = 600.0
+AGENT_PAUSED_MSG = "kullanıcı ajanı tarayıcıda durdurdu; Purrdesk'te Devam et demeden yeniden deneme, kullanıcıya sor"
+AGENT_MASKED_LINE = "[yerel yol geçen satır gizlendi]"
 PNG_B64_PREFIX = "iVBORw0KGgo"
 TITLE_MAX_CHARS = 160
 TEXT_MAX_CHARS = p.BROWSER_TEXT_MAX  # 12_288 (12 KB)
@@ -551,7 +555,15 @@ def _strip_path_params(path: str) -> str:
     return re.sub(r"(?:;|%3[bB])[^/]*", "", clean_utf8(path))
 
 
-def sanitize_visit_url(url: str, *, allow_auth_path: bool = False) -> SanitizedUrl:
+def _video_query(host: str, path: str, query: str) -> str:
+    """YouTube videosunun kimliği adresin sorgusundadır; yalnız o (v=) geçmişte saklanır (Cebrail kararı, 30.12.2026)."""
+    if path != "/watch" or host not in ("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"):
+        return ""
+    m = re.search(r"(?:^|&)v=([A-Za-z0-9_-]{11})(?:&|$)", query)
+    return f"?v={m.group(1)}" if m else ""
+
+
+def sanitize_visit_url(url: str, *, allow_auth_path: bool = False, keep_video: bool = False) -> SanitizedUrl:
     """G3 + G8: URL'yi doğrular, userinfo'yu reddeder, ?query ve #fragment'ı tamamen soyar, auth yollarını eler.
 
     `allow_auth_path=True` yalnız sayfa paylaşımı içindir (SSO/giriş sayfası paylaşılabilir; sorgu/fragment yine atılır).
@@ -588,7 +600,7 @@ def sanitize_visit_url(url: str, *, allow_auth_path: bool = False) -> SanitizedU
     default_port = 80 if scheme == "http" else 443
     port_suffix = f":{port}" if (port is not None and port != default_port) else ""
     clean_path = _strip_path_params(parts.path)  # ;jsessionid=... / %3b... yol parametreleri de sorgu gibi atılır
-    clean_url = f"{scheme}://{host}{port_suffix}{clean_path}"
+    clean_url = f"{scheme}://{host}{port_suffix}{clean_path}{_video_query(host, clean_path, parts.query) if keep_video else ''}"
     return SanitizedUrl(clean_url, host, "ok")
 
 
@@ -622,6 +634,8 @@ class BrowserService:
         self._agent_rate: deque[float] = deque()
         # Ajanın son işlem yaptığı sekme: kimlik vermeden tıklar/yazarsa kullanıcı o arada başka sekmeye geçmiş olsa da oraya gider.
         self._agent_page: tuple[str, float] | None = None
+        self._agent_deadline: dict[str, float] = {}
+        self._agent_paused = False
         self._agent_pending: dict[str, asyncio.Future[p.BrowserAgentReplyParams]] = {}
         self.publish: Callable[[str, Any], None] | None = None
 
@@ -729,7 +743,7 @@ class BrowserService:
                 if is_excluded_host(hop_san.host, exclusions):
                     return p.BrowserVisitRecordResult(recorded=False, visit=None, reason="excluded")
 
-            san = sanitize_visit_url(params.url)
+            san = sanitize_visit_url(params.url, keep_video=True)
             if not san.ok or not san.url or not san.host:
                 return p.BrowserVisitRecordResult(recorded=False, visit=None, reason=san.reason)
             if is_excluded_host(san.host, exclusions):
@@ -991,6 +1005,7 @@ class BrowserService:
         return p.Empty()
 
     def page_shared(self, _params: p.Empty | None = None) -> p.BrowserSharedList:
+        self._ensure_not_paused()  # Durdur paylaşılan sayfa metnini de kapatır
         now = self.clock()
         exclusions = self.db.with_conn(self._load_exclusions, write=False)
         with self._lock:
@@ -1090,6 +1105,14 @@ class BrowserService:
                     raise BrowserError("not_found", "çalıştığın sekme kapandı; masa_tarayici_sekmeler ile bakıp yeniden özetle")
         return self.get_open_tab(params.page_id)
 
+    def _mask_local_lines(self, text: str) -> str:
+        """Yerel dosya yolu geçen satır gizlenir, gerisi okunur (Cebrail kararı, 30.12.2026). ozel/ ve .depolar/ geçen sayfa
+        yine tümüyle reddedilir (çağıran denetler)."""
+        if not text or not has_local_or_vault_path(text, vault_root=self.vault_root, body=True):
+            return text
+        return "\n".join(AGENT_MASKED_LINE if has_local_or_vault_path(ln, vault_root=self.vault_root, body=True) else ln
+                         for ln in text.split("\n"))
+
     def _check_agent_rate(self) -> bool:
         now_m = time.monotonic()
         with self._lock:
@@ -1130,12 +1153,21 @@ class BrowserService:
 
     def agent_stop(self, params: p.BrowserAgentStopParams) -> p.Empty:
         """Kullanıcı Esc ile veya ayarı kapatarak süren tüm ajan tarayıcı işlemlerini anında iptal eder."""
+        if params.paused is not None:
+            self._agent_paused = params.paused
+        if params.paused is False:
+            return p.Empty()
         reason = sanitize_title(params.reason) or "kullanıcı durdurdu (Esc)"
         self._cancel_all_agent_pending(reason, code="bad_request")
         return p.Empty()
 
     def agent_reply(self, params: p.BrowserAgentReplyParams) -> p.Empty:
         """Arayüzün yürüttüğü ajan tarayıcı işleminin sonucunu bekleyen isteğe iletir."""
+        if params.pending:
+            with self._lock:
+                if params.request_id in self._agent_pending:
+                    self._agent_deadline[params.request_id] = time.monotonic() + AGENT_ASK_TIMEOUT_S
+            return p.Empty()
         with self._lock:
             fut = self._agent_pending.pop(params.request_id, None)
         if fut is not None and not fut.done():
@@ -1154,6 +1186,10 @@ class BrowserService:
                                         "detail": {"action": params.action, "host": result.host or ""}})
         return result
 
+    def _ensure_not_paused(self) -> None:
+        if self._agent_paused:
+            raise BrowserError("forbidden_path", AGENT_PAUSED_MSG, detail="agent_paused")
+
     async def _agent_exec_inner(self, params: p.BrowserAgentExecParams) -> p.BrowserAgentExecResult:
         if not self.agent_control_enabled():
             raise BrowserError(
@@ -1161,6 +1197,7 @@ class BrowserService:
                 "ajan tarayıcı işlemi ayarlardan kapalı (Ayarlar > Genel, Tarayıcı bölümü: Ajan tarayıcıda işlem yapabilir)",
                 detail="agent_control_disabled",
             )
+        self._ensure_not_paused()
         if not self._check_agent_rate():
             raise BrowserError("limit_reached", "çok fazla ajan tarayıcı isteği; kısa süre sonra tekrar deneyin")
 
@@ -1197,11 +1234,24 @@ class BrowserService:
             if self._host_blocked_for_agent(san.host, exclusions):
                 raise BrowserError("forbidden_path", "hariç tutulan siteye ajanla gidilemez")
             clean_nav_url = san.url
+            if params.page_id is None and not params.new_tab and self._agent_page:
+                # Kimlik verilmeyen gezinme ajanın kendi sekmesinde sürer; kullanıcının baktığı sayfa değişmez.
+                last_id, at = self._agent_page
+                if time.monotonic() - at < AGENT_PAGE_TTL_S and self.get_open_tab(last_id) is not None:
+                    target_page_id = last_id
             if params.page_id is not None and not params.new_tab:
                 tab = self.get_open_tab(params.page_id)
                 if tab is None:
                     raise BrowserError("not_found", "hedef sekme açık değil veya kayıtsız sekme")
         else:
+            if params.action == "batch":
+                if not params.steps:
+                    raise BrowserError("bad_request", "en az bir adım gerekli")
+                for n, step in enumerate(params.steps, 1):
+                    if step.action in ("click", "type") and not step.ref:
+                        raise BrowserError("bad_request", f"{n}. adımda öğe ref numarası (ör. e1) gerekli")
+                    if step.action == "type":
+                        ensure_no_e4_or_local_path(step.text, vault_root=self.vault_root, body=True)
             if params.action in ("click", "type") and not params.ref:
                 raise BrowserError("bad_request", f"'{params.action}' için öğe ref numarası (ör. e1) gerekli")
             if params.action == "type":
@@ -1248,17 +1298,20 @@ class BrowserService:
             delta_y=params.delta_y,
             wait_ms=params.wait_ms,
             submit=params.submit,
+            snapshot=params.snapshot,
+            steps=params.steps,
         )
         self.publish("browser.agent.request", ev)
 
-        timeout_s = max(AGENT_EXEC_TIMEOUT_S, (params.wait_ms / 1000.0) + 5.0)
+        timeout_s = AGENT_BATCH_TIMEOUT_S if params.action == "batch" else (
+            max(AGENT_EXEC_TIMEOUT_S, (params.wait_ms / 1000.0) + 5.0) if params.action == "wait" else AGENT_EXEC_TIMEOUT_S)
         deadline = time.monotonic() + timeout_s
         try:
             while True:
                 if not self.agent_control_enabled():
                     self._cancel_all_agent_pending("ajan tarayıcı izni işlem sırasında kapatıldı", code="forbidden_path")
                     raise BrowserError("forbidden_path", "ajan tarayıcı izni işlem sırasında kapatıldı")
-                rem = deadline - time.monotonic()
+                rem = max(deadline, self._agent_deadline.get(req_id, 0.0)) - time.monotonic()
                 if rem <= 0:
                     raise BrowserError("bad_request", "tarayıcı işlemi zaman aşımına uğradı (Purrdesk penceresi açık mı?)")
                 done, _ = await asyncio.wait({fut}, timeout=min(0.15, rem))
@@ -1268,6 +1321,9 @@ class BrowserService:
         finally:
             with self._lock:
                 self._agent_pending.pop(req_id, None)
+                self._agent_deadline.pop(req_id, None)
+        if self._agent_paused:
+            raise BrowserError("forbidden_path", AGENT_PAUSED_MSG, detail="agent_paused")
 
         if not self.agent_control_enabled():
             raise BrowserError("forbidden_path", "ajan tarayıcı izni işlem sırasında kapatıldı")
@@ -1287,7 +1343,7 @@ class BrowserService:
         done_page = reply.page_id or target_page_id
         if done_page:
             self._agent_page = (done_page, time.monotonic())
-        clean_snap = clean_shared_text(reply.snapshot)
+        clean_snap = self._mask_local_lines(clean_shared_text(reply.snapshot))
         if clean_snap and has_e4_or_local_path(clean_snap, vault_root=self.vault_root, body=True):
             raise BrowserError("forbidden_path", "sayfa özetinde yasaklı yerel/E4 yol tespit edildi")
         img = reply.image_b64.strip()

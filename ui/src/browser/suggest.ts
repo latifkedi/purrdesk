@@ -2,7 +2,7 @@
 import type { BrowserPageState } from "../lib/store";
 import type { BrowserVisit } from "../lib/protocol.gen";
 import { isSearchInput } from "./search";
-import { normalizeAddressInput, normalizeHost, stripQueryFragment } from "./url";
+import { normalizeAddressInput, normalizeHost, historyUrl } from "./url";
 
 export type Suggestion =
   | { kind: "tab"; tabId: string; url: string; title: string }
@@ -41,7 +41,7 @@ export function buildSuggestions(
   const words = foldText(query.replace(/^https?:\/\/(?:www\.)?/i, "")).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const seen = new Set<string>();
-  const key = (url: string) => shortUrl(stripQueryFragment(url) || url).toLowerCase();
+  const key = (url: string) => { const u = historyUrl(url) || url; return u.includes("?v=") ? shortUrl(u) : shortUrl(u).toLowerCase(); };
   const found: { s: number; item: Suggestion }[] = [];
   for (const p of tabs) {
     if (p.id === currentTabId || !p.url) continue;

@@ -202,6 +202,18 @@ function isForbiddenHost(rawHostname: string): boolean {
 }
 
 /** P14b + P48 (G3, G4): Yalnız genel http:// ve https:// adreslerini kabul eder; yasaklı şemalar, loopback, özel IP, eski sabit daemon portu (8770) ve bağlı daemon'un gerçek portu reddedilir. */
+/** Bu bilgisayardaki geliştirme sayfası (localhost, 127.0.0.1, [::1]) mı? Purrdesk'in kendi servisinin portu sayılmaz. */
+export function isLocalPageUrl(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    const port = u.port || (u.protocol === "https:" ? "443" : "80");
+    return (u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password
+      && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) && port !== "8770" && (daemonPort === null || port !== String(daemonPort));
+  } catch {
+    return false;
+  }
+}
+
 export function isSafeHttpUrl(url: string): boolean {
   const u = url.trim();
   if (!u || u.length > 2048 || /\s/.test(u) || u.includes("\\")) return false;
