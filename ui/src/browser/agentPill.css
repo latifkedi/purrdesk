@@ -1,0 +1,10 @@
+/* Üst çubuk: ajan tarayıcıda çalışıyor ama sayfası ekranda değil. */
+.agent-browser-pill { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.agent-browser-pill .limit-pill svg { color: var(--attn-text); }
+.agent-browser-pill .limit-pill:disabled { cursor: default; }
+.agent-browser-pill > button:last-child {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-2); cursor: pointer;
+}
+.agent-browser-pill > button:last-child:hover { background: var(--hover-wash); color: var(--text-strong); }
+@media (max-width: 1000px) { .agent-browser-pill .limit-pill > span { display: none; } }

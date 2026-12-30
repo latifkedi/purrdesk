@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // Ajanın dahili tarayıcıyı kullanması: doğru sekme, yüklenmeyi bekleme, durdurma, kullanıcının yerinin korunması, sayfa betikleri.
 import { readFileSync } from "node:fs";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStore } from "../lib/store";
 
@@ -8,6 +10,7 @@ const sent: { method: string; params: Record<string, unknown> }[] = [];
 vi.mock("../app/connection", () => ({ client: { request: vi.fn(async (method: string, params: Record<string, unknown>) => { sent.push({ method, params }); return {}; }) } }));
 const A = await import("../app/actions");
 const { markPageMounted } = await import("./bridge");
+const { AgentBrowserPill } = await import("./AgentBrowserPill");
 const { applyEvent } = await import("../lib/store");
 const { paneIdForPage } = await import("../terminal/layout");
 
@@ -106,11 +109,36 @@ describe("ajan istekleri", () => {
   });
 });
 
+it("sayfa ekranda değilken: üst çubuk ajanı gösterir ve durdurur; ekran görüntüsü boşuna beklemez", async () => {
+  const id = open("https://a.example.com/");
+  useStore.setState({ view: "home", browserAgentSession: { pageId: id, action: "click", steps: 1 } });
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  await act(async () => root.render(createElement(AgentBrowserPill)));
+  const pill = () => host.querySelector("[data-testid='agent-browser-pill']");
+  expect(pill()!.textContent).toBe("Ajan tarayıcıda");
+  await run({ action: "screenshot", page_id: id });
+  expect(replies()[0].ok).toBe(false);
+  expect(calls.some((c) => c.cmd === "browser_agent_screenshot")).toBe(false);
+  await act(async () => pill()!.querySelectorAll("button")[1].click());
+  expect(useStore.getState().browserAgentPaused).toBe(true);
+  expect(pill()!.textContent).toBe("Tarayıcıda durduruldu");
+  await act(async () => pill()!.querySelectorAll("button")[1].click());
+  expect(pill()).toBeNull();
+  await act(async () => useStore.setState({ browserAgentSession: { pageId: id, action: "click", steps: 1 } }));
+  await act(async () => pill()!.querySelectorAll("button")[0].click());
+  expect(useStore.getState().view).toBe("terminals");
+  expect(pill()).toBeNull();
+  act(() => root.unmount());
+  host.remove();
+});
+
 describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
   const rust = readFileSync("../shell/src-tauri/src/browser.rs", "utf8");
   const snapshotJs = /AGENT_SNAPSHOT_JS: &str = r##"([\s\S]*?)"##;/.exec(rust)![1];
   const actTemplate = /Ok\(format!\(\s*r#"([\s\S]*?)"#\s*\)\)/.exec(rust.slice(rust.indexOf("fn build_agent_act_js")))![1];
-  const act = (a: { action: string; ref?: number; text?: string; submit?: boolean }) => (0, eval)(actTemplate
+  const doAct = (a: { action: string; ref?: number; text?: string; submit?: boolean }) => (0, eval)(actTemplate
     .replaceAll("{{", "\u0001").replaceAll("}}", "\u0002")
     .replace("{act_j}", JSON.stringify(a.action)).replaceAll("{text_j}", JSON.stringify(a.text ?? ""))
     .replaceAll("{ref_idx}", String(a.ref ?? 0)).replaceAll("{dy}", "0").replaceAll("{submit}", String(a.submit ?? false))
@@ -147,18 +175,18 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     document.querySelector("form")!.addEventListener("submit", (e) => { e.preventDefault(); submitted += 1; });
     document.querySelectorAll("button")[1].addEventListener("mousedown", () => { down += 1; });
     snap();
-    expect(act({ action: "type", ref: 1, text: "vite" })).toBe("ok:typed");
+    expect(doAct({ action: "type", ref: 1, text: "vite" })).toBe("ok:typed");
     expect(submitted).toBe(0);
-    expect(act({ action: "type", ref: 1, text: "vite", submit: true })).toBe("ok:submitted");
+    expect(doAct({ action: "type", ref: 1, text: "vite", submit: true })).toBe("ok:submitted");
     expect(submitted).toBe(1);
-    expect(act({ action: "type", ref: 2, text: "ankara" })).toBe("ok:selected");
+    expect(doAct({ action: "type", ref: 2, text: "ankara" })).toBe("ok:selected");
     expect(document.querySelector("select")!.value).toBe("06");
-    expect(act({ action: "type", ref: 2, text: "izmir" })).toBe("ok:selected");
+    expect(doAct({ action: "type", ref: 2, text: "izmir" })).toBe("ok:selected");
     expect(document.querySelector("select")!.value).toBe("35");
-    expect(act({ action: "type", ref: 2, text: "Mars" })).toBe("err:no_option");
-    expect(act({ action: "click", ref: 3 })).toBe("err:disabled");
-    expect(act({ action: "type", ref: 4, text: "x" })).toBe("err:password_forbidden");
-    expect(act({ action: "click", ref: 5 })).toBe("ok:clicked");
+    expect(doAct({ action: "type", ref: 2, text: "Mars" })).toBe("err:no_option");
+    expect(doAct({ action: "click", ref: 3 })).toBe("err:disabled");
+    expect(doAct({ action: "type", ref: 4, text: "x" })).toBe("err:password_forbidden");
+    expect(doAct({ action: "click", ref: 5 })).toBe("ok:clicked");
     expect(down).toBe(1);
   });
 
@@ -169,9 +197,9 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     box.focus();
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
     (window as unknown as { __masaUser: { t: number } }).__masaUser.t = Date.now();
-    expect(act({ action: "click", ref: 2 })).toBe("err:user_busy");
+    expect(doAct({ action: "click", ref: 2 })).toBe("err:user_busy");
     expect(document.activeElement).toBe(box);
     (window as unknown as { __masaUser: { t: number } }).__masaUser.t = Date.now() - 5000;
-    expect(act({ action: "click", ref: 2 })).toBe("ok:clicked");
+    expect(doAct({ action: "click", ref: 2 })).toBe("ok:clicked");
   });
 });

@@ -12,6 +12,7 @@ import type { ViewId } from "../lib/store";
 import { TR } from "../metin/tr";
 import { Button, Dot, Icon, Kbd } from "./ui";
 import { SideNewButton } from "./Launch";
+import { AgentBrowserPill } from "../browser/AgentBrowserPill";
 import { LimitPill } from "./LimitPill";
 import { openTaskCount, SideSections } from "./side/SideSections";
 import { useSideMode } from "./side/sideMode";
@@ -158,6 +159,7 @@ export function TopBar() {
       </span>
       <span className="topbar-spacer" data-tauri-drag-region />
       {lost && <span className="sr-only" role="status">{t("Bağlantı koptu", "Connection lost")}</span>}
+      <AgentBrowserPill />
       <LimitPill />
       <Button className="palette-trigger" onClick={() => set({ paletteOpen: true })} aria-label={t("Komut paletini aç", "Open command palette")}>
         <span className="row"><Icon as={Search} size={15} /><span className="palette-trigger-text">{t("Ara ya da komut", "Search or run")}</span></span>

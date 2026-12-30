@@ -124,6 +124,11 @@ function shownBrowserPanes(): BrowserPageState[] {
   return panes.flatMap((id) => s.browserPages.filter((p) => p.id === pageIdOf(id)));
 }
 
+/** Ajanın sekmesi (null: herhangi bir tarayıcı bölmesi) kullanıcının şu an gördüğü ekranda mı? */
+export function agentTabOnScreen(tabId: string | null): boolean {
+  return useStore.getState().view === "terminals" && shownBrowserPanes().some((p) => tabId === null || activeTabOfPane(p).id === tabId);
+}
+
 /** Ajan için: bölme zaten ekrandaysa ya da sayfa yüklüyse kullanıcının ekranı ve klavye odağı yerinde bırakılır. */
 const canStayInPlace = (paneId: string, tabId: string) =>
   isPageMounted(tabId) || (useStore.getState().view === "terminals" && shownBrowserPanes().some((p) => p.id === paneId));
@@ -1401,6 +1406,11 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
         await waitForAgentPage(tab.id, aborted, 180);
       }
       noteAgentStep(tab.id, req.action);
+      // Ekranda çizilmeyen sayfanın görüntüsü gelmez; ajan boşuna beklemesin.
+      if (!agentTabOnScreen(tab.id)) {
+        await reply({ ok: false, page_id: tab.id, message: "sayfa şu an ekranda değil, görüntüsü alınamaz; masa_tarayici_ozet ile oku" });
+        return;
+      }
       const b64 = await invokeBrowser("browser_agent_screenshot", { pageId: tab.id });
       if (aborted()) {
         await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
