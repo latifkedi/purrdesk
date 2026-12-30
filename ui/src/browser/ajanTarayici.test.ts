@@ -153,6 +153,8 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     expect(submitted).toBe(1);
     expect(act({ action: "type", ref: 2, text: "ankara" })).toBe("ok:selected");
     expect(document.querySelector("select")!.value).toBe("06");
+    expect(act({ action: "type", ref: 2, text: "izmir" })).toBe("ok:selected");
+    expect(document.querySelector("select")!.value).toBe("35");
     expect(act({ action: "type", ref: 2, text: "Mars" })).toBe("err:no_option");
     expect(act({ action: "click", ref: 3 })).toBe("err:disabled");
     expect(act({ action: "type", ref: 4, text: "x" })).toBe("err:password_forbidden");

@@ -1205,10 +1205,12 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
       const fire = (n) => el.dispatchEvent(new Event(n, {{ bubbles: true }}));
       if (tag === "select") {{
-        const want = val.trim().toLowerCase();
+        // Türkçe harf: "İzmir".toLowerCase() "izmir" değildir (noktayı ayrı karakter bırakır).
+        const fold = (x) => x.trim().replace(/[İIı]/g, "i").toLowerCase();
+        const want = fold(val);
         const opts = Array.from(el.options);
-        const hit = opts.find((o) => o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want)
-          || (want && opts.find((o) => o.text.toLowerCase().includes(want)));
+        const hit = opts.find((o) => fold(o.text) === want || fold(o.value) === want)
+          || (want && opts.find((o) => fold(o.text).includes(want)));
         if (!hit || hit.disabled) return "err:no_option";
         el.selectedIndex = hit.index;
         fire("input");
