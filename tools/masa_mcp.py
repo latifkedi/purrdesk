@@ -661,7 +661,7 @@ def _neutralize_untrusted_tags(text: str) -> str:
 
 
 _PW_SNAPSHOT_RE = re.compile(
-    r'(\[ref=e[0-9]+\][ \t]+password)[ \t]+[^\r\n]*?(?=[ \t]*\(yazma yasak\)|\r?$)',
+    r'(\[ref=e[0-9]+\][ \t]+password)[ \t]+[^\r\n]*?(?=[ \t]*\(kullanıcıya sorulur\)|\r?$)',
     re.MULTILINE,
 )
 _INPUT_START_RE = re.compile(r"<input(?![A-Za-z0-9_-])", re.IGNORECASE | re.ASCII)

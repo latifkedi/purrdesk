@@ -96,14 +96,14 @@ def test_sekmeler_haric_siteleri_gizler_kasa_ve_yanlis_sekme_reddedilir(env):
             svc.agent_reply(p.BrowserAgentReplyParams(
                 request_id=data.request_id, ok=True, page_id=data.page_id or "p2",
                 url="https://kasa.example.com/app", title="Kasa Site",
-                snapshot='[ref=e1] password "•••" (yazma yasak)', message="özet alındı",
+                snapshot='[ref=e1] password "•••" (kullanıcıya sorulur)', message="özet alındı",
             ))
     svc.publish = _auto_reply
 
     # Kasa kayıtlı sekmede snapshot çalışır; şifre alanı değeri özetten maskeli gelir
     snap = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p2")))
     assert snap.ok and snap.host == "kasa.example.com"
-    assert 'password "•••"' in snap.snapshot and "yazma yasak" in snap.snapshot
+    assert 'password "•••"' in snap.snapshot and "kullanıcıya sorulur" in snap.snapshot
 
     # Kasa kayıtlı siteye gezinme ve işlem çalışır (kasa_site engeli kalktı)
     nav = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="navigate", url="https://kasa.example.com/panel")))
@@ -163,7 +163,7 @@ def test_sifre_alanli_sso_sayfasinda_ajan_gezinme_click_ozet_calisir_sifre_yazma
         svc.agent_reply(p.BrowserAgentReplyParams(
             request_id=data.request_id, ok=True, page_id=data.page_id or "p4",
             url="https://giris.ornek.edu.tr/login", title="Giriş Formu",
-            snapshot='URL: https://giris.ornek.edu.tr/login\nBaşlık: Giriş Formu\n[ref=e1] textbox "Kullanıcı adı"\n[ref=e2] password "•••" (yazma yasak)\nGiriş yap',
+            snapshot='URL: https://giris.ornek.edu.tr/login\nBaşlık: Giriş Formu\n[ref=e1] textbox "Kullanıcı adı"\n[ref=e2] password "•••" (kullanıcıya sorulur)\nGiriş yap',
             message="tamam",
         ))
 
@@ -179,7 +179,7 @@ def test_sifre_alanli_sso_sayfasinda_ajan_gezinme_click_ozet_calisir_sifre_yazma
     # Ajan özeti ve tıklama (form görünür/tıklanabilir) çalışır; password alanı maskeli gelir
     snap = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="snapshot", page_id="p4")))
     assert snap.ok and "Giriş yap" in snap.snapshot
-    assert '[ref=e2] password "•••" (yazma yasak)' in snap.snapshot
+    assert '[ref=e2] password "•••" (kullanıcıya sorulur)' in snap.snapshot
     click = asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="click", page_id="p4", ref="e2")))
     assert click.ok and any(r.action == "click" and r.ref == "e2" for r in requested)
 
@@ -216,7 +216,7 @@ def test_izin_acikken_ozet_ve_ekran_goruntusu_calisir_e4_engellenir(env):
                 svc.agent_reply(p.BrowserAgentReplyParams(
                     request_id=data.request_id, ok=True, page_id="p1",
                     url="https://docs.example.com/guide?secret=1", title="Kılavuz",
-                    snapshot='[ref=e1] button "Ara"\n[ref=e2] password "•••" (yazma yasak)',
+                    snapshot='[ref=e1] button "Ara"\n[ref=e2] password "•••" (kullanıcıya sorulur)',
                     message="özet alındı",
                 ))
             elif data.action == "screenshot":

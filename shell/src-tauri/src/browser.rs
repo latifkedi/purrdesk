@@ -1140,7 +1140,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       const attr = (n) => (el.getAttribute && el.getAttribute(n)) || "";
       const role = attr("role") || (tag === "a" ? "link" : tag === "input" ? (type || "text") : tag);
       if (isPw(el)) {
-        line = "[ref=" + ref + "] password \"•••\" (yazma yasak)";
+        line = "[ref=" + ref + "] password \"•••\" (kullanıcıya sorulur)";
       } else {
         let lbl = labelOf(el);
         let extra = el.disabled || attr("aria-disabled") === "true" ? " [disabled]" : "";
@@ -3080,7 +3080,7 @@ mod tests {
         assert!(!args.to_ascii_lowercase().contains("remote-debugging-port"), "{args}");
         // Snapshot betiği üst çerçeve denetler ve şifre değeri okumaz
         assert!(AGENT_SNAPSHOT_JS.contains("window.top !== window"));
-        assert!(AGENT_SNAPSHOT_JS.contains("yazma yasak"));
+        assert!(AGENT_SNAPSHOT_JS.contains("kullanıcıya sorulur"));
         assert!(!AGENT_SNAPSHOT_JS.contains(".value"));
         // Yazma betiği şifre alanını kesin engeller
         let js = build_agent_act_js("type", "e1", "merhaba", 0).unwrap();

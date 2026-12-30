@@ -228,10 +228,10 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
     fill = shell.split("pub(crate) fn build_fill_js", 1)[1].split("/// Her belgede", 1)[0]
     assert "[type=\"password\"]" in extract and "input" in extract
     assert ".value" not in extract, "sayfa metni çıkarma input değerlerini okumamalı"
-    assert "isPw" in snapshot and "yazma yasak" in snapshot and 'password \\"' in snapshot
-    assert 'password \\"•••\\" (yazma yasak)' in snapshot, "şifre satırı sabit maskeli olmalı (lbl/title/aria-label değil)"
+    assert "isPw" in snapshot and "kullanıcıya sorulur" in snapshot and 'password \\"' in snapshot
+    assert 'password \\"•••\\" (kullanıcıya sorulur)' in snapshot, "şifre satırı sabit maskeli olmalı (lbl/title/aria-label değil)"
     assert ".value" not in snapshot, "ajan özeti password değerini okumamalı"
-    assert "err:password_forbidden" in shell
+    assert 'return ask("secret", el);' in shell, "şifre ve kart alanı kullanıcıya sorulmadan yazılmaz"
     assert "desc.set.call(el, v)" in fill and '"ok:both"' in fill and '"ok:password"' in fill
     assert "document.body.innerHTML" not in extract
 
@@ -240,10 +240,10 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
         "ok": True, "page_id": "p1", "url": "https://kimlik.ege.edu.tr/", "host": "kimlik.ege.edu.tr",
         "title": "Ege Giriş", "message": "özet alındı",
         # Kabuk gerçekte password alanını "" ile maskeler; en kötü durumda değer gelse bile MCP maskeler.
-        "snapshot": f'[ref=e1] textbox "Kullanıcı adı"\n[ref=e2] password "{secret}" (yazma yasak)\nGiriş yap',
+        "snapshot": f'[ref=e1] textbox "Kullanıcı adı"\n[ref=e2] password "{secret}" (kullanıcıya sorulur)\nGiriş yap',
     })
     out = mcp.tool_tarayici_ozet({"sayfa_id": "p1"})
-    assert secret not in out and "•••" in out and "yazma yasak" in out
+    assert secret not in out and "•••" in out and "kullanıcıya sorulur" in out
 
     framed = mcp.format_untrusted_web_data(
         "https://kimlik.ege.edu.tr/", "kimlik.ege.edu.tr",
@@ -266,9 +266,9 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
         '<input value=\'a"bS3CR3T\' type=password>',
         '<input\n  TYPE = "Password"\n  VALUE = "S3CR3T">',
         '<input type="password" value="S3CR3T"',
-        '[ref=e2] password "foo\\"S3CR3T" (yazma yasak)',
-        "[ref=e2] password 'foo\\'S3CR3T' (yazma yasak)",
-        '[ref=e2] password foo S3CR3T (yazma yasak)',
+        '[ref=e2] password "foo\\"S3CR3T" (kullanıcıya sorulur)',
+        "[ref=e2] password 'foo\\'S3CR3T' (kullanıcıya sorulur)",
+        '[ref=e2] password foo S3CR3T (kullanıcıya sorulur)',
     ]
     for bad in poc:
         masked = mcp._mask_password_values(bad)
@@ -291,8 +291,8 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
     )
     assert "S3CR3T" not in framed_tr and "•••" in framed_tr and "GİRİŞ" in framed_tr
     # Kabuk çıktısındaki sabit maskeli password satırı MCP'de de ••• kalır
-    assert mcp._mask_password_values('[ref=e2] password "" (yazma yasak)') == '[ref=e2] password "•••" (yazma yasak)'
-    assert mcp._mask_password_values('[ref=e2] password "•••" (yazma yasak)') == '[ref=e2] password "•••" (yazma yasak)'
+    assert mcp._mask_password_values('[ref=e2] password "" (kullanıcıya sorulur)') == '[ref=e2] password "•••" (kullanıcıya sorulur)'
+    assert mcp._mask_password_values('[ref=e2] password "•••" (kullanıcıya sorulur)') == '[ref=e2] password "•••" (kullanıcıya sorulur)'
     # Şifre olmayan meşru input/satırlar değişmez
     for legit in (
         '<input type="text" value="gorunur">',
@@ -307,7 +307,7 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
     monkeypatch.setattr(mcp, "daemon_call", lambda cmd, params=None, timeout=5.0: {
         "pages": [{
             "page_id": "p1", "url": "https://kimlik.ege.edu.tr/login", "host": "kimlik.ege.edu.tr",
-            "text": f'Kullanıcı adı\n[ref=e2] password "{secret}" (yazma yasak)\nGiriş yap',
+            "text": f'Kullanıcı adı\n[ref=e2] password "{secret}" (kullanıcıya sorulur)\nGiriş yap',
         }],
     })
     shared_out = mcp.tool_acik_sayfa_metni({})
