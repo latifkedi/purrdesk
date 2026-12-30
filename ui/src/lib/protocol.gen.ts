@@ -409,7 +409,7 @@ export interface AttentionItem {
 }
 
 export interface BrowserAgentExecParams {
-  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot";
+  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot" | "back";
   page_id?: string | null;
   url?: string;
   new_tab?: boolean;
@@ -417,6 +417,7 @@ export interface BrowserAgentExecParams {
   text?: string;
   delta_y?: number;
   wait_ms?: number;
+  submit?: boolean;
 }
 
 export interface BrowserAgentExecRequest {
@@ -440,7 +441,7 @@ export interface BrowserAgentExecResult {
 
 export interface BrowserAgentPrompt {
   request_id: string;
-  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot";
+  action: "tabs" | "navigate" | "snapshot" | "click" | "type" | "scroll" | "wait" | "screenshot" | "back";
   page_id?: string | null;
   url?: string;
   new_tab?: boolean;
@@ -448,6 +449,7 @@ export interface BrowserAgentPrompt {
   text?: string;
   delta_y?: number;
   wait_ms?: number;
+  submit?: boolean;
 }
 
 export interface BrowserAgentReplyParams {

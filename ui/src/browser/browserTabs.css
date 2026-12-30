@@ -33,6 +33,7 @@
 .browser-tab-btn:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
 .browser-tab-icon { display: grid; place-items: center; width: 14px; height: 14px; flex: none; }
 .browser-tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, var(--mask-solid) calc(100% - 14px), transparent); }
+.browser-tab-agent { display: grid; flex: none; color: var(--attn-text); }
 .browser-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--attn); flex: none; }
 .browser-tab-close {
   display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; flex: none; border: 0; border-radius: 6px;

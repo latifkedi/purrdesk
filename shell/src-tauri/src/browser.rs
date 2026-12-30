@@ -1057,46 +1057,84 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       }
       return clean(el.innerText || el.placeholder || el.alt || el.title || el.name || "");
     };
+    // Kullanıcının bu sayfada son tuş vuruşu: ajan onun yazdığı sırada odağı başka alana almaz (build_agent_act_js).
+    if (!window.__masaUser) {
+      window.__masaUser = { t: 0 };
+      addEventListener("keydown", (e) => { if (e.isTrusted) window.__masaUser.t = Date.now(); }, true);
+    }
     const refs = [];
     const lines = [];
     const cleanUrl = (location.origin || "") + (location.pathname || "");
     lines.push("URL: " + cleanUrl);
     lines.push("Başlık: " + clean(document.title));
-    const sel = 'h1,h2,h3,a[href],button,input,textarea,select,[role="button"],[role="link"],[role="textbox"],[role="checkbox"],[role="radio"],[role="tab"],[role="menuitem"],[contenteditable="true"]';
-    const nodes = document.querySelectorAll(sel);
-    for (const el of nodes) {
-      if (refs.length >= 120) break;
-      if (!vis(el)) continue;
+    const root = document.scrollingElement || document.documentElement;
+    const span = Math.max(1, root.scrollHeight - innerHeight);
+    if (root.scrollHeight > innerHeight + 40) lines.push("Kaydırma: %" + Math.min(100, Math.round(root.scrollTop / span * 100)));
+    const frames = Array.from(document.querySelectorAll("iframe")).filter(vis).length;
+    if (frames) lines.push("Not: sayfada " + frames + " çerçeve var, içleri okunamaz");
+    const sel = 'h1,h2,h3,a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="checkbox"],[role="switch"],[role="radio"],[role="tab"],[role="option"],[role="menuitem"],[contenteditable="true"]';
+    const shown = Array.from(document.querySelectorAll(sel)).slice(0, 4000).filter(vis);
+    // Önce ekranda duranlar: uzun sayfada kaydırıp yeniden özetleyince sıradaki öğeler de numara alır.
+    const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+    const near = shown.filter(onScreen);
+    const nodes = near.concat(shown.filter((el) => !near.includes(el)));
+    let used = 0, left = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (refs.length >= 120 || used > 6500) { left = nodes.length - i; break; }
+      let line = "";
       const tag = (el.tagName || "").toLowerCase();
+      if (i === near.length && i > 0) lines.push("(ekranın dışında kalanlar)");
       if (tag === "h1" || tag === "h2" || tag === "h3") {
         const txt = clean(el.innerText);
-        if (txt) lines.push("# " + tag + ": " + txt);
+        if (txt) { line = "# " + tag + ": " + txt; lines.push(line); used += line.length; }
         continue;
       }
-      if (tag === "input" && (el.type || "").toLowerCase() === "hidden") continue;
+      const type = (el.type || "").toLowerCase();
+      if (tag === "input" && type === "hidden") continue;
       const idx = refs.push(el);
       const ref = "e" + idx;
-      const role = (el.getAttribute && el.getAttribute("role")) || (tag === "a" ? "link" : tag === "input" ? (el.type || "text") : tag);
-      const lbl = labelOf(el);
+      const attr = (n) => (el.getAttribute && el.getAttribute(n)) || "";
+      const role = attr("role") || (tag === "a" ? "link" : tag === "input" ? (type || "text") : tag);
       if (isPw(el)) {
-        lines.push("[ref=" + ref + "] password \"•••\" (yazma yasak)");
+        line = "[ref=" + ref + "] password \"•••\" (yazma yasak)";
       } else {
-        const dis = el.disabled ? " [disabled]" : "";
-        let extra = "";
+        let lbl = labelOf(el);
+        let extra = el.disabled || attr("aria-disabled") === "true" ? " [disabled]" : "";
+        if (tag === "select") {
+          lbl = clean(attr("aria-label") || el.name || "");
+          const opts = Array.from(el.options || []);
+          extra += " [seçili: " + clean((opts[el.selectedIndex] || {}).text) + "] [seçenekler: "
+            + opts.slice(0, 15).map((o) => clean(o.text).slice(0, 40)).join(" | ") + (opts.length > 15 ? " | …" : "") + "]";
+        } else if (type === "checkbox" || type === "radio" || attr("aria-checked")) {
+          extra += el.checked || attr("aria-checked") === "true" ? " [işaretli]" : " [işaretsiz]";
+        }
+        if (attr("aria-expanded")) extra += attr("aria-expanded") === "true" ? " [açık]" : " [kapalı]";
+        if (attr("aria-selected") === "true" || attr("aria-current") === "page") extra += " [seçili]";
         if (tag === "a" && el.href) {
           try {
             const u = new URL(el.href);
-            if (u.protocol === "http:" || u.protocol === "https:") extra = " -> " + u.origin + u.pathname;
+            if (u.protocol === "http:" || u.protocol === "https:") extra += " -> " + u.origin + u.pathname;
           } catch (_) {}
         }
-        lines.push("[ref=" + ref + "] " + role + " \"" + lbl + "\"" + dis + extra);
+        line = "[ref=" + ref + "] " + role + " \"" + lbl + "\"" + extra;
       }
+      lines.push(line);
+      used += line.length;
     }
+    if (left) lines.push("(" + left + " öğe daha var: kaydırıp yeniden özetle)");
     window.__masaRefs = refs;
-    const bodyText = clean((document.body && document.body.innerText) || "").slice(0, 4000);
-    if (bodyText) {
-      lines.push("---");
-      lines.push(bodyText);
+    const mainEl = document.querySelector("main,[role='main']");
+    const area = mainEl && (mainEl.innerText || "").trim().length > 200 ? mainEl : document.body;
+    const body = String((area && area.innerText) || "").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (body) {
+      const room = Math.max(2000, 12000 - lines.join("\n").length);
+      let from = 0;
+      if (body.length > room && root.scrollTop > innerHeight / 2) {
+        from = Math.min(body.length - room, Math.floor(body.length * (root.scrollTop / Math.max(1, root.scrollHeight))));
+      }
+      lines.push("--- sayfa metni" + (body.length > room ? " (" + (from + 1) + "-" + (from + room) + " / " + body.length + " harf; gerisi için kaydırıp yeniden özetle)" : ""));
+      lines.push(body.slice(from, from + room));
     }
     return lines.join("\n").slice(0, 12288);
   } catch (_) { return ""; }
@@ -1104,6 +1142,9 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
 
 /// v0.3 (6): Ajan tarayıcı eylem betiği (tıkla / yaz / kaydır). Şifre alanına yazma KESİNLİKLE yasaktır.
 pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y: i32) -> Result<String, String> {
+    // "submit" = yaz, sonra Enter.
+    let submit = action == "submit";
+    let action = if submit { "type" } else { action };
     let act_j = serde_json::to_string(action).unwrap_or_else(|_| "\"\"".into());
     let text_j = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     let ref_idx: usize = match action {
@@ -1136,9 +1177,19 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return "err:hidden";
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return "err:hidden";
+    if (el.disabled || (el.getAttribute && el.getAttribute("aria-disabled") === "true")) return "err:disabled";
+    const editable = (x) => !!x && (x.isContentEditable || /^(input|textarea)$/i.test(x.tagName || ""));
+    const cur = document.activeElement;
+    if (editable(cur) && cur !== el && document.hasFocus() && Date.now() - ((window.__masaUser || {{}}).t || 0) < 3000) return "err:user_busy";
     if (act === "click") {{
       el.scrollIntoView({{ block: "center", inline: "nearest" }});
-      if (typeof el.focus === "function") el.focus();
+      if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
+      const at = el.getBoundingClientRect();
+      const init = {{ bubbles: true, cancelable: true, composed: true, button: 0, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
+      el.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
+      el.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
+      el.dispatchEvent(new PointerEvent("pointerup", {{ ...init, pointerType: "mouse", isPrimary: true }}));
+      el.dispatchEvent(new MouseEvent("mouseup", init));
       el.click();
       return "ok:clicked";
     }}
@@ -1147,24 +1198,43 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       const ac = (el.getAttribute && (el.getAttribute("autocomplete") || "").toLowerCase()) || "";
       if (t === "password" || ac.includes("password")) return "err:password_forbidden";
       const val = {text_j};
-      el.scrollIntoView({{ block: "center", inline: "nearest" }});
-      if (typeof el.focus === "function") el.focus();
       const tag = (el.tagName || "").toLowerCase();
+      if (el.readOnly) return "err:disabled";
+      if (tag === "input" && ["checkbox", "radio", "button", "submit", "reset", "image", "file", "hidden"].includes(t)) return "err:not_editable";
+      el.scrollIntoView({{ block: "center", inline: "nearest" }});
+      if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
+      const fire = (n) => el.dispatchEvent(new Event(n, {{ bubbles: true }}));
+      if (tag === "select") {{
+        const want = val.trim().toLowerCase();
+        const opts = Array.from(el.options);
+        const hit = opts.find((o) => o.text.trim().toLowerCase() === want || o.value.toLowerCase() === want)
+          || (want && opts.find((o) => o.text.toLowerCase().includes(want)));
+        if (!hit || hit.disabled) return "err:no_option";
+        el.selectedIndex = hit.index;
+        fire("input");
+        fire("change");
+        return "ok:selected";
+      }}
       if (tag === "input" || tag === "textarea") {{
         const proto = tag === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
         const desc = Object.getOwnPropertyDescriptor(proto, "value");
         if (desc && desc.set) desc.set.call(el, val);
         else el.value = val;
-        el.dispatchEvent(new Event("input", {{ bubbles: true }}));
-        el.dispatchEvent(new Event("change", {{ bubbles: true }}));
-        return "ok:typed";
-      }}
-      if (el.isContentEditable) {{
-        el.textContent = val;
-        el.dispatchEvent(new Event("input", {{ bubbles: true }}));
-        return "ok:typed";
-      }}
-      return "err:not_editable";
+        fire("input");
+        fire("change");
+      }} else if (el.isContentEditable) {{
+        getSelection().selectAllChildren(el);
+        if (!document.execCommand("insertText", false, val)) {{
+          el.textContent = val;
+          fire("input");
+        }}
+      }} else return "err:not_editable";
+      if (!{submit}) return "ok:typed";
+      const key = {{ key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }};
+      const go = el.dispatchEvent(new KeyboardEvent("keydown", key)) && el.dispatchEvent(new KeyboardEvent("keypress", key));
+      el.dispatchEvent(new KeyboardEvent("keyup", key));
+      if (go && tag === "input" && el.form) el.form.requestSubmit();
+      return "ok:submitted";
     }}
     return "err:unknown_action";
   }} catch (_) {{ return "err:exception"; }}
@@ -1219,11 +1289,14 @@ pub(crate) async fn browser_agent_act(
         .map_err(|_| "tarayıcı eylemi zaman aşımı".to_string())?;
     let status: String = serde_json::from_str(&raw).unwrap_or_default();
     match status.as_str() {
-        "ok:clicked" | "ok:typed" | "ok:scrolled" => Ok(status),
+        "ok:clicked" | "ok:typed" | "ok:scrolled" | "ok:selected" | "ok:submitted" => Ok(status),
         "err:password_forbidden" => Err("şifre alanına ajanla yazma yasaktır".into()),
         "err:no_snapshot" => Err("önce masa_tarayici_ozet ile sayfa özeti alınmalı".into()),
         "err:ref_not_found" => Err("hedef öğe bulunamadı; sayfayı yeniden özetleyin".into()),
         "err:hidden" => Err("hedef öğe görünür değil".into()),
+        "err:disabled" => Err("hedef öğe şu an kullanılamıyor (devre dışı ya da salt okunur)".into()),
+        "err:no_option" => Err("listede böyle bir seçenek yok; özetteki seçeneklerden birini yazın".into()),
+        "err:user_busy" => Err("kullanıcı şu an bu sayfada yazıyor; birkaç saniye bekleyip yeniden deneyin".into()),
         "err:not_editable" => Err("hedef öğe metin giriş alanı değil".into()),
         _ => Err("tarayıcı eylemi uygulanamadı".into()),
     }
@@ -2727,6 +2800,22 @@ mod tests {
             let still_ms = start.elapsed().as_millis();
             let still_head = still.map_or_else(|e| e, |d| d.chars().take(8).collect::<String>());
 
+            // 6) Ajanın özet, yazma ve tıklama betikleri gerçek sayfada
+            eval(r#"document.body.innerHTML = '<main><h1>Ajan</h1><p>' + 'metin '.repeat(60) + 'SON-SOZ</p><form id="f"><input name="q"></form>'
+                + '<select><option value="1">Bir</option><option value="2">İki</option></select><button id="b">Tamam</button><input type="password" id="pw"></main>';
+                document.getElementById("pw").setAttribute("value", "gizli-deger"); window.__olay = [];
+                document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); window.__olay.push("gonder:" + e.target.q.value); });
+                document.getElementById("b").addEventListener("click", () => window.__olay.push("tik")); "hazir""#);
+            let agent_snap = sanitize_text(&eval(AGENT_SNAPSHOT_JS));
+            let agent_act = |action: &str, ref_id: &str, text: &str| eval(&build_agent_act_js(action, ref_id, text, 0).unwrap());
+            let agent_acts = [
+                agent_act("submit", "e1", "merhaba"),
+                agent_act("type", "e2", "iki"),
+                agent_act("click", "e3", ""),
+                agent_act("type", "e4", "x"),
+                eval(r#"window.__olay.join(",") + "|" + document.querySelector("select").value"#),
+            ];
+
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
             let _ = std::fs::remove_dir_all(&profile_dir);
@@ -2750,6 +2839,9 @@ mod tests {
             assert_eq!(icon_title, "IKON");
             assert!(detail_report.contains("data:image/png;base64,iVBORw0KGgo"), "site simgesi gelmedi: {detail_report}");
             assert!((zoom - 1.25).abs() < 0.001, "yakınlaştırma uygulanmadı: {zoom}");
+            assert!(agent_snap.contains("SON-SOZ") && agent_snap.contains("[seçili: Bir]"), "ajan özeti eksik: {agent_snap}");
+            assert!(!agent_snap.contains("gizli-deger"), "şifre değeri özete girdi: {agent_snap}");
+            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "err:password_forbidden", "gonder:merhaba,tik|2"]);
             assert!(still_head.contains("/9j/"), "sayfa resmi JPEG değil ({still_ms} ms): {still_head}");
         }
     }

@@ -324,3 +324,37 @@ def test_mcp_araclari_untrusted_cerceve_ve_yetki_siniri(monkeypatch):
         mcp.tool_tarayici_tikla({"ref": "invalid"})
     with pytest.raises(mcp.ToolError):
         mcp.tool_tarayici_yaz({"ref": "e0", "metin": "x"})
+
+
+def _exec_with_reply(svc, events, params, reply_kwargs):
+    """İsteği başlatır, arayüz yerine yanıtlar; (istek olayı, sonuç) döner."""
+    async def _go():
+        task = asyncio.create_task(svc.agent_exec(params))
+        while not any(name == "browser.agent.request" for name, _ in events):
+            await asyncio.sleep(0.01)
+            if task.done():
+                break
+        if task.done():
+            return None, task.result()
+        ev = events.pop()[1]
+        svc.agent_reply(p.BrowserAgentReplyParams(request_id=ev.request_id, ok=True, **{"page_id": ev.page_id, **reply_kwargs}))
+        return ev, await task
+    return asyncio.run(_go())
+
+
+def test_kimliksiz_tiklama_ajanin_sekmesinde_kalir_okuma_etkin_sekmeyi_acar(env):
+    db, svc, events = env
+    _set_agent_permission(db, True)
+    ev, _ = _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="snapshot", page_id="p2"), {"snapshot": "a"})
+    assert ev.page_id == "p2"
+    # Etkin sekme p1; numaralı öğe yine özetlenen sekmede aranır
+    ev, _ = _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="type", ref="e1", text="x", submit=True), {})
+    assert ev.page_id == "p2" and ev.submit is True
+    ev, _ = _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="snapshot"), {"snapshot": "b"})
+    assert ev.page_id == "p1"
+    # Çalıştığı sekme kapandıysa başka sekmeye tıklamaz
+    svc.tabs_sync(p.BrowserTabsSyncParams(tabs=[
+        p.BrowserOpenTab(page_id="p2", url="https://kasa.example.com/app", title="", active=True)]))
+    with pytest.raises(BrowserError) as exc:
+        asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="click", ref="e1")))
+    assert exc.value.code == "not_found"

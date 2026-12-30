@@ -90,6 +90,8 @@ export {
 } from "./actions/importerActions";
 export {
   abortAgentBrowserAction,
+  pauseAgentBrowser,
+  resumeAgentBrowser,
   activeTabOfPane,
   allBrowserTabs,
   applyBrowserBlockedEvent,

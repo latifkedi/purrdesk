@@ -997,7 +997,8 @@
             "type",
             "scroll",
             "wait",
-            "screenshot"
+            "screenshot",
+            "back"
           ],
           "title": "Action",
           "type": "string"
@@ -1059,6 +1060,11 @@
           "minimum": 50,
           "title": "Wait Ms",
           "type": "integer"
+        },
+        "submit": {
+          "default": false,
+          "title": "Submit",
+          "type": "boolean"
         }
       },
       "required": [

@@ -1076,7 +1076,12 @@ def tool_tarayici_yaz(args: dict[str, Any]) -> str:
         raise ToolError("'metin' parametresi gerekli.")
     return _format_agent_result(_agent_browser_call({
         "action": "type", "ref": ref.strip(), "text": text[:2000], **_opt_page_id(args),
+        **({"submit": True} if args.get("gonder") is True else {}),
     }))
+
+
+def tool_tarayici_geri(args: dict[str, Any]) -> str:
+    return _format_agent_result(_agent_browser_call({"action": "back", **_opt_page_id(args)}))
 
 
 def tool_tarayici_kaydir(args: dict[str, Any]) -> str:
@@ -1109,7 +1114,9 @@ TOOLS.update({
     ),
     "masa_tarayici_git": (
         tool_tarayici_git,
-        "Dahili tarayıcıda bir http(s) adresine gider veya yeni sekme açar (izin açık olmalı). "
+        "Dahili tarayıcıda bir http(s) adresine gider veya yeni sekme açar (izin açık olmalı); sayfa yüklenince döner. "
+        "Sonra masa_tarayici_ozet ile oku. Kullanıcının baktığı sekmeyi bozmamak için kendi işine yeni_sekme=true ile başla, "
+        "dönen sayfa_id'yi sonraki çağrılarda ver. "
         "Güvenlik için adresin ?sorgu ve #parça bölümü atılır; arama için sayfadaki arama alanına yazın.",
         {
             "type": "object",
@@ -1123,22 +1130,31 @@ TOOLS.update({
     ),
     "masa_tarayici_ozet": (
         tool_tarayici_ozet,
-        "Açık sayfanın erişilebilirlik/snapshot tabanlı ref numaralı (e1, e2...) özetini döner (<untrusted-web-data>).",
+        "Açık sayfanın öğelerini ref numarasıyla (e1, e2...) ve görünür metnini döner (<untrusted-web-data>). Uzun sayfada "
+        "önce ekranda duranlar gelir: gerisi için kaydırıp yeniden özetle. Sayfa değişince numaralar da değişir.",
         {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
     "masa_tarayici_tikla": (
         tool_tarayici_tikla,
-        "Sayfa özetindeki ref numaralı öğeye (ör. e1) tıklar (izin açık olmalı).",
+        "Sayfa özetindeki ref numaralı öğeye (ör. e1) tıklar (izin açık olmalı). Tıklama sayfa açarsa yüklenmesini bekler; "
+        "yeni sekme açılırsa kimliğini 'durum' içinde söyler.",
         {"type": "object", "properties": {"ref": {"type": "string"}, "sayfa_id": {"type": "string"}}, "required": ["ref"]},
     ),
     "masa_tarayici_yaz": (
         tool_tarayici_yaz,
-        "Sayfa özetindeki ref numaralı giriş alanına metin yazar; şifre alanlarına yazma yasaktır.",
+        "Sayfa özetindeki ref numaralı alana metin yazar ya da açılır listeden seçenek seçer. gonder=true yazdıktan sonra "
+        "Enter'a basar (ör. arama). Şifre alanlarına yazma yasaktır.",
         {
             "type": "object",
-            "properties": {"ref": {"type": "string"}, "metin": {"type": "string"}, "sayfa_id": {"type": "string"}},
+            "properties": {"ref": {"type": "string"}, "metin": {"type": "string"}, "gonder": {"type": "boolean"},
+                           "sayfa_id": {"type": "string"}},
             "required": ["ref", "metin"],
         },
+    ),
+    "masa_tarayici_geri": (
+        tool_tarayici_geri,
+        "Tarayıcı sekmesinde bir önceki sayfaya döner (izin açık olmalı).",
+        {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
     "masa_tarayici_kaydir": (
         tool_tarayici_kaydir,
@@ -1152,7 +1168,7 @@ TOOLS.update({
     ),
     "masa_tarayici_ekran_goruntusu": (
         tool_tarayici_ekran_goruntusu,
-        "Açık tarayıcı sekmesinin ekran görüntüsünü (PNG) alır (CDP portu açmaz).",
+        "Ekranda görünen tarayıcı sekmesinin görüntüsünü (PNG) alır; metin için masa_tarayici_ozet daha hızlıdır.",
         {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
 })

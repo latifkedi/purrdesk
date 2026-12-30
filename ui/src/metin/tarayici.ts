@@ -41,11 +41,11 @@ export function tarayiciNeden(raw: string): TarayiciNeden | null {
 /** Ajan tarayıcı eylemi kodunu seçili dilde fiile çevirir (bilinmeyen kod olduğu gibi kalır). */
 const EYLEM_TR: Record<string, string> = {
   click: "tıklıyor", type: "yazıyor", scroll: "kaydırıyor", navigate: "geziniyor",
-  screenshot: "ekran görüntüsü alıyor", snapshot: "özet çıkarıyor", wait: "bekliyor",
+  screenshot: "ekran görüntüsü alıyor", snapshot: "sayfayı okuyor", wait: "bekliyor", back: "geri dönüyor",
 };
 const EYLEM_EN: Record<string, string> = {
   click: "clicking", type: "typing", scroll: "scrolling", navigate: "navigating",
-  screenshot: "taking a screenshot", snapshot: "taking a snapshot", wait: "waiting",
+  screenshot: "taking a screenshot", snapshot: "reading the page", wait: "waiting", back: "going back",
 };
 export function ajanEylem(action: string, lang: Lang = kasaLang()): string {
   return (lang === "en" ? EYLEM_EN : EYLEM_TR)[action] ?? action;

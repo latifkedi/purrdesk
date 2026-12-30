@@ -2014,7 +2014,7 @@ class BrowserSharedList(M):
 
 
 BrowserAgentAction = Literal[
-    "tabs", "navigate", "snapshot", "click", "type", "scroll", "wait", "screenshot",
+    "tabs", "navigate", "snapshot", "click", "type", "scroll", "wait", "screenshot", "back",
 ]
 BrowserAgentRef = Annotated[str, Field(pattern=r"^e[1-9][0-9]{0,3}$")]
 
@@ -2028,6 +2028,7 @@ class BrowserAgentExecParams(M):
     text: Annotated[str, Field(max_length=2000)] = ""
     delta_y: Annotated[int, Field(ge=-10000, le=10000)] = 0
     wait_ms: Annotated[int, Field(ge=50, le=10000)] = 500
+    submit: bool = False  # type: yazdıktan sonra Enter
 
 
 class BrowserAgentExecResult(M):
@@ -2052,6 +2053,7 @@ class BrowserAgentPrompt(M):
     text: Annotated[str, Field(max_length=2000)] = ""
     delta_y: Annotated[int, Field(ge=-10000, le=10000)] = 0
     wait_ms: Annotated[int, Field(ge=50, le=10000)] = 500
+    submit: bool = False  # type: yazdıktan sonra Enter
 
 
 class BrowserAgentReplyParams(M):

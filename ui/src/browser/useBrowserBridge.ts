@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import {
   abortAgentBrowserAction, activeTabOfPane, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent, applyBrowserDetailEvent,
   applyBrowserStateEvent, BROWSER_AGENT_CONTROL_KEY, closeBrowserPage, cycleBrowserTab, evaluateBrowserSharePolicy,
-  executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, focusBrowserPage, focusBrowserPageSoon, getNewTabStartPage, openBrowserPage, openBrowserTab,
+  executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, pauseAgentBrowser, syncOpenBrowserTabs, focusBrowserPage, focusBrowserPageSoon, getNewTabStartPage, openBrowserPage, openBrowserTab,
   refreshBrowserExclusions, resyncBrowserAfterReconnect, toggleBookmark, unshareBrowserPage,
 } from "../app/actions";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
@@ -65,7 +65,8 @@ export function useBrowserBridge(): void {
   const overlayOpen = useStore((s) => isAnyOverlayOpen(s));
   const kasaUnlocked = useStore((s) => s.kasa?.unlocked === true);
   const kasaCount = useStore((s) => s.kasa?.entry_count ?? 0);
-  const agentRequest = useStore((s) => s.browserAgentRequest);
+  const agentRequests = useStore((s) => s.browserAgentRequests);
+  const where = useStore((s) => (s.browserPages.length ? s.terminalId : null));
   const agentActivity = useStore((s) => s.browserAgentActivity);
   const agentControlEnabled = useStore((s) => s.settings[BROWSER_AGENT_CONTROL_KEY] === true);
 
@@ -79,14 +80,21 @@ export function useBrowserBridge(): void {
 
   // v0.3 (6): Daemon'dan gelen ajan tarayıcı işlem isteğini yürüt
   useEffect(() => {
-    if (!agentRequest) return;
-    void executeAgentBrowserRequest(agentRequest);
-  }, [agentRequest]);
+    if (agentRequests.length === 0) return;
+    useStore.setState({ browserAgentRequests: [] });
+    for (const req of agentRequests) void executeAgentBrowserRequest(req);
+  }, [agentRequests]);
+
+  // Kullanıcı başka bölmeye geçince "etkin sekme" de değişir: ajan sekme vermeden okursa bakılan sayfayı okur
+  useEffect(() => {
+    if (where) syncOpenBrowserTabs();
+  }, [where]);
 
   // v0.3 (6): İzin kapatıldığında süren ajan tarayıcı işlemini hemen durdur
   useEffect(() => {
-    if (!agentControlEnabled && agentActivity) {
-      abortAgentBrowserAction("izin kapatıldı");
+    if (!agentControlEnabled) {
+      useStore.setState({ browserAgentPaused: false, browserAgentSession: null });
+      if (agentActivity) abortAgentBrowserAction("izin kapatıldı");
     }
   }, [agentControlEnabled, agentActivity]);
 
@@ -96,7 +104,7 @@ export function useBrowserBridge(): void {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        abortAgentBrowserAction("kullanıcı durdurdu (Esc)");
+        pauseAgentBrowser();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);

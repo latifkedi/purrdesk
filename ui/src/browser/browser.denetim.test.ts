@@ -232,6 +232,7 @@ describe("Ajanla paylaş zırhı", () => {
 
     // Ajan click/özet isteği şifre alanlı sayfada engellenmez
     sent.length = 0;
+    useStore.setState((st) => ({ browserPages: st.browserPages.map((p) => ({ ...p, loading: false, tabs: p.tabs?.map((x) => ({ ...x, loading: false })) })) }));
     await actions.executeAgentBrowserRequest({ request_id: "r-click", action: "click", page_id: id, ref: "e2" } as never);
     const agentReply = sent.find((r) => r.method === "browser.agent.reply");
     expect(agentReply?.params.ok).toBe(true);
@@ -271,6 +272,7 @@ describe("Ajanla paylaş zırhı", () => {
 
     // B1: auth_path /login üzerinde ajan click çalışır; B2: şifre alanlı sayfada screenshot reddedilir
     sent.length = 0;
+    useStore.setState((st) => ({ browserPages: st.browserPages.map((p) => ({ ...p, loading: false, tabs: p.tabs?.map((x) => ({ ...x, loading: false })) })) }));
     await actions.executeAgentBrowserRequest({ request_id: "r-sso-click", action: "click", page_id: id, ref: "e2" } as never);
     const clickReply = sent.find((r) => r.method === "browser.agent.reply");
     expect(clickReply?.params.ok).toBe(true);
@@ -285,10 +287,14 @@ describe("Ajanla paylaş zırhı", () => {
 
     // B1: ajan /login adresine gezinir; query/fragment soyulur
     sent.length = 0;
-    await actions.executeAgentBrowserRequest({
+    const nav = actions.executeAgentBrowserRequest({
       request_id: "r-sso-nav", action: "navigate", page_id: id,
       url: "https://kimlik.ege.edu.tr/login?code=SECRET_CODE&x=1#frag",
     } as never);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(sent.some((r) => r.method === "browser.agent.reply")).toBe(false); // sayfa yüklenmeden "gidildi" denmez
+    actions.applyBrowserStateEvent({ pageId: id, url: "https://kimlik.ege.edu.tr/login", title: "", loading: false, canGoBack: true, canGoForward: false, error: null });
+    await nav;
     const navReply = sent.find((r) => r.method === "browser.agent.reply");
     expect(navReply?.params.ok).toBe(true);
     expect(String(navReply?.params.url)).toBe("https://kimlik.ege.edu.tr/login");

@@ -134,7 +134,7 @@ def test_initialize_surum_muzakeresi_ve_tools_list():
                      "masa_kasa_ara", "masa_kasa_doldur",  # W2-H + H2: yalnız meta / kullanıcı onaylı doldurma
                      "masa_tarayici_sekmeler", "masa_tarayici_git", "masa_tarayici_ozet",
                      "masa_tarayici_tikla", "masa_tarayici_yaz", "masa_tarayici_kaydir",
-                     "masa_tarayici_bekle", "masa_tarayici_ekran_goruntusu"}  # v0.3 (6): ajan tarayıcı kontrolü
+                     "masa_tarayici_bekle", "masa_tarayici_geri", "masa_tarayici_ekran_goruntusu"}  # v0.3 (6): ajan tarayıcı kontrolü
     assert all(t["inputSchema"]["type"] == "object" for t in by[2]["result"]["tools"])
 
 

@@ -720,6 +720,9 @@ test("12) sekmeye sağ tık: çoğaltır, yer imine ekler; yer imi boş sekmede 
   await tabMenu.getByRole("menuitem", { name: "Diğer sekmeleri kapat" }).click();
   await expect(pane.locator(".browser-tab-item")).toHaveCount(1);
 
+  await page.evaluate(() => { location.hash = "#/ayarlar/genel"; });
+  await page.getByText("Başlangıç sayfası", { exact: true }).click();
+  await page.evaluate(() => { location.hash = "#/terminaller"; });
   await pane.getByRole("button", { name: "Yeni sekme", exact: true }).click();
   await pane.getByRole("region", { name: "Yer imleri" }).locator(".browser-start-site").click();
   await expect(pane.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue(address);

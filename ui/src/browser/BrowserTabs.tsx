@@ -1,5 +1,5 @@
 // Tarayıcı bölmesinin sekme şeridi: site simgesi, yükleniyor halkası, ses düğmesi; ok tuşları, orta tuşla kapatma.
-import { Plus, Volume2, VolumeX, X } from "lucide-react";
+import { Bot, Plus, Volume2, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import {
@@ -35,6 +35,7 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
     strip.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activeId, count]);
 
+  const agentTabId = useStore((s) => s.browserAgentActivity?.pageId ?? s.browserAgentSession?.pageId ?? null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const menuTab = menu && tabs.find((p) => p.id === menu.id);
@@ -116,6 +117,7 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
                   : <SiteIcon url={tab.url} favicon={tab.favicon} incognito={tab.incognito} />}
               </span>
               <span className="browser-tab-title">{label}</span>
+              {agentTabId === tab.id && <span className="browser-tab-agent" title={TR.tarayici.ajanSekmesi} role="img" aria-label={TR.tarayici.ajanSekmesi}><Icon as={Bot} size={12} /></span>}
               {hasPrompt && <span className="browser-tab-dot" aria-hidden="true" />}
             </button>
             {sound && (

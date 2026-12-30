@@ -372,3 +372,18 @@ describe("yer imleri, sekme menüsü ve site başına yakınlaştırma", () => {
     expect(siteZoom("https://c.example.com/")).toBe(1);
   });
 });
+
+it("ajan şeridi adımlar arasında da durur; Durdur, Devam et'e kadar geçerlidir; ajanın sekmesi işaretlidir", async () => {
+  const a = A.openBrowserPage("https://a.example.com", { newTab: true })!;
+  await show(a);
+  const banner = () => host.querySelector<HTMLElement>("[data-testid='browser-agent-banner']");
+  expect(banner()).toBeNull();
+  await act(async () => useStore.setState({ browserAgentSession: { pageId: a, action: "click", steps: 3 } }));
+  expect(banner()!.textContent).toContain("3. adım");
+  expect(host.querySelector(".browser-tab-agent")).toBeTruthy();
+  await act(async () => banner()!.querySelector("button")!.click());
+  expect(useStore.getState()).toMatchObject({ browserAgentPaused: true, browserAgentSession: null });
+  expect(banner()!.querySelector("button")!.textContent).toBe("Devam et");
+  await act(async () => banner()!.querySelector("button")!.click());
+  expect(banner()).toBeNull();
+});

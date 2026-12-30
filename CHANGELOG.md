@@ -15,6 +15,10 @@ The in-app browser, reworked: a new look, search from the address bar, and many 
 - Bookmarks: the star in the address box (Ctrl+D) keeps a page on this computer. Bookmarks appear on the start page and first among suggestions; agents don't get them.
 - Each site keeps its own zoom level. Private tabs and excluded sites are not remembered, and "Clear all" in history resets the levels.
 - Right-clicking a tab offers reload, duplicate, mute, bookmark, copy address, close, close others and close to the right.
+- Agents in the browser: a page summary used to carry only the first 120 characters of the page text; it now carries the text itself (scroll for more), the options of lists, checked boxes and the scroll position. Going to a page or clicking a link waits until the page has loaded and says what changed, including a new tab.
+- Agents can press Enter after typing (searches could not be sent before), choose from lists and go back. They no longer click disabled controls, and wait when you are typing in the same page.
+- An agent that opens or changes a page no longer takes you away from the terminal you are typing in. Without a tab id it clicks in the tab it was working on, and reads the page you are looking at instead of the first tab. Requests that arrive together are all carried out, one after another.
+- You can follow the agent: a line above the page shows its last step and the tab is marked, also between steps. Stop now holds until you press Continue; before, it cut only the current step and the next request went through.
 - Tabs show when a page plays sound and can be muted; they can be dragged into a new order and closed with a middle click. History is grouped by day, and the command palette finds every open web tab, not only the one in front.
 
 ## 0.8.3 — 2026-12-28 (preview)

@@ -13,6 +13,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
         en: "The web page no longer disappears when a menu or dialog opens." },
       { tr: "Yer imleri: adres kutusundaki yıldız ya da Ctrl+D. Her site kendi yakınlaştırmasını hatırlar.",
         en: "Bookmarks: the star in the address box or Ctrl+D. Each site remembers its own zoom." },
+      { tr: "Ajanlar tarayıcıda sayfanın tamamını okur, yazıp Enter'a basar, sen yazarken ekranını değiştirmez. Durdur dersen Devam et diyene kadar bekler.",
+        en: "Agents read whole pages in the browser, can press Enter after typing and don't move your screen while you type. Stop holds until you press Continue." },
       { tr: "Ctrl+W araç çubuğundayken yalnız açık sekmeyi kapatır; kapanan sekme menüden geri açılır.",
         en: "Ctrl+W on the toolbar closes only the current tab; closed tabs can be reopened from the menu." },
       { tr: "Terminaldeki bağlantı, açık tarayıcı bölmesinde yeni sekme olur.",

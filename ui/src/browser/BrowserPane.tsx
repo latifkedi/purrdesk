@@ -5,13 +5,13 @@
 // - Tauri kipinde ResizeObserver + rAF coalescing ile browser_set_bounds, üst katman/sekme dışı gizlemede browser_set_visible.
 // - Tauri dışı (5173 web) kipinde iframe KULLANMADAN güvenli yer tutucu + "Dış tarayıcıda aç" düğmesi.
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, Globe, History, KeyRound, RefreshCw, Share2, ShieldAlert, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Bot, ExternalLink, Globe, History, KeyRound, Pause, RefreshCw, Share2, ShieldAlert, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
-  abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage, focusBrowserPageSoon,
-  getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, toggleBookmark, toggleBrowserShare, zoomBrowserPage,
+  activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage, focusBrowserPageSoon,
+  getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, pauseAgentBrowser, resumeAgentBrowser, toggleBookmark, toggleBrowserShare, zoomBrowserPage,
 } from "../app/actions";
 import {
   dismissKasaFillPrompt, kasaErrorText, kasaFillBrowserPage, kasaFillCandidates,
@@ -84,6 +84,9 @@ export function BrowserPane({
   const fillPrompt = allPrompts.find((p) => p.page_id === activeTabId) ?? null;
   const agentActivity = useStore((s) => s.browserAgentActivity);
   const showAgentBanner = Boolean(agentActivity && (!agentActivity.pageId || agentActivity.pageId === activeTabId));
+  const agentPaused = useStore((s) => s.browserAgentPaused);
+  const agentSession = useStore((s) => (s.browserAgentSession?.pageId === activeTabId ? s.browserAgentSession : null));
+  const agentAction = (showAgentBanner ? agentActivity?.action : null) ?? agentSession?.action ?? null;
   const overlayOpen = useStore((s) => isAnyOverlayOpen(s));
   const view = useStore((s) => s.view);
   const setStore = useStore((s) => s.set);
@@ -567,17 +570,16 @@ export function BrowserPane({
 
       <div className="browser-progress" data-on={page.loading || undefined} aria-hidden="true">{page.loading && <i key={activeTabId + pageUrl} />}</div>
 
-      {showAgentBanner && agentActivity && (
+      {(agentPaused || agentAction) && (
         <div className="browser-banner" data-tone="warn" role="status" data-testid="browser-agent-banner">
-          <Icon as={AlertTriangle} size={14} />
-          <span className="browser-banner-text">{TR.tarayici.ajanKontrolSerit(ajanEylem(agentActivity.action))}</span>
-          <button
-            type="button"
-            className="btn"
-            data-variant="primary"
-            onClick={() => abortAgentBrowserAction("kullanıcı durdurdu (Esc)")}
-          >
-            {TR.tarayici.ajanKontrolDurdur}
+          <Icon as={agentPaused ? Pause : Bot} size={14} />
+          <span className="browser-banner-text">
+            {agentPaused ? TR.tarayici.ajanKontrolDurdu
+              : agentSession && !showAgentBanner ? TR.tarayici.ajanKontrolOturum(ajanEylem(agentSession.action), agentSession.steps)
+                : TR.tarayici.ajanKontrolSerit(ajanEylem(agentAction ?? ""))}
+          </span>
+          <button type="button" className="btn" data-variant="primary" onClick={agentPaused ? resumeAgentBrowser : pauseAgentBrowser}>
+            {agentPaused ? TR.tarayici.ajanKontrolDevam : showAgentBanner ? TR.tarayici.ajanKontrolDurdur : t("Durdur", "Stop")}
           </button>
         </div>
       )}

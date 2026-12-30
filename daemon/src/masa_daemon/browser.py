@@ -39,6 +39,7 @@ EXCLUSIONS_KEY = "browser_exclusions"
 AGENT_CONTROL_KEY = "browser_agent_control_enabled"
 AGENT_RATE_LIMIT_PER_MIN = 60
 AGENT_EXEC_TIMEOUT_S = 15.0
+AGENT_PAGE_TTL_S = 600.0
 PNG_B64_PREFIX = "iVBORw0KGgo"
 TITLE_MAX_CHARS = 160
 TEXT_MAX_CHARS = p.BROWSER_TEXT_MAX  # 12_288 (12 KB)
@@ -619,6 +620,8 @@ class BrowserService:
         self._open_tabs: list[dict[str, Any]] = []
         self._rate_times: deque[float] = deque()
         self._agent_rate: deque[float] = deque()
+        # Ajanın son işlem yaptığı sekme: kimlik vermeden tıklar/yazarsa kullanıcı o arada başka sekmeye geçmiş olsa da oraya gider.
+        self._agent_page: tuple[str, float] | None = None
         self._agent_pending: dict[str, asyncio.Future[p.BrowserAgentReplyParams]] = {}
         self.publish: Callable[[str, Any], None] | None = None
 
@@ -1075,6 +1078,18 @@ class BrowserService:
         except Exception:
             return False
 
+    def _agent_target(self, params: p.BrowserAgentExecParams) -> dict[str, Any] | None:
+        """Hedef sekme: verilen kimlik; yoksa numaralı öğe/kaydırma işlerinde ajanın son sekmesi, okurken etkin sekme."""
+        if params.page_id is None and params.action not in ("snapshot", "screenshot") and self._agent_page:
+            page_id, at = self._agent_page
+            if time.monotonic() - at < AGENT_PAGE_TTL_S:
+                tab = self.get_open_tab(page_id)
+                if tab is not None:
+                    return tab
+                if params.action in ("click", "type"):
+                    raise BrowserError("not_found", "çalıştığın sekme kapandı; masa_tarayici_sekmeler ile bakıp yeniden özetle")
+        return self.get_open_tab(params.page_id)
+
     def _check_agent_rate(self) -> bool:
         now_m = time.monotonic()
         with self._lock:
@@ -1143,7 +1158,7 @@ class BrowserService:
         if not self.agent_control_enabled():
             raise BrowserError(
                 "forbidden_path",
-                "ajan tarayıcı işlemi ayarlardan kapalı (Ayarlar > Tarayıcı > Ajan tarayıcıda işlem yapabilir)",
+                "ajan tarayıcı işlemi ayarlardan kapalı (Ayarlar > Genel, Tarayıcı bölümü: Ajan tarayıcıda işlem yapabilir)",
                 detail="agent_control_disabled",
             )
         if not self._check_agent_rate():
@@ -1191,7 +1206,7 @@ class BrowserService:
                 raise BrowserError("bad_request", f"'{params.action}' için öğe ref numarası (ör. e1) gerekli")
             if params.action == "type":
                 ensure_no_e4_or_local_path(params.text, vault_root=self.vault_root, body=True)
-            tab = self.get_open_tab(params.page_id)
+            tab = self._agent_target(params)
             if tab is None:
                 msg = "hedef sekme açık değil veya kayıtsız sekme" if params.page_id else "açık normal tarayıcı sekmesi yok"
                 raise BrowserError("not_found", msg)
@@ -1232,6 +1247,7 @@ class BrowserService:
             text=params.text,
             delta_y=params.delta_y,
             wait_ms=params.wait_ms,
+            submit=params.submit,
         )
         self.publish("browser.agent.request", ev)
 
@@ -1268,6 +1284,9 @@ class BrowserService:
                 out_url, out_host, _ = parsed
                 if self._host_blocked_for_agent(out_host, exclusions):
                     raise BrowserError("forbidden_path", "hedef sayfa hariç tutulan alan adında")
+        done_page = reply.page_id or target_page_id
+        if done_page:
+            self._agent_page = (done_page, time.monotonic())
         clean_snap = clean_shared_text(reply.snapshot)
         if clean_snap and has_e4_or_local_path(clean_snap, vault_root=self.vault_root, body=True):
             raise BrowserError("forbidden_path", "sayfa özetinde yasaklı yerel/E4 yol tespit edildi")
