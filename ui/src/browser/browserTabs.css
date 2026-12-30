@@ -54,6 +54,13 @@
   background: var(--surface); flex: none;
 }
 .browser-nav, .browser-actions, .browser-badges { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.browser-star {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0; flex: none; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-3); cursor: pointer;
+}
+.browser-star:hover { background: var(--hover-wash); color: var(--text-strong); }
+.browser-star[aria-pressed="true"] { color: var(--text-strong); }
+.browser-star[aria-pressed="true"] svg { fill: currentColor; }
 .browser-badges { gap: var(--sp-1); }
 .browser-badges:empty { display: none; }
 .browser-pane .browser-icon-btn { width: 30px; height: 30px; padding: 0; justify-content: center; flex: none; border-radius: 9px; }
@@ -171,6 +178,13 @@ button.browser-badge:hover { background: var(--overlay-hover); color: var(--text
   display: grid; gap: var(--sp-2); justify-items: center; width: 100%; padding: var(--sp-3) var(--sp-1); border: 0; border-radius: 14px;
   background: transparent; color: var(--text); font: inherit; font-size: var(--fs-meta); cursor: pointer; transition: background-color var(--dur-hover) var(--ease-std);
 }
+.browser-start-sites > li { position: relative; }
+.browser-start-remove {
+  position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px;
+  background: var(--raised); color: var(--text-2); cursor: pointer; opacity: 0;
+}
+.browser-start-remove:hover { color: var(--text-strong); }
+.browser-start-sites > li:hover .browser-start-remove, .browser-start-remove:focus-visible { opacity: 1; }
 .browser-start-site > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-start-tile { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--surface); background-image: var(--sheen); box-shadow: var(--rim); }
 .browser-start-tile .site-letter { font-size: 18px; }

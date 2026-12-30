@@ -8,7 +8,7 @@ import {
   abortAgentBrowserAction, activeTabOfPane, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent, applyBrowserDetailEvent,
   applyBrowserStateEvent, BROWSER_AGENT_CONTROL_KEY, closeBrowserPage, cycleBrowserTab, evaluateBrowserSharePolicy,
   executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, focusBrowserPage, focusBrowserPageSoon, getNewTabStartPage, openBrowserPage, openBrowserTab,
-  refreshBrowserExclusions, resyncBrowserAfterReconnect, unshareBrowserPage,
+  refreshBrowserExclusions, resyncBrowserAfterReconnect, toggleBookmark, unshareBrowserPage,
 } from "../app/actions";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
 import { paneIdForPage } from "../terminal/layout";
@@ -280,6 +280,11 @@ export function useBrowserBridge(): void {
           }
           // Tek sekmeli bölmede kısayol uygulamanın sekmelerine kalır (sayfa odağı alsa da).
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: step < 0 }));
+          break;
+        }
+        case "Ctrl+D": {
+          const tab = findBrowserTab(s.browserPages, ev.pageId)?.tab;
+          if (tab?.url) void toggleBookmark(tab.url, tab.title);
           break;
         }
         case "Ctrl+H":

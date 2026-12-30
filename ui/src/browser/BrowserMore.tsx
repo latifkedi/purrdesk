@@ -3,7 +3,7 @@ import {
   Copy, ExternalLink, EyeOff, History, KeyRound, Minus, MoreHorizontal, Plus, RotateCcw, SquareTerminal, Undo2, Volume2, VolumeX,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { openBrowserTab, reopenClosedBrowserTab, reopenLastSession, terminalBesidePane, toggleBrowserMute, zoomBrowserPage } from "../app/actions";
 import { Icon } from "../components/ui";
 import { copyText } from "../lib/buildInfo";
@@ -13,6 +13,7 @@ import { useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
 import { lastSessionTabs } from "./closedTabs";
+import { useMenuKeys } from "./useMenuKeys";
 
 export function BrowserMore({ page, paneId, fillDisabled, onFill }: {
   page: BrowserPageState; paneId: string; fillDisabled: boolean; onFill(): void;
@@ -26,36 +27,8 @@ export function BrowserMore({ page, paneId, fillDisabled, onFill }: {
   const beside = open ? terminalBesidePane(paneId) : null;
   const external = isSafeHttpUrl(page.url);
 
-  useEffect(() => {
-    if (!open) return;
-    box.current?.querySelector<HTMLButtonElement>("[role^='menuitem']:not(:disabled)")?.focus();
-    const down = (e: MouseEvent) => { if (!box.current?.parentElement?.contains(e.target as Node)) setOpen(false); };
-    const away = () => setOpen(false);
-    const key = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === "Tab") {
-        e.preventDefault();
-        e.stopPropagation();
-        setOpen(false);
-        btn.current?.focus();
-        return;
-      }
-      const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-      if (!step) return;
-      const all = Array.from(box.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
-      if (all.length === 0) return;
-      e.preventDefault();
-      const at = all.indexOf(document.activeElement as HTMLButtonElement);
-      all[(at + step + all.length) % all.length].focus();
-    };
-    window.addEventListener("mousedown", down);
-    window.addEventListener("keydown", key, true);
-    window.addEventListener("blur", away);
-    return () => {
-      window.removeEventListener("mousedown", down);
-      window.removeEventListener("keydown", key, true);
-      window.removeEventListener("blur", away);
-    };
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useMenuKeys(open, box, close, btn);
 
   const item = (icon: LucideIcon, label: string, run: () => void, opts: { hint?: string; disabled?: boolean; narrow?: boolean } = {}) => (
     <button type="button" role="menuitem" className="tab-ctx-item browser-more-item" data-narrow={opts.narrow || undefined} disabled={opts.disabled}

@@ -13,7 +13,9 @@ import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX
 import type { BrowserEvents } from "../../browser/ipc";
 import { lastTabNumber } from "../../browser/reloadTabs";
 import { dropSessionTabs, forgetSessionTabs, pushClosed, saveSessionTabs, takeLastSession } from "../../browser/closedTabs";
+import { BROWSER_BOOKMARKS_KEY, BOOKMARK_MAX, readBookmarks, toggledBookmarks } from "../../browser/bookmarks";
 import { faviconFor, forgetFavicons, isFaviconData, rememberFavicon } from "../../browser/favicons";
+import { forgetSiteZoom, rememberSiteZoom, siteZoom } from "../../browser/siteZoom";
 import { isLoopbackUrl, loopbackMessage, resolveAddressInput } from "../../browser/search";
 import { copyText } from "../../lib/buildInfo";
 import {
@@ -21,6 +23,7 @@ import {
   sanitizeTitle, stripQueryFragment,
 } from "../../browser/url";
 import { TR } from "../../metin/tr";
+import { setSetting } from "./sessionActions";
 import { closeTerminal, commitLayout, liveLayout, resetLayoutPersistCache } from "./terminalActions";
 import { t } from "../../lib/dil";
 
@@ -180,6 +183,7 @@ export async function saveBrowserExclusions(custom: string[]): Promise<BrowserEx
   const ex = await client.request("browser.exclusions.set", { custom });
   useStore.setState((cur) => ({ browserExclusions: ex, browserClosed: cur.browserClosed.filter((x) => !isHostExcluded(x.url, ex)) }));
   dropSessionTabs((url) => isHostExcluded(url, ex));
+  forgetSiteZoom((host) => isHostExcluded(`https://${host}`, ex));
   for (const p of allBrowserTabs(useStore.getState().browserPages)) {
     if (!p.url) continue;
     const excluded = isHostExcluded(p.url, ex);
@@ -198,6 +202,7 @@ export async function clearBrowserVisits(params: BrowserVisitClearParams): Promi
     // "Tümünü temizle" yalnız daemon kaydını değil, buradaki izleri de siler.
     forgetSessionTabs();
     forgetFavicons();
+    forgetSiteZoom();
     useStore.setState({ browserClosed: [] });
   }
 }
@@ -687,6 +692,10 @@ export function moveBrowserTab(tabId: string, to: number): boolean {
 }
 
 export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
+const keepSiteZoom = (page: BrowserPageState, zoom: number) => {
+  if (!page.incognito && !page.excluded && page.url) rememberSiteZoom(page.url, zoom);
+};
+
 /** Yakınlaştırma basamağı: +1 büyüt, -1 küçült, 0 %100. */
 export function zoomBrowserPage(pageId: string, step: 1 | -1 | 0): void {
   const page = findBrowserTab(useStore.getState().browserPages, pageId)?.tab;
@@ -697,7 +706,23 @@ export function zoomBrowserPage(pageId: string, step: 1 | -1 | 0): void {
       : [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.005) ?? cur;
   if (next === cur) return;
   updateBrowserPage(pageId, { zoom: next });
+  keepSiteZoom(page, next);
   void tryInvokeBrowser("browser_set_zoom", { pageId, factor: next });
+}
+
+/** Yıldız: sayfayı yer imlerine ekler ya da çıkarır (ayarlarda saklanır). */
+export async function toggleBookmark(url: string, title: string): Promise<void> {
+  const s = useStore.getState();
+  const next = toggledBookmarks(readBookmarks(s.settings), url, title);
+  if (!next) {
+    s.set({ notice: t(`Yer imi eklenemedi (en çok ${BOOKMARK_MAX} tane).`, `Couldn't add the bookmark (${BOOKMARK_MAX} at most).`) });
+    return;
+  }
+  try {
+    await setSetting(BROWSER_BOOKMARKS_KEY, next.map((b) => ({ ...b })));
+  } catch (e) {
+    s.set({ notice: (e as Error).message || t("Yer imi kaydedilemedi.", "Couldn't save the bookmark.") });
+  }
 }
 
 export function toggleBrowserMute(pageId: string): void {
@@ -960,6 +985,14 @@ export function applyBrowserStateEvent(ev: BrowserEvents["masa://browser-state"]
     favicon: urlChanged && originOf(nextUrl) !== originOf(page.url) ? faviconFor(nextUrl) : page.favicon,
     redirectChain: nextChain,
   });
+  // Site başına yakınlaştırma: başka siteye geçince o sitenin oranı uygulanır (yoksa %100).
+  if (!ev.loading && nextUrl && !page.incognito) {
+    const want = siteZoom(nextUrl);
+    if (want !== (page.zoom ?? 1)) {
+      updateBrowserPage(page.id, { zoom: want });
+      void tryInvokeBrowser("browser_set_zoom", { pageId: page.id, factor: want });
+    }
+  }
 
   if (!ev.loading && !ev.error && nextUrl && isSafeHttpUrl(nextUrl)) {
     const clean = stripQueryFragment(nextUrl);
@@ -985,7 +1018,11 @@ export function applyBrowserDetailEvent(ev: BrowserEvents["masa://browser-detail
   }
   if (typeof ev.audible === "boolean") patch.audible = ev.audible;
   if (typeof ev.muted === "boolean") patch.muted = ev.muted;
-  if (typeof ev.zoom === "number" && ev.zoom > 0) patch.zoom = Math.round(ev.zoom * 100) / 100;
+  if (typeof ev.zoom === "number" && ev.zoom > 0) {
+    patch.zoom = Math.round(ev.zoom * 100) / 100;
+    // Ctrl + tekerlek: siteye yazılır. Sayfa değişirken gelen değer eski sitenindir, yazılmaz.
+    if (!found.tab.loading) keepSiteZoom(found.tab, patch.zoom);
+  }
   if (Object.keys(patch).length > 0) updateBrowserPage(ev.pageId, patch);
   // Sayfaya tıklanınca bölme de odaklanır: sonraki kısayol ve "Böl" doğru bölmeye gider.
   if (ev.focused) {

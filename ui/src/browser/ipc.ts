@@ -87,7 +87,7 @@ export const BROWSER_UNRESPONSIVE = "render_process_unresponsive";
 export type BrowserBlockedKind = "navigation" | "download" | "external_scheme" | "popup";
 export type BrowserShortcutKey =
   | "Ctrl+K" | "Ctrl+L" | "Ctrl+T" | "Ctrl+W" | "Ctrl+Shift+T" | "Alt+Left" | "Alt+Right" | "F5"
-  | "Ctrl+Tab" | "Ctrl+Shift+Tab" | "Ctrl+H";
+  | "Ctrl+Tab" | "Ctrl+Shift+Tab" | "Ctrl+H" | "Ctrl+D";
 
 /** Rust → "main" olay yükleri (alan adları camelCase). */
 export interface BrowserEvents {

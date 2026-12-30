@@ -133,6 +133,7 @@ export {
   selectBrowserTab,
   syncOpenBrowserTabs,
   terminalBesidePane,
+  toggleBookmark,
   toggleBrowserMute,
   toggleBrowserShare,
   zoomBrowserPage,

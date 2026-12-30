@@ -1,6 +1,6 @@
 // Tarayıcı bölmesinin sekme şeridi: site simgesi, yükleniyor halkası, ses düğmesi; ok tuşları, orta tuşla kapatma.
 import { Plus, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import {
   closeBrowserPage, focusBrowserPageSoon, getNewTabStartPage, moveBrowserTab, openBrowserTab, selectBrowserTab, toggleBrowserMute,
@@ -10,6 +10,7 @@ import { t } from "../lib/dil";
 import { useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
+import { BrowserTabMenu } from "./BrowserTabMenu";
 import { SiteIcon } from "./SiteIcon";
 
 export function tabLabel(tab: BrowserPageState): string {
@@ -33,6 +34,10 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activeId, count]);
+
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const menuTab = menu && tabs.find((p) => p.id === menu.id);
 
   // Sürükleyerek sıralama: işaretçi komşunun ortasını geçince yer değişir. HTML sürükle-bırak kabukta kapalıdır, bu yüzden işaretçi olayları.
   const drag = useRef<{ id: string; x: number; on: boolean } | null>(null);
@@ -90,6 +95,7 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
           <div key={tab.id} className="browser-tab-item" data-active={isActive || undefined} data-incognito={tab.incognito || undefined} data-dragging={dragging === tab.id || undefined}
             onPointerDown={(e) => { if (e.button === 0 && !(e.target as HTMLElement).closest(".browser-tab-close")) drag.current = { id: tab.id, x: e.clientX, on: false }; }}
             onPointerMove={onDragMove} onPointerUp={endDrag} onPointerCancel={endDrag}
+            onContextMenu={(e) => { e.preventDefault(); drag.current = null; setMenu({ id: tab.id, x: e.clientX, y: e.clientY }); }}
             onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
             onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); void closeBrowserPage(tab.id); } }}>
             <button
@@ -142,6 +148,7 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
       >
         <Icon as={Plus} size={14} />
       </button>
+      {menu && menuTab && <BrowserTabMenu at={menu} tab={menuTab} tabs={tabs} paneId={paneId} onClose={closeMenu} />}
     </div>
   );
 }

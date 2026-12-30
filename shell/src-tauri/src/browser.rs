@@ -96,6 +96,7 @@ pub(crate) fn shortcut_key(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Optio
         (0x09, true, false, false) => "Ctrl+Tab",
         (0x09, true, true, false) => "Ctrl+Shift+Tab",
         (0x48, true, false, false) => "Ctrl+H",
+        (0x44, true, false, false) => "Ctrl+D",
         _ => return None,
     })
 }
@@ -2038,6 +2039,7 @@ mod tests {
         assert_eq!(shortcut_key(0x09, true, true, false), Some("Ctrl+Shift+Tab"));
         assert_eq!(shortcut_key(0x09, false, false, false), None, "düz Tab sayfada kalır");
         assert_eq!(shortcut_key(0x48, true, false, false), Some("Ctrl+H"));
+        assert_eq!(shortcut_key(0x44, true, false, false), Some("Ctrl+D"));
         assert_eq!(shortcut_key(0x54, true, true, false), Some("Ctrl+Shift+T"));
         assert_eq!(shortcut_key(0x52, true, false, false), Some("F5"));
         assert_eq!(shortcut_key(0x25, false, false, true), Some("Alt+Left"));

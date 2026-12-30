@@ -1,8 +1,8 @@
 // Adres kutusu: kilit simgesi, alan adını öne çıkaran görünüm, yazarken öneriler (açık sekmeler + geçmiş) ve arama.
-import { ArrowUpRight, Clock, Lock, LockOpen, PanelsTopLeft, Search } from "lucide-react";
+import { ArrowUpRight, Clock, Lock, LockOpen, PanelsTopLeft, Search, Star } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
-import { allBrowserTabs, selectBrowserTab } from "../app/actions";
+import { allBrowserTabs, selectBrowserTab, toggleBookmark } from "../app/actions";
 import { client } from "../app/connection";
 import { Icon } from "../components/ui";
 import { t } from "../lib/dil";
@@ -10,6 +10,7 @@ import type { BrowserVisit } from "../lib/protocol.gen";
 import { useStore } from "../lib/store";
 import type { BrowserPageState } from "../lib/store";
 import { TR } from "../metin/tr";
+import { readBookmarks } from "./bookmarks";
 import { getSearchEngine, searchUrl } from "./search";
 import { SiteIcon } from "./SiteIcon";
 import { buildSuggestions, shortUrl } from "./suggest";
@@ -55,10 +56,12 @@ export function BrowserAddress({ page, focusKey, onGo, onError, onSuggest, onLea
   const focused = focusTab === page.id;
   const shown = focused ? draft : page.url;
   const engine = getSearchEngine(settings);
+  const bookmarks = useMemo(() => readBookmarks(settings), [settings]);
+  const saved = bookmarks.some((b) => b.url === page.url);
 
   const items = useMemo(
-    () => (focused && typed ? buildSuggestions(draft, allBrowserTabs(panes).filter((p) => p.incognito === page.incognito), visits, page.id) : []),
-    [focused, typed, draft, panes, visits, page.id, page.incognito],
+    () => (focused && typed ? buildSuggestions(draft, allBrowserTabs(panes).filter((p) => p.incognito === page.incognito), [...bookmarks, ...visits], page.id, new Set(bookmarks.map((b) => b.url))) : []),
+    [focused, typed, draft, panes, visits, bookmarks, page.id, page.incognito],
   );
   const open = items.length > 0;
   useEffect(() => { onSuggest(open); }, [open, onSuggest]);
@@ -182,6 +185,14 @@ export function BrowserAddress({ page, focusKey, onGo, onError, onSuggest, onLea
           {!focused && page.url && <AddressView url={page.url} />}
         </span>
         {badges}
+        {page.url && !focused && (
+          <button type="button" className="browser-star" aria-pressed={saved}
+            aria-label={saved ? t("Yer imlerinden çıkar", "Remove bookmark") : t("Yer imlerine ekle", "Add bookmark")}
+            title={saved ? t("Yer imlerinden çıkar (Ctrl+D)", "Remove bookmark (Ctrl+D)") : t("Yer imlerine ekle (Ctrl+D)", "Add bookmark (Ctrl+D)")}
+            onClick={() => void toggleBookmark(page.url, page.title)}>
+            <Icon as={Star} size={14} />
+          </button>
+        )}
       </div>
       {open && (
         <ul id={listId} className="browser-suggest" role="listbox" aria-label={t("Öneriler", "Suggestions")} data-testid="browser-suggest">
@@ -202,7 +213,7 @@ export function BrowserAddress({ page, focusKey, onGo, onError, onSuggest, onLea
                 {s.kind === "search" ? t(`${engine.inTr} ara`, `Search ${engine.label}`)
                   : s.kind === "go" ? t("Adrese git", "Go to address")
                     : s.kind === "tab" ? <><Icon as={PanelsTopLeft} size={12} />{t("Açık sekmeye geç", "Switch to tab")}</>
-                      : <><Icon as={Clock} size={12} /><span>{shortUrl(s.url)}</span></>}
+                      : <><Icon as={s.saved ? Star : Clock} size={12} /><span>{shortUrl(s.url)}</span></>}
               </span>
             </li>
           ))}

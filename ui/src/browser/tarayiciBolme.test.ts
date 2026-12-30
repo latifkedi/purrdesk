@@ -14,6 +14,8 @@ const { BrowserPane } = await import("./BrowserPane");
 const { markPageMounted } = await import("./bridge");
 const { LAST_SESSION_KEY, lastSessionTabs, resetSessionTabsForTest } = await import("./closedTabs");
 const { liveLayout } = await import("../app/actions");
+const { BOOKMARK_MAX, BROWSER_BOOKMARKS_KEY, readBookmarks } = await import("./bookmarks");
+const { siteZoom } = await import("./siteZoom");
 
 const calls: { cmd: string; args: Record<string, unknown> }[] = [];
 let still: Promise<unknown> = Promise.resolve(null);
@@ -307,5 +309,66 @@ describe("bağlantılar ve sekmeler", () => {
     await act(async () => state(a, { error: "sayfa yüklenemedi (12)" }));
     await act(async () => has()!.click());
     expect(tab(a)!.url).toBe("http://eski.example.com/x");
+  });
+});
+
+describe("yer imleri, sekme menüsü ve site başına yakınlaştırma", () => {
+  const items = () => [...host.querySelectorAll<HTMLElement>(".browser-tab-item")];
+  const menu = () => document.querySelector<HTMLElement>(".tab-ctx-menu");
+  const rightClick = (i: number) => act(async () => { items()[i].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 20 })); });
+  const pick = (label: string) => act(async () => { [...menu()!.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); });
+
+  it("yıldız ekler ve çıkarır; bozuk ya da yasaklı adresler listeye girmez, dolu liste uyarır", async () => {
+    const a = A.openBrowserPage("https://a.example.com/x", { newTab: true })!;
+    await show(a);
+    const star = () => host.querySelector<HTMLButtonElement>(".browser-star")!;
+    await act(async () => star().click());
+    expect(readBookmarks(useStore.getState().settings).map((b) => b.url)).toEqual([tab(a)!.url]);
+    expect(star().getAttribute("aria-pressed")).toBe("true");
+    await key(star(), { key: "d", ctrlKey: true });
+    expect(readBookmarks(useStore.getState().settings)).toEqual([]);
+    expect(readBookmarks({ [BROWSER_BOOKMARKS_KEY]: [null, { url: "javascript:alert(1)" }, { url: "file:///C:/x" }, { url: "https://ok.example.com/" }, { url: "https://ok.example.com/" }] }))
+      .toEqual([{ url: "https://ok.example.com/", title: "" }]);
+    const full = Array.from({ length: BOOKMARK_MAX }, (_, i) => ({ url: `https://s${i}.example.com/`, title: "" }));
+    useStore.setState({ settings: { [BROWSER_BOOKMARKS_KEY]: full } });
+    await act(async () => A.toggleBookmark("https://yeni.example.com/", ""));
+    expect(readBookmarks(useStore.getState().settings)).toHaveLength(BOOKMARK_MAX);
+    expect(useStore.getState().notice).toContain(String(BOOKMARK_MAX));
+  });
+
+  it("sekme menüsü: diğerlerini kapatır, çoğaltır; Esc işlem yapmadan kapatır", async () => {
+    const a = A.openBrowserPage("https://a.example.com", { newTab: true })!;
+    const b = A.openBrowserTab(a, "https://b.example.com")!;
+    A.openBrowserTab(a, "https://c.example.com");
+    await show(a);
+    await rightClick(1);
+    expect(menu()!.contains(document.activeElement)).toBe(true);
+    await key(document.activeElement!, { key: "Escape" });
+    expect(menu()).toBeNull();
+    expect(items()).toHaveLength(3);
+    await rightClick(1);
+    await pick("Diğer sekmeleri kapat");
+    await wait(20);
+    expect(items()).toHaveLength(1);
+    expect(tab(b)).toBeTruthy();
+    await rightClick(0);
+    await pick("Çoğalt");
+    expect(A.paneTabs(useStore.getState().browserPages[0]).map((p) => p.url)).toEqual([tab(b)!.url, tab(b)!.url]);
+  });
+
+  it("yakınlaştırma siteye yazılır, başka sitede %100'e döner, siteye dönünce geri gelir; kayıtsız sekme yazmaz", async () => {
+    const a = A.openBrowserPage("https://a.example.com/", { newTab: true })!;
+    markPageMounted(a, true);
+    state(a, {});
+    A.zoomBrowserPage(a, 1);
+    expect(siteZoom("https://a.example.com/baska")).toBe(1.1);
+    state(a, { url: "https://b.example.com/" });
+    expect(tab(a)!.zoom).toBe(1);
+    expect(last("browser_set_zoom", a)).toEqual({ pageId: a, factor: 1 });
+    state(a, { url: "https://a.example.com/geri" });
+    expect(last("browser_set_zoom", a)).toEqual({ pageId: a, factor: 1.1 });
+    const g = A.openBrowserTab(a, "https://c.example.com/", { incognito: true })!;
+    A.zoomBrowserPage(g, 1);
+    expect(siteZoom("https://c.example.com/")).toBe(1);
   });
 });

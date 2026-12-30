@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage, focusBrowserPageSoon,
-  getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, toggleBrowserShare, zoomBrowserPage,
+  getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, toggleBookmark, toggleBrowserShare, zoomBrowserPage,
 } from "../app/actions";
 import {
   dismissKasaFillPrompt, kasaErrorText, kasaFillBrowserPage, kasaFillCandidates,
@@ -309,6 +309,7 @@ export function BrowserPane({
       input?.focus();
       input?.select();
     };
+    else if (ctrl && !e.shiftKey && key === "d") run = () => { if (page.url) void toggleBookmark(page.url, page.title); };
     else if (ctrl && !e.shiftKey && key === "h") run = () => setStore({ browserHistoryOpen: true });
     else if (ctrl && e.key === "Tab") { if (cycleBrowserTab(activeTabId, e.shiftKey ? -1 : 1)) run = () => undefined; }
     else if (ctrl && (key === "+" || key === "=")) run = () => zoomBrowserPage(activeTabId, 1);

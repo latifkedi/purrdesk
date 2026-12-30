@@ -696,3 +696,31 @@ test("11) tarayıcı menüsü: kapanan sekme geri açılır, yakınlaştırma ka
   await expect(pane.locator(".browser-tab-item")).toHaveCount(2);
   await expect(pane.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue("https://docs.example.com/ikinci");
 });
+
+test("12) sekmeye sağ tık: çoğaltır, yer imine ekler; yer imi boş sekmede görünür ve oradan açılır", async ({ page }) => {
+  await mockBrowserDaemon(page);
+  await installTauriMock(page);
+  await open(page);
+  const id = await openMountedPage(page);
+  const pane = page.locator(".browser-pane");
+  const address = await pane.getByRole("combobox", { name: "Adres çubuğu" }).inputValue();
+  const tabMenu = page.getByRole("menu", { name: "Web sekmesi işlemleri" });
+
+  await pane.locator(".browser-tab-item").first().click({ button: "right" });
+  await expect(tabMenu).toBeVisible();
+  await expect.poll(() => lastVisible(page, id)).toBe(false);
+  await tabMenu.getByRole("menuitem", { name: "Yer imlerine ekle" }).click();
+  await expect(tabMenu).toHaveCount(0);
+  await expect(pane.locator(".browser-star")).toHaveAttribute("aria-pressed", "true");
+
+  await pane.locator(".browser-tab-item").first().click({ button: "right" });
+  await tabMenu.getByRole("menuitem", { name: "Çoğalt" }).click();
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(2);
+  await pane.locator(".browser-tab-item").first().click({ button: "right" });
+  await tabMenu.getByRole("menuitem", { name: "Diğer sekmeleri kapat" }).click();
+  await expect(pane.locator(".browser-tab-item")).toHaveCount(1);
+
+  await pane.getByRole("button", { name: "Yeni sekme", exact: true }).click();
+  await pane.getByRole("region", { name: "Yer imleri" }).locator(".browser-start-site").click();
+  await expect(pane.getByRole("combobox", { name: "Adres çubuğu" })).toHaveValue(address);
+});

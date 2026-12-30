@@ -11,6 +11,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
         en: "A renewed browser: site icons, a loading line, a toolbar that fits narrow panes, and a \"⋯\" menu." },
       { tr: "Menü ya da pencere açılınca web sayfası kaybolmaz.",
         en: "The web page no longer disappears when a menu or dialog opens." },
+      { tr: "Yer imleri: adres kutusundaki yıldız ya da Ctrl+D. Her site kendi yakınlaştırmasını hatırlar.",
+        en: "Bookmarks: the star in the address box or Ctrl+D. Each site remembers its own zoom." },
       { tr: "Ctrl+W araç çubuğundayken yalnız açık sekmeyi kapatır; kapanan sekme menüden geri açılır.",
         en: "Ctrl+W on the toolbar closes only the current tab; closed tabs can be reopened from the menu." },
       { tr: "Terminaldeki bağlantı, açık tarayıcı bölmesinde yeni sekme olur.",

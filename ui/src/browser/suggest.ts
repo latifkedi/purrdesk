@@ -6,7 +6,7 @@ import { normalizeAddressInput, normalizeHost, stripQueryFragment } from "./url"
 
 export type Suggestion =
   | { kind: "tab"; tabId: string; url: string; title: string }
-  | { kind: "visit"; url: string; title: string }
+  | { kind: "visit"; url: string; title: string; saved?: boolean }
   | { kind: "go"; url: string; title: string }
   | { kind: "search"; query: string };
 
@@ -35,6 +35,7 @@ export function buildSuggestions(
   tabs: readonly Pick<BrowserPageState, "id" | "url" | "title">[],
   visits: readonly Pick<BrowserVisit, "url" | "title">[],
   currentTabId = "",
+  saved: ReadonlySet<string> = new Set(),
 ): Suggestion[] {
   const query = raw.trim();
   const words = foldText(query.replace(/^https?:\/\/(?:www\.)?/i, "")).split(/\s+/).filter(Boolean);
@@ -57,7 +58,11 @@ export function buildSuggestions(
     const s = score(words, v.url, v.title);
     if (s <= 0) continue;
     seen.add(key(v.url));
-    found.push({ s: s + Math.min(2, (visitCount.get(key(v.url)) ?? 1) * 0.5), item: { kind: "visit", url: v.url, title: v.title } });
+    const star = saved.has(v.url);
+    found.push({
+      s: s + (star ? 3 : Math.min(2, (visitCount.get(key(v.url)) ?? 1) * 0.5)),
+      item: { kind: "visit", url: v.url, title: v.title, ...(star ? { saved: true } : {}) },
+    });
   }
   found.sort((a, b) => b.s - a.s);
   const search = isSearchInput(query);
