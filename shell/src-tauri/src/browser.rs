@@ -1419,34 +1419,40 @@ mod com {
 
     /// Menü açılırken sayfanın yerinde duracak JPEG; geç kalırsa işe yaramaz, bu yüzden kısa beklenir.
     pub(super) async fn capture_still_jpeg(wv: &Webview) -> Result<String, String> {
-        let b64 = capture(wv, r#"{"format":"jpeg","quality":72,"optimizeForSpeed":true}"#, Duration::from_secs(1)).await?;
+        let b64 = capture(wv, STILL_PARAMS, Duration::from_secs(1)).await?;
         if !b64.starts_with("/9j/") || b64.len() > 4_000_000 {
             return Err("geçersiz veya aşırı büyük sayfa resmi".into());
         }
         Ok(b64)
     }
 
+    /// CDP ile sayfanın resmini ister; ham JSON yanıtı kanala düşer (harici CDP portu açılmaz).
+    pub(super) unsafe fn request_capture(
+        core: &ICoreWebView2,
+        params: &str,
+        tx: std::sync::mpsc::Sender<Result<String, String>>,
+    ) -> windows::core::Result<()> {
+        core.CallDevToolsProtocolMethod(
+            &HSTRING::from("Page.captureScreenshot"),
+            &HSTRING::from(params),
+            &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, json| {
+                let _ = tx.send(hr.map(|()| json).map_err(|e| e.to_string()));
+                Ok(())
+            })),
+        )
+    }
+
+    pub(super) const STILL_PARAMS: &str = r#"{"format":"jpeg","quality":72,"optimizeForSpeed":true}"#;
+
+    pub(super) fn capture_data(raw_json: &str) -> Result<String, String> {
+        let val: serde_json::Value = serde_json::from_str(raw_json).map_err(|_| "ekran görüntüsü çözülemedi")?;
+        Ok(val.get("data").and_then(|v| v.as_str()).ok_or("ekran görüntüsü verisi boş")?.to_string())
+    }
+
     async fn capture(wv: &Webview, params: &'static str, wait: Duration) -> Result<String, String> {
         let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
         wv.with_webview(move |pw| {
-            let tx_cb = tx.clone();
-            let res = unsafe {
-                pw.controller().CoreWebView2().and_then(|core| {
-                    core.CallDevToolsProtocolMethod(
-                        &HSTRING::from("Page.captureScreenshot"),
-                        &HSTRING::from(params),
-                        &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, json_pwstr| {
-                            if let Err(e) = hr {
-                                let _ = tx_cb.send(Err(e.to_string()));
-                            } else {
-                                let _ = tx_cb.send(Ok(json_pwstr));
-                            }
-                            Ok(())
-                        })),
-                    )
-                })
-            };
-            if let Err(e) = res {
+            if let Err(e) = unsafe { pw.controller().CoreWebView2().and_then(|core| request_capture(&core, params, tx.clone())) } {
                 let _ = tx.send(Err(e.to_string()));
             }
         })
@@ -1455,8 +1461,7 @@ mod com {
             .await
             .map_err(|e| e.to_string())?
             .map_err(|_| "ekran görüntüsü zaman aşımı".to_string())??;
-        let val: serde_json::Value = serde_json::from_str(&raw_json).map_err(|_| "ekran görüntüsü çözülemedi")?;
-        Ok(val.get("data").and_then(|v| v.as_str()).ok_or("ekran görüntüsü verisi boş")?.to_string())
+        capture_data(&raw_json)
     }
 
     /// Sonuç `done` kanalına yazılır: Ok yalnız tüm kancalar ve koruma betiği kayda girdikten sonra.
@@ -1524,6 +1529,69 @@ mod com {
         out
     }
 
+    /// İkincil durum olayları (`masa://browser-detail`): klavye odağı, yakınlaştırma, ses, site simgesi.
+    pub(super) unsafe fn detail_hooks(
+        controller: &ICoreWebView2Controller,
+        core: &ICoreWebView2,
+        emit: Rc<dyn Fn(DetailPayload)>,
+    ) -> windows::core::Result<()> {
+        let mut token = Default::default();
+        // Sayfa klavye odağını aldı: arayüz bölmeyi de odaklı sayar.
+        let e = emit.clone();
+        controller.add_GotFocus(
+            &FocusChangedEventHandler::create(Box::new(move |_, _| {
+                e(DetailPayload { focused: Some(true), ..Default::default() });
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        let e = emit.clone();
+        controller.add_ZoomFactorChanged(
+            &ZoomFactorChangedEventHandler::create(Box::new(move |c, _| {
+                if let Some(c) = c {
+                    let mut zoom = 1.0f64;
+                    c.ZoomFactor(&mut zoom)?;
+                    e(DetailPayload { zoom: Some(zoom), ..Default::default() });
+                }
+                Ok(())
+            })),
+            &mut token,
+        )?;
+        // Ses ve site simgesi süs sayılır: eski WebView2'de arabirim yoksa sekme yine açılır.
+        if let Ok(core8) = core.cast::<ICoreWebView2_8>() {
+            let e = emit.clone();
+            core8.add_IsDocumentPlayingAudioChanged(
+                &IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |wv, _| {
+                    if let Some(c) = wv.and_then(|w| w.cast::<ICoreWebView2_8>().ok()) {
+                        let mut on = Default::default();
+                        c.IsDocumentPlayingAudio(&mut on)?;
+                        e(DetailPayload { audible: Some(on.as_bool()), ..Default::default() });
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+        }
+        if let Ok(core15) = core.cast::<ICoreWebView2_15>() {
+            core15.add_FaviconChanged(
+                &FaviconChangedEventHandler::create(Box::new(move |wv, _| {
+                    let Some(c) = wv.and_then(|w| w.cast::<ICoreWebView2_15>().ok()) else { return Ok(()) };
+                    let e = emit.clone();
+                    c.GetFavicon(
+                        COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG,
+                        &GetFaviconCompletedHandler::create(Box::new(move |res, stream| {
+                            let icon = res.ok().and(stream).and_then(|s| favicon_data_url(&read_stream(&s))).unwrap_or_default();
+                            e(DetailPayload { favicon: Some(icon), ..Default::default() });
+                            Ok(())
+                        })),
+                    )
+                })),
+                &mut token,
+            )?;
+        }
+        Ok(())
+    }
+
     unsafe fn hooks(
         controller: ICoreWebView2Controller,
         env: ICoreWebView2Environment,
@@ -1577,60 +1645,10 @@ mod com {
             &mut token,
         )?;
 
-        // Sayfa klavye odağını aldı: arayüz bölmeyi de odaklı sayar.
         let (a, p) = (app.clone(), pid.clone());
-        controller.add_GotFocus(
-            &FocusChangedEventHandler::create(Box::new(move |_, _| {
-                let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), focused: Some(true), ..Default::default() });
-                Ok(())
-            })),
-            &mut token,
-        )?;
-        let (a, p) = (app.clone(), pid.clone());
-        controller.add_ZoomFactorChanged(
-            &ZoomFactorChangedEventHandler::create(Box::new(move |c, _| {
-                if let Some(c) = c {
-                    let mut zoom = 1.0f64;
-                    c.ZoomFactor(&mut zoom)?;
-                    let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), zoom: Some(zoom), ..Default::default() });
-                }
-                Ok(())
-            })),
-            &mut token,
-        )?;
-        // Ses ve site simgesi süs sayılır: eski WebView2'de arabirim yoksa sekme yine açılır.
-        if let Ok(core8) = core.cast::<ICoreWebView2_8>() {
-            let (a, p) = (app.clone(), pid.clone());
-            core8.add_IsDocumentPlayingAudioChanged(
-                &IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |wv, _| {
-                    if let Some(c) = wv.and_then(|w| w.cast::<ICoreWebView2_8>().ok()) {
-                        let mut on = Default::default();
-                        c.IsDocumentPlayingAudio(&mut on)?;
-                        let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), audible: Some(on.as_bool()), ..Default::default() });
-                    }
-                    Ok(())
-                })),
-                &mut token,
-            )?;
-        }
-        if let Ok(core15) = core.cast::<ICoreWebView2_15>() {
-            let (a, p) = (app.clone(), pid.clone());
-            core15.add_FaviconChanged(
-                &FaviconChangedEventHandler::create(Box::new(move |wv, _| {
-                    let Some(c) = wv.and_then(|w| w.cast::<ICoreWebView2_15>().ok()) else { return Ok(()) };
-                    let (a, p) = (a.clone(), p.clone());
-                    c.GetFavicon(
-                        COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG,
-                        &GetFaviconCompletedHandler::create(Box::new(move |res, stream| {
-                            let icon = res.ok().and(stream).and_then(|s| favicon_data_url(&read_stream(&s))).unwrap_or_default();
-                            let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p, favicon: Some(icon), ..Default::default() });
-                            Ok(())
-                        })),
-                    )
-                })),
-                &mut token,
-            )?;
-        }
+        detail_hooks(&controller, &core, Rc::new(move |d: DetailPayload| {
+            let _ = a.emit_to("main", EV_DETAIL, DetailPayload { page_id: p.clone(), ..d });
+        }))?;
 
         // ORTA-1: hata durumu tek yerde tutulur; başlık/geçmiş olayları onu ezmez, yeni gezinme sıfırlar.
         let nav = Rc::new(Nav::default());
@@ -2218,6 +2236,14 @@ mod tests {
     }
 
     pub(super) fn virtual_test_resource(uri: &str) -> Option<(i32, &'static str, &'static [u8])> {
+        if uri == "http://attack.example/ikon.html" {
+            const HTML: &str = concat!(
+                "<!doctype html><html><head><meta charset=\"utf-8\"><title>IKON</title><link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64,",
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                "\"></head><body>ikon</body></html>"
+            );
+            return Some((200, "Content-Type: text/html; charset=utf-8", HTML.as_bytes()));
+        }
         if uri == "http://attack.example/worker.js" {
             let p4 = TEST_PORT4.load(Ordering::SeqCst);
             let p4_alt = TEST_PORT4_ALT.load(Ordering::SeqCst);
@@ -2655,6 +2681,45 @@ mod tests {
             let ex_u = parse_http_url("https://example.com/").unwrap();
             let example_title = nav_and_wait(ex_u.as_str(), "Example");
 
+            // 4) İkincil durum kancaları gerçek WebView2'de: site simgesi PNG olarak gelir, yakınlaştırma bildirilir
+            let details = std::rc::Rc::new(std::cell::RefCell::new(Vec::<DetailPayload>::new()));
+            let sink = details.clone();
+            com::detail_hooks(&controller, &core, std::rc::Rc::new(move |d| sink.borrow_mut().push(d))).expect("ikincil kancalar");
+            let icon_title = nav_and_wait("http://attack.example/ikon.html", "IKON");
+            controller.SetZoomFactor(1.25).unwrap();
+            let start = Instant::now();
+            let got = |f: &dyn Fn(&DetailPayload) -> bool| details.borrow().iter().any(f);
+            let pump = || {
+                let (ttx, trx) = std::sync::mpsc::channel::<()>();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(50));
+                    let _ = ttx.send(());
+                });
+                let _ = wait_with_pump(trx);
+            };
+            while start.elapsed() < Duration::from_secs(8)
+                && !(got(&|d| d.favicon.as_deref().is_some_and(|f| !f.is_empty())) && got(&|d| d.zoom == Some(1.25)))
+            {
+                pump();
+            }
+            let detail_report = format!("{:?}", details.borrow().iter().map(|d| (d.zoom, d.favicon.as_deref().map(|f| f.chars().take(34).collect::<String>()))).collect::<Vec<_>>());
+
+            // 5) Menü açılırken kullanılan sayfa resmi: üretimdeki parametrelerle JPEG döner
+            let (ptx, prx) = std::sync::mpsc::channel();
+            com::request_capture(&core, com::STILL_PARAMS, ptx).unwrap();
+            // Süreli beklenir: yanıt gelmezse test takılmaz, aşağıdaki denetim düşer.
+            let start = Instant::now();
+            let mut still = Err("yanıt gelmedi".to_string());
+            while start.elapsed() < Duration::from_secs(8) {
+                if let Ok(res) = prx.try_recv() {
+                    still = res.and_then(|j| com::capture_data(&j));
+                    break;
+                }
+                pump();
+            }
+            let still_ms = start.elapsed().as_millis();
+            let still_head = still.map_or_else(|e| e, |d| d.chars().take(8).collect::<String>());
+
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
             let _ = std::fs::remove_dir_all(&profile_dir);
@@ -2663,7 +2728,7 @@ mod tests {
             let hit_paths = paths.lock().unwrap().clone();
 
             eprintln!(
-                "LIVE_WEBVIEW2_REPORT:\n  hits={total_hits}\n  paths={hit_paths:?}\n  report={report_str}\n  extracted={extracted:?}\n  oreilly={oreilly_title:?}\n  example={example_title:?}"
+                "LIVE_WEBVIEW2_REPORT:\n  hits={total_hits}\n  paths={hit_paths:?}\n  report={report_str}\n  extracted={extracted:?}\n  oreilly={oreilly_title:?}\n  example={example_title:?}\n  detay={detail_report}\n  resim={still_head} ({still_ms} ms)"
             );
 
             assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
@@ -2675,6 +2740,10 @@ mod tests {
             assert_eq!(extracted.trim(), "Görünür metin", "gizli prompt injection sızmamalı: {extracted:?}");
             assert_eq!(oreilly_title, "O'Reilly Media");
             assert_eq!(example_title, "Example Domain");
+            assert_eq!(icon_title, "IKON");
+            assert!(detail_report.contains("data:image/png;base64,iVBORw0KGgo"), "site simgesi gelmedi: {detail_report}");
+            assert!(detail_report.contains("Some(1.25)"), "yakınlaştırma bildirilmedi: {detail_report}");
+            assert!(still_head.contains("/9j/"), "sayfa resmi JPEG değil ({still_ms} ms): {still_head}");
         }
     }
 

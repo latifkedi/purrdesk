@@ -6,10 +6,9 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { launchTemplate, openBrowserPage, openTerminal } from "../app/actions";
+import { allBrowserTabs, launchTemplate, openBrowserPage, openTerminal, selectBrowserTab } from "../app/actions";
 import { client } from "../app/connection";
 import type { AgentProfile } from "../app/actions";
-import { paneIdForPage } from "../terminal/layout";
 import { profileUnavailable } from "../lib/accounts";
 import { fuzzyFilter } from "../lib/fuzzy";
 import {
@@ -168,11 +167,15 @@ function useCommands(): Command[] {
     terminals.forEach((term) =>
       cmds.push({ id: `t.${term.id}`, label: `${t("Terminale git", "Go to terminal")} · ${term.title}`,
         run: () => go("terminals", { terminalId: term.id, projectId: term.project_id ?? undefined }) }));
-    browserPages.forEach((p) =>
+    // Bölmenin yalnız önde duran değil bütün web sekmeleri bulunur.
+    allBrowserTabs(browserPages).forEach((p) =>
       cmds.push({
         id: `bp.${p.id}`,
         label: `${t("Sayfaya git", "Go to page")} · ${p.incognito ? t("Kayıtsız sekme", "Incognito tab") : (p.title || p.url || t("Tarayıcı", "Browser"))}`,
-        run: () => go("terminals", { terminalId: paneIdForPage(p.id) }),
+        run: () => {
+          selectBrowserTab(p.id);
+          go("terminals", { terminalId: useStore.getState().terminalId ?? undefined }); // zaten öndeyse de palet kapansın
+        },
       }));
     return cmds;
   }, [projects, terminals, browserPages, projectId, asideOpen, profiles, accounts, selectedAccounts, templateItems,

@@ -12,7 +12,7 @@ The in-app browser, reworked: a new look, search from the address bar, and many 
 - A link clicked in a terminal opens as a tab in the browser pane that is already there instead of splitting again. Ctrl+click in a page opens the link in the background, next to its opener.
 - Local links such as http://localhost:5173 are still not opened inside the app, but now the reason is shown and the address is copied instead of nothing happening.
 - "Blocked" notices go away when you move to another page, blocked frames inside a page no longer raise one, and a blocked pop-up can be opened in a tab.
-- Tabs show when a page plays sound and can be muted; they can be dragged into a new order and closed with a middle click. History is grouped by day.
+- Tabs show when a page plays sound and can be muted; they can be dragged into a new order and closed with a middle click. History is grouped by day, and the command palette finds every open web tab, not only the one in front.
 
 ## 0.8.3 — 2026-12-28 (preview)
 
