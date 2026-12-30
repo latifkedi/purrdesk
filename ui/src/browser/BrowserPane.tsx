@@ -199,6 +199,8 @@ export function BrowserPane({
             // Yeniden açılan (çökme sonrası) sekme sessizliğini ve yakınlaştırmasını korur.
             if (fresh?.muted) void tryInvokeBrowser("browser_set_muted", { pageId: activeTabId, muted: true });
             if (fresh?.zoom && fresh.zoom !== 1) void tryInvokeBrowser("browser_set_zoom", { pageId: activeTabId, factor: fresh.zoom });
+            // Açılan sayfa klavyeyi alır; yalnız adres yazılıyorsa ya da üstte pencere varsa beklenir.
+            if (lastVisibleRef.current && !document.activeElement?.matches?.(".browser-url-input")) focusBrowserPage(activeTabId);
             if (typed) void tryInvokeBrowser("browser_navigate", { pageId: activeTabId, url: typed });
             // Bölme bu arada başka sekmeye geçtiyse kendi eşitlemesi bu sekmeyi bilmez: üstte kalmasın.
             const pane = findBrowserTab(useStore.getState().browserPages, activeTabId)?.pane;
@@ -493,6 +495,12 @@ export function BrowserPane({
           onLeave={() => focusBrowserPage(activeTabId)}
           badges={(
         <div className="browser-badges">
+          {page.url && Math.round((page.zoom ?? 1) * 100) !== 100 && (
+            <button type="button" className="browser-badge" data-testid="browser-zoom-badge" title={t("Yüzde 100'e dön (Ctrl+0)", "Reset to 100% (Ctrl+0)")}
+              onClick={() => zoomBrowserPage(activeTabId, 0)}>
+              {t(`%${Math.round((page.zoom ?? 1) * 100)}`, `${Math.round((page.zoom ?? 1) * 100)}%`)}
+            </button>
+          )}
           {page.incognito && (
             <span className="browser-badge" data-tone="incognito" title={TR.tarayici.kayitsizIpucu}>
               {TR.tarayici.kayitsizRozet}

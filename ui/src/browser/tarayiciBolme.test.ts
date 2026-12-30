@@ -79,6 +79,7 @@ describe("bölmenin içindeki kısayollar", () => {
     await show(a);
     await key(input(), { key: "+", ctrlKey: true });
     expect(last("browser_set_zoom", a)).toEqual({ pageId: a, factor: 1.1 });
+    expect(host.querySelector("[data-testid='browser-zoom-badge']")?.textContent).toBe("%110");
     A.applyBrowserDetailEvent({ pageId: a, zoom: 3 });
     A.zoomBrowserPage(a, 1);
     expect(tab(a)!.zoom).toBe(3);
@@ -256,6 +257,31 @@ describe("bağlantılar ve sekmeler", () => {
     await wait(10);
     expect(tab(b)).toBeUndefined();
     expect(tab(a)).toBeTruthy();
+  });
+
+  it("sekme sürüklenince sıra değişir, etkin sekme aynı kalır; küçük oynama tıklama sayılır", async () => {
+    const a = A.openBrowserPage("https://a.example.com", { newTab: true })!;
+    const b = A.openBrowserTab(a, "https://b.example.com")!;
+    const c = A.openBrowserTab(a, "https://c.example.com")!;
+    A.selectBrowserTab(a);
+    await show(a);
+    vi.spyOn(Element.prototype, "setPointerCapture").mockImplementation(() => undefined);
+    const order = () => A.paneTabs(useStore.getState().browserPages[0]).map((p) => p.id);
+    const items = () => [...host.querySelectorAll<HTMLElement>(".browser-tab-item")];
+    const place = () => items().forEach((el, i) => { el.getBoundingClientRect = () => new DOMRect(i * 100, 0, 100, 34); });
+    const fire = (type: string, x: number) => act(async () => { place(); items()[order().indexOf(a)].dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: x })); });
+    await fire("pointerdown", 50);
+    await fire("pointermove", 53);
+    expect(order()).toEqual([a, b, c]);
+    await fire("pointermove", 160);
+    expect(order()).toEqual([b, a, c]);
+    await fire("pointermove", 260);
+    expect(order()).toEqual([b, c, a]);
+    await fire("pointerup", 260);
+    await fire("pointermove", 10);
+    expect(order()).toEqual([b, c, a]);
+    expect(A.activeTabOfPane(useStore.getState().browserPages[0]).id).toBe(a);
+    expect(A.moveBrowserTab(a, 9)).toBe(false);
   });
 
   it("simge yalnız PNG ise görünür; site değişince eskisi kalkar", async () => {

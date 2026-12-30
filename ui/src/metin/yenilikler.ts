@@ -3,6 +3,21 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.4",
+    items: [
+      { tr: "Tarayıcının adres kutusu artık arama da yapar; yazarken açık sekmeleri ve gezdiğin sayfaları önerir.",
+        en: "The browser's address box also searches, and suggests open tabs and pages you visited as you type." },
+      { tr: "Tarayıcı yenilendi: site simgeleri, yükleme çizgisi, dar bölmeye uyan araç çubuğu ve \"⋯\" menüsü.",
+        en: "A renewed browser: site icons, a loading line, a toolbar that fits narrow panes, and a \"⋯\" menu." },
+      { tr: "Menü ya da pencere açılınca web sayfası kaybolmaz.",
+        en: "The web page no longer disappears when a menu or dialog opens." },
+      { tr: "Ctrl+W araç çubuğundayken yalnız açık sekmeyi kapatır; kapanan sekme menüden geri açılır.",
+        en: "Ctrl+W on the toolbar closes only the current tab; closed tabs can be reopened from the menu." },
+      { tr: "Terminaldeki bağlantı, açık tarayıcı bölmesinde yeni sekme olur.",
+        en: "A link in the terminal opens as a new tab in the browser pane that is already open." },
+    ],
+  },
+  {
     version: "0.8.3",
     items: [
       { tr: "Sohbet görünümünde aynı anda çalışan adımların sonucu ve hata işareti artık hep kendi adımında görünür.",

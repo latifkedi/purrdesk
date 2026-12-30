@@ -33,6 +33,16 @@ export function detectDomOverlay(root: ParentNode | null = typeof document !== "
 
 /** Sayfanın içindeyken kısayolla açılan pencere (palet, geçmiş, başlatma): kapanınca klavye bu sayfaya döner. */
 let returnFocusTo: string | null = null;
+/** Klavye odağı bu sayfada (kabuk bildirir); arayüz odağı alınca boşalır. */
+let keyboardInPage: string | null = null;
+
+/** Klavyeyi sayfaya geri verir; arada bir yere gidildiyse (terminal seçildi, yazı kutusu odak aldı) dokunmaz. */
+function giveKeyboardBack(pageId: string): void {
+  const s = useStore.getState();
+  const pane = findBrowserTab(s.browserPages, pageId)?.pane;
+  const idle = !document.activeElement || document.activeElement === document.body;
+  if (idle && pane && s.view === "terminals" && s.terminalId === paneIdForPage(pane.id) && !isAnyOverlayOpen(s)) focusBrowserPage(pageId);
+}
 
 /** Relayout olayı geldiğinde mounted `<BrowserPane>` bileşenlerini bilgilendirir. */
 const relayoutListeners = new Set<() => void>();
@@ -139,16 +149,34 @@ export function useBrowserBridge(): void {
     return () => clearTimeout(id);
   }, [view, overlayOpen]);
 
+  // Başka uygulamadan Purrdesk'e dönülünce Windows klavyeyi arayüze verir; en son sayfada yazılıyorduysa oraya geri verilir.
+  useEffect(() => {
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const onFocus = () => {
+      const pageId = keyboardInPage;
+      keyboardInPage = null;
+      clearTimeout(id);
+      if (pageId) id = setTimeout(() => giveKeyboardBack(pageId), 90);
+    };
+    // Arayüze tıklanarak ya da tuşa basılarak gelindiyse klavye arayüzde kalır.
+    const stay = () => { keyboardInPage = null; clearTimeout(id); };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pointerdown", stay, true);
+    window.addEventListener("keydown", stay, true);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pointerdown", stay, true);
+      window.removeEventListener("keydown", stay, true);
+    };
+  }, []);
+
   useEffect(() => {
     if (overlayOpen || !returnFocusTo) return;
     const pageId = returnFocusTo;
-    // Pencereden bir yere gidildiyse (terminal seçildi, yazı kutusu odak aldı) klavye oraya aittir.
     const id = setTimeout(() => {
       returnFocusTo = null;
-      const s = useStore.getState();
-      const pane = findBrowserTab(s.browserPages, pageId)?.pane;
-      const idle = !document.activeElement || document.activeElement === document.body;
-      if (idle && pane && s.view === "terminals" && s.terminalId === paneIdForPage(pane.id) && !isAnyOverlayOpen(s)) focusBrowserPage(pageId);
+      giveKeyboardBack(pageId);
     }, 150);
     return () => clearTimeout(id);
   }, [overlayOpen]);
@@ -178,7 +206,14 @@ export function useBrowserBridge(): void {
     };
 
     bind(listenBrowserEvent(BROWSER_EVENT_STATE, (ev) => applyBrowserStateEvent(ev)));
-    bind(listenBrowserEvent(BROWSER_EVENT_DETAIL, (ev) => applyBrowserDetailEvent(ev)));
+    bind(listenBrowserEvent(BROWSER_EVENT_DETAIL, (ev) => {
+      if (ev.focused) {
+        keyboardInPage = ev.pageId;
+        // Klavye artık sayfada: arayüzdeki yazı imleci (terminal, adres kutusu) odaklı görünmesin.
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
+      applyBrowserDetailEvent(ev);
+    }));
     bind(listenBrowserEvent(BROWSER_EVENT_BLOCKED, (ev) => applyBrowserBlockedEvent(ev)));
     bind(listenBrowserEvent(BROWSER_EVENT_CRASHED, (ev) => applyBrowserCrashedEvent(ev)));
     bind(listenBrowserEvent(BROWSER_EVENT_NEW_TAB, (ev) => {

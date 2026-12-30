@@ -652,6 +652,8 @@ fn build_browser_webview(app: &AppHandle, label: &str, incognito: bool, page_id:
         .browser_extensions_enabled(false)
         .devtools(false)
         .disable_drag_drop_handler()
+        // Doğarken klavye odağını almaz: Ctrl+T sonrası adres kutusuna yazılanlar sayfaya gitmesin. Odağı arayüz verir (browser_focus).
+        .focused(false)
         .background_color(Color(10, 10, 10, 255))
         .on_web_resource_request(|_, resp| block_tauri_protocol_response(resp))
         .on_navigation(move |u| {

@@ -1,9 +1,9 @@
 // Tarayıcı bölmesinin sekme şeridi: site simgesi, yükleniyor halkası, ses düğmesi; ok tuşları, orta tuşla kapatma.
 import { Plus, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useRef } from "react";
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import {
-  closeBrowserPage, focusBrowserPage, getNewTabStartPage, openBrowserTab, selectBrowserTab, toggleBrowserMute,
+  closeBrowserPage, focusBrowserPage, getNewTabStartPage, moveBrowserTab, openBrowserTab, selectBrowserTab, toggleBrowserMute,
 } from "../app/actions";
 import { Icon, stepIndexByKey } from "../components/ui";
 import { t } from "../lib/dil";
@@ -34,6 +34,34 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
     strip.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [activeId, count]);
 
+  // Sürükleyerek sıralama: işaretçi komşunun ortasını geçince yer değişir. HTML sürükle-bırak kabukta kapalıdır, bu yüzden işaretçi olayları.
+  const drag = useRef<{ id: string; x: number; on: boolean } | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const onDragMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.on) {
+      if (Math.abs(e.clientX - d.x) < 6) return;
+      d.on = true;
+      setDragging(d.id);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    const at = tabs.findIndex((p) => p.id === d.id);
+    const mid = (i: number) => {
+      const box = strip.current?.querySelectorAll<HTMLElement>(".browser-tab-item")[i]?.getBoundingClientRect();
+      return box ? box.left + box.width / 2 : null;
+    };
+    const left = at > 0 ? mid(at - 1) : null;
+    const right = at < tabs.length - 1 ? mid(at + 1) : null;
+    if (left !== null && e.clientX < left) moveBrowserTab(d.id, at - 1);
+    else if (right !== null && e.clientX > right) moveBrowserTab(d.id, at + 1);
+  };
+  const endDrag = () => {
+    const moved = drag.current?.on === true;
+    drag.current = null;
+    if (moved) setDragging(null);
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!(e.target as HTMLElement).closest("[role='tab']")) return;
     const at = tabs.findIndex((p) => p.id === activeId);
@@ -59,7 +87,9 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
         const hasPrompt = prompts.some((pr) => pr.page_id === tab.id);
         const sound = tab.audible || tab.muted;
         return (
-          <div key={tab.id} className="browser-tab-item" data-active={isActive || undefined} data-incognito={tab.incognito || undefined}
+          <div key={tab.id} className="browser-tab-item" data-active={isActive || undefined} data-incognito={tab.incognito || undefined} data-dragging={dragging === tab.id || undefined}
+            onPointerDown={(e) => { if (e.button === 0 && !(e.target as HTMLElement).closest(".browser-tab-close")) drag.current = { id: tab.id, x: e.clientX, on: false }; }}
+            onPointerMove={onDragMove} onPointerUp={endDrag} onPointerCancel={endDrag}
             onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
             onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); void closeBrowserPage(tab.id); } }}>
             <button

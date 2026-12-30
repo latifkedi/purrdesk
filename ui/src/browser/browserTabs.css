@@ -19,6 +19,7 @@
 }
 .browser-tab-item:hover { background: var(--hover-wash); color: var(--text); }
 .browser-tab-item[data-active="true"] { background: var(--surface); background-image: var(--sheen); box-shadow: var(--rim-strong); color: var(--text-strong); }
+.browser-tab-item[data-dragging="true"] { z-index: 1; background-color: var(--raised); cursor: grabbing; }
 /* Yan yana iki pasif sekme arasında kısa ayraç; etkin sekmenin iki yanında çizilmez. */
 .browser-tab-item + .browser-tab-item::before {
   content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 1px; background: var(--edge-strong);
@@ -84,6 +85,8 @@
   display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-2); border-radius: 11px;
   font-size: var(--fs-meta); line-height: 1; white-space: nowrap; color: var(--text-2); background: var(--raised);
 }
+button.browser-badge { border: 0; font-family: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+button.browser-badge:hover { background: var(--overlay-hover); color: var(--text-strong); }
 .browser-badge[data-tone="incognito"] { color: var(--on-accent); background: var(--accent); }
 .browser-badge[data-tone="excluded"] { color: var(--attn-text); background: var(--attn-soft); }
 .browser-pane .browser-share-btn { height: 30px; padding: 0 10px; gap: 6px; border-radius: 9px; white-space: nowrap; font-size: var(--fs-meta); }

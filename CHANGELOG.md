@@ -1,5 +1,19 @@
 # Değişiklik günlüğü
 
+## 0.8.4 — 2026-12-30 (preview)
+
+The in-app browser, reworked: a new look, search from the address bar, and many small annoyances gone.
+
+- The address box also searches: words go to the search engine you pick in Settings (Google, DuckDuckGo or Bing), and open tabs and visited pages are suggested as you type. Local paths, addresses with a password in them and unsupported schemes are never sent to a search engine.
+- New look: site icons, a loading line, tabs that sit on the toolbar, the site name standing out in the address, and a layout that adapts to narrow panes. A new "⋯" menu holds zoom, mute, copy address, type address into the terminal next to it, reopen closed tab, reopen last session and open in external browser.
+- Menus and dialogs no longer make the page disappear: a still picture of the page stays in place. No picture is taken of a page where a password field was seen, and agents never get it.
+- An empty tab shows recent sites, closed tabs and last session's tabs. Settings can make it the default for new tabs. Private tabs, excluded sites and sign-in pages are never listed, and "Clear all" in history removes these traces too.
+- Keyboard: Ctrl+W on the toolbar closes only the current tab instead of the whole pane; Ctrl+T, Ctrl+L, Ctrl+H, F5, Alt+arrows, Ctrl+Tab and zoom keys work both in the page and on the toolbar. Typing after Ctrl+L or Ctrl+T goes to the address box, and the keyboard returns to the page after you go to an address, close a dialog or come back to Purrdesk.
+- A link clicked in a terminal opens as a tab in the browser pane that is already there instead of splitting again. Ctrl+click in a page opens the link in the background, next to its opener.
+- Local links such as http://localhost:5173 are still not opened inside the app, but now the reason is shown and the address is copied instead of nothing happening.
+- "Blocked" notices go away when you move to another page, blocked frames inside a page no longer raise one, and a blocked pop-up can be opened in a tab.
+- Tabs show when a page plays sound and can be muted; they can be dragged into a new order and closed with a middle click. History is grouped by day.
+
 ## 0.8.3 — 2026-12-28 (preview)
 
 Chat view: results land on the right step, Codex output reads properly, and very long sessions stay light.

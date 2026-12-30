@@ -115,6 +115,7 @@ export {
   getBrowserHomepage,
   getNewTabStartPage,
   getShareAutoOffOnNav,
+  moveBrowserTab,
   navigateBrowserPage,
   openBrowserPage,
   openBrowserTab,

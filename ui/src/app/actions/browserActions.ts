@@ -671,6 +671,21 @@ export function cycleBrowserTab(tabId: string, step: 1 | -1): boolean {
   return selectBrowserTab(tabs[(at + step + tabs.length) % tabs.length].id);
 }
 
+/** Sekmeyi aynı bölmede yeni sıraya taşır (şeritte sürükleme); etkin sekme değişmez. */
+export function moveBrowserTab(tabId: string, to: number): boolean {
+  const pane = findBrowserTab(useStore.getState().browserPages, tabId)?.pane;
+  if (!pane) return false;
+  const tabs = paneTabs(pane);
+  const from = tabs.findIndex((p) => p.id === tabId);
+  if (to === from || to < 0 || to >= tabs.length) return false;
+  const next = tabs.filter((p) => p.id !== tabId);
+  next.splice(to, 0, tabs[from]);
+  useStore.setState((cur) => ({
+    browserPages: cur.browserPages.map((p) => (p.id === pane.id ? mirrorActiveTabOnPane(p, next, activeTabOfPane(pane).id) : p)),
+  }));
+  return true;
+}
+
 export const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
 /** Yakınlaştırma basamağı: +1 büyüt, -1 küçült, 0 %100. */
 export function zoomBrowserPage(pageId: string, step: 1 | -1 | 0): void {
