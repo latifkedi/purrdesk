@@ -5,9 +5,9 @@
 // 3) 15 dakikalık "Ajanla paylaş" TTL süresini izler ve süresi dolan paylaşımı sıfırlar (G10.2).
 import { useEffect } from "react";
 import {
-  abortAgentBrowserAction, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent, applyBrowserDetailEvent,
+  abortAgentBrowserAction, activeTabOfPane, allBrowserTabs, applyBrowserBlockedEvent, applyBrowserCrashedEvent, applyBrowserDetailEvent,
   applyBrowserStateEvent, BROWSER_AGENT_CONTROL_KEY, closeBrowserPage, cycleBrowserTab, evaluateBrowserSharePolicy,
-  executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, focusBrowserPage, getNewTabStartPage, openBrowserPage, openBrowserTab,
+  executeAgentBrowserRequest, findBrowserTab, flushBrowserVisits, focusBrowserPage, focusBrowserPageSoon, getNewTabStartPage, openBrowserPage, openBrowserTab,
   refreshBrowserExclusions, resyncBrowserAfterReconnect, unshareBrowserPage,
 } from "../app/actions";
 import { isAnyOverlayOpen, useStore } from "../lib/store";
@@ -42,6 +42,13 @@ function giveKeyboardBack(pageId: string): void {
   const pane = findBrowserTab(s.browserPages, pageId)?.pane;
   const idle = !document.activeElement || document.activeElement === document.body;
   if (idle && pane && s.view === "terminals" && s.terminalId === paneIdForPage(pane.id) && !isAnyOverlayOpen(s)) focusBrowserPage(pageId);
+}
+
+/** Bölmede şimdi görünen sekmenin sayfasına klavyeyi verir. */
+function focusShownTab(paneOrTabId: string): void {
+  const pages = useStore.getState().browserPages;
+  const pane = pages.find((p) => p.id === paneOrTabId) ?? findBrowserTab(pages, paneOrTabId)?.pane;
+  if (pane) focusBrowserPageSoon(activeTabOfPane(pane).id);
 }
 
 /** Relayout olayı geldiğinde mounted `<BrowserPane>` bileşenlerini bilgilendirir. */
@@ -258,12 +265,19 @@ export function useBrowserBridge(): void {
           break;
         }
         case "Ctrl+W":
-          void closeBrowserPage(ev.pageId);
+          {
+            const paneId = findBrowserTab(s.browserPages, ev.pageId)?.pane.id;
+            // Sayfanın içinden kapatılınca klavye sıradaki sekmenin sayfasında sürer.
+            void closeBrowserPage(ev.pageId).then(() => { if (paneId) focusShownTab(paneId); });
+          }
           break;
         case "Ctrl+Tab":
         case "Ctrl+Shift+Tab": {
           const step = ev.key === "Ctrl+Tab" ? 1 : -1;
-          if (cycleBrowserTab(ev.pageId, step)) break;
+          if (cycleBrowserTab(ev.pageId, step)) {
+            focusShownTab(ev.pageId);
+            break;
+          }
           // Tek sekmeli bölmede kısayol uygulamanın sekmelerine kalır (sayfa odağı alsa da).
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey: step < 0 }));
           break;

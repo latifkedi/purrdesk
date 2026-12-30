@@ -10,7 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
-  abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage,
+  abortAgentBrowserAction, activeTabOfPane, closeBrowserPage, cycleBrowserTab, findBrowserTab, focusBrowserPage, focusBrowserPageSoon,
   getNewTabStartPage, navigateBrowserPage, openBrowserTab, paneTabs, toggleBrowserShare, zoomBrowserPage,
 } from "../app/actions";
 import {
@@ -492,7 +492,7 @@ export function BrowserPane({
           onGo={onGo}
           onError={setFormError}
           onSuggest={setSuggestOpen}
-          onLeave={() => focusBrowserPage(activeTabId)}
+          onLeave={() => focusBrowserPageSoon(activeTabId)}
           badges={(
         <div className="browser-badges">
           {page.url && Math.round((page.zoom ?? 1) * 100) !== 100 && (

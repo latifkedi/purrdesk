@@ -111,6 +111,7 @@ export {
   findBrowserTab,
   flushBrowserVisits,
   focusBrowserPage,
+  focusBrowserPageSoon,
   getBrowserAgentControlEnabled,
   getBrowserHomepage,
   getNewTabStartPage,

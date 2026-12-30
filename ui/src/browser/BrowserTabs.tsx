@@ -3,7 +3,7 @@ import { Plus, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import {
-  closeBrowserPage, focusBrowserPage, getNewTabStartPage, moveBrowserTab, openBrowserTab, selectBrowserTab, toggleBrowserMute,
+  closeBrowserPage, focusBrowserPageSoon, getNewTabStartPage, moveBrowserTab, openBrowserTab, selectBrowserTab, toggleBrowserMute,
 } from "../app/actions";
 import { Icon, stepIndexByKey } from "../components/ui";
 import { t } from "../lib/dil";
@@ -102,7 +102,7 @@ export function BrowserTabs({ paneId, tabs, activeId }: { paneId: string; tabs: 
               onClick={(e) => {
                 selectBrowserTab(tab.id);
                 // Fareyle seçilince klavye sayfaya geçer (tekrar tıklamadan kaydırılabilsin); klavyeyle seçimde şeritte kalır.
-                if (e.detail > 0 && tab.url) requestAnimationFrame(() => focusBrowserPage(tab.id));
+                if (e.detail > 0 && tab.url) focusBrowserPageSoon(tab.id);
               }}
             >
               <span className="browser-tab-icon">

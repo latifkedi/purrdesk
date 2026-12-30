@@ -124,7 +124,7 @@ describe("adres kutusu", () => {
     await type("react hooks");
     expect(host.querySelector("[role='alert']")).toBeNull();
     await act(async () => { input().form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    await wait(10);
+    await wait(120);
     expect(last("browser_navigate", a)).toMatchObject({ url: "https://www.google.com/search?q=react%20hooks" });
     expect(last("browser_focus", a)).toBeTruthy();
     markPageMounted(a, false);

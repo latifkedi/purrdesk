@@ -712,6 +712,14 @@ export function focusBrowserPage(pageId: string): void {
   if (insideTauri() && isPageMounted(pageId)) void tryInvokeBrowser("browser_focus", { pageId });
 }
 
+/** Sekme değişince ya da öneri listesi kapanınca: sayfa görünür olduktan sonra odak verilir (gizli sayfa odak almaz). */
+export function focusBrowserPageSoon(pageId: string): void {
+  setTimeout(() => {
+    const found = findBrowserTab(useStore.getState().browserPages, pageId);
+    if (found && activeTabOfPane(found.pane).id === pageId) focusBrowserPage(pageId);
+  }, 80);
+}
+
 /** Günlük Bakış, Notlar ve terminal içi http(s) bağlantılarını dahili tarayıcıda açar. */
 export function openBrowserUrl(url: string, opts?: { preferSplit?: boolean }): boolean {
   if (!isSafeHttpUrl(url) || containsForbiddenLocalPath(url)) {
