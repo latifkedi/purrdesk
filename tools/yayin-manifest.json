@@ -3,7 +3,7 @@
   "version": "0.8.8",
   "tag": "v0.8.8",
   "channel": "preview",
-  "denendi": false,
-  "deneme_tarihi": "",
-  "notlar": "Preview 0.8.8: automated tests, browser tests, the Rust shell check and the installer tests ran on GitHub's Windows machines. Nobody has tried this build by hand yet; real agent CLIs were not opened."
+  "denendi": true,
+  "deneme_tarihi": "2026-12-31",
+  "notlar": "Preview 0.8.8: the maintainer installed this build and tried it by hand, and reported no problems. The tried installer was built from 845d49cd; the tagged commit differs only in documentation, a UI test and the public sync script."
 }
