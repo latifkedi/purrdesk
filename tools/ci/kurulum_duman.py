@@ -259,7 +259,9 @@ class Sinama:
             subprocess.Popen([str(self.exe)], creationflags=NOWIN, cwd=self.hedef)
         s = bekle(lambda: (h := saglik(self.hedef)).get("daemon_version") == surum and h, 180) or saglik(self.hedef)
         self.r.bak(f"daemon /health 200 ve sürüm {surum}", s.get("ok") is True and s.get("daemon_version") == surum, s)
-        p = bekle(lambda: masa_pencereleri(self.exe), 90)
+        # Tek örnek ve yardımcı pencereler ana pencereden önce açılır: ilk görünen değil, ana pencere beklenir.
+        bekle(lambda: any("Purrdesk" in b for _, b in masa_pencereleri(self.exe)), 90)
+        p = masa_pencereleri(self.exe)
         self.r.bak("Purrdesk penceresi görünür", any("Purrdesk" in b for _, b in p or []), p)
         self.ekran(f"uygulama-{surum}")
 
