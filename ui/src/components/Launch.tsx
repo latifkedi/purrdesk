@@ -154,12 +154,15 @@ export function LaunchButton({
     const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // Önce menü kapanır; içinde durduğu "Ajan başlat" penceresi açık kalır.
+      e.stopPropagation();
+      e.preventDefault();
       setOpen(false);
       wrap.current?.querySelector<HTMLElement>(".launch-more")?.focus();
     };
     document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc, true); };
   }, [open]);
 
   const start = async (accountId: string | null, picked = false) => {
