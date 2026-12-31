@@ -61,7 +61,7 @@ test("P24: ana ekran ve sol çubuk aynı davranır; tek tık varsayılan hesap, 
   const box = await baslatPenceresi(page);
   const claude = box.getByRole("button", { name: /^Claude/ }).first();
   await expect(claude).toContainText("Okul");
-  await expect(box.getByRole("combobox", { name: "Başlatma hedefi" })).toHaveValue("");
+  await expect(box.getByRole("radio", { name: "Şef olarak" })).toBeChecked();
   await expect(box.getByRole("button", { name: /^Codex/ })).toBeEnabled();
   await expect(box.getByRole("button", { name: "Codex hesabı seç" })).toHaveCount(0); // tek hesap
   await shot(page, "p24-1-ana-ekran");

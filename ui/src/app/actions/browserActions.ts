@@ -1153,8 +1153,14 @@ async function askAgentStep(tab: BrowserPageState, kind: string, label: string):
   if (kind === "secret" && secretOk?.page === page && Date.now() < secretOk.until) return true;
   const ok = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => askDone?.(false), AGENT_ASK_MS);
-    askDone = (v) => { clearTimeout(timer); askDone = null; useStore.setState({ browserAgentAsk: null }); resolve(v); };
-    useStore.setState({ browserAgentAsk: { pageId: tab.id, kind, label: sanitizeTitle(label), host: hostOf(tab.url) } });
+    // Sorulan sekme kapanır, çöker, başka siteye geçer ya da ajan izni kapanırsa soru da biter; ajanın sırası boşuna beklemez.
+    const host = hostOf(tab.url);
+    const unwatch = useStore.subscribe((s) => {
+      const cur = findBrowserTab(s.browserPages, tab.id)?.tab;
+      if (!cur || cur.crashed || hostOf(cur.url) !== host || !getBrowserAgentControlEnabled(s.settings)) askDone?.(false);
+    });
+    askDone = (v) => { clearTimeout(timer); unwatch(); askDone = null; useStore.setState({ browserAgentAsk: null }); resolve(v); };
+    useStore.setState({ browserAgentAsk: { pageId: tab.id, kind, label: sanitizeTitle(label), host } });
   });
   if (ok && kind === "secret") secretOk = { page, until: Date.now() + 5 * 60_000 };
   return ok;

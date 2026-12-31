@@ -35,6 +35,7 @@ test("1 ana sayfa özeti; Paneller sayfası yok, panel ızgarası ana ekranda de
   await expect(page.getByRole("region", { name: "Proje kartları" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Açık görevler" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Limit durumu paneli" })).toHaveCount(0);
+  await page.waitForTimeout(700); // giriş hareketi bitsin
   for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size);
     const olcu = await page.evaluate(() => {
@@ -63,16 +64,16 @@ test("1 ana sayfa özeti; Paneller sayfası yok, panel ızgarası ana ekranda de
 
 test("2 ajan başlat alanı görünür; şef varsayılan, proje seçilebilir", async ({ page }) => {
   await open(page);
-  // P26 + v5: ana ekranda tek satır: hedef kutusu + düğmeler; sol çubukta tek "Yeni terminal"
+  // v7: başlatma penceresi (ana ekrandaki düğme) hedef seçimi + ajan kartları; sol çubukta tek "Yeni terminal"
   const box = await baslatPenceresi(page);
-  const target = box.getByRole("combobox", { name: "Başlatma hedefi" });
-  await expect(target).toHaveValue("");
+  await expect(box.getByRole("radio", { name: "Şef olarak" })).toBeChecked();
   await expect(box.getByRole("button", { name: /Claude/ })).toBeVisible();
   await expect(box.getByRole("button", { name: /Antigravity/ })).toBeVisible();
   await expect(box.getByRole("button", { name: /PowerShell/ })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("button", { name: "Yeni terminal" })).toBeVisible();
-  await target.selectOption({ label: "Masa" });
-  await expect(target).not.toHaveValue("");
+  await expect(page.locator(".side-new")).toBeVisible();
+  await box.getByRole("radio", { name: "Bir projede aç" }).click();
+  await box.getByRole("combobox", { name: "Proje seç" }).selectOption({ label: "Masa" });
+  await expect(box.getByRole("combobox", { name: "Proje seç" })).toHaveValue(/masa/);
   await shot(page, "2-ajan-baslat");
 });
 

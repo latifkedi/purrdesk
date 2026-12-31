@@ -118,7 +118,7 @@ test.describe("sahte daemon: kayıtlı düzen", () => {
     await expect(panes(page)).toHaveCount(2);
     const focused = page.locator('.pane[data-focus="true"]');
     const close = focused.locator(".pane-close");
-    const opacity = () => close.evaluate((el) => Number(getComputedStyle(el).opacity));
+    const opacity = () => focused.locator(".pane-ctl").evaluate((el) => Number(getComputedStyle(el).opacity));
     await page.locator(".side-scroll").hover();
     await expect.poll(opacity).toBe(0);
     await focused.hover();

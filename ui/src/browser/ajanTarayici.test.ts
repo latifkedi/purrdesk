@@ -150,6 +150,21 @@ describe("ajan istekleri", () => {
     expect(calls.some((c) => c.cmd === "browser_agent_snapshot")).toBe(false);
   });
 
+  it("soru beklerken sekme kapanır ya da ajan izni kapanırsa soru da biter, sıradaki istek beklemez", async () => {
+    for (const end of [(id: string) => void A.closeBrowserPage(id), () => useStore.setState({ settings: {} })]) {
+      const id = open("https://a.example.com/");
+      shell(() => "ask:pay:Satın al");
+      const done = run({ action: "click", page_id: id, ref: "e1" });
+      await wait(40);
+      expect(useStore.getState().browserAgentAsk).toMatchObject({ pageId: id });
+      end(id);
+      await done;
+      expect(useStore.getState().browserAgentAsk).toBeNull();
+      expect(acts()).toEqual(["click:e1"]);
+      calls.length = 0;
+    }
+  });
+
   it("ödeme, silme ve şifre adımı bir kez sorulur: Hayır ve Durdur yaptırmaz, şifre izni aynı sayfada hatırlanır", async () => {
     const id = open("https://a.example.com/");
     shell((a) => (a.action.endsWith("!") ? "ok:clicked" : a.action === "type" ? "ask:secret:Şifre" : "ask:pay:Satın al"));
