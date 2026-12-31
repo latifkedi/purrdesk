@@ -206,7 +206,16 @@ it("yerel ve genel sayfa aynı sekmede ayrı ortamda açılır: tür değişince
   expect(calls.map((c) => c.cmd)).toContain("browser_close");
   expect(calls.some((c) => c.cmd === "browser_navigate")).toBe(false);
   expect(useStore.getState().browserPages[0].url).toBe("http://localhost:5173/");
-  // Ajan yerel sayfaya dokunamaz (varsayılan hariç tutma listesi)
+  markPageMounted(id, true);
+  state(id, { url: "http://localhost:5173/" });
+  // Ajan bu bilgisayardaki sayfada çalışır; kullanıcı localhost'u kendisi hariç tuttuysa çalışmaz.
+  useStore.setState({ browserExclusions: { defaults: ["localhost", "banka.com.tr"], custom: [] } });
+  answer.browser_agent_snapshot = "URL: http://localhost:5173/\nyerel";
+  await run({ action: "snapshot", page_id: id });
+  expect(replies().at(-1)).toMatchObject({ ok: true, snapshot: "URL: http://localhost:5173/\nyerel" });
+  useStore.setState({ browserExclusions: { defaults: ["localhost"], custom: ["localhost"] } });
+  await run({ action: "snapshot", page_id: id });
+  expect(replies().at(-1)).toMatchObject({ ok: false });
 });
 
 it("sayfa ekranda değilken: üst çubuk ajanı gösterir ve durdurur; ekran görüntüsü boşuna beklemez", async () => {
@@ -254,6 +263,29 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     delete (window as unknown as Record<string, unknown>).__masaUser;
   });
   afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });
+
+  const names = () => snap().split("\n").filter((l) => l.startsWith("[ref=")).map((l) => l.replace(/^\[ref=e\d+\] /, ""));
+
+  it("yazısı düğmenin değerinde, resminde ya da simgesinde olan öğenin adı boş gelmez", () => {
+    document.body.innerHTML = `<input type="submit" value="Giriş"><input type="button" value="7"><button><img alt="Klavye"></button>
+      <button><svg><title>Yenile</title></svg></button><button><i class="fa fa-trash"></i></button><button id="ara-btn"></button>
+      <span id="ad">Dil seçimi</span><button aria-labelledby="ad"></button><label>Beni hatırla <input type="checkbox"></label>`;
+    expect(names()).toEqual(['submit "Giriş"', 'button "7"', 'button "Klavye"', 'button "Yenile"', 'button "simge: trash"', 'button "simge: ara-btn"',
+      'button "Dil seçimi"', 'checkbox "Beni hatırla" [işaretsiz]']);
+  });
+
+  it("ödeme ve silme simgeli düğmede, başka dilde ve onay penceresinde de sorulur; sıradan düğmede sorulmaz", () => {
+    const first = (html: string) => { document.body.innerHTML = html; snap(); return doAct({ action: "click", ref: 1 }).split(":").slice(0, 2).join(":"); };
+    for (const html of [`<button><i class="fa fa-trash"></i></button>`, `<button><svg><use href="#icon-delete"></use></svg></button>`, `<button>Löschen</button>`,
+      `<button>Удалить</button>`, `<button>削除する</button>`, `<div role="dialog"><button>Evet</button><p>Hesap kalıcı olarak silinecek. Emin misin?</p></div>`]) expect(first(html), html).toBe("ask:delete");
+    for (const html of [`<button>Jetzt kaufen</button>`, `<button>Pagar</button>`, `<button>立即支付</button>`, `<button><img alt="" class="icon-pay"></button>`,
+      `<div role="dialog"><button>Confirm</button><p>Place your order: 49 USD</p></div>`]) expect(first(html), html).toBe("ask:pay");
+    for (const html of [`<button>Devam</button>`, `<button>Kaydet</button>`, `<button><i class="fa fa-search"></i></button>`, `<button>Payload</button>`, `<button>Silver tema</button>`,
+      `<button>Ansichten</button>`, `<div role="dialog"><button>Evet</button><p>Bildirimleri açmak ister misin?</p></div>`]) expect(first(html), html).toBe("ok:clicked");
+    document.body.innerHTML = `<label>Kartennummer <input id="k"></label>`;
+    snap();
+    expect(doAct({ action: "type", ref: 1, text: "4" })).toMatch(/^ask:secret/);
+  });
 
   it("sayfanın bütün metnini, alanların durumunu ve seçenekleri verir; alan içeriğini ve şifreyi vermez", () => {
     document.body.innerHTML = `<h1>Başlık</h1><main><p>${"uzun metin ".repeat(60)}SON</p></main>

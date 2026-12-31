@@ -7,7 +7,6 @@ import type { BrowserPageState } from "../../lib/store";
 import {
   addPane, MAX_PANES, nearestTerminalId, pageIdOf, paneIdForPage, removePane,
 } from "../../terminal/layout";
-import type { SplitDir } from "../../terminal/layout";
 import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvokeBrowser } from "../../browser/bridge";
 import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
@@ -23,7 +22,7 @@ import {
 } from "../../browser/url";
 import { TR } from "../../metin/tr";
 import { setSetting } from "./sessionActions";
-import { closeTerminal, commitLayout, liveLayout, resetLayoutPersistCache } from "./terminalActions";
+import { closeTerminal, commitLayout, liveLayout, paneAspect, resetLayoutPersistCache } from "./terminalActions";
 import { t } from "../../lib/dil";
 
 // --- P48 / P49 / v0.3: Dahili Tarayıcı, Gezinme Kaydı, H2 ve Sayfa Paylaşımı ---
@@ -481,7 +480,6 @@ export function openBrowserPage(
   rawUrl = "",
   opts?: {
     incognito?: boolean;
-    splitDir?: SplitDir;
     inTabId?: string;
     inPaneId?: string;
     newTab?: boolean;
@@ -579,14 +577,14 @@ export function openBrowserPage(
 
   let next = liveLayout();
   const targetTabId = opts?.inTabId
-    ?? (opts?.splitDir || opts?.preferSplit
+    ?? (opts?.preferSplit
       ? next.tabs.find((t) => t.panes.includes(s.terminalId ?? ""))?.id ?? next.tabs[0]?.id
       : undefined);
 
   if (!opts?.newTab && targetTabId) {
     const targetTab = next.tabs.find((t) => t.id === targetTabId);
     if (targetTab && targetTab.panes.length < MAX_PANES) {
-      next = addPane(next, targetTabId, paneId, opts?.splitDir ?? "cols");
+      next = addPane(next, targetTabId, paneId, paneAspect());
     }
   }
 
@@ -1174,6 +1172,15 @@ function noteAgentStep(pageId: string, action: string): void {
   agentSessionTimer = setTimeout(() => useStore.setState({ browserAgentSession: null }), AGENT_SESSION_MS);
 }
 
+/** Ajanın dokunamayacağı adres: hariç tutulan site. Bu bilgisayardaki sayfa, kullanıcı kendisi hariç tutmadıysa açıktır. */
+function agentBlocked(url: string): boolean {
+  const ex = useStore.getState().browserExclusions;
+  if (!url) return false;
+  if (isLocalPageUrl(url)) return (ex?.custom ?? []).includes(new URL(url).hostname.replace(/^\[|\]$/g, ""));
+  return isHostExcluded(url, ex);
+}
+const agentTabBlocked = (tab: BrowserPageState) => (tab.excluded && !isLocalPageUrl(tab.url)) || agentBlocked(tab.url);
+
 const agentAct = (pageId: string, action: string, refId = "", text = "", deltaY = 0) =>
   invokeBrowser("browser_agent_act", { pageId, action, refId, text, deltaY });
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -1267,7 +1274,7 @@ async function readAgentPage(tabId: string): Promise<{ text: string; tab: Browse
   // Beklerken sayfa hariç tutulan bir siteye geçtiyse içeriği verilmez.
   const tab = findBrowserTab(useStore.getState().browserPages, tabId)?.tab;
   const real = /^URL: (\S+)/.exec(snap ?? "")?.[1] ?? "";
-  if (!tab || tab.excluded || [tab.url, real].some((u) => u && isHostExcluded(u, useStore.getState().browserExclusions))) {
+  if (!tab || agentTabBlocked(tab) || agentBlocked(real)) {
     return { error: "hariç tutulan sitede ajan işlemi yasak" };
   }
   if (!snap) return { error: tab.error ? `sayfa açılamadı: ${tab.error}` : "sayfa okunamadı; bekleyip yeniden dene" };
@@ -1354,7 +1361,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
       const norm = normalizeAddressInput(rawUrl);
       const cleanUrl = norm.ok ? stripQueryFragment(norm.url) : "";
       // SSO/giriş yolları dahil (auth_path serbest); query/fragment/;param soyulur, excluded/E4 yasakları sürer.
-      if (!norm.ok || !cleanUrl || isHostExcluded(cleanUrl, s.browserExclusions)) {
+      if (!norm.ok || !cleanUrl || agentBlocked(cleanUrl)) {
         await reply({ ok: false, message: "bu adrese ajanla gidilemez" });
         return;
       }
@@ -1368,7 +1375,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
         // Bölme yoksa terminalin yanında açılır; kullanıcı yazdığı yerden kopmaz.
         targetId = firstPane
           ? openBrowserTab(firstPane.id, cleanUrl, { incognito: false, keepFocus: true })
-          : openBrowserPage(cleanUrl, { preferSplit: true, splitDir: "cols", incognito: false, keepFocus: true });
+          : openBrowserPage(cleanUrl, { preferSplit: true, incognito: false, keepFocus: true });
         if (!targetId) {
           await reply({ ok: false, message: "yeni sekme açılamadı" });
           return;
@@ -1381,12 +1388,12 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
           return;
         }
         // Kimlik verilmediyse ajanın öteki eylemleri gibi etkin sekme; o kullanılamıyorsa ilk normal sekme.
-        const tab = found?.tab ?? picked ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed && !t.excluded);
+        const tab = found?.tab ?? picked ?? allBrowserTabs(s.browserPages).find((t) => !t.incognito && !t.crashed && !agentTabBlocked(t));
         if (!tab) {
           await reply({ ok: false, message: "açık normal tarayıcı sekmesi yok" });
           return;
         }
-        if (tab.excluded) {
+        if (agentTabBlocked(tab)) {
           // Bakılan sayfa hariç tutulan bir site (banka gibi): ajan onu değiştirmez, yanında yeni sekme açar.
           targetId = openBrowserTab(findBrowserTab(s.browserPages, tab.id)!.pane.id, cleanUrl, { incognito: false, keepFocus: true });
           if (!targetId) {
@@ -1450,7 +1457,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
       await reply({ ok: false, message: "hedef sekme açık değil veya kayıtsız sekme" });
       return;
     }
-    if (tab.excluded || (tab.url && isHostExcluded(tab.url, s.browserExclusions))) {
+    if (agentTabBlocked(tab)) {
       await reply({ ok: false, page_id: tab.id, message: "hariç tutulan sitede ajan işlemi yasak" });
       return;
     }
@@ -1508,7 +1515,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
         if (aborted()) break;
         const cur = last();
         const stop = !cur ? "sekme kapandı"
-          : cur.excluded || isHostExcluded(cur.url, useStore.getState().browserExclusions) ? "sayfa hariç tutulan siteye geçti"
+          : agentTabBlocked(cur) ? "sayfa hariç tutulan siteye geçti"
             : changed && step.ref ? "sayfa değişti, numaralar geçersiz"
               : Date.now() > run.deadline ? "süre doldu" : "";
         if (stop) { note = stop; break; }

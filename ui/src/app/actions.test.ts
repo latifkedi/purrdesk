@@ -45,9 +45,9 @@ beforeEach(() => {
 
 describe("splitTab yarışı", () => {
   it("uçuştaki bölme varken ikinci çağrı yeni terminal açmaz", async () => {
-    const p1 = splitTab("tab-a", "cols");
-    const p2 = splitTab("tab-a", "cols");
-    const p3 = splitTab("tab-a", "cols");
+    const p1 = splitTab("tab-a");
+    const p2 = splitTab("tab-a");
+    const p3 = splitTab("tab-a");
     await flush();
     expect(opens()).toBe(1);
     release.forEach((r) => r());
@@ -56,7 +56,7 @@ describe("splitTab yarışı", () => {
   });
   it("sürdürülmüş oturumu bölünce aynı konuşma ikinci kez açılmaz; worktree ve gizlilik korunur", async () => {
     useStore.setState({ profiles: [], terminals: [{ ...mk("a"), profile: "claude-surdur", project_id: "p1", worktree_id: "w1", hidden: true }] });
-    const p = splitTab("tab-a", "cols");
+    const p = splitTab("tab-a");
     await flush();
     expect(calls.find((c) => c.method === "terminal.open")?.params).toMatchObject({ profile: "claude", project_id: "p1", worktree_id: "w1", hidden: true });
     release[0]();
@@ -66,7 +66,7 @@ describe("splitTab yarışı", () => {
     const page = { id: "b1", url: "", title: "", incognito: false, excluded: false } as never;
     const tab = (panes: string[]) => ({ [LAYOUT_KEY]: { tabs: [{ id: "T", name: "", dir: "cols", panes, focus: "page:b1" }] } });
     useStore.setState({ profiles: [], terminals: [{ ...mk("a"), project_id: "p1" }], browserPages: [page], settings: tab(["a", "page:b1"]), terminalId: "page:b1" });
-    const p = splitTab("T", "cols");
+    const p = splitTab("T");
     await flush();
     expect(calls.find((c) => c.method === "terminal.open")?.params).toMatchObject({ profile: "pwsh", project_id: "p1" });
     release[0]();
@@ -74,14 +74,14 @@ describe("splitTab yarışı", () => {
     expect(liveLayout().tabs[0].panes).toEqual(["a", "page:b1", "n1"]);
 
     useStore.setState({ terminals: [], browserPages: [page], settings: tab(["page:b1"]), terminalId: "page:b1" });
-    await splitTab("T", "rows");
+    await splitTab("T");
     expect(opens()).toBe(1);
-    expect(liveLayout().tabs).toMatchObject([{ id: "T", dir: "rows" }]);
+    expect(liveLayout().tabs).toMatchObject([{ id: "T" }]);
     expect(liveLayout().tabs[0].panes).toHaveLength(2);
     useStore.setState({ browserPages: [] });
   });
   it("await sonrası sınır aşılmışsa fazla terminali kapatır, yetim sekme yok", async () => {
-    const p = splitTab("tab-a", "cols");
+    const p = splitTab("tab-a");
     await flush();
     // Bu sırada başka yoldan sekme dolar
     const full = { tabs: [{ id: "tab-a", name: "", dir: "cols", panes: ["a", "x1", "x2", "x3"], focus: "a" }] };

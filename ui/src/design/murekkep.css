@@ -116,16 +116,16 @@
 .roll-strip > span { height: 1em; line-height: 1; }
 
 /* ---------- Terminal bölmeleri (v3): sürüklenebilir ayraç, sakin odak, pürüzsüz giriş ---------- */
-.pane-divider { background: var(--meter-track); transition: background var(--dur-hover) var(--ease); outline: none; }
+.pane-divider { position: absolute; z-index: 7; background: var(--meter-track); transition: background var(--dur-hover) var(--ease); outline: none; }
 .pane-divider:hover, .pane-divider:focus-visible { background: var(--text-3); }
 .pane-divider[data-dragging="true"] { background: var(--text-strong); }
 .pane-divider:focus-visible::after {
   content: ""; position: absolute; inset: calc(var(--sp-1) * -1); border-radius: var(--radius-control); box-shadow: 0 0 0 2px var(--accent-text);
 }
 /* Sürüklerken bölmelerin içi (xterm, tarayıcı) imleci yutmaz; seçim olmaz. */
-.pane-grid[data-resizing="true"] { cursor: col-resize; user-select: none; }
-.pane-grid[data-dir="rows"][data-resizing="true"] { cursor: row-resize; }
-.pane-grid[data-resizing="true"] .pane { pointer-events: none; }
+.pane-grid[data-resizing] { cursor: col-resize; user-select: none; }
+.pane-grid[data-resizing="rows"] { cursor: row-resize; }
+.pane-grid[data-resizing] .pane { pointer-events: none; }
 
 /* Odak: üst kenarda soldan açılan çizgi; pasif bölme üstüne yarı saydam terminal zemini serilir (iTerm "pasif bölmeyi
    karart" gibi). xterm kapsayıcısı ve ataları transform/animasyon almaz (p25b.test.ts): her efekt sözde öğede. */
@@ -193,7 +193,7 @@
 
 /* ── Deneysel sohbet görünümü (terminalin üstüne açılan katman; xterm altta canlı kalır, ona dokunulmaz) ── */
 .pane-chat-toggle {
-  position: absolute; top: var(--sp-1); right: calc(var(--sp-1) * 2 + var(--sp-5)); z-index: 6; display: grid; place-items: center;
+  position: absolute; top: var(--sp-1); right: calc(var(--sp-1) * 2 + var(--sp-5) * 2 + 2px); z-index: 6; display: grid; place-items: center;
   width: var(--sp-5); height: var(--sp-5); background: var(--raised); border: var(--hairline) solid var(--edge-strong);
   border-radius: var(--radius-control); color: var(--text-2); opacity: 0;
   transition: opacity var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);

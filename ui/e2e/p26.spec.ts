@@ -73,8 +73,7 @@ test("P26: terminal çubuğu tek satır, + Yeni menüsü Ctrl+Shift+T ile açıl
   const bar = page.locator(".term-bar");
   const box = await bar.boundingBox();
   expect(box?.height ?? 999).toBeLessThanOrEqual(46); // v5 tek satır yüksekliği (ince.css --term-bar min-height 46px; eskiden ~270 px)
-  await expect(page.getByRole("button", { name: "Yan yana böl" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Alt alta böl" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bölme ekle" })).toBeVisible();
 
   await page.keyboard.press("Control+Shift+KeyT");
   const menu = page.getByRole("dialog", { name: "Yeni terminal" });

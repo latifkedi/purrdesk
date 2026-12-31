@@ -622,9 +622,8 @@ describe("5173 web kipi ve erişilebilirlik", () => {
     const spy = { mockRestore: () => { react.useSyncExternalStore = real; } };
     const html = renderToStaticMarkup(createElement(Terminals));
     spy.mockRestore();
-    expect(html).toMatch(/<button[^>]*aria-label="Yan yana böl"/);
-    expect(html).toMatch(/<button[^>]*aria-label="Alt alta böl"/);
-    expect(html).not.toMatch(/<button[^>]*(?:disabled=""[^>]*aria-label="Yan yana böl"|aria-label="Yan yana böl"[^>]*disabled="")/);
+    expect(html).toMatch(/<button[^>]*aria-label="Bölme ekle"/);
+    expect(html).not.toMatch(/<button[^>]*(?:disabled=""[^>]*aria-label="Bölme ekle"|aria-label="Bölme ekle"[^>]*disabled="")/);
     expect(id).toBeTruthy();
   });
 });

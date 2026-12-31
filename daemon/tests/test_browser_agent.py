@@ -436,3 +436,19 @@ def test_mcp_toplu_adimlari_cevirir_ve_hataliyi_reddeder(monkeypatch):
     assert "falanca" not in out and "üç" in out
     with pytest.raises(mcp.ToolError):
         mcp._format_agent_result({"ok": True, "page_id": "p1", "snapshot": "ozel/gizli.md"})
+
+
+def test_ajan_bu_bilgisayardaki_sayfada_calisir_kendi_servisi_ve_kullanici_haric_tuttuysa_kapali(env):
+    from masa_daemon.browser import is_local_page
+    db, svc, events = env
+    _set_agent_permission(db, True)
+    svc.own_port = 8899
+    for url in ("http://localhost:5173/a", "http://127.0.0.1:3000/", "http://[::1]:8080/"):
+        assert is_local_page(url, own_port=8899)
+        ev, _ = _exec_with_reply(svc, events, p.BrowserAgentExecParams(action="navigate", url=url), {})
+        assert ev.url.startswith("http://")
+    for url in ("http://localhost:8770/", "http://127.0.0.1:8899/ws", "http://192.168.1.1/", "http://localhost.evil.com/x", "http://127.0.0.2/"):
+        assert not is_local_page(url, own_port=8899)
+    for url in ("http://localhost:8770/", "http://127.0.0.1:8899/ws", "http://192.168.1.1/", "http://127.0.0.2/"):
+        with pytest.raises(BrowserError):
+            asyncio.run(svc.agent_exec(p.BrowserAgentExecParams(action="navigate", url=url)))

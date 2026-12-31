@@ -295,7 +295,7 @@ test("bölme: yan yana ikinci terminal açılır, kapatılınca ilki kalır; pal
   await open(page, "#/terminaller");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain(session);
   const before = await page.locator(".xterm-box:not([hidden])").count();
-  await page.getByRole("button", { name: "Yan yana böl" }).click();
+  await page.getByRole("button", { name: "Bölme ekle" }).click();
   await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(before + 1, { timeout: 30_000 });
   await page.keyboard.type("bolme istemi\r");  // yeni bölme açılır açılmaz yazılır: ilk harfler kaybolmamalı
   await expect(page.getByText(/· bolme istemi/).first()).toBeVisible({ timeout: 30_000 });
@@ -393,7 +393,7 @@ test("inceleme notu ajana tek istem olarak gider; yeniden açılınca bölmeler 
   expect(prompts[0]).toContain("okuma.txt");
   expect(prompts[0]).toContain("bunu geri al; şöyle yaz");
 
-  await page.getByRole("button", { name: "Yan yana böl" }).click();
+  await page.getByRole("button", { name: "Bölme ekle" }).click();
   await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(2, { timeout: 30_000 });
   await page.goto("about:blank");
   await open(page, "#/terminaller");

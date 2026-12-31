@@ -520,6 +520,21 @@ def _is_auth_path(path: str) -> bool:
     return False
 
 
+def _url_host(host: str) -> str:
+    return f"[{host}]" if ":" in host else host  # IPv6 adreste köşeli parantez şart
+
+
+def is_local_page(url: str, *, own_port: int | None = None) -> bool:
+    """localhost, 127.0.0.1 ya da [::1] üstündeki sayfa mı? Purrdesk'in kendi servisi sayılmaz."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+    except ValueError:
+        return False
+    return (parts.scheme.lower() in ("http", "https") and "@" not in parts.netloc
+            and (parts.hostname or "") in ("localhost", "127.0.0.1", "::1") and port not in (8770, own_port))
+
+
 def strip_url_for_tab(url: str) -> tuple[str, str, bool] | None:
     """Açık sekme RAM durumu için URL'yi temizler (?query/#fragment soyulur; /login yolları korunur)."""
     if not isinstance(url, str):
@@ -547,7 +562,7 @@ def strip_url_for_tab(url: str) -> tuple[str, str, bool] | None:
     default_port = 80 if scheme == "http" else 443
     port_suffix = f":{port}" if (port is not None and port != default_port) else ""
     clean_path = _strip_path_params(parts.path)
-    return f"{scheme}://{host}{port_suffix}{clean_path}", host, scheme == "https"
+    return f"{scheme}://{_url_host(host)}{port_suffix}{clean_path}", host, scheme == "https"
 
 
 def _strip_path_params(path: str) -> str:
@@ -600,7 +615,7 @@ def sanitize_visit_url(url: str, *, allow_auth_path: bool = False, keep_video: b
     default_port = 80 if scheme == "http" else 443
     port_suffix = f":{port}" if (port is not None and port != default_port) else ""
     clean_path = _strip_path_params(parts.path)  # ;jsessionid=... / %3b... yol parametreleri de sorgu gibi atılır
-    clean_url = f"{scheme}://{host}{port_suffix}{clean_path}{_video_query(host, clean_path, parts.query) if keep_video else ''}"
+    clean_url = f"{scheme}://{_url_host(host)}{port_suffix}{clean_path}{_video_query(host, clean_path, parts.query) if keep_video else ''}"
     return SanitizedUrl(clean_url, host, "ok")
 
 
@@ -636,6 +651,7 @@ class BrowserService:
         self._agent_page: tuple[str, float] | None = None
         self._agent_deadline: dict[str, float] = {}
         self._agent_paused = False
+        self.own_port: int | None = None
         self._agent_pending: dict[str, asyncio.Future[p.BrowserAgentReplyParams]] = {}
         self.publish: Callable[[str, Any], None] | None = None
 
@@ -1123,9 +1139,13 @@ class BrowserService:
             self._agent_rate.append(now_m)
             return True
 
-    def _host_blocked_for_agent(self, host: str, exclusions: list[str] | None) -> bool:
+    def _host_blocked_for_agent(self, host: str, exclusions: p.BrowserExclusions | None, url: str = "") -> bool:
         if not host:
             return False
+        # Bu bilgisayardaki geliştirme sayfası: geçmişe ve paylaşıma girmez ama ajan orada işlem yapabilir (kullanıcı listeye kendisi eklemediyse).
+        if exclusions is not None and is_local_page(url, own_port=self.own_port):
+            norm = normalize_host(host)
+            return any(normalize_exclusion_pattern(x) == norm for x in exclusions.custom)
         return exclusions is None or is_excluded_host(host, exclusions)
 
     @staticmethod
@@ -1210,7 +1230,7 @@ class BrowserService:
             for t in self.list_open_tabs():
                 host = str(t.get("host") or "")
                 url = str(t.get("url") or "")
-                if url and (has_e4_or_local_path(url, vault_root=self.vault_root) or self._host_blocked_for_agent(host, exclusions)):
+                if url and (has_e4_or_local_path(url, vault_root=self.vault_root) or self._host_blocked_for_agent(host, exclusions, url)):
                     continue
                 safe_tabs.append(p.BrowserOpenTab(
                     page_id=str(t["page_id"]),
@@ -1231,7 +1251,7 @@ class BrowserService:
             san = sanitize_visit_url(params.url, allow_auth_path=True)
             if not san.ok or not san.url or not san.host:
                 raise BrowserError("forbidden_path", f"bu adrese ajanla gidilemez ({san.reason})")
-            if self._host_blocked_for_agent(san.host, exclusions):
+            if self._host_blocked_for_agent(san.host, exclusions, san.url):
                 raise BrowserError("forbidden_path", "hariç tutulan siteye ajanla gidilemez")
             clean_nav_url = san.url
             if params.page_id is None and not params.new_tab and self._agent_page:
@@ -1268,7 +1288,7 @@ class BrowserService:
                 san_cur = sanitize_visit_url(tab_url, allow_auth_path=True)
                 if not san_cur.ok:
                     raise BrowserError("forbidden_path", f"bu sayfada ajan işlemi yasak ({san_cur.reason})")
-            if self._host_blocked_for_agent(tab_host, exclusions):
+            if self._host_blocked_for_agent(tab_host, exclusions, tab_url):
                 raise BrowserError("forbidden_path", "hariç tutulan sitede ajan işlemi yasak")
             # B2: şifre alanı içeren (veya kasa doldurması yapılmış) sekmede ekran görüntüsü şifreyi açığa çıkarabilir.
             if params.action == "screenshot" and bool(tab.get("has_password_field")):
@@ -1338,7 +1358,7 @@ class BrowserService:
             parsed = strip_url_for_tab(reply.url)
             if parsed is not None:
                 out_url, out_host, _ = parsed
-                if self._host_blocked_for_agent(out_host, exclusions):
+                if self._host_blocked_for_agent(out_host, exclusions, out_url):
                     raise BrowserError("forbidden_path", "hedef sayfa hariç tutulan alan adında")
         done_page = reply.page_id or target_page_id
         if done_page:
@@ -1366,6 +1386,7 @@ def setup_browser(app: Any) -> BrowserService:
     st = app.state
     vault_root = getattr(getattr(st, "config", None), "vault_root", None)
     svc = BrowserService(st.db, vault_root=vault_root)
+    svc.own_port = getattr(getattr(st, "config", None), "port", None)
     st.browser = svc
     hub = st.hub
     svc.publish = hub.publish

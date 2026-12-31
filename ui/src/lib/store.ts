@@ -285,6 +285,8 @@ interface UiState {
   browserAgentSession: { pageId: string; action: string; steps: number } | null;
   /** Kullanıcı Durdur dedi: Devam et diyene kadar ajanın hiçbir tarayıcı isteği yürütülmez. */
   browserAgentPaused: boolean;
+  /** Bölme sürükleniyor: tarayıcı sayfası resmiyle değişir ki bırakma yeri üstünde görünsün. */
+  paneDrag: boolean;
   /** Ajanın izin bekleyen adımı: ödeme ("pay"), kalıcı silme ("delete"), şifre/kart ("secret"). */
   browserAgentAsk: { pageId: string; kind: string; label: string; host: string } | null;
   /** Ayarlar > Sürüm: hello yanıtından; bağlanmadan önce null. */
@@ -295,7 +297,7 @@ interface UiState {
 
 /** P48 §2.5: herhangi bir modal, palet, menü veya açılır pencere açık mı? */
 export function isAnyOverlayOpen(
-  s: Pick<UiState, "paletteOpen" | "launchOpen" | "setupOpen" | "noteOpen" | "historySession" | "termlogViewer" | "browserHistoryOpen" | "browserDomOverlay"> & Partial<Pick<UiState, "tanismaOpen" | "tanismaDismissWarningOpen" | "importerOpen" | "quitConfirmOpen">>,
+  s: Pick<UiState, "paletteOpen" | "launchOpen" | "setupOpen" | "noteOpen" | "historySession" | "termlogViewer" | "browserHistoryOpen" | "browserDomOverlay"> & Partial<Pick<UiState, "tanismaOpen" | "tanismaDismissWarningOpen" | "importerOpen" | "quitConfirmOpen" | "paneDrag">>,
 ): boolean {
   return s.paletteOpen
     || s.launchOpen
@@ -304,6 +306,7 @@ export function isAnyOverlayOpen(
     || Boolean(s.tanismaDismissWarningOpen)
     || Boolean(s.importerOpen)
     || Boolean(s.quitConfirmOpen)
+    || Boolean(s.paneDrag)
     || s.noteOpen
     || s.historySession !== null
     || s.termlogViewer !== null
@@ -364,7 +367,7 @@ export const useStore = create<Store>((set) => ({
   conn: "connecting", connDetail: "", everOnline: false, startError: null,
   view: initial.view, projectId: initial.projectId ?? null, terminalId: initial.terminalId ?? null, recentTabs: [], recentProjectTerms: [], panelId: initial.panelId ?? null, panelSub: initial.sub ?? null,
   launchOpen: false, launchOwner: null, notice: "", launchTarget: readLaunchTarget(), selectedAccounts: {},
-  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: takeTabs(), browserHistoryOpen: false, browserClosed: [], browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, browserAgentSession: null, browserAgentPaused: agentWasPaused(), browserAgentAsk: null, daemonVersion: null, daemonPort: null,
+  asideOpen: true, paletteOpen: false, noteOpen: false, setupOpen: false, setupReady: false, setupInitialStep: null, setupInitialLang: null, tanismaOpen: false, tanismaIntent: "resume", tanismaAutoOpened: false, tanismaDismissWarningOpen: false, tanismaStatus: null, importerOpen: false, quitConfirmOpen: false, historySession: null, historySeq: null, sohbetTarget: null, termlogViewer: null, browserPages: takeTabs(), browserHistoryOpen: false, browserClosed: [], browserExclusions: null, browserDomOverlay: false, browserAgentActivity: null, browserAgentSession: null, browserAgentPaused: agentWasPaused(), browserAgentAsk: null, paneDrag: false, daemonVersion: null, daemonPort: null,
   setConn: (conn, connDetail = "") =>
     set((s) => ({ conn, connDetail, everOnline: s.everOnline || conn === "online" })),
   setSnapshot: (snap) => set((s) => {

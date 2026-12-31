@@ -11,7 +11,7 @@ import {
   addPane, currentLayout, ephemeralPaneIds, focusPane, isPagePane, LAYOUT_KEY, MAX_PANES, nearestTerminalId, paneIdForPage, parseLayout,
   removePane, renameTab, replacePane, stripEphemeralPanes,
 } from "../../terminal/layout";
-import type { Layout, SplitDir } from "../../terminal/layout";
+import type { Layout } from "../../terminal/layout";
 import { carryChat } from "../../terminal/chatView";
 import { notifyActionError } from "./errorNotice";
 import { t, uiLang } from "../../lib/dil";
@@ -229,9 +229,15 @@ export async function reopenTerminal(id: string, resume: boolean): Promise<void>
   }
 }
 
+/** Bölme alanının eni / boyu: yeni bölmenin yeri buna göre seçilir. */
+export function paneAspect(): number {
+  const r = typeof document === "undefined" ? null : document.querySelector(".pane-grid:not([hidden])")?.getBoundingClientRect();
+  return r && r.width > 0 && r.height > 0 ? r.width / r.height : 1.7;
+}
+
 const splitting = new Set<string>();
 /** Sekmeyi böler: odaktaki terminalin profil, proje, worktree ve gizliliğiyle yeni terminal açılır. Sekme başına tek uçuşta bölme; await sonrası sınır aşılmışsa terminal kapatılır. */
-export async function splitTab(tabId: string, dir: SplitDir): Promise<void> {
+export async function splitTab(tabId: string): Promise<void> {
   if (splitting.has(tabId)) return;
   const s = useStore.getState();
   const tab = liveLayout().tabs.find((t) => t.id === tabId);
@@ -239,7 +245,7 @@ export async function splitTab(tabId: string, dir: SplitDir): Promise<void> {
   // Odakta tarayıcı bölmesi varsa sekmedeki terminal örnek alınır; sekmede hiç terminal yoksa yeni tarayıcı bölmesi açılır.
   const src = [tab.focus, ...tab.panes].map((id) => s.terminals.find((t) => t.id === id)).find((t) => t !== undefined);
   if (!src) {
-    if (isPagePane(tab.focus)) openBrowserPage("", { splitDir: dir, inTabId: tabId, useHomepage: true });
+    if (isPagePane(tab.focus)) openBrowserPage("", { inTabId: tabId, useHomepage: true });
     return;
   }
   splitting.add(tabId);
@@ -253,7 +259,7 @@ export async function splitTab(tabId: string, dir: SplitDir): Promise<void> {
     });
     useStore.getState().pushEvent("terminal.opened", t);
     const live = liveLayout();
-    const next = addPane(live, tabId, t.id, dir);
+    const next = addPane(live, tabId, t.id, paneAspect());
     if (next === live) {
       await closeTerminal(t.id);
       return;

@@ -50,13 +50,13 @@ describe("reconcile", () => {
 describe("bölme işlemleri", () => {
   it("addPane: yeni terminal odaklanır, ayrı sekmesi varsa oradan alınır, üst sınır", () => {
     let l: Layout = { tabs: [tabOf("a"), tabOf("b")] };
-    l = addPane(l, "tab-a", "b", "rows");
+    l = addPane(l, "tab-a", "b");
     expect(l.tabs).toHaveLength(1);
-    expect(l.tabs[0]).toMatchObject({ panes: ["a", "b"], dir: "rows", focus: "b" });
-    for (const id of ["c", "d", "e"]) l = addPane(l, "tab-a", id, "cols");
+    expect(l.tabs[0]).toMatchObject({ panes: ["a", "b"], shape: { d: "cols", r: 0.5, a: 0, b: 0 }, focus: "b" });
+    for (const id of ["c", "d", "e"]) l = addPane(l, "tab-a", id);
     expect(l.tabs[0].panes).toHaveLength(MAX_PANES);
-    expect(addPane(l, "tab-a", "f", "cols")).toBe(l);
-    expect(addPane(l, "yok", "f", "cols")).toBe(l);
+    expect(addPane(l, "tab-a", "f")).toBe(l);
+    expect(addPane(l, "yok", "f")).toBe(l);
   });
   it("removePane: sekme kalır, son bölme kapanınca sekme kapanır, odak kayar", () => {
     let l: Layout = { tabs: [{ ...tabOf("a", "b"), focus: "b" }] };
@@ -91,10 +91,10 @@ describe("P6b inceleme sınırları", () => {
   });
   it("addPane: sekmede zaten olan terminali ikinci kez eklemez (düzen, yön, odak aynen kalır)", () => {
     const l: Layout = { tabs: [{ ...tabOf("a", "b"), dir: "rows", focus: "a" }] };
-    expect(addPane(l, "tab-a", "b", "cols")).toBe(l); // koruma yoksa strip+ekleme yeni nesne, yön cols, odak b olur
+    expect(addPane(l, "tab-a", "b")).toBe(l); // koruma yoksa strip+ekleme yeni nesne, yön cols, odak b olur
     const full: Layout = { tabs: [{ ...tabOf("a", "b", "c", "d"), dir: "rows", focus: "a" }] };
     expect(full.tabs[0].panes).toHaveLength(MAX_PANES);
-    expect(addPane(full, "tab-a", "d", "cols")).toBe(full);
+    expect(addPane(full, "tab-a", "d")).toBe(full);
   });
 });
 
@@ -142,15 +142,15 @@ describe("P48/P49 page:<id> bölme düzeni ve gizlilik süzgeci", () => {
 
   it("reconcile, addPane ve removePane page:<id> bölmelerini terminallerle yan yana/alt alta (en çok 4) korur", () => {
     let l: Layout = { tabs: [tabOf("t1")] };
-    l = addPane(l, "tab-t1", "page:p1", "cols");
+    l = addPane(l, "tab-t1", "page:p1");
     expect(l.tabs).toHaveLength(1);
     expect(l.tabs[0]).toMatchObject({ dir: "cols", panes: ["t1", "page:p1"], focus: "page:p1" });
 
-    l = addPane(l, "tab-t1", "page:p2", "rows");
-    l = addPane(l, "tab-t1", "t2", "rows");
-    expect(l.tabs[0].panes).toEqual(["t1", "page:p1", "page:p2", "t2"]);
+    l = addPane(l, "tab-t1", "page:p2");
+    l = addPane(l, "tab-t1", "t2");
+    expect(l.tabs[0].panes).toEqual(["t1", "t2", "page:p1", "page:p2"]);
     // 5. bölme reddedilir (MAX_PANES = 4)
-    expect(addPane(l, "tab-t1", "page:p3", "cols")).toBe(l);
+    expect(addPane(l, "tab-t1", "page:p3")).toBe(l);
 
     // reconcile: canlı terminal + page:<id> korunur, kapanan düşer, yeni page sekme alır
     const rec = reconcile(l, ["t1", "page:p1", "page:p9"]);

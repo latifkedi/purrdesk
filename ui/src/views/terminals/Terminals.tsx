@@ -1,8 +1,7 @@
 // Ajanlar ve terminaller: sekme şeridi + gerçek xterm terminali; sekme başına 1-4 bölme. Görünmeyen sekmelerin
 // soketi kapatılır, en son kullanılan 2'si açık tutulur (plan §4.5); geri dönülen terminal daemon'un tamponundan gelir.
-import { Columns2, EyeOff, Globe, History, Rows2, SquareTerminal, Undo2, X } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import { EyeOff, Globe, History, SquarePlus, SquareTerminal, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Terminal } from "../../lib/protocol.gen";
 import {
   activeTabOfPane, cancelSeal, cleanStart, closeBrowserPage, closePane, commitLayout, continuesElsewhere, focusPaneAction, focusTerminalAction, hasTerminalAttention,
@@ -27,9 +26,8 @@ import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { branchBadge, useWorktreeDetails } from "../../lib/worktreeBadge";
 import {
-  currentLayout, cycleFocus, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, tabDisplayInfo,
+  currentLayout, cycleFocus, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, setShape, shapeOf, tabDisplayInfo,
 } from "../../terminal/layout";
-import type { SplitDir } from "../../terminal/layout";
 import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
 import { TerminalChanges } from "../../components/TerminalChanges";
 import { TabContextMenu } from "../../terminal/TabContextMenu";
@@ -38,7 +36,9 @@ import { TerminalCloseDialog } from "../../terminal/TerminalCloseDialog";
 import { pruneTermPool } from "../../terminal/termPool";
 import { TerminalView } from "../../terminal/TerminalView";
 import { PaneDivider } from "../../terminal/PaneDivider";
-import { gridTemplate, normalizeSizes, onPaneSizesMoved, readPaneSizes, writePaneSizes } from "../../terminal/paneSizes";
+import { PaneControls } from "../../terminal/PaneControls";
+import { boxes, dividers, dropBox, setRatio } from "../../terminal/tiles";
+import type { Box, Drop, Shape } from "../../terminal/tiles";
 import { t as L } from "../../lib/dil";
 import { ChatPane, ChatToggle } from "../../terminal/ChatPane";
 import { chatViewEnabled, onChatPanesChange, openChatPanes } from "../../terminal/chatView";
@@ -47,6 +47,9 @@ import { chatViewEnabled, onChatPanesChange, openChatPanes } from "../../termina
 export const KEEP_ALIVE = 3;
 /** P26: sekme kapatma 5 sn geri alınabilir (Notlar'daki kalıp). */
 export const CLOSE_UNDO_MS = 5000;
+
+const pct = (v: number) => `${Math.round(v * 100000) / 1000}%`;
+const place = (b: Box) => ({ left: pct(b.x), top: pct(b.y), width: pct(b.w), height: pct(b.h) });
 
 export function Terminals() {
   const terminals = useStore((s) => s.terminals);
@@ -83,9 +86,9 @@ export function Terminals() {
   const [selectedTabs, setSelectedTabs] = useState<string[]>([]);
   const [tabMenu, setTabMenu] = useState<TabMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  // v3: sekme başına bölme oranları (sürüklenebilir ayraç); yerelde saklanır.
-  const [paneSizes, setPaneSizes] = useState<Record<string, number[]>>(readPaneSizes);
-  useEffect(() => onPaneSizesMoved((moved) => setPaneSizes((all) => ({ ...all, ...moved }))), []);
+  // Ayraç sürüklenirken dizilim yalnız burada değişir, bırakınca kaydedilir.
+  const [liveShape, setLiveShape] = useState<{ tabId: string; shape: Shape } | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const aliveIds = useMemo(
     () => [...terminals.map((t) => t.id), ...browserPages.map((p) => paneIdForPage(p.id))],
@@ -96,13 +99,6 @@ export function Terminals() {
   const layout = useMemo(() => (pendingClose
     ? { ...fullLayout, tabs: fullLayout.tabs.filter((t) => t.id !== pendingClose.tabId) }
     : fullLayout), [fullLayout, pendingClose]);
-  // Oranlar sürükleme bitince yazılır (her imleç hareketinde değil); kapanan sekmelerin kaydı atılır.
-  const tabIdsKey = layout.tabs.map((x) => x.id).join("|");
-  useEffect(() => {
-    if (!tabIdsKey) return; // düzen henüz gelmediyse kayıtlı oranlar silinmesin
-    const h = setTimeout(() => writePaneSizes(paneSizes, tabIdsKey.split("|")), 300);
-    return () => clearTimeout(h);
-  }, [paneSizes, tabIdsKey]);
   const tab = layout.tabs.find((t) => t.panes.includes(selected ?? "")) ?? layout.tabs[0] ?? null;
   const activePane = tab ? (selected && tab.panes.includes(selected) ? selected : tab.focus) : null;
   const activePageId = activePane ? pageIdOf(activePane) : null;
@@ -215,15 +211,15 @@ export function Terminals() {
   const limited = terminals.filter((t) => t.status === "running" && !continuesElsewhere(t.id, terminals)
     && showsLimit(t, boundAgent(agents, t.id), accounts)
     && (limitWaits[t.id] !== undefined || nextAccountForTerminal(t, accounts, { sw: accountSwitch }) !== null || limitResetAt(t, accounts) !== null)).slice(0, 3);
-  const split = (dir: SplitDir) => {
+  const split = () => {
     if (!tab) return;
     setError("");
-    splitTab(tab.id, dir).catch((e: Error) => setError(e.message || L("Terminal bölünemedi", "Could not split the terminal")));
+    splitTab(tab.id).catch((e: Error) => setError(e.message || L("Terminal bölünemedi", "Could not split the terminal")));
   };
   const openPageSplit = () => {
     setError("");
     if (tab && tab.panes.length < MAX_PANES) {
-      openBrowserPage("", { splitDir: "cols", inTabId: tab.id, useHomepage: true });
+      openBrowserPage("", { inTabId: tab.id, useHomepage: true });
     } else {
       openBrowserPage("", { newTab: true, useHomepage: true });
     }
@@ -295,7 +291,7 @@ export function Terminals() {
         const step = hit.id === "tab.next" ? 1 : -1;
         s.go("terminals", { terminalId: tabs[(at + step + tabs.length) % tabs.length].focus });
       } else if (hit?.id === "split") {
-        splitTab(cur.id, "cols").catch((err: Error) => setError(err.message || L("Terminal bölünemedi", "Could not split the terminal")));
+        splitTab(cur.id).catch((err: Error) => setError(err.message || L("Terminal bölünemedi", "Could not split the terminal")));
       } else if (hit?.id === "pane.next" || hit?.id === "pane.prev") {
         commitLayout(cycleFocus(live, cur.id, hit.id === "pane.next" ? 1 : -1));
       } else if (hit?.id === "chat.toggle") {
@@ -371,12 +367,9 @@ export function Terminals() {
         <span className="term-bar-spacer" />
         <div className="pane-tools" role="group" aria-label={L("Bölme ve tarayıcı", "Split and browser")}>
           {tab && (
-            <>
-              <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("cols")}
-                title={`${L("Yan yana böl", "Split right")}${comboHint("split")}`} aria-label={L("Yan yana böl", "Split right")}><Icon as={Columns2} size={14} /></button>
-              <button type="button" className="btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={() => split("rows")}
-                title={L("Alt alta böl", "Split down")} aria-label={L("Alt alta böl", "Split down")}><Icon as={Rows2} size={14} /></button>
-            </>
+            <button type="button" className="btn pane-add-btn" data-variant="ghost" disabled={tab.panes.length >= MAX_PANES} onClick={split}
+              title={tab.panes.length >= MAX_PANES ? L("Bir sekmede en çok 4 bölme olur", "A tab holds up to 4 panes") : `${L("Yeni bölme: yeri kendisi seçilir, sonra sürükleyip taşıyabilirsin", "New pane: placed for you, then drag it where you like")}${comboHint("split")}`}
+              aria-label={L("Bölme ekle", "Add pane")}><Icon as={SquarePlus} size={14} /><span>{L("Bölme ekle", "Add pane")}</span></button>
           )}
           <button type="button" className="btn browser-open-btn" data-variant="ghost" onClick={openPageSplit}
             title={TR.tarayici.yeniBolme} aria-label={TR.tarayici.yeniBolme}>
@@ -423,56 +416,44 @@ export function Terminals() {
             const t = layout.tabs.find((x) => x.id === tabId);
             if (!t) return null;
             const active = t.id === tab.id;
+            const shape = liveShape?.tabId === t.id ? liveShape.shape : shapeOf(t);
+            const areas = boxes(shape);
+            const many = t.panes.length > 1;
+            const resize = (path: string, ratio: number) => setRatio(shapeOf(t), path, ratio);
             return (
-              <div key={t.id} className="pane-grid" hidden={!active} data-dir={t.dir} data-split={t.panes.length > 1}
-                style={{ "--n": t.panes.length, ...(t.panes.length > 1 ? {
-                  [t.dir === "rows" ? "gridTemplateRows" : "gridTemplateColumns"]: gridTemplate(normalizeSizes(paneSizes[t.id], t.panes.length)),
-                } : {}) } as CSSProperties}>
+              <div key={t.id} className="pane-grid" hidden={!active} data-split={many}>
                 {t.panes.map((id, pi) => {
-                  const sizes = normalizeSizes(paneSizes[t.id], t.panes.length);
-                  const divider = pi > 0 ? (
-                    <PaneDivider index={pi - 1} dir={t.dir} count={t.panes.length} sizes={sizes}
-                      onSet={(next) => setPaneSizes((all) => ({ ...all, [t.id]: next }))}
-                      onReset={() => setPaneSizes((all) => {
-                        const next = { ...all };
-                        delete next[t.id];
-                        return next;
-                      })} />
-                  ) : null;
+                  const box = place(areas[pi]);
+                  const controls = many && <PaneControls tabId={t.id} paneId={id} onClose={() => closeOne(id)} onPreview={setDrop} />;
                   const pid = pageIdOf(id);
                   if (pid) {
                     return (
-                      <Fragment key={id}>{divider}
-                      <div className="pane pane-browser" data-focus={activePane === id} data-pane={id}
+                      <div key={id} style={box} className="pane pane-browser" data-focus={activePane === id} data-pane={id}
                         onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                         <BrowserPane pageId={pid} visible={active} focused={activePane === id} />
-                        {t.panes.length > 1 && (
-                          <button type="button" className="pane-close" aria-label={L("Bölmeyi kapat", "Close pane")} title={L("Bölmeyi kapat", "Close pane")}
-                            onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
-                        )}
+                        {controls}
                       </div>
-                      </Fragment>
                     );
                   }
                   const term = terminals.find((x) => x.id === id);
                   const ended = term?.status === "exited" ? { code: term.exit_code ?? null } : null;
                   return (
-                    <Fragment key={id}>{divider}
-                    <div className="pane" data-focus={activePane === id} data-pane={id}
+                    <div key={id} style={box} className="pane" data-focus={activePane === id} data-pane={id}
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                       <TerminalView id={id} visible={active} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
                       {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} focused={active && activePane === id} onShowTerminal={() => toggleChat(id, false)} />}
                       {chatOn && !chatPanes.has(id) && (
                         <ChatToggle terminalId={id} onOpen={() => toggleChat(id, true)} />
                       )}
-                      {t.panes.length > 1 && (
-                        <button type="button" className="pane-close" aria-label={L("Bölmeyi kapat", "Close pane")} title={L("Bölmeyi kapat", "Close pane")}
-                          onClick={() => closeOne(id)}><Icon as={X} size={12} /></button>
-                      )}
+                        {controls}
                     </div>
-                    </Fragment>
                   );
                 })}
+                {active && many && dividers(shape).map((d) => (
+                  <PaneDivider key={d.path} at={d} onMove={(r) => setLiveShape({ tabId: t.id, shape: resize(d.path, r) })}
+                    onDone={(r) => { setLiveShape(null); commitLayout(setShape(liveLayout(), t.id, resize(d.path, r))); }} />
+                ))}
+                {active && drop && <div className="pane-drop" data-swap={drop.side === "swap" || undefined} style={place(dropBox(shapeOf(t), drop))} aria-hidden="true" />}
               </div>
             );
           })

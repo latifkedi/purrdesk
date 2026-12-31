@@ -2,6 +2,8 @@
 // düzen `settings`'te saklanır. Kayıtsız (`incognito`) veya hariç tutulan sekmeler asla `settings`'e yazılmaz.
 // Kayıt bozuk ya da bayat olabilir: parseLayout atar, reconcile gerçek bölme listesine uydurur.
 import { t as L } from "../lib/dil";
+import { bestSplit, boxes, chain, countLeaves, dockLeaf, parseShape, removeLeaf, splitLeaf } from "./tiles";
+import type { Drop, Shape } from "./tiles";
 export const LAYOUT_KEY = "terminal_layout";
 export const PAGE_PREFIX = "page:";
 export const MAX_PANES = 4;
@@ -29,16 +31,19 @@ export interface TabPageMeta {
   excluded?: boolean;
 }
 
-/** cols: yan yana (yatay bölme) · rows: alt alta (dikey bölme). */
+/** cols: yan yana · rows: alt alta. */
 export type SplitDir = "cols" | "rows";
 
 export interface Tab {
   id: string;
   /** Boş: terminalin kendi başlığı gösterilir. */
   name: string;
+  /** `shape` yokken bütün bölmeler bu yönde eşit dizilir (eski kayıtlar). */
   dir: SplitDir;
   panes: string[];
   focus: string;
+  /** Bölmelerin dizilimi ve oranları (tiles.ts). */
+  shape?: Shape;
 }
 export interface Layout { tabs: Tab[] }
 
@@ -78,6 +83,21 @@ export function truncateDisplay(raw: string, maxLen: number = MAX_NAME): string 
   return `${clusters.slice(0, maxLen - 1).join("").trimEnd()}…`;
 }
 
+/** Sekmenin dizilimi; kayıt yoksa ya da bölme sayısına uymuyorsa eşit dizilim. */
+export function shapeOf(t: Pick<Tab, "dir" | "panes" | "shape">): Shape {
+  return t.shape !== undefined && countLeaves(t.shape) === t.panes.length ? t.shape : chain(t.dir, t.panes.length);
+}
+
+/** Yalnız `keep`'e uyan bölmeler kalır; kalanlar boşluğu doldurur, odak en yakına geçer. */
+function keepPanes(t: Tab, keep: (id: string) => boolean): Tab {
+  if (t.panes.every(keep)) return t;
+  let shape = shapeOf(t);
+  for (let i = t.panes.length - 1; i >= 0; i--) if (!keep(t.panes[i])) shape = removeLeaf(shape, i);
+  const panes = t.panes.filter(keep);
+  const { shape: old, ...rest } = t;
+  return { ...rest, panes, ...(old !== undefined && panes.length > 1 ? { shape } : {}) };
+}
+
 const autoTab = (terminalId: string): Tab => ({ id: `tab-${terminalId}`, name: "", dir: "cols", panes: [terminalId], focus: terminalId });
 
 /** Saklanan değeri güvenle okur: bozuk girdi atlanır, bir terminal en çok bir sekmede, sekme en çok MAX_PANES bölme. */
@@ -97,12 +117,14 @@ export function parseLayout(raw: unknown): Layout {
     }
     if (panes.length === 0) continue;
     seenTabs.add(t.id);
+    const shape = t.shape === undefined ? null : parseShape(t.shape, panes.length);
     out.push({
       id: t.id,
       name: typeof t.name === "string" ? clampName(t.name) : "",
       dir: t.dir === "rows" ? "rows" : "cols",
       panes,
       focus: typeof t.focus === "string" && panes.includes(t.focus) ? t.focus : panes[0],
+      ...(shape ? { shape } : {}),
     });
   }
   return { tabs: out };
@@ -114,10 +136,10 @@ export function reconcile(layout: Layout, terminalIds: string[]): Layout {
   const tabs: Tab[] = [];
   const placed = new Set<string>();
   for (const t of layout.tabs) {
-    const panes = t.panes.filter((p) => alive.has(p));
-    if (panes.length === 0) continue;
-    panes.forEach((p) => placed.add(p));
-    tabs.push({ ...t, panes, focus: panes.includes(t.focus) ? t.focus : panes[0] });
+    const kept = keepPanes(t, (p) => alive.has(p));
+    if (kept.panes.length === 0) continue;
+    kept.panes.forEach((p) => placed.add(p));
+    tabs.push({ ...kept, focus: kept.panes.includes(t.focus) ? t.focus : kept.panes[0] });
   }
   for (const id of terminalIds) if (!placed.has(id)) tabs.push(autoTab(id));
   return { tabs };
@@ -140,9 +162,9 @@ const strip = (layout: Layout, terminalId: string): Layout => ({
     .map((t) => {
       if (!t.panes.includes(terminalId)) return t;
       const idx = t.panes.indexOf(terminalId);
-      const panes = t.panes.filter((p) => p !== terminalId);
-      const focus = panes.includes(t.focus) ? t.focus : (panes[Math.min(idx, panes.length - 1)] ?? "");
-      return { ...t, panes, focus };
+      const kept = keepPanes(t, (p) => p !== terminalId);
+      const focus = kept.panes.includes(t.focus) ? t.focus : (kept.panes[Math.min(idx, kept.panes.length - 1)] ?? "");
+      return { ...kept, focus };
     })
     .filter((t) => t.panes.length > 0),
 });
@@ -357,14 +379,59 @@ export function tabDisplayLabels(
   return out;
 }
 
-/** Sekmeye bölme ekler (yeni terminal odaklanır). Terminal başka sekmede ayrı sekme olarak duruyorsa oradan alınır. */
-export function addPane(layout: Layout, tabId: string, terminalId: string, dir: SplitDir): Layout {
+const insertAt = (list: readonly string[], at: number, id: string) => [...list.slice(0, at), id, ...list.slice(at)];
+
+/** Sekmeye bölme ekler, yerini kendisi seçer (yeni terminal odaklanır). Terminal başka sekmede ayrı sekme olarak duruyorsa oradan alınır. */
+export function addPane(layout: Layout, tabId: string, terminalId: string, aspect = 1.7): Layout {
   const target = layout.tabs.find((t) => t.id === tabId);
   if (!target || target.panes.includes(terminalId) || target.panes.length >= MAX_PANES) return layout;
   const base = strip(layout, terminalId);
   return {
-    tabs: base.tabs.map((t) => (t.id === tabId ? { ...t, dir, panes: [...t.panes, terminalId], focus: terminalId } : t)),
+    tabs: base.tabs.map((t) => {
+      if (t.id !== tabId) return t;
+      const shape = shapeOf(t);
+      const { index, side } = bestSplit(shape, aspect);
+      return { ...t, shape: splitLeaf(shape, index, side), panes: insertAt(t.panes, index + 1, terminalId), focus: terminalId };
+    }),
   };
+}
+
+/** Bölmeyi sekmenin içinde başka yere taşır: bir bölmenin kenarına, bütün alanın kenarına ya da yer değiştirerek. */
+export function movePane(layout: Layout, tabId: string, paneId: string, drop: Drop): Layout {
+  const t = layout.tabs.find((x) => x.id === tabId);
+  const from = t?.panes.indexOf(paneId) ?? -1;
+  if (!t || from < 0 || t.panes.length < 2 || drop.index === from) return layout;
+  const put = (next: Partial<Tab>): Layout => ({ tabs: layout.tabs.map((x) => (x.id === tabId ? { ...x, ...next, focus: paneId } : x)) });
+  if (drop.side === "swap") {
+    const panes = [...t.panes];
+    [panes[from], panes[drop.index]] = [panes[drop.index], panes[from]];
+    return put({ panes });
+  }
+  const rest = removeLeaf(shapeOf(t), from);
+  const panes = t.panes.filter((p) => p !== paneId);
+  const before = drop.side === "left" || drop.side === "top";
+  if (drop.index < 0) return put({ shape: dockLeaf(rest, drop.side), panes: before ? [paneId, ...panes] : [...panes, paneId] });
+  const at = panes.indexOf(t.panes[drop.index]);
+  return put({ shape: splitLeaf(rest, at, drop.side), panes: insertAt(panes, before ? at : at + 1, paneId) });
+}
+
+/** Ok tuşuyla taşıma: o yöndeki en yakın bölmeyle yer değiştirir. */
+export function nudgePane(layout: Layout, tabId: string, paneId: string, side: "left" | "right" | "top" | "bottom"): Layout {
+  const t = layout.tabs.find((x) => x.id === tabId);
+  const from = t?.panes.indexOf(paneId) ?? -1;
+  if (!t || from < 0) return layout;
+  const all = boxes(shapeOf(t));
+  const me = all[from];
+  const flat = side === "left" || side === "right";
+  const gap = (b: (typeof all)[number]) => (side === "left" ? me.x - b.x : side === "right" ? b.x - me.x : side === "top" ? me.y - b.y : b.y - me.y);
+  const off = (b: (typeof all)[number]) => Math.abs(flat ? b.y + b.h / 2 - me.y - me.h / 2 : b.x + b.w / 2 - me.x - me.w / 2);
+  const best = all.map((b, i) => ({ i, b })).filter(({ i, b }) => i !== from && gap(b) > 0.01 && off(b) < (flat ? me.h + b.h : me.w + b.w) / 2 - 0.01)
+    .sort((p, q) => gap(p.b) - gap(q.b) || off(p.b) - off(q.b))[0];
+  return best ? movePane(layout, tabId, paneId, { index: best.i, side: "swap" }) : layout;
+}
+
+export function setShape(layout: Layout, tabId: string, shape: Shape): Layout {
+  return { tabs: layout.tabs.map((t) => (t.id === tabId && countLeaves(shape) === t.panes.length ? { ...t, shape } : t)) };
 }
 
 export function focusPane(layout: Layout, tabId: string, terminalId: string): Layout {
@@ -401,7 +468,7 @@ export function ephemeralPaneIds(pages: readonly Pick<TabPageMeta, "id" | "incog
  * yoksa kayıtsız sayfayı da gösteren sekme ikiye bölünürdü. */
 export function keepLiveLayout(live: unknown, saved: unknown, ephemeral: ReadonlySet<string>): boolean {
   if (ephemeral.size === 0) return false;
-  const shape = (l: Layout) => JSON.stringify(l.tabs.map((t) => [t.id, t.name, t.dir, t.panes]));
+  const shape = (l: Layout) => JSON.stringify(l.tabs.map((t) => [t.id, t.name, shapeOf(t), t.panes]));
   return shape(stripEphemeralPanes(parseLayout(live), ephemeral)) === shape(parseLayout(saved));
 }
 
@@ -410,10 +477,9 @@ export function stripEphemeralPanes(layout: Layout, ephemeralPaneIds: ReadonlySe
   if (ephemeralPaneIds.size === 0) return layout;
   const tabs: Tab[] = [];
   for (const t of layout.tabs) {
-    const panes = t.panes.filter((p) => !ephemeralPaneIds.has(p));
-    if (panes.length === 0) continue;
-    const focus = panes.includes(t.focus) ? t.focus : panes[0];
-    tabs.push({ ...t, panes, focus });
+    const kept = keepPanes(t, (p) => !ephemeralPaneIds.has(p));
+    if (kept.panes.length === 0) continue;
+    tabs.push({ ...kept, focus: kept.panes.includes(t.focus) ? t.focus : kept.panes[0] });
   }
   return { tabs };
 }

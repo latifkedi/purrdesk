@@ -100,7 +100,7 @@ describe("Kısayollar ekranı", () => {
     setRaw({ palette: "Ctrl+J", split: "Ctrl+K" });
     render(createElement(ShortcutsSection));
     await act(async () => { fireEvent.click(row("palette").getByRole("button", { name: /varsayılana dön/ })); });
-    expect(screen.getByRole("alert").textContent).toContain("Yan yana böl");
+    expect(screen.getByRole("alert").textContent).toContain("Bölme ekle");
     expect(saved()).toEqual([]);
     expect(row("split").getByText("Ctrl+K")).toBeTruthy();
   });

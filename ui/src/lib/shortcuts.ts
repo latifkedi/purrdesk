@@ -19,7 +19,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "tab.next", combo: "Ctrl+Tab", label: t("Sonraki sekme", "Next tab") },
   { id: "tab.prev", combo: "Ctrl+Shift+Tab", label: t("Önceki sekme", "Previous tab") },
   { id: "terminal.new", combo: "Ctrl+Shift+T", label: t("Yeni terminal", "New terminal") },
-  { id: "split", combo: "Ctrl+Shift+D", also: "Ctrl+\\", label: t("Yan yana böl", "Split side by side") },
+  { id: "split", combo: "Ctrl+Shift+D", also: "Ctrl+\\", label: t("Bölme ekle", "Add pane") },
   { id: "pane.next", combo: "Ctrl+Shift+ArrowRight", label: t("Sonraki bölme", "Next pane") },
   { id: "pane.prev", combo: "Ctrl+Shift+ArrowLeft", label: t("Önceki bölme", "Previous pane") },
   { id: "terminal.close", combo: "Ctrl+Shift+W", label: t("Terminali kapat", "Close terminal") },

@@ -11,7 +11,7 @@
 /* Başlık */
 .chat-pane-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: var(--sp-1) var(--sp-3); border-bottom: var(--hairline) solid var(--edge); }
 /* Bölünmüş sekmede bölme kapatma düğmesi (z 6) sohbet başlığının sağ ucunun üstünde durur; başlık ona yer açar. */
-.pane-grid[data-split="true"] .chat-pane-head { padding-right: calc(var(--sp-5) + var(--sp-1) * 2 + var(--sp-2)); }
+.pane-grid[data-split="true"] .chat-pane-head { padding-right: calc(var(--sp-5) * 2 + var(--sp-1) * 2 + var(--sp-2)); }
 .chat-pane-spacer { flex: 1; }
 .chat-pane-agent { font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
 .chat-badge { padding: 2px 8px; border-radius: 999px; background: var(--hover-wash); color: var(--text-2); font-size: var(--fs-2xs); white-space: nowrap; }

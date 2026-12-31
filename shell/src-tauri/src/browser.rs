@@ -1081,6 +1081,17 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       return t === "password" || ac.includes("password");
     };
     const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    // Yazısı olmayan düğmenin adı: içindeki resmin ya da simgenin adı, o da yoksa simge sınıfı ve kimliği.
+    const pictured = (el) => {
+      if (!el.querySelector) return "";
+      const pic = el.querySelector("img[alt]:not([alt='']),svg title,[aria-label],[title]");
+      const said = pic && clean(pic.getAttribute("alt") || pic.getAttribute("aria-label") || pic.getAttribute("title") || pic.textContent);
+      if (said) return said;
+      const use = el.querySelector("use");
+      const hint = [use && (use.getAttribute("href") || use.getAttribute("xlink:href") || "").split("#")[1], el.getAttribute("data-testid"), el.id,
+        ...[el, ...el.querySelectorAll("i,span,svg")].map((x) => (/(?:^|\s)(?:fa|bi|mdi|ti|icon|glyphicon|lucide)-([a-z][a-z-]{2,})/.exec(x.getAttribute("class") || "") || [])[1])].find((x) => x && x.length > 1);
+      return hint ? clean("simge: " + hint) : "";
+    };
     const labelOf = (el) => {
       const al = el.getAttribute && el.getAttribute("aria-label");
       if (al) return clean(al);
@@ -1090,7 +1101,14 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
           if (lb) return clean(lb.innerText);
         } catch (_) {}
       }
-      return clean(el.innerText || el.placeholder || el.alt || el.title || el.name || "");
+      const by = el.getAttribute && el.getAttribute("aria-labelledby");
+      if (by) {
+        const t = clean(by.split(/\s+/).map((id) => (document.getElementById(id) || {}).textContent || "").join(" "));
+        if (t) return t;
+      }
+      const wrap = el.closest && /^(input|select|textarea)$/i.test(el.tagName) ? el.closest("label") : null;
+      const button = /^(submit|button|reset|image)$/i.test(el.type || "") && el.getAttribute("value");
+      return clean(el.innerText) || clean(button || (wrap && wrap.innerText) || el.placeholder || el.alt || el.title) || pictured(el) || clean(el.name);
     };
     // Kullanıcının bu sayfada son tuş vuruşu: ajan onun yazdığı sırada odağı başka alana almaz (build_agent_act_js).
     if (!window.__masaUser) {
@@ -1212,25 +1230,37 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
   try {{
     if (window.top !== window) return "err:subframe";
     const act = {act_j};
-    // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, şifre/kart. Yazıya bakan yaklaşık tanıma: yalnız
-    // Türkçe ve İngilizce; yazısız simge düğmelerini ve başka dilleri kaçırabilir.
+    // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, şifre/kart. Yaklaşık tanıma: düğmenin yazısı (yaygın diller),
+    // yazısı yoksa simgesinin adı, "Evet/Onayla" gibi genel yazıda açık pencerenin metni.
     const low = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
     const attrOf = (x, n) => (x.getAttribute && x.getAttribute(n)) || "";
     const nameOf = (x) => low([x.innerText || x.value && /^(submit|button|reset)$/i.test(x.type || "") && x.value, attrOf(x, "aria-label"), attrOf(x, "title")].filter(Boolean).join(" ")).slice(0, 160);
+    const hintOf = (x) => low([x, ...(x.querySelectorAll ? x.querySelectorAll("img,svg,use,i,span,title") : [])].map((y) => [attrOf(y, "class"), attrOf(y, "alt"), attrOf(y, "href"), attrOf(y, "data-testid"), attrOf(y, "data-icon"), attrOf(y, "title"), attrOf(y, "aria-label"), y.id, y.tagName === "title" ? y.textContent : ""].join(" ")).join(" ")).slice(0, 600);
     const secretField = (x) => {{
       const ac = low(attrOf(x, "autocomplete"));
       if (low(x.type) === "password" || ac.includes("password") || /\bcc-/.test(ac)) return true;
       const lb = x.labels && x.labels[0] ? x.labels[0].innerText : "";
-      return /kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
+      return /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
     }};
-    const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayla|tamamla)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate/.test(w) ? "pay"
-      : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b/.test(w) ? "delete" : "";
+    const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayla|tamamla)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
+      : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b|silinecek|silmek (istedi|üzere)|löschen|supprimer|\beliminar\b|\bborrar\b|\belimina\b|\bexcluir\b|\bapagar\b|verwijderen|удалить|حذف|削除|删除|刪除|삭제/.test(w) ? "delete" : "";
     const ask = (why, x) => "ask:" + why + ":" + String((/^(input|textarea|select)$/i.test(x.tagName) ? "" : x.innerText) || attrOf(x, "aria-label") || (x.labels && x.labels[0] && x.labels[0].innerText) || (/^(submit|button)$/i.test(x.type || "") && x.value) || x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
     const riskOf = (x, enter) => {{
       const hit = x.closest ? x.closest("button,a,[role='button'],[role='menuitem'],input,summary") || x : x;
       const f = hit.form || (hit.closest && hit.closest("form"));
       const sends = enter ? /^input$/i.test(hit.tagName) : /^(submit|image)$/i.test(hit.type || "");
-      const own = enter && /^(input|textarea|select)$/i.test(hit.tagName) ? "" : riskWord(nameOf(hit));
+      const typing = enter && /^(input|textarea|select)$/i.test(hit.tagName);
+      const said = typing ? "" : nameOf(hit);
+      let own = riskWord(said);
+      if (!own && !typing && !said) {{
+        const hint = hintOf(hit);
+        own = /trash|delete|\bsil\b|remove-?(account|user)|(^|[^a-z])bin([^a-z]|$)/.test(hint) ? "delete" : /(^|[^a-z])(pay|payment|buy|purchase|place-?order|satin-?al|odeme)([^a-z]|$)/.test(hint) ? "pay" : "";
+      }}
+      if (!own && !typing && /^(evet|tamam|onayl?a|devam|kabul|eminim|bitir|tamamla|ok|okay|yes|confirm|continue|proceed|finish|complete|submit|ja|oui|s[ií]|да|确定|確認|はい|확인|نعم)([^a-zçğiöşü]|$)/.test(said)) {{
+        const box = hit.closest && hit.closest("dialog[open],[role='dialog'],[role='alertdialog'],[aria-modal='true'],.modal");
+        own = box ? riskWord(low(box.innerText || box.textContent).slice(0, 600)) : "";
+        if (!own && /^(onayl?a|bitir|tamamla|confirm|finish|complete)/.test(said) && /checkout|payment|odeme|satinal|siparis-?(onay|ozet)/.test(low(location.pathname))) own = "pay";
+      }}
       if (own || !f || !sends) return own;
       if (Array.from(f.elements).some((y) => /\bcc-/.test(low(attrOf(y, "autocomplete"))))) return "pay";
       const b = Array.from(f.elements).find((y) => /^submit$/i.test(y.type || ""));

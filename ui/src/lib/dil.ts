@@ -31,7 +31,7 @@ export function resolveLang(pref: LangPref | null): Lang {
 /** 0.6.x'in yazdığı kayıtlar: biri varsa uygulama daha önce kullanılmıştır (o sürümlerde arayüz Türkçeydi). */
 const USED_BEFORE = [
   "masa.ilk_acilis_goruldu", "masa.tur_goruldu", "masa.tur_aday", "masa.tanisma_aday", "masa.tanisma_durum",
-  "masa.tanisma_davet_goruldu", "masa.theme", "masa.side", "masa.launchTarget", "masa.bolme_oranlari",
+  "masa.tanisma_davet_goruldu", "masa.theme", "masa.side", "masa.launchTarget",
   "masa_side_collapsed", "masa_show_all_projects",
 ];
 

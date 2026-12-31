@@ -278,8 +278,8 @@ test.describe("gerçek daemon: bölme ve düzen geri yükleme", () => {
     await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
     await expect(panes(page)).toHaveCount(1);
     await expect.poll(async () => (await liveTerms(page)).length).toBe(1);
-    // yan yana böl, sonra alt alta böl (3 bölme; yön sekme başına tek: son seçilen)
-    await page.getByRole("button", { name: "Yan yana böl" }).click();
+    // yan yana böl, sonra alt alta böl (3 bölme; yerlerini Purrdesk seçer)
+    await page.getByRole("button", { name: "Bölme ekle" }).click();
     await expect(panes(page)).toHaveCount(2);
     await expect.poll(async () => (await liveTerms(page)).length).toBe(2);
     await expect(tabs(page)).toHaveCount(1);
@@ -320,9 +320,9 @@ test.describe("gerçek daemon: bölme ve düzen geri yükleme", () => {
     await page.keyboard.press("Enter");
     await expect(tabs(page).first()).toHaveText("İş masası");
     // ikinci sekme + üçüncü bölme alt alta
-    await page.getByRole("button", { name: "Alt alta böl" }).click();
+    await page.getByRole("button", { name: "Bölme ekle" }).click();
     await expect(panes(page)).toHaveCount(3);
-    await expect(page.locator(".pane-grid:not([hidden])")).toHaveAttribute("data-dir", "rows");
+    await expect(page.locator(".pane-grid:not([hidden]) .pane-divider")).toHaveCount(2);
     await page.waitForTimeout(800); // settings.set gitsin
 
     // sayfayı yenile: düzen (ad, 3 bölme, yön) daemon ayarından döner
@@ -330,7 +330,7 @@ test.describe("gerçek daemon: bölme ve düzen geri yükleme", () => {
     await expect(tabs(page)).toHaveCount(1);
     await expect(tabs(page).first()).toHaveText("İş masası");
     await expect(panes(page)).toHaveCount(3);
-    await expect(page.locator(".pane-grid:not([hidden])")).toHaveAttribute("data-dir", "rows");
+    await expect(page.locator(".pane-grid:not([hidden]) .pane-divider")).toHaveCount(2);
     await expect.poll(async () => (await liveTerms(page)).length).toBe(3);
     await shot(page, "p6b-6-geri-yuklendi");
 
