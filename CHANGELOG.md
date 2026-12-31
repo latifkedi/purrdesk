@@ -1,5 +1,22 @@
 # Değişiklik günlüğü
 
+## 0.8.6 — 2026-12-31 (preview)
+
+Bugs found by hand in 0.8.5 are fixed, and Purrdesk gets a new look in strong black and white.
+
+- A second browser tab opens again. With one tab open, Purrdesk could no longer find its own main window, so new tabs and other window actions failed with "no main window".
+- The page summary agents read names every button: text in the button's value, the picture or icon inside it, or a label elsewhere on the page. Before, such buttons came out empty on some sign-in pages.
+- In a split tab, the browser's "+" and the pane's "×" no longer sit on top of each other.
+- Home fits on one screen, also at 1280 x 720. Agents, Projects and Open tasks are cards of the same size, side by side; long lists scroll inside their card. The launch strip at the bottom is gone, "Start agent" is a button at the top.
+- One "Add pane" button replaces the two split buttons and finds the best place itself. Panes are small windows with a name and a close button: drag the title to dock a pane at any side or swap two panes, or move it with the arrow keys. Sizes are kept per tab.
+- What is selected is now the exact opposite of its background: white on black, black on white in the light theme. Your own messages in the chat view and in Chat History stand out the same way, on the right; tool output is no longer labelled as yours.
+- A beam of light opens at the top of Home in the color of what is going on: amber when an agent waits for you, green while agents work, white when it is quiet. Other pages have a fainter one.
+- "Daemon connected" is no longer shown; a lost connection still is.
+- Agents can act on pages on this computer (localhost), unless you excluded them. Purrdesk's own service stays closed.
+- Before paying, deleting or typing a secret, agents now also ask at icon-only buttons, at a plain "Yes" or "OK" in a dialog about paying or deleting, and in eleven more languages. It is still recognition by text and icon, so it can miss a step.
+- An agent's question goes away when its tab is closed or moves to another site; before, the agent's next steps waited up to a minute for it.
+- A web page follows its pane when two panes of the same size change places.
+
 ## 0.8.5 — 2026-12-30 (preview)
 
 Agents work on web pages for you, faster, and ask only when it matters.

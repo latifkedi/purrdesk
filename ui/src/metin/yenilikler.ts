@@ -3,6 +3,21 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.6",
+    items: [
+      { tr: "Yeni görünüm: seçili olan ve senin mesajların zeminin tam tersi renkte; ana ekranın ışığı durumu söyler (kehribar: seni bekleyen var, yeşil: çalışıyor).",
+        en: "A new look: what is selected and your own messages are the exact opposite of their background, and the light on Home tells the state (amber: someone waits for you, green: working)." },
+      { tr: "Ana ekran tek sayfaya sığar: Ajanlar, Projeler ve Açık görevler aynı boyda yan yana.",
+        en: "Home fits on one screen: Agents, Projects and Open tasks side by side at the same size." },
+      { tr: "Tek \"Bölme ekle\" düğmesi yeri kendisi seçer. Bölmeyi başlığından tutup istediğin kenara sürükle ya da başkasıyla yer değiştir.",
+        en: "One \"Add pane\" button picks the place itself. Drag a pane by its title to any side, or swap it with another." },
+      { tr: "Tarayıcıda ikinci sekme yeniden açılır; \"+\" ile \"×\" üst üste binmez.",
+        en: "A second browser tab opens again, and \"+\" and \"×\" no longer overlap." },
+      { tr: "Ajanlar bu bilgisayardaki sayfalarda (localhost) da iş yapar ve yazısız, simgeli düğmeleri tanır.",
+        en: "Agents also work on pages on this computer (localhost) and recognize buttons that have only an icon." },
+    ],
+  },
+  {
     version: "0.8.5",
     items: [
       { tr: "Ajanlar web sayfalarında senin yerine daha hızlı iş yapar: form doldurma gibi birçok adımı tek seferde bitirir, boşuna beklemez.",
