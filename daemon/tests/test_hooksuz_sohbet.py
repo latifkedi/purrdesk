@@ -11,6 +11,7 @@ import sys
 import time
 from types import SimpleNamespace
 
+import psutil
 import pytest
 
 from masa_daemon import protocol as p
@@ -189,6 +190,29 @@ def test_oturum_dosyasi_bozuk_olu_ve_anahtar_dosyalari_atlanir(tmp_path, surec):
     ("node.exe", ("node", "server.js"), None)])
 def test_ajan_sureci_adindan_taninir(ad, komut, beklenen):
     assert oturum_dosyalari.agent_of(ad, komut) == beklenen
+
+
+def test_surec_agaci_torunlari_bulur_ve_tarama_basina_bir_kez_listelenir(monkeypatch):
+    kod = "import subprocess,sys; p=subprocess.Popen([sys.executable,'-c','input()'],stdin=subprocess.PIPE); print(p.pid,flush=True); input()"
+    kok = [subprocess.Popen([sys.executable, "-c", kod], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(3)]
+    try:
+        torun = [int(x.stdout.readline()) for x in kok]
+        kac = []
+        asil = psutil._ppid_map
+        monkeypatch.setattr(psutil, "_ppid_map", lambda: kac.append(1) or asil())
+        pids, _ = oturum_dosyalari.ProcessTrees().scan({f"t{i}": x.pid for i, x in enumerate(kok)})
+        for i, x in enumerate(kok):
+            assert pids[x.pid] == pids[torun[i]] == f"t{i}"
+        assert len(kac) == 1
+        monkeypatch.delattr(psutil, "_ppid_map")  # psutil bu iç işlevi kaldırırsa açık yoldan sürer
+        monkeypatch.setattr(psutil.Process, "children", lambda self, recursive=False: [])
+        assert oturum_dosyalari.ProcessTrees().scan({"t0": kok[0].pid})[0] == {kok[0].pid: "t0"}
+    finally:
+        for x in kok:
+            for c in psutil.Process(x.pid).children():
+                c.kill()
+            x.kill()
+            x.communicate()
 
 
 # --- döküm ---

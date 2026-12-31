@@ -113,6 +113,38 @@ def resumed_session(cmdline: Iterable[str]) -> str | None:
     return None
 
 
+def _descendants(roots: Iterable[int]) -> dict[int, list[psutil.Process]]:
+    """Her kökün kendisi ve altındaki süreçler. Bütün süreçlerin listesi tarama başına bir kez alınır: `children()` onu
+    her terminal için yeniden çıkarırdı ve bu tarama hook'suz bilgisayarda saniyede bir döner."""
+    below: dict[int, list[int]] = {}
+    lister = getattr(psutil, "_ppid_map", None)
+    if lister is not None:
+        for pid, parent in lister().items():
+            below.setdefault(parent, []).append(pid)
+    out: dict[int, list[psutil.Process]] = {}
+    for root in roots:
+        try:
+            top = psutil.Process(root)
+            if lister is None:
+                out[root] = [top, *top.children(recursive=True)]
+                continue
+            born, found, seen, stack = top.create_time(), [top], {root}, [root]
+            while stack:
+                for pid in below.get(stack.pop(), ()):
+                    if pid in seen:
+                        continue
+                    seen.add(pid)
+                    with contextlib.suppress(psutil.Error):
+                        child = psutil.Process(pid)
+                        if child.create_time() >= born:  # daha eskiyse üst sürecin numarası yeniden kullanılmıştır
+                            found.append(child)
+                            stack.append(pid)
+            out[root] = found
+        except (psutil.Error, OSError, ValueError):
+            continue
+    return out
+
+
 class ProcessTrees:
     """Terminallerin süreç ağaçları: süreç → terminal ve terminalde çalışan ajan."""
 
@@ -146,14 +178,10 @@ class ProcessTrees:
         pids: dict[int, str] = {}
         agents: dict[str, str | None] = {}
         self.resumed = []
+        trees = _descendants(roots.values())
         for tid, root in roots.items():
             agents[tid] = None
-            try:
-                top = psutil.Process(root)
-                procs = [top, *top.children(recursive=True)]
-            except (psutil.Error, OSError, ValueError):
-                continue
-            for proc in procs:
+            for proc in trees.get(root, ()):
                 pids.setdefault(proc.pid, tid)
                 if agents[tid] is None:
                     with contextlib.suppress(psutil.Error, OSError):
