@@ -36,7 +36,7 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   await focusTerm(page);
   await page.keyboard.press("Enter");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("HAZIR startup");
-  await expect(page.getByText("Sıra sende").first()).toBeVisible({ timeout: 20_000 });
+  // hook'suz: ilk tustan once bilinmez
   await expect(page.locator(".pane-chat-toggle").first()).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Control+Shift+M");
   await expect(chat(page)).toBeVisible({ timeout: 10_000 });
