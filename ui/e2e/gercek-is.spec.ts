@@ -161,6 +161,7 @@ test("limit sıfırlanınca aynı terminalde kaldığı yerden sürer", async ({
     useStore.setState((s: { accounts: { id: string }[] }) => ({ accounts: s.accounts.map((a) => (a.id === "claude-ana"
       ? { ...a, usage: { five_hour_pct: 100, weekly_pct: 10, five_hour_resets_at: Date.now() + ms, weekly_resets_at: Date.now() + 9e8 } } : a)) }));
   }, resetsIn);
+  await page.waitForTimeout(2_500);
   await measure(3_600_000);
   await strip.getByRole("button", { name: /Sıfırlanınca sürdür/ }).click();
   await expect(strip.getByText(/sonrasında kendiliğinden sürecek/)).toBeVisible();

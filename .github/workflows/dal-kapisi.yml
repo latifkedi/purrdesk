@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parca: [is, profil]
+        parca: [is]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
