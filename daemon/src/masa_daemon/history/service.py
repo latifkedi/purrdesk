@@ -36,6 +36,7 @@ LOG = logging.getLogger("masa.history")
 _UUID_RE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 SCAN_INTERVAL_S = 60.0
 FIRST_DELAY_S = 3.0
+CONTINUE_SCAN_S = 15.0  # az önce biten oturum sürdürülürken dizinin yetişmesi için en uzun bekleme
 DETAIL_TURNS = 2000  # oturum penceresinde gösterilen son tur sayısı
 MAX_TERMS = 12
 MAX_TERM_LEN = 64
@@ -1112,6 +1113,11 @@ def setup_history(app: Any, home: Path | None = None) -> HistoryService | None:
 
     async def cont(params: p.HistoryContinueParams) -> p.Terminal:
         r = await asyncio.to_thread(svc.store.row, params.id)
+        if r is None and any(t.last_session_id == params.id for t in list(st.terminals.terminals.values())):
+            # Az önce biten oturum: dizin en çok SCAN_INTERVAL_S geriden gelir; düğmeye hemen basan "oturum yok" görmesin.
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(asyncio.shield(asyncio.to_thread(svc.scan_once)), CONTINUE_SCAN_S)
+            r = await asyncio.to_thread(svc.store.row, params.id)
         if r is None:
             raise ControlError("not_found", "oturum yok")
         provider = r[1]

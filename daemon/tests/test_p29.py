@@ -333,6 +333,13 @@ def test_history_continue_dogru_hesapta_resume(db, tmp_path):
         assert opened[-1][0].profile == beklenen
     with pytest.raises(ControlError):
         asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=SID2)))
+    # Az önce biten oturum henüz dizinde yok: terminali listedeyse dizin o an tazelenir, "oturum yok" denmez
+    _session_file(h2, SID2, user("yeni biten konu", cwd=str(proj)), folder="C--baska")
+    with pytest.raises(ControlError):
+        asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=SID2)))
+    Terms.terminals = {"t": SimpleNamespace(last_session_id=SID2, session=SimpleNamespace(exited=True), project_id="alfa", profile="claude", cwd=proj)}
+    assert asyncio.run(handlers["history.continue"](p.HistoryContinueParams(id=SID2))) == "TERM"
+    assert opened[-1][1] == SID2
     asyncio.run(svc.stop())
 
 
