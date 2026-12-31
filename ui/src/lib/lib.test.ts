@@ -4,7 +4,7 @@ import { resetLangCache } from "./dil";
 import { ago, formatPct } from "./format";
 import { fuzzyFilter, fuzzyScore } from "./fuzzy";
 import type { Snapshot } from "./protocol.gen";
-import { eventCombo, resolveShortcut } from "./shortcuts";
+import { eventCombo, resolveShortcut, SHORTCUTS } from "./shortcuts";
 import { backoffDelay, isSnapshot } from "./socket";
 import { applyEvent, applySnapshot, emptyServerData, nextAttention } from "./store";
 
@@ -35,6 +35,12 @@ describe("fuzzy", () => {
 });
 
 describe("shortcuts", () => {
+  it("varsayılan kısayol kimliklerini ve birleşimlerini benzersiz tutar", () => {
+    const ids = SHORTCUTS.map(({ id }) => id);
+    const combos = SHORTCUTS.flatMap(({ combo, also }) => (also ? [combo, also] : [combo]));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(combos).size).toBe(combos.length);
+  });
   it("Ctrl+Shift+T birleşimini çözer", () => {
     const combo = eventCombo({ ctrlKey: true, shiftKey: true, altKey: false, metaKey: false, key: "t" });
     expect(resolveShortcut(combo!)).toEqual({ id: "terminal.new" });

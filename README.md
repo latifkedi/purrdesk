@@ -59,6 +59,25 @@ Purrdesk puts every agent in one window, keeps them alive when the window closes
 
 > **Interface language:** English or Turkish, picked in **Settings > Appearance > Language** (or *System* to follow Windows). Since 0.6.9 the interface is in English apart from the system tray menu and a few messages that agents read.
 
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+K` | Open the command palette |
+| `Ctrl+1` through `Ctrl+9` | Go to the corresponding project |
+| `Ctrl+Tab` | Go to the next tab |
+| `Ctrl+Shift+Tab` | Go to the previous tab |
+| `Ctrl+Shift+T` | Open a new terminal |
+| `Ctrl+Shift+D` or `Ctrl+\` | Split the terminal side by side |
+| `Ctrl+Shift+Right Arrow` | Go to the next pane |
+| `Ctrl+Shift+Left Arrow` | Go to the previous pane |
+| `Ctrl+Shift+W` | Close the terminal |
+| `Ctrl+B` | Toggle the side column |
+| `Ctrl+Shift+A` | Go to the agent that needs attention |
+| `Ctrl+Shift+M` | Toggle the experimental chat view |
+
+Use **Settings → Keyboard shortcuts** to change or disable a shortcut. Project shortcuts use the fixed `Ctrl+1` through `Ctrl+9` range.
+
 ## How it works
 
 ```mermaid
