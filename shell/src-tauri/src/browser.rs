@@ -1325,6 +1325,17 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       }}
       return a;
     }};
+    // Pencere önde değilken (kullanıcı terminalde) tarayıcı odak olaylarını yollamaz: odakla açılan liste açılmaz, alandan
+    // çıkınca denetlenen form düğmesini etkinleştirmezdi. Olaylar o durumda elle verilir.
+    const turnTo = (x, opt) => {{
+      if (typeof x.focus !== "function") return;
+      const was = focused();
+      x.focus(opt);
+      if (x.ownerDocument.hasFocus() || focused() !== x || was === x) return;
+      const tell = (to, kinds, other) => kinds.forEach((k, i) => to.dispatchEvent(new FocusEvent(k, {{ bubbles: i > 0, composed: true, relatedTarget: other }})));
+      if (was && was !== was.ownerDocument.body) tell(was, ["blur", "focusout"], x);
+      tell(x, ["focus", "focusin"], was);
+    }};
     const inside = (box, x) => {{ for (let n = x; n; n = n.parentNode || n.host) if (n === box) return true; return false; }};
     // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, kart. Şifre sorulmaz (31.12.2026), gideceği yer denetlenir. Yaklaşık tanıma: düğmenin yazısı (yaygın diller),
     // yazısı yoksa simgesinin adı, "Evet/Onayla" gibi genel yazıda açık pencerenin metni.
@@ -1341,20 +1352,26 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     const cardField = (x) => /\bcc-/.test(low(attrOf(x, "autocomplete"))) || /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kredi kart|card ?number|credit ?card|\bcvv|\bcvc/.test(labelOf(x));
     const passField = (x) => low(x.type) === "password" || low(attrOf(x, "autocomplete")).includes("password") || !!x.__masaPw;
     // Alan adının kayıtlı kısmı: "giris.okul.edu.tr" ve "okul.edu.tr" aynı sitedir.
-    const siteOf = (h) => {{ const p = h.split("."); return p.slice(p.length > 2 && p[p.length - 1].length === 2 && p[p.length - 2].length <= 3 ? -3 : -2).join("."); }};
+    // Herkese açık barındırmada (biri.github.io) her alt alan adı ayrı sitedir.
+    const siteOf = (h) => {{ const p = h.split("."); return p.slice(p.length > 2 && (p[p.length - 1].length === 2 && p[p.length - 2].length <= 3 || /(^|\.)(github\.io|gitlab\.io|vercel\.app|netlify\.app|pages\.dev|workers\.dev|web\.app|firebaseapp\.com|herokuapp\.com|onrender\.com|blogspot\.com|azurewebsites\.net|cloudfront\.net|amazonaws\.com|glitch\.me|surge\.sh|fly\.dev|ngrok\.io|ngrok-free\.app|trycloudflare\.com|wixsite\.com|weebly\.com|000webhostapp\.com)$/.test(h)) ? -3 : -2).join("."); }};
     // Şifre nereye gidecek: şifresiz bağlantıya yazılmaz; form başka siteye gönderiyorsa söylenir.
     const passTo = (x) => {{
       const at = x.ownerDocument.defaultView.location, own = /^(localhost|127(\.\d+){{3}}|\[::1\])$/;
       const safe = (u) => u.protocol === "https:" || own.test(u.hostname);
       let to = at;
-      try {{ if (x.form && x.form.getAttribute("action")) to = new URL(x.form.getAttribute("action"), x.ownerDocument.baseURI); }} catch (_) {{}}
+      // Gönderme düğmesinin kendi adresi (formaction) formunkinin yerine geçer.
+      const by = x.form && Array.from(x.form.elements).find((y) => /^(submit|image)$/i.test(y.type || "") && y.getAttribute("formaction"));
+      const target = by ? by.getAttribute("formaction") : x.form && x.form.getAttribute("action");
+      try {{ if (target) to = new URL(target, x.ownerDocument.baseURI); }} catch (_) {{}}
       if (!safe(at) || /^https?:$/.test(to.protocol) && !safe(to)) return "err:insecure_password";
       const there = /^https?:$/.test(to.protocol) && siteOf(to.hostname) !== siteOf(at.hostname) ? to.hostname : "";
       return "pw:" + siteOf(location.hostname) + ":" + there;
     }};
     const cardLike = (x) => cardField(x)
-      || /kart (no|numaras)|güvenlik kodu|card ?no\b|\biban\b/.test(labelOf(x));
-    const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayl|tamaml)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
+      || /kart (no|numaras)|card ?no\b|\biban\b/.test(labelOf(x))
+      // "Güvenlik kodu" kart formunda CVV'dir; giriş ekranında telefona gelen koddur, sorulmaz.
+      || /güvenlik kodu|security code/.test(labelOf(x)) && Array.from((x.form || x.ownerDocument).querySelectorAll("input")).some((y) => y !== x && (cardField(y) || /kart (no|numaras)/.test(labelOf(y))));
+    const riskWord = (w) => /satin al(?![a-zçğiöşü])|sipariş(i|ini)? (ver|onayl|tamaml)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al(?![a-zçğiöşü])|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|\bpurchase\b(?! (history|orders?\b))|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
       : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b|silinecek|silinsin|silmek (istedi|üzere)|löschen|supprimer|\beliminar\b|\bborrar\b|\belimina\b|\bexcluir\b|\bapagar\b|verwijderen|удалить|حذف|削除|删除|刪除|삭제/.test(w) ? "delete" : "";
     const ask = (why, x) => "ask:" + why + ":" + String((/^(input|textarea|select)$/i.test(x.tagName) ? "" : x.innerText) || attrOf(x, "aria-label") || (x.labels && x.labels[0] && x.labels[0].innerText) || (/^(submit|button)$/i.test(x.type || "") && x.value) || x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
     const riskOf = (x, enter) => {{
@@ -1501,7 +1518,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     if (typing && cur !== el) return "err:user_busy";
     if (act === "key") {{
       if ({text_j} === "Enter" && !{sure}) {{ const why = riskOf(el, true); if (why) return ask(why, el); }}
-      if (typeof el.focus === "function") el.focus();
+      turnTo(el);
       if (window.__masaUser) window.__masaUser.agent = now + 400;
       window.__masaMark = 1; watch(); window.__masaMut.t = now; net();
       return "ok:key";
@@ -1510,7 +1527,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (act === "click" && !{sure}) {{ const why = riskOf(el, false); if (why) return ask(why, el); }}
       if (home !== window) face.scrollIntoView({{ block: "nearest", inline: "nearest", behavior: "instant" }});
       else if (r.top < 0 || r.bottom > innerHeight) face.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
-      if (act === "click" && typeof el.focus === "function") el.focus({{ preventScroll: true }});
+      if (act === "click") turnTo(el, {{ preventScroll: true }});
       const at = face.getBoundingClientRect();
       // Üstünü başka bir şey (çerez kutusu, pencere) örtüyorsa kullanıcı da tıklayamazdı: ajan önce onu kapatmalı.
       let px = at.x + at.width / 2, py = at.y + at.height / 2;
@@ -1566,7 +1583,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (el.readOnly) return "err:disabled";
       if (tag === "input" && ["checkbox", "radio", "button", "submit", "reset", "image", "file", "hidden"].includes(t)) return "err:not_editable";
       el.scrollIntoView({{ block: "center", inline: "nearest" }});
-      if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
+      turnTo(el, {{ preventScroll: true }});
       const fire = (n) => el.dispatchEvent(new Event(n, {{ bubbles: true }}));
       if (tag === "select") {{
         // Türkçe harf: "İzmir".toLowerCase() "izmir" değildir (noktayı ayrı karakter bırakır).
@@ -1584,11 +1601,27 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (tag === "input" || tag === "textarea") {{
         const proto = tag === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
         const desc = Object.getOwnPropertyDescriptor(proto, "value");
-        if (desc && desc.set) desc.set.call(el, val);
-        else el.value = val;
-        if (val && !el.value) return "err:bad_value";
-        fire("input");
-        fire("change");
+        // Eski siteler listeyi tuş olayıyla süzer (keyup): son harfin olayları da verilir.
+        const put = (x, v) => {{
+          const k = {{ key: v.slice(-1) || "Backspace", bubbles: true, cancelable: true, composed: true }};
+          x.dispatchEvent(new KeyboardEvent("keydown", k));
+          if (desc && desc.set) desc.set.call(x, v);
+          else x.value = v;
+          x.dispatchEvent(new Event("input", {{ bubbles: true }}));
+          x.dispatchEvent(new KeyboardEvent("keyup", k));
+        }};
+        // Tek harflik kutulara bölünmüş doğrulama kodu: her harf kendi kutusuna gider.
+        const cells = el.maxLength === 1 && val.length > 1 ? Array.from((el.form || el.ownerDocument).querySelectorAll("input")).filter((x) => x.maxLength === 1 && !x.disabled && drawn(x)) : [];
+        const from = cells.indexOf(el);
+        if (from >= 0 && cells.length > 1) {{
+          const code = val.replace(/[\s-]/g, "");
+          if (code.length > cells.length - from) return "err:bad_value";
+          Array.from(code).forEach((c, i) => {{ if (i) turnTo(cells[from + i], {{ preventScroll: true }}); if (cells[from + i].value !== c) put(cells[from + i], c); }});
+        }} else {{
+          put(el, val);
+          if (val && !el.value) return "err:bad_value";
+          fire("change");
+        }}
       }} else if (el.isContentEditable) {{
         home.getSelection().selectAllChildren(el);
         if (!home.document.execCommand("insertText", false, val)) {{
@@ -3289,6 +3322,23 @@ mod tests {
                 eval(r#"window.__olay.join(",") + "|" + document.querySelector("select").value"#),
             ];
 
+            // 6b) Pencere önde değil: Chromium odak olayı yollamaz ("ham"), ajanın adımları yine de alana girip çıkmış sayılır;
+            // tek harflik kutulara bölünmüş kod dağılır.
+            eval(r#"document.body.innerHTML = '<input id="a1"><input id="a2"><button id="a3">Devam</button><form>' + '<input maxlength="1" class="kod">'.repeat(4) + '</form>';
+                window.__odak = []; const say = (e) => window.__odak.push((e.type === "focusin" ? "+" : "-") + e.target.id);
+                document.body.addEventListener("focusin", say); document.body.addEventListener("focusout", say); "hazir""#);
+            eval(AGENT_SNAPSHOT_JS);
+            let raw_focus = eval(
+                r#"(() => { document.getElementById("a1").focus(); document.activeElement.blur(); const n = window.__odak.length; window.__odak = []; return document.hasFocus() + ":" + n; })()"#,
+            );
+            agent_act("type", "e1", "a");
+            agent_act("type", "e2", "b");
+            agent_act("click", "e3", "");
+            let focus_seen = eval(r#"window.__odak.slice(0, 5).join("")"#);
+            agent_act("type", "e4", "12-34");
+            let code_seen = eval(r#"Array.from(document.querySelectorAll(".kod")).map((x) => x.value).join("|")"#);
+            eprintln!("  odak: ham={raw_focus} ajan={focus_seen} kod={code_seen}");
+
             // 7) Gerçek tuş, sorulan düğme, sayfa durumu ve süreler
             eval(r#"document.body.innerHTML = '<form id="g"><input id="k"></form><button id="p">Satın al</button><div style="height:3000px"></div>';
                 window.__olay = []; document.getElementById("g").addEventListener("submit", (e) => { e.preventDefault(); window.__olay.push("enter"); });
@@ -3390,6 +3440,7 @@ mod tests {
             assert!(agent_snap.contains("SON-SOZ") && agent_snap.contains("[seçili: Bir]"), "ajan özeti eksik: {agent_snap}");
             assert!(!agent_snap.contains("gizli-deger"), "şifre değeri özete girdi: {agent_snap}");
             assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "err:insecure_password", "ok:typed", "gonder:merhaba,tik|2"]);
+            assert_eq!((focus_seen.as_str(), code_seen.as_str()), ("+a1-a1+a2-a2+a3", "1|2|3|4"), "ham odak: {raw_focus}");
             assert_eq!(agent_step7, ["ok:key", "ask:pay:Satın al", "enter", "ok:scroll_end", "ok:same:quiet"]);
             assert!(still_head.contains("/9j/"), "sayfa resmi JPEG değil ({still_ms} ms): {still_head}");
         }
