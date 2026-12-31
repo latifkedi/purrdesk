@@ -299,7 +299,8 @@ test("bölme: yan yana ikinci terminal açılır, kapatılınca ilki kalır; pal
   await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(before + 1, { timeout: 30_000 });
   await page.keyboard.type("bolme istemi\r");  // yeni bölme açılır açılmaz yazılır: ilk harfler kaybolmamalı
   await expect(page.getByText(/· bolme istemi/).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Bölmeyi kapat" }).last().click();
+  // Bölmeler sayfada kimlik sırasıyla durur, son düğme ikinci bölmenin olmayabilir: odaktaki (yeni açılan) kapatılır.
+  await page.locator('.pane-grid:not([hidden]) .pane[data-focus="true"]').getByRole("button", { name: "Bölmeyi kapat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Kapat", exact: true }).click();
   await expect(page.locator(".xterm-box:not([hidden])")).toHaveCount(before, { timeout: 30_000 });
   await page.keyboard.press("Control+k");

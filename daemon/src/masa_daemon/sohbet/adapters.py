@@ -260,6 +260,9 @@ class ClaudeParser(Parser):
     KNOWN = {"user", "assistant", "summary", "system", "file-history-snapshot", "attachment", "progress",
              "queue-operation", "custom-title", "tag"}
     SON_YANIT = 16
+    #: Sohbet görünümü: Claude Code'un kendi yanıtladığı komutlar ("/context", bilinmeyen "/komut") da okunur. Arşiv yalnız
+    #: konuşmayı saklar, satır sıraları değişmesin diye orada kapalıdır.
+    komutlar = False
 
     def __init__(self, vault_name: str, next_idx: int = 0, account: str | None = None) -> None:
         super().__init__(vault_name, next_idx, account)
@@ -304,6 +307,12 @@ class ClaudeParser(Parser):
             return
         if kind == "summary":
             self._title(obj.get("summary") or obj.get("title") or obj.get("text"), 1)
+            return
+        if kind == "system" and self.komutlar and isinstance(text := obj.get("content"), str) and text.strip():
+            if obj.get("subtype") == "local_command":
+                self.emit("user", "text", ts, text=text.strip())
+            elif obj.get("subtype") == "informational" and obj.get("level") == "warning":
+                self.emit("user", "text", ts, text=f"<local-command-stdout>{text.strip()}</local-command-stdout>")
             return
         if kind not in ("user", "assistant"):
             return

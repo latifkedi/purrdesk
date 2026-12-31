@@ -55,7 +55,7 @@ const CLOSES = /\besc to (?:cancel|close|exit|go back|clear|dismiss)\b/i;
 /** Terminalde ajanın kendi penceresi açık mı (soru, model seçimi, ayarlar)? O sırada yazılan istem ve Enter o pencereye
  *  giderdi. Yalnız ekranın en altındaki ipucu satırına bakılır: konuşmada geçen aynı sözler pencere sayılmaz. */
 export function dialogOnScreen(screen: readonly string[]): boolean {
-  return screen.map(bare).filter((l) => !EDGE.test(l)).slice(-2).some((l) => CONFIRM.test(l) || CLOSES.test(l));
+  return screen.map(bare).filter((l) => !EDGE.test(l)).slice(-1).some((l) => CONFIRM.test(l) || CLOSES.test(l));
 }
 
 /** Ekranda yanıt bekleyen bir seçim kutusu var mı? Sorusu ya da seçenekleri okunamasa da olur. */

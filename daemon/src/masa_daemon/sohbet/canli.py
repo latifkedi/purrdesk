@@ -44,6 +44,8 @@ class _Open:
                 self._reset()
                 self.parser = ClaudeParser(self.vault_name) if self.provider == "claude" else \
                     CodexParser(self.vault_name, event_messages=codex_uses_event_messages(self.path))
+                if isinstance(self.parser, ClaudeParser):
+                    self.parser.komutlar = True
             self.head = head
             f.seek(self.at)
             while line := f.readline(MAX_LINE + 1):

@@ -15,6 +15,7 @@ import pytest
 
 from masa_daemon import protocol as p
 from masa_daemon.agents import AgentRegistry, claude, oturum_dosyalari
+from masa_daemon.sohbet.adapters import ClaudeParser
 from masa_daemon.sohbet.canli import LiveTranscripts, setup_canli
 from masa_daemon.ws_control import ControlError, ControlHub
 
@@ -213,6 +214,22 @@ def test_oturum_baska_hesaba_tasininca_yeni_kopya_okunur(tmp_path):
     yeni.write_text(_satir("user", "ilk") + _satir("user", "öteki hesapta"), "utf-8")
     yer[0] = yeni
     assert [m.text for m in _iste(live, offset=1).messages] == ["öteki hesapta"]
+
+
+def test_kendi_yanitladigi_komutlar_canli_dokumde_var_arsivde_yok(tmp_path):
+    f = tmp_path / "s.jsonl"
+    rows = [{"type": "system", "subtype": "local_command", "content": "<command-name>/context</command-name>"},
+            {"type": "system", "subtype": "local_command", "content": "<local-command-stdout>Bağlam %1</local-command-stdout>"},
+            {"type": "system", "subtype": "informational", "level": "warning", "content": "Unknown command: /yok"},
+            {"type": "system", "subtype": "turn_duration", "durationMs": 5}]
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
+    got = _iste(LiveTranscripts(lambda *_: f, "kasa")).messages
+    assert [m.text for m in got] == ["<command-name>/context</command-name>", "<local-command-stdout>Bağlam %1</local-command-stdout>",
+                                     "<local-command-stdout>Unknown command: /yok</local-command-stdout>"]
+    arsiv = ClaudeParser("kasa")
+    for line in f.read_bytes().splitlines():
+        arsiv.feed(line)
+    assert arsiv.messages == []
 
 
 def test_canli_dokum_sirri_maskeler_ozel_klasoru_gostermez(tmp_path):

@@ -228,10 +228,11 @@ def test_sifre_degeri_sayfa_metni_ajan_ozeti_ve_mcp_ciktisinda_gorunmez(monkeypa
     fill = shell.split("pub(crate) fn build_fill_js", 1)[1].split("/// Her belgede", 1)[0]
     assert "[type=\"password\"]" in extract and "input" in extract
     assert ".value" not in extract, "sayfa metni çıkarma input değerlerini okumamalı"
-    assert "isPw" in snapshot and "kullanıcıya sorulur" in snapshot and 'password \\"' in snapshot
-    assert 'password \\"•••\\" (kullanıcıya sorulur)' in snapshot, "şifre satırı sabit maskeli olmalı (lbl/title/aria-label değil)"
-    assert ".value" not in snapshot, "ajan özeti password değerini okumamalı"
-    assert 'return ask("secret", el);' in shell, "şifre ve kart alanı kullanıcıya sorulmadan yazılmaz"
+    filled = '(el.value ? " [dolu]" : "")'  # yalnız dolu olup olmadığı yazılır
+    assert "isPw" in snapshot and f'password \\"•••\\""  + {filled}'.replace("  ", " ") in snapshot, "şifre satırı sabit maskeli olmalı (lbl/title/aria-label değil)"
+    assert ".value" not in snapshot.replace(filled, ""), "ajan özeti password değerini okumamalı"
+    assert 'return ask("secret", el);' in shell, "kart alanı kullanıcıya sorulmadan yazılmaz"
+    assert "return passTo(el);" in shell, "şifre, nereye gideceği denetlenmeden yazılmaz"
     assert "desc.set.call(el, v)" in fill and '"ok:both"' in fill and '"ok:password"' in fill
     assert "document.body.innerHTML" not in extract
 

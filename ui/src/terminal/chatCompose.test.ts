@@ -75,6 +75,9 @@ import { cleanUserText } from "./chatView";
 describe("kullanıcı mesajı temizliği", () => {
   it("komut etiketlerini komuta, hatırlatma ve boş çıktıyı yoka çevirir", () => {
     expect(cleanUserText("<command-message>compact</command-message>\n<command-name>/compact</command-name>\n<command-args></command-args>")).toBe("/compact");
+    expect(cleanUserText('bak:\n<pasted_content id="8943">\nbir\niki\n</pasted_content id="8943">')).toBe("bak:\nbir\niki");
+    expect(cleanUserText("<bash-input>npm test</bash-input>")).toBe("! npm test");
+    expect(cleanUserText("<bash-stdout>tamam</bash-stdout><bash-stderr></bash-stderr>")).toBe("tamam");
     expect(cleanUserText("<command-name>/model</command-name><command-args>opus</command-args>")).toBe("/model opus");
     expect(cleanUserText("<local-command-stdout></local-command-stdout>")).toBe("");
     expect(cleanUserText("<local-command-stdout>Compacted</local-command-stdout>")).toBe("Compacted");

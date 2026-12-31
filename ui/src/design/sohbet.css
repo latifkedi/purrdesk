@@ -29,6 +29,7 @@
 .chat-empty { margin: auto; text-align: center; max-width: 32rem; }
 .chat-empty > svg { color: var(--text-3); }
 .chat-empty > p { margin: var(--sp-2) 0 0; }
+.chat-empty > .btn { margin-top: var(--sp-3); }
 .chat-empty kbd { font: inherit; color: var(--text-2); }
 .chat-turn-note { align-self: center; margin: 0; font-size: var(--fs-small, 0.8rem); }
 .chat-older { align-self: center; margin-bottom: var(--sp-2); }

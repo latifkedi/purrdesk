@@ -3399,7 +3399,8 @@ mod tests {
         // Snapshot betiği üst çerçeve denetler ve şifre değeri okumaz
         assert!(AGENT_SNAPSHOT_JS.contains("window.top !== window"));
         assert!(AGENT_SNAPSHOT_JS.contains("password \\\"•••\\\""));
-        assert!(!AGENT_SNAPSHOT_JS.contains(".value"));
+        // Şifre kutusunun yalnız dolu olup olmadığına bakılır, değeri özete yazılmaz
+        assert!(!AGENT_SNAPSHOT_JS.replace("(el.value ? \" [dolu]\" : \"\")", "").contains(".value"));
         // Yazma betiği şifre alanını kesin engeller
         let js = build_agent_act_js("type", "e1", "merhaba", 0).unwrap();
         assert!(js.contains("!false && cardLike"), "izin verilmeden kart alanına yazılmaz");

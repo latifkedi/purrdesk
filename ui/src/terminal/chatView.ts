@@ -85,13 +85,16 @@ function toolSummary(m: SohbetMessage): string {
   return m.tool_input_json.replace(/\s+/g, " ").slice(0, 140);
 }
 
+// eslint-disable-next-line no-control-regex
+const COLORS = /\x1b\[[0-9;?]*[@-~]/g; // terminal renk kodları
+
 /**
  * Claude Code dökümündeki kullanıcı mesajı iç işaretlerini okunur hâle getirir: "/compact" gibi komutlar
  * <command-name>/<command-args> etiketleriyle, yerel komut çıktısı <local-command-stdout> ile, hatırlatmalar
- * <system-reminder> ile yazılır. Komut adı ve argümanı kalır, hatırlatmalar ve boş çıktılar düşer.
+ * <system-reminder> ile, uzun yapıştırılan metin <pasted_content id="…"> ile yazılır. Komut adı ve argümanı kalır, hatırlatmalar ve boş çıktılar düşer.
  */
 export function cleanUserText(text: string): string {
-  let t = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "");
+  let t = text.replace(COLORS, "").replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "");
   const name = /<command-name>([\s\S]*?)<\/command-name>/.exec(t);
   if (name) {
     const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t);
@@ -99,6 +102,10 @@ export function cleanUserText(text: string): string {
   }
   t = t.replace(/<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/g, (_m, inner: string) => inner.trim());
   t = t.replace(/<command-message>[\s\S]*?<\/command-message>/g, "");
+  // "!" ile çalıştırılan kabuk komutu ve çıktısı.
+  t = t.replace(/<bash-input>([\s\S]*?)<\/bash-input>/g, (_m, inner: string) => `! ${inner.trim()}`);
+  t = t.replace(/<bash-(stdout|stderr)>([\s\S]*?)<\/bash-\1>/g, (_m, _k, inner: string) => (inner.trim() ? `${inner.trim()}\n` : ""));
+  t = t.replace(/<\/?pasted_content\s+id="[^"\n]{1,40}">\n?/g, "");
   return t.trim();
 }
 
@@ -148,6 +155,12 @@ export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
     }
     const text = m.role === "user" ? cleanUserText(raw) : raw;
     if (!text) continue;
+    // Claude Code'un kendi yanıtladığı komutun ("/context", "!komut") çıktısı istem değildir: yanıt yerinde, olduğu gibi durur.
+    if (m.role === "user" && /^<(?:local-command-stdout|bash-stdout|bash-stderr)>/.test(raw)) {
+      const fence = text.includes("```") ? "~~~~" : "```";
+      out.push({ kind: "assistant", idx: m.idx, text: text.includes("\n") ? `${fence}\n${text}\n${fence}` : text, ts: m.ts });
+      continue;
+    }
     if (m.role === "user") open = [];
     out.push({ kind: m.role === "user" ? "user" : "assistant", idx: m.idx, text, ts: m.ts });
   }

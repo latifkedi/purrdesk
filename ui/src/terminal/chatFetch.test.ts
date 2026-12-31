@@ -41,6 +41,9 @@ describe("sohbet görünümü durumu", () => {
     const items = toChatItems([call(0, "yavaş"), call(1, "hızlı"), done(2, 1, "Exit code 1\nhızlı"), msg({ idx: 3, role: "assistant", text: "Bu arada" }), done(4, 0, "yavaş")]);
     expect(items[0]).toMatchObject({ calls: [{ summary: "yavaş", output: "yavaş" }, { summary: "hızlı", output: "Exit code 1\nhızlı" }] });
     // Çağrısı yüklenmemiş sayfada kalan sonuç başka çağrıya yazılmaz; önceki turun açık çağrısı da sonrakinin sonucunu almaz.
+    const own = toChatItems([msg({ idx: 0, role: "user", text: "<bash-input>ls</bash-input>" }), msg({ idx: 1, role: "user", text: "<bash-stdout>\u001b[1ma.txt\u001b[0m\nb.txt</bash-stdout><bash-stderr></bash-stderr>" }),
+      msg({ idx: 2, role: "user", text: "<local-command-stdout>Unknown command: /yok</local-command-stdout>" })]);
+    expect(own).toMatchObject([{ kind: "user", text: "! ls" }, { kind: "assistant", text: "```\na.txt\nb.txt\n```" }, { kind: "assistant", text: "Unknown command: /yok" }]);
     expect(toChatItems([call(10, "a"), done(11, 3, "eski")])[0]).toMatchObject({ calls: [{ summary: "a" }] });
     expect((toChatItems([call(10, "a"), done(11, 3, "eski")])[0] as { calls: { output?: string }[] }).calls[0].output).toBeUndefined();
     const two = toChatItems([call(0, "kesilen"), msg({ idx: 1, role: "user", text: "başka" }), call(2, "b"), done(3, null, "b")]);
