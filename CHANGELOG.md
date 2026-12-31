@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 0.8.12 — 2026-12-31 (preview)
+
+Includes 0.8.10 and 0.8.11.
+
+- Codex: with several Codex terminals in one folder, `/new` in one of them moves that chat view to the new conversation.
+- Agents can open a search or filter address directly (`?q=…`, page numbers, `#/…` pages of web apps) instead of typing into the page's search box. If an address carries a sign-in code, key or session, that part is still dropped.
+
 ## 0.8.11 — 2026-12-31 (preview)
 
 A second round on the chat view and the agent's browser. Includes 0.8.10.

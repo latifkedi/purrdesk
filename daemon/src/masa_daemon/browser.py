@@ -25,12 +25,13 @@ import threading
 import time
 import unicodedata
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from . import protocol as p
 from .db.store import Database, SafeModeError
 from .history.ingest import clean as clean_utf8, fold, strip_marks
 from .history.service import fts_query, snippet, terms_of
+from .sohbet.redact import mask_secrets
 from .ws_control import ControlError
 
 LOG = logging.getLogger("masa.browser")
@@ -617,6 +618,25 @@ def sanitize_visit_url(url: str, *, allow_auth_path: bool = False, keep_video: b
     clean_path = _strip_path_params(parts.path)  # ;jsessionid=... / %3b... yol parametreleri de sorgu gibi atılır
     clean_url = f"{scheme}://{_url_host(host)}{port_suffix}{clean_path}{_video_query(host, clean_path, parts.query) if keep_video else ''}"
     return SanitizedUrl(clean_url, host, "ok")
+
+
+# Adresin sırrı taşıyan bölümleri (giriş kodu, anahtar, oturum): ajanın gideceği adrese yazılmaz.
+_SECRET_PARAM_RE = re.compile(r"(?:^|[_.\-\[])(?:code|token|jwt|key|apikey|sig|signature|secret|pass|passwd|password|pwd|parola|sifre|"
+                              r"otp|pin|auth|session|sessionid|\w*sessid|sid|ticket|saml\w*|relaystate|credential|assertion)(?:$|[_.\-\]])", re.I)
+
+
+def _agent_url_tail(raw: str) -> str:
+    """Ajanın açacağı adresin ?sorgu ve #parça bölümü: arama, süzgeç, sayfa numarası ve uygulama yolu (#/…) kalır.
+    Giriş sayfasında ya da sır taşıyan tek bir alan varsa hiçbiri kalmaz."""
+    parts = urlsplit(raw.strip())
+    if _is_auth_path(parts.path):
+        return ""
+    for piece in (parts.query, parts.fragment.partition("?")[2] or parts.fragment):
+        for name, value in parse_qsl(piece, keep_blank_values=True):
+            plain = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+            if _SECRET_PARAM_RE.search(plain) or mask_secrets(f"{name}={value}") != f"{name}={value}":
+                return ""
+    return (f"?{parts.query}" if parts.query else "") + (f"#{parts.fragment}" if parts.fragment else "")
 
 
 def _row_to_visit(row: tuple[Any, ...]) -> p.BrowserVisit:
@@ -1247,13 +1267,13 @@ class BrowserService:
             if not params.url:
                 raise BrowserError("bad_request", "gezinme için geçerli http(s) adresi gerekli")
             ensure_no_e4_or_local_path(params.url, vault_root=self.vault_root)
-            # SSO/giriş yolları dahil: allow_auth_path=True; query/fragment/;param yine soyulur.
+            # SSO/giriş yolları dahil: allow_auth_path=True; sır taşıyan query/fragment ve ;param soyulur.
             san = sanitize_visit_url(params.url, allow_auth_path=True)
             if not san.ok or not san.url or not san.host:
                 raise BrowserError("forbidden_path", f"bu adrese ajanla gidilemez ({san.reason})")
             if self._host_blocked_for_agent(san.host, exclusions, san.url):
                 raise BrowserError("forbidden_path", "hariç tutulan siteye ajanla gidilemez")
-            clean_nav_url = san.url
+            clean_nav_url = san.url + _agent_url_tail(params.url)
             if params.page_id is None and not params.new_tab and self._agent_page:
                 # Kimlik verilmeyen gezinme ajanın kendi sekmesinde sürer; kullanıcının baktığı sayfa değişmez.
                 last_id, at = self._agent_page

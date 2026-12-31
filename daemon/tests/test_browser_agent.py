@@ -25,7 +25,7 @@ if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
 import masa_mcp as mcp  # noqa: E402
-from masa_daemon import auth, protocol as p  # noqa: E402
+from masa_daemon import browser, auth, protocol as p  # noqa: E402
 from masa_daemon.browser import AGENT_CONTROL_KEY, BrowserError, BrowserService  # noqa: E402
 from masa_daemon.db.store import Database  # noqa: E402
 
@@ -130,6 +130,15 @@ def test_sekmeler_haric_siteleri_gizler_kasa_ve_yanlis_sekme_reddedilir(env):
     assert nav_sso.url == "https://docs.example.com/login"
     assert any(r.action == "navigate" and r.url == "https://docs.example.com/login" for r in requested)
     assert "SECRET_CODE" not in json.dumps([r.model_dump() for r in requested])
+
+
+@pytest.mark.parametrize(("adres", "kalan"), [
+    ("https://www.google.com/search?q=vite+7&hl=tr", "?q=vite+7&hl=tr"), ("https://a.example.com/#/projeler/3", "#/projeler/3"),
+    ("https://a.example.com/liste?sayfa=2&siralama=yeni#alt", "?sayfa=2&siralama=yeni#alt"), ("https://a.example.com/x?zipcode=35&keyword=su", "?zipcode=35&keyword=su"),
+    ("https://a.example.com/x?q=1&access_token=abc", ""), ("https://a.example.com/x?q=1#id_token=abc", ""), ("https://a.example.com/x?accessToken=abc", ""),
+    ("https://a.example.com/#/don?code=abc", ""), ("https://a.example.com/x?PHPSESSID=1", ""), ("https://a.example.com/issues?state=open", "?state=open"), ("https://a.example.com/login?next=/panel", "")])
+def test_ajan_arama_adresini_acar_sir_tasiyan_sorgu_atilir(adres, kalan):
+    assert browser._agent_url_tail(adres) == kalan
 
 
 def test_sifre_alanli_sso_sayfasinda_ajan_gezinme_click_ozet_calisir_sifre_yazma_yasak(env):

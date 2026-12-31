@@ -71,6 +71,13 @@ describe("ajan istekleri", () => {
     expect(replies()[3].ok).toBe(true);
   });
 
+  it("arama adresi sorgusuyla açılır (sır ayıklamasını daemon yapar)", async () => {
+    const id = open("https://a.example.com/");
+    answer.browser_agent_act = "ok:new:quiet";
+    await run({ action: "navigate", page_id: id, url: "https://www.example.com/search?q=vite&hl=tr#sonuc" });
+    expect(calls.find((c) => c.cmd === "browser_navigate")?.args.url).toBe("https://www.example.com/search?q=vite&hl=tr#sonuc");
+  });
+
   it("tıklama sayfa açarsa yanıt yeni sayfayı anlatır ve açılan sekmeyi söyler", async () => {
     const id = open("https://a.example.com/");
     answer.browser_agent_act = (x: { action: string }) => {

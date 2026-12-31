@@ -1444,8 +1444,8 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
     if (req.action === "navigate") {
       const rawUrl = req.url ?? "";
       const norm = normalizeAddressInput(rawUrl);
-      const cleanUrl = norm.ok ? stripQueryFragment(norm.url) : "";
-      // SSO/giriş yolları dahil (auth_path serbest); query/fragment/;param soyulur, excluded/E4 yasakları sürer.
+      // Sır taşıyan ?sorgu ve #parça bölümünü daemon ayıklar (_agent_url_tail); arama ve sayfa numarası kalır.
+      const cleanUrl = norm.ok && stripQueryFragment(norm.url) ? norm.url : "";
       if (!norm.ok || !cleanUrl || agentBlocked(cleanUrl)) {
         await reply({ ok: false, message: "bu adrese ajanla gidilemez" });
         return;

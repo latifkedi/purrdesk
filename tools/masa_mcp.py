@@ -31,7 +31,7 @@ LOG = logging.getLogger("masa.mcp")
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_NAME = "masa"
-SERVER_VERSION = "0.8.11"
+SERVER_VERSION = "0.8.12"
 # MCP spesifikasyon sürümleri (modelcontextprotocol.io/specification); istemcininki desteklenirse aynısı döner
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_TEXT = 20_000  # araç yanıtı üst sınırı (karakter)
@@ -1212,7 +1212,7 @@ TOOLS.update({
         "Dahili tarayıcıda bir http(s) adresine gider veya yeni sekme açar (izin açık olmalı); sayfa yüklenince döner. "
         "Yanıtta sayfanın özeti (öğe numaraları ve metin) de gelir, ayrıca okuma. Kullanıcının baktığı sekmeyi bozmamak için kendi işine yeni_sekme=true ile başla, "
         "dönen sayfa_id'yi sonraki çağrılarda ver. "
-        "Güvenlik için adresin ?sorgu ve #parça bölümü atılır; arama için sayfadaki arama alanına yazın.",
+        "Arama ve süzgeç adresini (?q=...) doğrudan açabilirsin, arama kutusuna yazmaktan hızlıdır; giriş kodu ya da anahtar taşıyan sorgu atılır.",
         {
             "type": "object",
             "properties": {
