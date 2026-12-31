@@ -1061,11 +1061,14 @@ pub(crate) async fn browser_kasa_fill(
     }
 }
 
-/// v0.3 (6): Erişilebilirlik/snapshot tabanlı ref numaralı sayfa özeti (yalnız üst çerçeve, gizli öğe atlanır,
+/// v0.3 (6): Erişilebilirlik/snapshot tabanlı ref numaralı sayfa özeti (üst çerçeve ve aynı sitenin çerçeveleri, gizli öğe atlanır,
 /// şifre alanlarının değeri ASLA okunmaz).
 pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
   try {
     if (window.top !== window) return "";
+    // Aynı siteye ait çerçeveler (iframe, frame) sayfanın parçası sayılır; başka sitenin çerçevesine tarayıcı izin vermez.
+    const docs = [document];
+    let closed = 0;
     const vis = (el) => {
       if (!el || !el.isConnected) return false;
       if (el.getAttribute && el.getAttribute("aria-hidden") === "true") return false;
@@ -1092,7 +1095,23 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
         ...[el, ...el.querySelectorAll("i,span,svg")].map((x) => (/(?:^|\s)(?:fa|bi|mdi|ti|icon|glyphicon|lucide)-([a-z][a-z-]{2,})/.exec(x.getAttribute("class") || "") || [])[1])].find((x) => x && x.length > 1);
       return hint ? clean("simge: " + hint) : "";
     };
+    // Öğenin ekrandaki yeri: çerçevenin içindeyse çerçevelerin kendi yeri eklenir.
+    const placeOf = (el) => {
+      const r = el.getBoundingClientRect();
+      let top = r.top;
+      for (let w = el.ownerDocument.defaultView; w && w !== window && w.frameElement; w = w.parent) top += w.frameElement.getBoundingClientRect().top;
+      return { top, bottom: top + r.height };
+    };
+    for (let i = 0; i < docs.length && docs.length < 12; i++) {
+      for (const f of docs[i].querySelectorAll("iframe,frame")) {
+        if (!vis(f)) continue;
+        let d = null;
+        try { d = f.contentDocument; } catch (_) {}
+        if (d && d.body) docs.push(d); else closed++;
+      }
+    }
     const labelOf = (el) => {
+      const document = el.getRootNode && el.getRootNode().querySelector ? el.getRootNode() : el.ownerDocument;
       const al = el.getAttribute && el.getAttribute("aria-label");
       if (al) return clean(al);
       if (el.id) {
@@ -1103,7 +1122,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       }
       const by = el.getAttribute && el.getAttribute("aria-labelledby");
       if (by) {
-        const t = clean(by.split(/\s+/).map((id) => (document.getElementById(id) || {}).textContent || "").join(" "));
+        const t = clean(by.split(/\s+/).map((id) => ((document.getElementById && document.getElementById(id)) || {}).textContent || "").join(" "));
         if (t) return t;
       }
       const wrap = el.closest && /^(input|select|textarea)$/i.test(el.tagName) ? el.closest("label") : null;
@@ -1113,30 +1132,40 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     // Kullanıcının bu sayfada son tuş vuruşu: ajan onun yazdığı sırada odağı başka alana almaz (build_agent_act_js).
     if (!window.__masaUser) {
       window.__masaUser = { t: 0 };
-      addEventListener("keydown", (e) => { if (e.isTrusted && Date.now() > (window.__masaUser.agent || 0)) window.__masaUser.t = Date.now(); }, true);
     }
+    const typed = (e) => { if (e.isTrusted && Date.now() > (window.__masaUser.agent || 0)) window.__masaUser.t = Date.now(); };
+    for (const d of docs) if (!d.__masaKeys) { d.__masaKeys = 1; d.addEventListener("keydown", typed, true); }
     const refs = [];
     const lines = [];
     const cleanUrl = (location.origin || "") + (location.pathname || "");
     lines.push("URL: " + cleanUrl);
     lines.push("Başlık: " + clean(document.title));
-    const root = (() => {
-      const doc = document.scrollingElement || document.documentElement;
-      if (doc.scrollHeight > innerHeight + 40 || !document.elementFromPoint) return doc;
-      for (let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); e && e !== document.body; e = e.parentElement) {
+    const scroller = (d) => {
+      const w = d.defaultView, doc = d.scrollingElement || d.documentElement;
+      if (doc.scrollHeight > w.innerHeight + 40 || !d.elementFromPoint) return doc;
+      for (let e = d.elementFromPoint(w.innerWidth / 2, w.innerHeight / 2); e && e !== d.body; e = e.parentElement) {
+        const inner = docs.find((x) => x !== d && x.defaultView.frameElement === e);
+        if (inner) return scroller(inner);
         if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
       }
       return doc;
-    })();
-    const tall = root === (document.scrollingElement || document.documentElement) ? innerHeight : root.clientHeight;
+    };
+    const root = scroller(document);
+    const own = root.ownerDocument;
+    const tall = root === (own.scrollingElement || own.documentElement) ? own.defaultView.innerHeight : root.clientHeight;
     const span = Math.max(1, root.scrollHeight - tall);
     if (root.scrollHeight > tall + 40) lines.push("Kaydırma: %" + Math.min(100, Math.round(root.scrollTop / span * 100)));
-    const frames = Array.from(document.querySelectorAll("iframe")).filter(vis).length;
-    if (frames) lines.push("Not: sayfada " + frames + " çerçeve var, içleri okunamaz");
+    if (closed) lines.push("Not: sayfada başka siteden " + closed + " çerçeve var, içleri okunamaz");
     const sel = 'h1,h2,h3,a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="checkbox"],[role="switch"],[role="radio"],[role="tab"],[role="option"],[role="menuitem"],[contenteditable="true"]';
-    const shown = Array.from(document.querySelectorAll(sel)).slice(0, 4000).filter(vis);
+    // Açık gölge ağacı (web bileşeni) da taranır; bileşenin öğeleri bulunduğu belgenin sonuna eklenir.
+    const pick = (r, deep) => {
+      const out = Array.from(r.querySelectorAll(sel)).slice(0, 4000);
+      if (deep < 5) for (const h of Array.from(r.querySelectorAll("*")).slice(0, 20000)) if (h.shadowRoot) out.push(...pick(h.shadowRoot, deep + 1));
+      return out;
+    };
+    const shown = docs.flatMap((d) => pick(d, 0)).slice(0, 5000).filter(vis);
     // Önce ekranda duranlar: uzun sayfada kaydırıp yeniden özetleyince sıradaki öğeler de numara alır.
-    const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
+    const onScreen = (el) => { const r = placeOf(el); return r.bottom > 0 && r.top < innerHeight; };
     const near = shown.filter(onScreen);
     const nodes = near.concat(shown.filter((el) => !near.includes(el)));
     let used = 0, left = 0;
@@ -1187,7 +1216,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     window.__masaRefs = refs;
     const mainEl = document.querySelector("main,[role='main']");
     const area = mainEl && (mainEl.innerText || "").trim().length > 200 ? mainEl : document.body;
-    const body = String((area && area.innerText) || "").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const body = [area, ...docs.slice(1).map((d) => d.body)].map((x) => String((x && x.innerText) || "")).filter((x) => x.trim()).join("\n\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     if (body) {
       const room = Math.max(2000, 12000 - lines.join("\n").length);
       let from = 0;
@@ -1230,6 +1259,24 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
   try {{
     if (window.top !== window) return "err:subframe";
     const act = {act_j};
+    const docs = [document];
+    for (let i = 0; i < docs.length && docs.length < 12; i++) {{
+      for (const f of docs[i].querySelectorAll("iframe,frame")) {{
+        try {{ const d = f.contentDocument; if (d && d.body) docs.push(d); }} catch (_) {{}}
+      }}
+    }}
+    // Odak çerçevenin ya da web bileşeninin içindeyse asıl öğe.
+    const focused = () => {{
+      let a = document.activeElement;
+      for (let i = 0; a && i < 12; i++) {{
+        let inner = a.shadowRoot && a.shadowRoot.activeElement;
+        if (!inner && /^i?frame$/i.test(a.tagName || "")) {{ try {{ inner = a.contentDocument && a.contentDocument.activeElement; }} catch (_) {{}} }}
+        if (!inner) break;
+        a = inner;
+      }}
+      return a;
+    }};
+    const inside = (box, x) => {{ for (let n = x; n; n = n.parentNode || n.host) if (n === box) return true; return false; }};
     // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, şifre/kart. Yaklaşık tanıma: düğmenin yazısı (yaygın diller),
     // yazısı yoksa simgesinin adı, "Evet/Onayla" gibi genel yazıda açık pencerenin metni.
     const low = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
@@ -1259,7 +1306,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (!own && !typing && /^(evet|tamam|onayl?a|devam|kabul|eminim|bitir|tamamla|ok|okay|yes|confirm|continue|proceed|finish|complete|submit|ja|oui|s[ií]|да|确定|確認|はい|확인|نعم)([^a-zçğiöşü]|$)/.test(said)) {{
         const box = hit.closest && hit.closest("dialog[open],[role='dialog'],[role='alertdialog'],[aria-modal='true'],.modal");
         own = box ? riskWord(low(box.innerText || box.textContent).slice(0, 600)) : "";
-        if (!own && /^(onayl?a|bitir|tamamla|confirm|finish|complete)/.test(said) && /checkout|payment|odeme|satinal|siparis-?(onay|ozet)/.test(low(location.pathname))) own = "pay";
+        if (!own && /^(onayl?a|bitir|tamamla|confirm|finish|complete)/.test(said) && /checkout|payment|odeme|satinal|siparis-?(onay|ozet)/.test(low((hit.ownerDocument.location || location).pathname))) own = "pay";
       }}
       if (own || !f || !sends) return own;
       if (Array.from(f.elements).some((y) => /\bcc-/.test(low(attrOf(y, "autocomplete"))))) return "pay";
@@ -1268,14 +1315,17 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     }};
     if (act === "scroll") {{
       // Asıl kayan alan sayfanın içindeki bir kutu olabilir (uygulama düzeni): belge kaymıyorsa o kaydırılır.
-      const box = (() => {{
-      const doc = document.scrollingElement || document.documentElement;
-      if (doc.scrollHeight > innerHeight + 40 || !document.elementFromPoint) return doc;
-      for (let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); e && e !== document.body; e = e.parentElement) {{
-        if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
-      }}
-      return doc;
-    }})();
+      const scroller = (d) => {{
+        const w = d.defaultView, doc = d.scrollingElement || d.documentElement;
+        if (doc.scrollHeight > w.innerHeight + 40 || !d.elementFromPoint) return doc;
+        for (let e = d.elementFromPoint(w.innerWidth / 2, w.innerHeight / 2); e && e !== d.body; e = e.parentElement) {{
+          const inner = docs.find((x) => x !== d && x.defaultView.frameElement === e);
+          if (inner) return scroller(inner);
+          if (e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+        }}
+        return doc;
+      }};
+      const box = scroller(document);
       const before = box.scrollTop;
       box.scrollBy({{ top: {dy}, behavior: "instant" }});
       return box.scrollTop === before ? "ok:scroll_end" : "ok:scrolled";
@@ -1283,23 +1333,33 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     const now = Date.now();
     const watch = () => {{
       if (!window.__masaMut) {{
-        window.__masaMut = {{ t: now }};
-        new MutationObserver(() => {{ window.__masaMut.t = Date.now(); }}).observe(document, {{ subtree: true, childList: true, attributes: true, characterData: true }});
+        window.__masaMut = {{ t: now, nav: 0 }};
+      }}
+      const m = window.__masaMut;
+      for (const d of docs) {{
+        if (d.__masaSeen) continue;
+        d.__masaSeen = 1;
+        new MutationObserver(() => {{ m.t = Date.now(); }}).observe(d, {{ subtree: true, childList: true, attributes: true, characterData: true }});
+        if (d === document) continue;
+        // Çerçevede gezinme üst sayfaya bildirilmez: başladığı an yazılır, yeni belge görülünce biter.
+        m.t = now;
+        m.nav = 0;
+        d.defaultView.addEventListener("beforeunload", () => {{ m.nav = Date.now(); }});
       }}
     }};
     if (act === "mark") {{ window.__masaMark = 1; watch(); window.__masaMut.t = now; return "ok:marked"; }}
     if (act === "state") {{
       // Sayfa durumu: işaret duruyorsa aynı belge; "quiet" = belge okunabilir ve 100 ms'dir değişmiyor.
       watch();
-      const early = document.readyState === "loading" || location.href === "about:blank";
+      const early = docs.some((d) => d.readyState === "loading") || location.href === "about:blank" || now - (window.__masaMut.nav || 0) < 5000;
       return (window.__masaMark ? "ok:same:" : "ok:new:") + (early ? "loading" : now - window.__masaMut.t >= 100 ? "quiet" : "busy");
     }}
-    if (act === "find") return ((document.body && document.body.innerText) || "").toLowerCase().includes({text_j}.toLowerCase()) ? "ok:found" : "ok:missing";
+    if (act === "find") return docs.map((d) => (d.body && d.body.innerText) || "").join("\n").toLowerCase().includes({text_j}.toLowerCase()) ? "ok:found" : "ok:missing";
     const editable = (x) => !!x && (x.isContentEditable || /^(input|textarea)$/i.test(x.tagName || ""));
-    const typing = editable(document.activeElement) && document.hasFocus() && now - ((window.__masaUser || {{}}).t || 0) < 3000;
+    const typing = editable(focused()) && document.hasFocus() && now - ((window.__masaUser || {{}}).t || 0) < 3000;
     if (act === "key" && !{ref_idx}) {{
       if (typing) return "err:user_busy";
-      const at = document.activeElement;
+      const at = focused();
       if ({text_j} === "Enter" && !{sure} && at) {{ const why = riskOf(at, true); if (why) return ask(why, at); }}
       if (window.__masaUser) window.__masaUser.agent = now + 400;
       window.__masaMark = 1; watch(); window.__masaMut.t = now;
@@ -1308,12 +1368,13 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     const refs = window.__masaRefs;
     if (!Array.isArray(refs)) return "err:no_snapshot";
     const el = refs[{ref_idx} - 1];
-    if (!el || !el.isConnected) return "err:ref_not_found";
+    if (!el || !el.isConnected || !docs.includes(el.ownerDocument)) return "err:ref_not_found";
     const st = getComputedStyle(el);
     if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return "err:hidden";
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return "err:hidden";
-    const cur = document.activeElement;
+    const cur = focused();
+    const home = el.ownerDocument.defaultView;
     if (el.disabled || (el.getAttribute && el.getAttribute("aria-disabled") === "true")) return "err:disabled";
     if (typing && cur !== el) return "err:user_busy";
     if (act === "key") {{
@@ -1325,12 +1386,21 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     }}
     if (act === "click") {{
       if (!{sure}) {{ const why = riskOf(el, false); if (why) return ask(why, el); }}
-      if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
+      if (home !== window) el.scrollIntoView({{ block: "nearest", inline: "nearest", behavior: "instant" }});
+      else if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
       if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
       const at = el.getBoundingClientRect();
       // Üstünü başka bir şey (çerez kutusu, pencere) örtüyorsa kullanıcı da tıklayamazdı: ajan önce onu kapatmalı.
-      const top = document.elementFromPoint && document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-      if (top && top !== el && !el.contains(top) && !top.contains(el) && !(el.labels && Array.from(el.labels).some((l) => l.contains(top)))) return "err:covered";
+      let px = at.x + at.width / 2, py = at.y + at.height / 2;
+      const top = home.document.elementFromPoint && home.document.elementFromPoint(px, py);
+      if (top && !inside(el, top) && !inside(top, el) && !(el.labels && Array.from(el.labels).some((l) => l.contains(top)))) return "err:covered";
+      for (let w = home; w !== window && w.frameElement; w = w.parent) {{
+        const f = w.frameElement, fr = f.getBoundingClientRect();
+        px += fr.x + f.clientLeft;
+        py += fr.y + f.clientTop;
+        const over = f.ownerDocument.elementFromPoint && f.ownerDocument.elementFromPoint(px, py);
+        if (over && !inside(over, f)) return "err:covered";
+      }}
       window.__masaMark = 1; watch(); window.__masaMut.t = now;
       const init = {{ bubbles: true, cancelable: true, composed: true, button: 0, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
       el.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
@@ -1372,8 +1442,8 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         fire("input");
         fire("change");
       }} else if (el.isContentEditable) {{
-        getSelection().selectAllChildren(el);
-        if (!document.execCommand("insertText", false, val)) {{
+        home.getSelection().selectAllChildren(el);
+        if (!home.document.execCommand("insertText", false, val)) {{
           el.textContent = val;
           fire("input");
         }}
@@ -3075,6 +3145,16 @@ mod tests {
             };
             let (snap_us, act_us) = (timed(AGENT_SNAPSHOT_JS), timed(&build_agent_act_js("state", "", "", 0).unwrap()));
             let agent_step7 = [key_status, ask, events, scrolled, page_state];
+            // Aynı sitenin çerçevesi: özet içini okur, tıklama çerçevedeki düğmeye ulaşır.
+            eval(r#"document.body.innerHTML = '<iframe id="c" srcdoc="<p>Not dökümü</p><button>Notları göster</button>"></iframe>'; window.__cerceve = 0;
+                document.getElementById("c").addEventListener("load", (e) => { e.target.contentDocument.querySelector("button").addEventListener("click", () => { window.__cerceve += 1; }); window.__hazir = 1; }); "tamam""#);
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(3) && eval("window.__hazir || 0") != "1" {
+                pump();
+            }
+            let frame_text = eval(AGENT_SNAPSHOT_JS);
+            let frame_click = agent_act("click", "e1", "");
+            let frame_count = eval("window.__cerceve");
 
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
@@ -3088,6 +3168,8 @@ mod tests {
             );
 
             assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
+            assert!(frame_text.contains("Not dökümü") && frame_text.contains("Notları göster"), "çerçevenin içi okunmalı: {frame_text}");
+            assert_eq!((frame_click.as_str(), frame_count.as_str()), ("ok:clicked", "1"), "çerçevedeki düğmeye tıklanmalı");
             assert_eq!(total_hits, 0, "yerel dinleyiciye 0 bağlantı ulaşmalıydı, gelen: {hit_paths:?} | rapor: {report_str}");
             assert!(
                 !report_str.contains("\"tauri\":\"OK:200"),

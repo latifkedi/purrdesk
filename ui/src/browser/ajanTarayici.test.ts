@@ -281,6 +281,40 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
 
   const names = () => snap().split("\n").filter((l) => l.startsWith("[ref=")).map((l) => l.replace(/^\[ref=e\d+\] /, ""));
 
+  it("aynı sitenin çerçevesindeki ve web bileşenindeki öğeler okunur, tıklanır, yazılır; başka sitenin çerçevesi söylenir", () => {
+    document.body.innerHTML = '<h1>Dış</h1><iframe id="a"></iframe><iframe id="b"></iframe><x-kart></x-kart>';
+    Object.defineProperty(document.getElementById("b"), "contentDocument", { get: () => null });
+    const frame = document.getElementById("a") as HTMLIFrameElement;
+    const win = frame.contentWindow as unknown as { HTMLElement: typeof HTMLElement };
+    Object.defineProperty(win.HTMLElement.prototype, "innerText", { configurable: true, get(this: HTMLElement) { return this.textContent ?? ""; } });
+    win.HTMLElement.prototype.getBoundingClientRect = () => new DOMRect(10, 10, 100, 20);
+    win.HTMLElement.prototype.scrollIntoView = () => undefined;
+    const inner = frame.contentDocument!;
+    inner.body.innerHTML = "<p>Notlar burada</p><button>Notları göster</button><input aria-label='Öğrenci no'><button>Kaydı sil</button>";
+    const shadow = document.querySelector("x-kart")!.attachShadow({ mode: "open" });
+    shadow.innerHTML = "<button>Bileşen düğmesi</button>";
+    let clicks = 0;
+    inner.querySelector("button")!.addEventListener("click", () => { clicks += 1; });
+    shadow.querySelector("button")!.addEventListener("click", () => { clicks += 10; });
+    const text = snap();
+    expect(text).toContain("Notlar burada");
+    expect(text).toContain("başka siteden 1 çerçeve var");
+    const no = (label: string) => Number(new RegExp(`\\[ref=e(\\d+)\\][^\\n]*"${label}"`).exec(text)![1]);
+    expect(doAct({ action: "click", ref: no("Notları göster") })).toBe("ok:clicked");
+    expect(doAct({ action: "click", ref: no("Bileşen düğmesi") })).toBe("ok:clicked");
+    expect(clicks).toBe(11);
+    expect(doAct({ action: "type", ref: no("Öğrenci no"), text: "123" })).toBe("ok:typed");
+    expect(inner.querySelector("input")!.value).toBe("123");
+    expect(doAct({ action: "click", ref: no("Kaydı sil") })).toMatch(/^ask:delete:/);
+    expect(doAct({ action: "find", text: "notlar burada" })).toBe("ok:found");
+    // Çerçeve başka sayfaya geçerken durulmuş sayılmaz; eski öğeye tıklanmaz.
+    doAct({ action: "mark" });
+    frame.contentWindow!.dispatchEvent(new Event("beforeunload"));
+    expect(doAct({ action: "state" })).toBe("ok:same:loading");
+    frame.remove();
+    expect(doAct({ action: "click", ref: no("Notları göster") })).toBe("err:ref_not_found");
+  });
+
   it("yazısı düğmenin değerinde, resminde ya da simgesinde olan öğenin adı boş gelmez", () => {
     document.body.innerHTML = `<input type="submit" value="Giriş"><input type="button" value="7"><button><img alt="Klavye"></button>
       <button><svg><title>Yenile</title></svg></button><button><i class="fa fa-trash"></i></button><button id="ara-btn"></button>
