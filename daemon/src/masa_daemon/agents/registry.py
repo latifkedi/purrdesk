@@ -217,6 +217,7 @@ class AgentRegistry:
         # (terminal, ajan | None): terminalde çalışan ajan süreci her yoklamada bildirilir
         self.on_process: Callable[[str, str | None], Any] | None = None
         self._trees = oturum_dosyalari.ProcessTrees()
+        self._ran: dict[str, int] = {}  # Claude'un görüldüğü terminal → sonra üst üste kaç taramada görülmedi
         self._waiting_terms: set[str] = set()  # ajanı çalışan ama hook'u gelmeyen terminaller
         self._last_cli = 0.0
         self._known_terms: set[str] = set()
@@ -908,12 +909,28 @@ class AgentRegistry:
 
         items, pid_terminals, running = await asyncio.to_thread(_scan)
         self.reconcile_processes(items, pid_terminals=pid_terminals)
+        self._end_vanished(running)
         hooked = {e.terminal_id for e in self._agents.values() if e.last_hook_at and e.state not in state.FINAL}
         self._waiting_terms = {tid for tid, a in running.items() if a == "claude" and tid not in hooked}
         if self.on_process is not None:
             for tid, agent in running.items():
                 with contextlib.suppress(Exception):
                     self.on_process(tid, agent)
+
+    def _end_vanished(self, running: dict[str, str | None]) -> None:
+        """Süreci daha öğrenilmeden habersiz çöken hook'lu oturum "çalışıyor" kalmasın: terminalinde görülen ajan artık yok."""
+        missed = {tid: n + 1 for tid, n in self._ran.items() if tid in running and running[tid] is None and n < 2}
+        self._ran = {tid: 0 for tid, a in running.items() if a == "claude"} | missed
+        gone = {tid for tid, n in missed.items() if n == 2}  # iki tarama üst üste: süreç o an okunamamış olabilir
+        now, prev, ended = self.now_fn(), self.attention(), False
+        for e in self._agents.values():
+            if e.terminal_id in gone and e.pid is None and e.last_hook_at and e.provider == "claude" and e.state not in state.FINAL:
+                e.state, e.attention, e.attention_since, e.subagents, e.updated_at = "interrupted", False, None, 0, now
+                e.closed_at, ended = now, True
+                e.subagent_ids.clear()
+                self.hub.publish("agent.updated", e.model())
+        if ended:
+            self._publish_attention_if_changed(prev)
 
     async def start(self) -> None:
         if self._task is None:
