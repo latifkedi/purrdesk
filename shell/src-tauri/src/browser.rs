@@ -3196,7 +3196,14 @@ mod tests {
             eval(r#"document.body.innerHTML = '<style>ul{display:none}li:hover ul,li:has(button:hover) ul{display:block}</style><div style="height:90px"></div><li style="margin-left:150px;width:80px"><button>Menü</button><ul><a href="https://example.com/not">Not girişi</a></ul></li>'; "tamam""#);
             let closed_menu = eval(AGENT_SNAPSHOT_JS);
             let hover_status = agent_act("hover", "e1", "");
-            com::send_mouse(&core, &hover_event(&hover_status, zoom).expect("fare olayı")).unwrap();
+            eval(r#"window.__m = []; addEventListener("mousemove", (e) => window.__m.push([e.clientX, e.clientY])); window.__raf = 0; requestAnimationFrame(() => { window.__raf = 1; }); "x""#);
+            for (ad, z) in [("carpansiz", 1.0), ("carpanli", zoom), ("carpansiz2", 1.0), ("bolunmus", 1.0 / zoom)] {
+                com::send_mouse(&core, &hover_event(&hover_status, z).expect("fare olayı")).unwrap();
+                for _ in 0..12 {
+                    pump();
+                }
+                eprintln!("OLCUM {ad} {hover_status} m={} hover={} raf={} dpr={} kutu={}", eval("JSON.stringify(window.__m.splice(0))"), eval("String(document.querySelector('li').matches(':hover'))"), eval("window.__raf"), eval("devicePixelRatio + ' ' + innerWidth + 'x' + innerHeight + ' ' + document.visibilityState"), eval("JSON.stringify(document.querySelector('button').getBoundingClientRect())"));
+            }
             let start = Instant::now();
             let mut open_menu = String::new();
             while start.elapsed() < Duration::from_secs(3) && !open_menu.contains("Not girişi") {
