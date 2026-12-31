@@ -59,6 +59,7 @@ results["sohbet.get"] = {
   session: { id: "claude:s-masa", provider: "claude", title: "Bölme ayracı", message_count: demo.length },
   messages: demo, total: demo.length, more: false,
 };
+results["terminal.transcript"] = { found: true, private: false, messages: demo, total: demo.length, more: false };
 results["sohbet.ingest"] = { started: false, already_running: false };
 const projectIds = new Set(((results.snapshot as Json).projects as Json[]).map((p) => p.id));
 

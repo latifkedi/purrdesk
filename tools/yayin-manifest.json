@@ -1,9 +1,9 @@
 {
   "$schema": "masa-yayin-manifest-v1",
-  "version": "0.8.8",
-  "tag": "v0.8.8",
+  "version": "0.8.10",
+  "tag": "v0.8.10",
   "channel": "preview",
-  "denendi": true,
-  "deneme_tarihi": "2026-12-31",
-  "notlar": "Preview 0.8.8: the maintainer installed this build and tried it by hand, and reported no problems. The tried installer was built from 845d49cd; the tagged commit differs only in documentation, a UI test and the public sync script."
+  "denendi": false,
+  "deneme_tarihi": "",
+  "notlar": "Preview 0.8.10 candidate. Not tried by hand yet."
 }

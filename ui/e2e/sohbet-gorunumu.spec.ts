@@ -42,10 +42,9 @@ async function mock(page: Page, rows: Row[], state = "running") {
             started_at: now / 1000 - 600, last_activity_at: now / 1000, account_id: null, account_label: null, worktree_id: null, limit_reached: false }],
           agents: [agent],
         });
-      } else if (req.cmd === "sohbet.ingest") reply({ started: false, already_running: false, read: true });
-      else if (req.cmd === "sohbet.get") {
+      } else if (req.cmd === "terminal.transcript") {
         const { offset = 0, limit = 200 } = req.data;
-        reply({ session: { id: "claude:s1", provider: "claude" }, messages: rows.slice(offset, offset + limit), total: rows.length, more: offset + limit < rows.length });
+        reply({ found: true, private: false, messages: rows.slice(offset, offset + limit), total: rows.length, more: offset + limit < rows.length });
       } else reply({});
     });
   });

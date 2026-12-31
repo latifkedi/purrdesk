@@ -139,6 +139,8 @@ class Terminal(M):
     title_full: str | None = None
     # v0.3: kabuk/terminal içinde çalışan canlı alt süreç var mı (boş kabuğu kapatma onayından ayırt etmek için)
     has_active_process: bool = False
+    # Bu terminalde şu an çalışan ajan (süreç adından); oturumu henüz bilinmese de sohbet görünümü yazılabilir olur
+    agent: Literal["claude", "codex"] | None = None
     cwd: str
     status: Literal["running", "exited"]
     exit_code: int | None = None
@@ -933,6 +935,23 @@ class SohbetSessionDetail(M):
     truncated: bool = False  # tek mesaj bütçeyi aştığı için metin alanları kısaltıldı
 
 
+class TerminalTranscriptParams(M):
+    id: Id  # terminal
+    provider: Literal["claude", "codex"]
+    session_id: Annotated[str, Field(min_length=1, max_length=256)]
+    offset: Annotated[int, Field(ge=0, le=10_000_000)] = 0
+    limit: Annotated[int, Field(ge=1, le=500)] = 200
+
+
+class TerminalTranscript(M):
+    """Açık terminaldeki oturumun dökümü (arşivden değil, ajanın kendi dosyasından)."""
+    found: bool  # dosya henüz yok: Claude Code ilk istemde açar
+    private: bool = False  # özel klasördeki oturum: gösterilmez
+    messages: list[SohbetMessage]
+    total: Annotated[int, Field(ge=0)]
+    more: bool
+
+
 class SohbetSilParams(M):
     id: Annotated[str, Field(min_length=1, max_length=256)]
 
@@ -1401,6 +1420,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "terminal.seal_cancel": (TerminalSealParams, Terminal),
     "terminal.set_hidden": (TerminalHiddenParams, Terminal),
     "terminal.commands": (TerminalFocusParams, SlashItems),
+    "terminal.transcript": (TerminalTranscriptParams, TerminalTranscript),
     "restore.run": (Empty, RestoreResult),
     "restore.dismiss": (Empty, Empty),
     "history.search": (HistorySearchParams, HistorySearchResult),

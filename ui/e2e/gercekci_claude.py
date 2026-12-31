@@ -1,7 +1,10 @@
 """Uçtan uca sınamanın Claude Code benzetimi: gerçek profillerin çalıştırdığı `claude` komutunun yerine geçer.
 
 `sahte_ajan.py`den farkı: kabuk içinde (pwsh -NoExit) çalışır, olayları gerçek köprüyle (tools/masa_hook.py) yollar, tur
-sürerken Esc ile kesilir, /clear ve /compact yeni oturum başlatır, `claude agents --json` sorgusunu yanıtlar. Ağa çıkmaz."""
+sürerken Esc ile kesilir, /clear ve /compact yeni oturum başlatır, `claude agents --json` sorgusunu yanıtlar. Ağa çıkmaz.
+
+SINAMA_HOOKSUZ=1: hook kurulmamış bilgisayar. Olay yollanmaz; gerçeğinin yazdığı `sessions/<pid>.json` yazılır, o da (2.1.358'de
+görüldüğü gibi) ilk tuşa kadar yoktur."""
 
 import ctypes
 import datetime
@@ -19,6 +22,7 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 HOME = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 STATUS = HOME / "sahte-durum"
+HOOKSUZ = os.environ.get("SINAMA_HOOKSUZ") == "1"
 CWD = os.getcwd()
 FOLDER = HOME / "projects" / re.sub(r"[^A-Za-z0-9]", "-", CWD)
 args = sys.argv[1:]
@@ -78,12 +82,29 @@ def say(text: str) -> None:
 
 
 def hook(name: str, **extra: object) -> None:
+    if HOOKSUZ:
+        return
     body = {"hook_event_name": name, "session_id": sid, "cwd": CWD, "transcript_path": str(FOLDER / f"{sid}.jsonl"),
             "permission_mode": "default", **extra}
     subprocess.run([sys.executable, os.environ["SINAMA_KOPRU"]], input=json.dumps(body).encode(), capture_output=True, timeout=10)
 
 
-def status(value: str | None) -> None:
+keyed = False
+opened = int(time.time() * 1000)
+
+
+def status(value: str | None, waiting_for: str = "") -> None:
+    if HOOKSUZ:
+        f = HOME / "sessions" / f"{os.getpid()}.json"
+        if value is None:
+            f.unlink(missing_ok=True)
+        elif keyed:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            now = int(time.time() * 1000)
+            f.write_text(json.dumps({"pid": os.getpid(), "sessionId": sid, "cwd": CWD, "startedAt": opened, "version": "2.1.358", "kind": "interactive",
+                                     "entrypoint": "cli", "status": value, "updatedAt": now, "statusUpdatedAt": now,
+                                     **({"waitingFor": waiting_for} if waiting_for else {})}), "utf-8")
+        return
     f = STATUS / f"{sid}.json"
     if value is None:
         f.unlink(missing_ok=True)
@@ -189,8 +210,12 @@ def turn(prompt: str) -> None:
             assistant({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": command}}, stop="tool_use")
             hook("PreToolUse", **ask)
             hook("PermissionRequest", **ask)
+            if HOOKSUZ:
+                status("waiting", "permission prompt")
             answer = choose(f"Bash command\n\n   {command}\n   Uzak depoya gönder", "Do you want to proceed?",
                             ["Yes", f"Yes, and don't ask again for {command} commands", "No, and tell Claude what to do differently (esc)"])
+            if HOOKSUZ:
+                status("busy")
             if "art arda" in prompt:
                 time.sleep(1.5)
             if answer == 2:
@@ -302,6 +327,9 @@ try:
             k = "\r"
         else:
             k = keys.get()
+        if not keyed:
+            keyed = True
+            status("idle")
         if k == "\x03":
             break
         if k == "\x1b\r":

@@ -104,6 +104,7 @@ class Terminal:
         self.has_active_process = has_active_process
         self._title_sig: tuple[int, int] | None = None  # son okunan oturum jsonl (mtime_ns, size)
         self.account_id, self.account_label, self.worktree_id = account_id, account_label, worktree_id
+        self.agent: str | None = None  # terminalde çalışan ajan süreci (claude | codex)
         self.limit_reached = False
         self.limit_at = 0.0  # bayrağın kalktığı an (monotonic)
         self.detector: profiles.RateLimitDetector | None = None
@@ -130,6 +131,7 @@ class Terminal:
             title=self.title, title_full=None if self.hidden else self.title_full,
             user_title=self.user_title,
             has_active_process=False if s.exited else self.has_active_process,
+            agent=None if s.exited else self.agent,  # type: ignore[arg-type]
             cwd=str(self.cwd),
             status="exited" if s.exited else "running", exit_code=s.exit_code,
             started_at=self.started_at, last_activity_at=s.last_activity_at)
@@ -244,6 +246,13 @@ class TerminalManager:
     def _set_active(self, term: Terminal, active: bool) -> None:
         if not term.session.exited and term.has_active_process != active:
             term.has_active_process = active
+            self.hub.publish("terminal.updated", term.model())
+
+    def set_agent(self, tid: str, agent: str | None) -> None:
+        """Ajan yoklaması: bu terminalde Claude ya da Codex süreci çalışıyor mu."""
+        term = self.terminals.get(tid)
+        if term is not None and not term.session.exited and term.agent != agent:
+            term.agent = agent
             self.hub.publish("terminal.updated", term.model())
 
     # --- P26: hesap bilgisi, otomatik geçiş, sürdürme ---

@@ -3151,6 +3151,22 @@
           "title": "Has Active Process",
           "type": "boolean"
         },
+        "agent": {
+          "anyOf": [
+            {
+              "enum": [
+                "claude",
+                "codex"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agent"
+        },
         "cwd": {
           "title": "Cwd",
           "type": "string"

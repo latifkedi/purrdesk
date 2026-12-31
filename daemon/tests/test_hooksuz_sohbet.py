@@ -1,0 +1,237 @@
+"""Hook kurulu olmayan bilgisayar: sohbet görünümü oturumu Claude Code'un kendi dosyalarından tanır ve dökümü okur.
+
+31.12.2026, Cebrail: terminalde Claude ile konuşurken sohbet görünümüne geçince ekran boş kalıyor, yazılamıyordu.
+Nedeni: Purrdesk oturumu yalnız hook'tan öğreniyordu, Setup ise hook kurmuyor."""
+
+import asyncio
+import json
+import os
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from masa_daemon import protocol as p
+from masa_daemon.agents import AgentRegistry, claude, oturum_dosyalari
+from masa_daemon.sohbet.canli import LiveTranscripts, setup_canli
+from masa_daemon.ws_control import ControlError, ControlHub
+
+SID = "8730a115-5dba-4730-a3ba-a2fd6b1b04f2"
+SID2 = "40c94cb5-f355-4346-a737-6df893a7dd17"
+
+
+@pytest.fixture
+def surec():
+    """Terminaldeki `claude` yerine geçen, yaşayan süreçler."""
+    acik: list[subprocess.Popen] = []
+
+    def ac() -> int:
+        acik.append(subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]))
+        return acik[-1].pid
+
+    yield ac
+    for x in acik:
+        x.kill()
+        x.wait()
+
+
+def _yaz(config, pid: int, sid: str = SID, status: str | None = "idle", at: int = 0, **ek):
+    d = config / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    row = {"pid": pid, "sessionId": sid, "cwd": "C:\\kod\\alfa", "kind": "interactive", "startedAt": 9_999_999_999_999, **ek}
+    if status:
+        row |= {"status": status, "statusUpdatedAt": at}
+    (d / f"{pid}.json").write_text(json.dumps(row), "utf-8")
+    (d / f"{pid}.abc.key").write_text("okunmamalı", "utf-8")
+
+
+def _kayit(dirs, pids: dict[str, int], ajan: str | None = "claude", cli=lambda: pytest.fail("komutla sorulmamalı")):
+    saat = SimpleNamespace(ms=int(time.time() * 1000))
+    reg = AgentRegistry(ControlHub("t", {"x"}, "0"), now_fn=lambda: saat.ms, probe_fn=cli)
+    terms = {t: SimpleNamespace(id=t, launch_id=f"l-{t}", project_id=None, session=SimpleNamespace(exited=False)) for t in pids}
+    reg.get_terminal = terms.get
+    reg.terminal_pids = lambda: dict(pids)
+    reg.session_dirs = lambda: list(dirs)
+    asil = reg._trees.scan
+    reg._trees.scan = lambda roots: (asil(roots)[0], dict.fromkeys(roots, ajan))
+    return reg, saat
+
+
+def _tur(reg):
+    asyncio.run(reg.poll_once())
+    return {a.session_id: a for a in reg.list()}
+
+
+def test_hooksuz_oturum_terminaline_baglanir_ve_durumu_izlenir(tmp_path, surec):
+    pid = surec()
+    reg, saat = _kayit([tmp_path], {"t1": pid})
+    gorulen, surecler = [], []
+    reg.on_session = lambda lid, sid: gorulen.append((lid, sid))
+    reg.on_process = lambda tid, a: surecler.append((tid, a))
+    _yaz(tmp_path, pid, at=10)
+    a = _tur(reg)[SID]
+    assert (a.terminal_id, a.state, a.attention, a.turns_done) == ("t1", "your_turn", False, 0)
+    assert gorulen == [("l-t1", SID)] and surecler == [("t1", "claude")]
+    assert reg._waiting_terms == {"t1"}  # hook gelmiyor: sık yoklanır
+
+    _yaz(tmp_path, pid, status="busy", at=20)
+    assert _tur(reg)[SID].state == "running"
+    _yaz(tmp_path, pid, status="waiting", at=30, waitingFor="permission prompt")
+    a = _tur(reg)[SID]
+    assert (a.state, a.attention) == ("permission", True)
+    _yaz(tmp_path, pid, status="busy", at=40)
+    assert _tur(reg)[SID].attention is False
+    saat.ms += 100  # "idle" kesindir, beklenmez: sıradaki istem hemen gidebilsin
+    _yaz(tmp_path, pid, status="idle", at=50)
+    a = _tur(reg)[SID]
+    assert (a.state, a.attention, a.turns_done) == ("your_turn", True, 1)
+
+
+def test_iki_yoklama_arasina_sigan_tur_da_sayilir(tmp_path, surec):
+    pid = surec()
+    reg, _ = _kayit([tmp_path], {"t1": pid})
+    _yaz(tmp_path, pid, at=10)
+    _tur(reg)
+    assert _tur(reg)[SID].turns_done == 0
+    _yaz(tmp_path, pid, at=25)
+    assert _tur(reg)[SID].turns_done == 1
+    assert _tur(reg)[SID].turns_done == 1
+
+
+def test_clear_yeni_oturuma_gecer_ve_resume_kapanani_yeniden_acar(tmp_path, surec):
+    pid = surec()
+    reg, _ = _kayit([tmp_path], {"t1": pid}, cli=lambda: None)
+    _yaz(tmp_path, pid, at=10)
+    _tur(reg)
+    _yaz(tmp_path, pid, SID2, at=10)
+    son = _tur(reg)
+    assert son[SID2].terminal_id == "t1" and (SID not in son or son[SID].state == "interrupted")
+    # /exit, sonra aynı kabukta `claude --resume`: yeni süreç, aynı oturum
+    (tmp_path / "sessions" / f"{pid}.json").unlink()
+    pid2 = surec()
+    reg._agents[SID2].pid = 2**22 + 1  # süreç kapandı
+    assert _tur(reg)[SID2].state == "interrupted"
+    reg.terminal_pids = lambda: {"t1": pid2}
+    _yaz(tmp_path, pid2, SID2, at=90)
+    a = _tur(reg)[SID2]
+    assert (a.terminal_id, a.state) == ("t1", "your_turn")
+
+
+def test_hookla_kapanan_oturum_kapanista_geri_acilmaz_surdurulunce_acilir(tmp_path, surec):
+    pid = surec()
+    reg, saat = _kayit([tmp_path], {"t1": pid})
+    for ad in ("SessionStart", "SessionEnd"):
+        ev = claude.to_event({"session_id": SID, "hook_event_name": ad}, saat.ms)
+        reg.apply(ev, terminal_id="t1", launch_id="l-t1")
+    _yaz(tmp_path, pid, startedAt=saat.ms - 500, status="idle", at=5)
+    assert SID not in _tur(reg)  # süreç kapanırken dosyası kısa süre daha durur
+    _yaz(tmp_path, pid, startedAt=saat.ms + 5000, status="idle", at=5)
+    assert _tur(reg)[SID].terminal_id == "t1"
+
+
+def test_baska_hesabin_oturumu_yalniz_purrdesk_terminalindeyse_gorunur(tmp_path, surec):
+    ici, disi = surec(), surec()
+    reg, _ = _kayit([tmp_path / "a", tmp_path / "b"], {"t1": ici})
+    _yaz(tmp_path / "b", ici, at=10)
+    _yaz(tmp_path / "b", disi, SID2, at=10)
+    assert set(_tur(reg)) == {SID}
+    _yaz(tmp_path / "a", disi, SID2, at=10)
+    assert set(_tur(reg)) == {SID, SID2}
+
+
+def test_dosya_yazmayan_eski_surumde_komutla_sorulur(tmp_path, surec):
+    pid = surec()
+    sorulan = []
+
+    def cli():
+        sorulan.append(1)
+        return [{"sessionId": SID, "pid": pid, "status": "idle", "cwd": "C:\\kod"}]
+
+    reg, _ = _kayit([tmp_path], {"t1": pid}, cli=cli)
+    assert _tur(reg)[SID].terminal_id == "t1" and sorulan == [1]
+
+
+def test_oturum_dosyasi_bozuk_olu_ve_anahtar_dosyalari_atlanir(tmp_path, surec):
+    assert oturum_dosyalari.read_sessions([tmp_path]) is None
+    pid = surec()
+    _yaz(tmp_path, pid)
+    d = tmp_path / "sessions"
+    (d / "1.json").write_text("{yarım", "utf-8")
+    (d / "2.json").write_text(json.dumps({"pid": 2**22 + 5, "sessionId": SID2}), "utf-8")
+    (d / "3.json").write_text(json.dumps({"pid": os.getpid(), "sessionId": SID2, "startedAt": 1000}), "utf-8")  # kimliği başkası aldı
+    assert [x["sessionId"] for x in oturum_dosyalari.read_sessions([tmp_path])] == [SID]
+
+
+@pytest.mark.parametrize("ad,komut,beklenen", [
+    ("claude.exe", (), "claude"), ("codex", (), "codex"), ("pwsh.exe", (), None), ("git.exe", ("git", "claude"), None),
+    ("node.exe", ("node", r"C:\npm\node_modules\@anthropic-ai\claude-code\cli.js"), "claude"),
+    ("node.exe", ("node", "/usr/lib/node_modules/@openai/codex/bin/codex.js"), "codex"),
+    ("node.exe", ("node", "server.js"), None)])
+def test_ajan_sureci_adindan_taninir(ad, komut, beklenen):
+    assert oturum_dosyalari.agent_of(ad, komut) == beklenen
+
+
+# --- döküm ---
+
+
+def _satir(rol: str, icerik, **ek) -> str:
+    return json.dumps({"type": rol, "cwd": "C:\\kod\\alfa", "timestamp": "2026-12-31T16:00:00Z",
+                       "message": {"role": rol, "content": icerik}, **ek}, ensure_ascii=False) + "\n"
+
+
+def _iste(live, **ek):
+    return live.get(p.TerminalTranscriptParams(id="t1", provider="claude", session_id=SID, **ek))
+
+
+def test_canli_dokum_artimli_okunur_yarim_satir_beklenir(tmp_path):
+    f = tmp_path / f"{SID}.jsonl"
+    live = LiveTranscripts(lambda *_: f if f.is_file() else None, "kasa")
+    assert _iste(live).found is False
+    f.write_text(_satir("user", "merhaba") + _satir("assistant", [{"type": "text", "text": "selam"}]), "utf-8")
+    d = _iste(live)
+    assert [(m.role, m.text) for m in d.messages] == [("user", "merhaba"), ("assistant", "selam")] and d.total == 2
+    yeni = _satir("user", "çok sağ ol")
+    with f.open("a", encoding="utf-8") as h:
+        h.write(yeni[:40])
+    assert _iste(live, offset=2).messages == []
+    with f.open("a", encoding="utf-8") as h:
+        h.write(yeni[40:])
+    d = _iste(live, offset=2)
+    assert [(m.idx, m.text) for m in d.messages] == [(2, "çok sağ ol")] and not d.more
+    f.write_text(_satir("user", "baştan"), "utf-8")  # dosya yeniden yazıldı
+    assert [m.text for m in _iste(live).messages] == ["baştan"]
+
+
+def test_canli_dokum_sirri_maskeler_ozel_klasoru_gostermez(tmp_path):
+    f = tmp_path / f"{SID}.jsonl"
+    live = LiveTranscripts(lambda *_: f, "kasa")
+    sir = "sk-ant-" + "api03-" + "a1B2" * 12
+    f.write_text(_satir("user", f"anahtar {sir}"), "utf-8")
+    assert sir not in _iste(live).messages[0].text
+    f.write_text(_satir("user", "x").replace("C:\\\\kod\\\\alfa", "C:\\\\kasa\\\\ozel\\\\gunluk"), "utf-8")
+    d = _iste(live)
+    assert (d.found, d.private, d.messages) == (False, True, [])
+
+
+def test_dokum_yalniz_o_terminalin_oturumu_icin_verilir(tmp_path):
+    cfg = tmp_path / ".claude" / "projects" / "x"
+    cfg.mkdir(parents=True)
+    (cfg / f"{SID}.jsonl").write_text(_satir("user", "merhaba"), "utf-8")
+    term = SimpleNamespace(id="t1", cwd=tmp_path, hidden=False, session_ids={SID})
+    terminals = SimpleNamespace(get=lambda t: term if t == "t1" else None, session_file=lambda *_: None)
+    kayitli = {}
+    app = SimpleNamespace(state=SimpleNamespace(config=SimpleNamespace(accounts=(), vault_root=tmp_path / "kasa"), terminals=terminals,
+                                                hub=SimpleNamespace(register=kayitli.__setitem__)))
+    setup_canli(app, tmp_path)
+
+    def sor(sid):
+        return asyncio.run(kayitli["terminal.transcript"](p.TerminalTranscriptParams(id="t1", provider="claude", session_id=sid)))
+
+    assert [m.text for m in sor(SID).messages] == ["merhaba"]
+    with pytest.raises(ControlError):
+        sor(SID2)
+    term.hidden = True
+    with pytest.raises(ControlError):
+        sor(SID)

@@ -20,6 +20,9 @@ export class GercekOrtam {
   private proc: ChildProcess | null = null;
   private info: { port: number; token: string } = { port: 0, token: "" };
 
+  /** `hookless`: Claude Code hook'u kurulmamış bilgisayar; `claude` npm kurulumundaki gibi node üzerinden açılır. */
+  constructor(private readonly hookless = false) {}
+
   get repo(): string { return join(this.root, "code", "alfa"); }
   get home(): string { return join(this.root, "ev"); }
 
@@ -41,8 +44,15 @@ export class GercekOrtam {
       + accounts.replaceAll("{ev}", home.replaceAll("\\", "/")));
     // npm kurulumundaki gibi iki dosya: kabuk .ps1'i, daemon .cmd'yi çalıştırır.
     const script = resolve("e2e/gercekci_claude.py");
-    writeFileSync(join(bin, "claude.cmd"), `@"${PYTHON}" "${script}" %*\r\n`);
-    writeFileSync(join(bin, "claude.ps1"), `& "${PYTHON}" "${script}" @args\nexit $LASTEXITCODE\n`);
+    let run = `"${PYTHON}" "${script}"`;
+    if (this.hookless) {
+      const cli = join(bin, "node_modules", "@anthropic-ai", "claude-code", "cli.js");
+      mkdirSync(join(cli, ".."), { recursive: true });
+      writeFileSync(cli, `const r = require("node:child_process").spawnSync(${JSON.stringify(PYTHON)}, [${JSON.stringify(script)}, ...process.argv.slice(2)], { stdio: "inherit" });\nprocess.exit(r.status ?? 1);\n`);
+      run = `"${process.execPath}" "${cli}"`;
+    }
+    writeFileSync(join(bin, "claude.cmd"), `@${run} %*\r\n`);
+    writeFileSync(join(bin, "claude.ps1"), `& ${run} @args\nexit $LASTEXITCODE\n`);
     await this.start();
   }
 
@@ -55,7 +65,8 @@ export class GercekOrtam {
     const proc = spawn(PYTHON, [...DAEMON_RUN, "--root", root, "--port", String(port)], {
       cwd: resolve("../daemon/src"), stdio: "ignore",
       env: { ...process.env, PATH: `${join(root, "bin")}${delimiter}${process.env.PATH ?? process.env.Path ?? ""}`, Path: undefined, USERPROFILE: home, HOME: home,
-        CODEX_HOME: join(home, ".codex"), MASA_DAEMON_JSON: json, SINAMA_KOPRU: resolve("../tools/masa_hook.py") },
+        CODEX_HOME: join(home, ".codex"), MASA_DAEMON_JSON: json, SINAMA_KOPRU: resolve("../tools/masa_hook.py"),
+        SINAMA_HOOKSUZ: this.hookless ? "1" : "" },
     });
     this.proc = proc;
     const deadline = Date.now() + 30_000;

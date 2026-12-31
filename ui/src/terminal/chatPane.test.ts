@@ -5,14 +5,18 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], calls: [] as string[], read: true, choice: null as unknown, locked: false, answered: [] as unknown[] }));
+const m = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], calls: [] as string[], priv: false, asks: false, sent: [] as string[], choice: null as unknown, locked: false, answered: [] as unknown[] }));
 vi.mock("./termPool", () => ({
-  pinTermInstance: () => undefined, sendPromptToTerminal: async () => "sent", interruptTerminal: () => true, hasOnlyImage: () => false,
+  pinTermInstance: () => undefined, sendPromptToTerminal: async (_id: string, text: string) => { m.sent.push(text); return "sent"; }, screenAsks: () => m.asks, interruptTerminal: () => true, hasOnlyImage: () => false,
   pollChoice: () => ({ choice: m.choice, locked: m.locked }), answerChoice: async (...a: unknown[]) => { m.answered.push(a); return "sent"; },
 }));
 vi.mock("../app/connection", () => ({ client: { request: vi.fn(async (cmd: string, p: Record<string, unknown>) => {
-  if (cmd === "sohbet.ingest") { m.calls.push(p.id ? "tek" : "tam"); return { started: false, already_running: false, read: m.read }; }
-  if (cmd === "sohbet.get") { const from = p.offset as number; return { messages: m.rows.slice(from, from + (p.limit as number)), total: m.rows.length }; }
+  m.calls.push(cmd);
+  if (cmd === "terminal.transcript") {
+    if (m.priv) return { found: false, private: true, messages: [], total: 0, more: false };
+    const from = p.offset as number;
+    return { found: m.rows.length > 0, private: false, messages: m.rows.slice(from, from + (p.limit as number)), total: m.rows.length, more: false };
+  }
   throw Object.assign(new Error("yok"), { code: "bad_request" });
 }) } }));
 
@@ -30,7 +34,7 @@ const open = async () => { const r = render(createElement(ChatPane, { terminalId
 
 beforeEach(() => {
   sid = `s${++n}`;
-  m.rows = []; m.calls = []; m.read = true; m.choice = null; m.locked = false; m.answered = [];
+  m.rows = []; m.calls = []; m.priv = false; m.asks = false; m.sent = []; m.choice = null; m.locked = false; m.answered = [];
   useStore.setState({ loaded: true, settings: {}, terminals: [{ id: "t1", status: "running" } as Terminal] });
   agent("your_turn");
 });
@@ -53,14 +57,67 @@ it("gönderilen istem hemen görünür; dökümdeki satırı gelince tek kalır"
   expect(screen.getByRole("button", { name: /^(?:Durdur|Stop)$/ })).toBeTruthy();
 });
 
-it("yalnız açık oturum okunur; arşiv onu tanımıyorsa tam tarama istenir", async () => {
-  row({ text: "a" });
+it("konuşma ajanın kendi dosyasından okunur: arşiv kapalıyken de görünür, tarama istenmez", async () => {
+  useStore.setState({ settings: { sohbet_arsiv_acik: false } });
+  row({ text: "arşivsiz yanıt" });
   await open();
-  expect(m.calls).toEqual(["tek"]);
-  m.read = false;
-  agent("running");
+  expect(screen.getByText("arşivsiz yanıt")).toBeTruthy();
+  expect(new Set(m.calls)).toEqual(new Set(["terminal.transcript"]));
+});
+
+it("ilk istemden önce dosya yoktur: boş ekran yerine yazılabilir kutu", async () => {
+  await open();
+  expect(screen.getByText(/henüz mesaj yok|No messages in this session/)).toBeTruthy();
+  expect((screen.getByRole("combobox") as HTMLTextAreaElement).disabled).toBe(false);
+});
+
+it("özel klasördeki konuşma gösterilmez, nedeni yazar", async () => {
+  m.priv = true;
+  await open();
+  expect(screen.getByText(/Bu klasör özel|This folder is private/)).toBeTruthy();
+});
+
+it("oturumu henüz bilinmeyen Claude'a yazılabilir; açılış sorusu ekrandayken istem gitmez", async () => {
+  useStore.setState({ agents: [], terminals: [{ id: "t1", status: "running", agent: "claude" } as Terminal] });
+  await open();
+  const input = screen.getByRole("combobox") as HTMLTextAreaElement;
+  expect(input.disabled).toBe(false);
+  m.asks = true;
+  fireEvent.change(input, { target: { value: "merhaba" } });
+  fireEvent.keyDown(input, { key: "Enter" });
   await wait();
-  expect(m.calls).toEqual(["tek", "tek", "tam"]);
+  expect(m.sent).toEqual([]);
+  expect(screen.getByText(/önce onu yanıtla|answer it first/)).toBeTruthy();
+  m.asks = false;
+  fireEvent.keyDown(input, { key: "Enter" });
+  await wait();
+  expect(m.sent).toEqual(["merhaba"]);
+  expect(screen.getByText("merhaba")).toBeTruthy(); // oturum tanınana dek de konuşmada görünür
+  row({ role: "user", text: "merhaba" });
+  row({ text: "selam" });
+  agent("your_turn");
+  await wait();
+  expect(screen.getAllByText("merhaba")).toHaveLength(1);
+  expect(screen.getByText("selam")).toBeTruthy();
+});
+
+it("ajan yoksa nedeni ve ne yapılacağı yazar; düğme Claude'u aynı terminalde açar", async () => {
+  useStore.setState({ agents: [] });
+  await open();
+  expect((screen.getByRole("combobox") as HTMLTextAreaElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /^(?:Claude'u aç|Open Claude)$/ }));
+  await wait();
+  expect(m.sent).toEqual(["claude"]);
+});
+
+it("biten oturumda istem kabuğa gitmez; yeni açılan ajan bir süre sonra yazılabilir olur", async () => {
+  useStore.setState({ terminals: [{ id: "t1", status: "running", agent: "claude" } as Terminal],
+    agents: [{ session_id: sid, provider: "claude", state: "interrupted", turns_done: 1, terminal_id: "t1", started_at: 1, updated_at: Date.now() - 7900 } as Agent] });
+  await open();
+  const input = () => screen.getByRole("combobox") as HTMLTextAreaElement;
+  expect(input().disabled).toBe(true); // süreç listesi henüz eski olabilir
+  await wait(200);
+  expect(input().disabled).toBe(false);
 });
 
 it("terminale gidip gelince konuşma bellekten açılır, yalnız yeni satır eklenir", async () => {

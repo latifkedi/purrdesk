@@ -2858,6 +2858,7 @@ export interface Terminal {
   user_title?: string | null;
   title_full?: string | null;
   has_active_process?: boolean;
+  agent?: "claude" | "codex" | null;
   cwd: string;
   status: "running" | "exited";
   exit_code?: number | null;
@@ -2981,6 +2982,29 @@ export interface TerminalSetHiddenRequest {
   id: string;
   cmd: "terminal.set_hidden";
   data: TerminalHiddenParams;
+}
+
+export interface TerminalTranscript {
+  found: boolean;
+  private?: boolean;
+  messages: SohbetMessage[];
+  total: number;
+  more: boolean;
+}
+
+export interface TerminalTranscriptParams {
+  id: string;
+  provider: "claude" | "codex";
+  session_id: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface TerminalTranscriptRequest {
+  v: 1;
+  id: string;
+  cmd: "terminal.transcript";
+  data: TerminalTranscriptParams;
 }
 
 export interface TerminalUpdatedEvent {
@@ -3511,6 +3535,7 @@ export type ControlRequest =
   | TerminalSealCancelRequest
   | TerminalSetHiddenRequest
   | TerminalCommandsRequest
+  | TerminalTranscriptRequest
   | RestoreRunRequest
   | RestoreDismissRequest
   | HistorySearchRequest
@@ -3694,6 +3719,7 @@ export interface Commands {
   "terminal.seal_cancel": { params: TerminalSealParams; result: Terminal };
   "terminal.set_hidden": { params: TerminalHiddenParams; result: Terminal };
   "terminal.commands": { params: TerminalFocusParams; result: SlashItems };
+  "terminal.transcript": { params: TerminalTranscriptParams; result: TerminalTranscript };
   "restore.run": { params: Empty; result: RestoreResult };
   "restore.dismiss": { params: Empty; result: Empty };
   "history.search": { params: HistorySearchParams; result: HistorySearchResult };

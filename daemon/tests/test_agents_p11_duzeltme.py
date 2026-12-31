@@ -238,11 +238,11 @@ def test_b5_surec_agaci_taramasi_to_thread_icinde(monkeypatch):
     main = threading.get_ident()
     seen: list[int] = []
 
-    def spy(a, b):
+    def spy(roots):
         seen.append(threading.get_ident())
-        return False
+        return {}, {}
 
-    monkeypatch.setattr(registry, "_pid_in_tree", spy)
+    monkeypatch.setattr(reg._trees, "scan", spy)
     reg.terminal_pids = lambda: {"t1": 1}
     reg.probe_fn = lambda: [{"sessionId": "s1", "pid": os.getpid(), "status": "busy"}]
     asyncio.run(reg.poll_once())

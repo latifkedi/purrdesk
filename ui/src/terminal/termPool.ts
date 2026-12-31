@@ -406,6 +406,8 @@ useStore.subscribe((state, prev) => {
   for (const t of prev.terminals) {
     if (alive.has(t.id)) continue;
     forgetTerminal(t.id);
+    lastPrompt.delete(t.id);
+    cut.delete(t.id);
     parkedAnchors.delete(t.id);
     stuckPrompts.delete(t.id);
     lastSize.delete(t.id);
@@ -482,6 +484,8 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
   const waiting = left !== undefined && seen > (left.touched ? left.before : 0);
   if (waiting && left.body !== body) return Promise.resolve("blocked");
   stuckPrompts.delete(id);
+  if (!waiting) clearRestored(id, inst);
+  lastPrompt.set(id, body);
   const before = waiting ? left.before : countOnScreen(inst.term, body);
   if (!waiting && !inst.sock.write(/[\n\t]/.test(body) ? `\x1b[200~${body}\x1b[201~` : body)) return Promise.resolve("failed");
   const held: (() => void)[] = [];
@@ -502,8 +506,9 @@ const isNewlineKey = (e: KeyboardEvent) => e.key === "Enter" && e.shiftKey && !e
 function takesNewline(id: string): boolean {
   const s = useStore.getState();
   const state = agentForTerminal(s.agents, id)?.state;
-  if (state !== undefined) return state !== "ended" && state !== "interrupted";
-  return profileTool(s.terminals.find((x) => x.id === id)?.profile ?? "") !== null;
+  if (state !== undefined && state !== "ended" && state !== "interrupted") return true;
+  const term = s.terminals.find((x) => x.id === id);
+  return state === undefined ? Boolean(term?.agent) || profileTool(term?.profile ?? "") !== null : false;
 }
 
 const PASTE_IMAGE = "\x1bv"; // Alt+V
@@ -514,7 +519,8 @@ export function hasOnlyImage(data: Pick<DataTransfer, "items" | "types"> | null)
 }
 /** Yalnız Claude Code'un panodan görsel tuşu biliniyor; öteki araçlarda tuş uydurulmaz. */
 function readsClipboardImage(id: string): boolean {
-  return profileTool(useStore.getState().terminals.find((x) => x.id === id)?.profile ?? "") === "claude";
+  const term = useStore.getState().terminals.find((x) => x.id === id);
+  return term?.agent === "claude" || profileTool(term?.profile ?? "") === "claude";
 }
 /** Sohbet kutusuna yapıştırılan görseli ajanın kendi kutusuna ekletir; sonraki istemle birlikte gider. */
 export function pasteImageToTerminal(id: string): boolean {
@@ -539,13 +545,14 @@ export function interruptTerminal(id: string): boolean {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online") return false;
   noteErase(id);
+  cut.add(id);
   if (!inst.pending) return inst.sock.write("\x1b");
   inst.pending.push(() => { inst.sock.write("\x1b"); });
   return true;
 }
 
-/** Ajanın terminalde o an sorduğu seçim (izin isteği); ekran henüz kuruluyorsa ya da biçim tanınmıyorsa null. */
-export function screenChoice(id: string): TermChoice | null {
+/** Terminalin görünen satırları; ekran henüz kuruluyorsa null. */
+function screenLines(id: string): string[] | null {
   const inst = pool.get(id);
   if (!inst || inst.state !== "online" || inst.exitCode !== null || !inst.queue.idle) return null;
   const buf = inst.term.buffer.active;
@@ -557,7 +564,29 @@ export function screenChoice(id: string): TermChoice | null {
     if (line?.isWrapped && lines.length) lines[lines.length - 1] += text; else lines.push(text);
   }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  return readTermChoice(lines);
+  return lines;
+}
+
+/** Ajanın terminalde o an sorduğu seçim (izin isteği); ekran henüz kuruluyorsa ya da biçim tanınmıyorsa null. */
+export function screenChoice(id: string): TermChoice | null {
+  const lines = screenLines(id);
+  return lines && readTermChoice(lines);
+}
+
+/** Ekranda işaretli bir seçim listesi açık mı (klasöre güven, giriş yöntemi…)? Sorusu okunamasa da olur: o sırada yazılan
+ *  metin ve Enter soruyu yanıtlardı. */
+export const screenAsks = (id: string): boolean => (screenLines(id) ?? []).slice(-14).some((l) => /^[\s│┃]*[❯›]\s*\d{1,2}[.)]\s/.test(l));
+
+/** Claude Code, yanıt başlamadan kesilen istemi kendi kutusuna geri yazar: sonraki istem onun sonuna yapışıp tek mesaj
+ *  olarak giderdi. Kesilen istem kutuda duruyorsa silinir (Ctrl+U, satır başına bir). */
+const lastPrompt = new Map<string, string>();
+const cut = new Set<string>();
+function clearRestored(id: string, inst: { sock: { write(data: string): boolean } }): void {
+  const body = lastPrompt.get(id);
+  if (!cut.delete(id) || !body) return;
+  const head = body.split("\n")[0].trim().slice(0, 24);
+  const box = (screenLines(id) ?? []).slice(-14).some((l) => /^[\s│┃]*[❯›>]\s?/.test(l) && l.replace(/^[\s│┃]*[❯›>]\s*/, "").startsWith(head));
+  if (box) inst.sock.write("\x15".repeat(Math.min(40, body.split("\n").length + 1)));
 }
 
 /** Yanıtı yazılmış ama ekrandan henüz kalkmamış soru. Ajan yavaşsa ikinci bir Enter sıradaki soruya giderdi: bu kayıt
@@ -592,7 +621,7 @@ export async function answerChoice(id: string, key: string, index: number, askin
   const alive = () => pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null;
   const permission = () => {
     const s = agentForTerminal(useStore.getState().agents, id)?.state;
-    return s === "permission" || (asking && (s === "tool" || s === "running"));
+    return s === "permission" || (asking && (s === undefined || s === "tool" || s === "running" || s === "ended" || s === "interrupted"));
   };
   const held: (() => void)[] = [];
   inst.pending = held; // arada başka yazım ya da istem araya giremez

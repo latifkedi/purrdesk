@@ -18,7 +18,7 @@ import type { ChatItem, SentPrompt, ToolCall } from "./chatView";
 import { ChatPermission } from "./ChatPermission";
 import { Tools } from "./ChatSteps";
 import { commandText, stepName } from "./toolSteps";
-import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, sendPromptToTerminal } from "./termPool";
+import { hasOnlyImage, interruptTerminal, pasteImageToTerminal, screenAsks, sendPromptToTerminal } from "./termPool";
 import { enqueuePrompt, holdQueue, noteDirectSend, QUEUE_LIMIT } from "./promptQueue";
 import { hasUnsentInput } from "./terminalInput";
 import { sendProblem } from "./agentSend";
@@ -31,12 +31,18 @@ import { contextLevel } from "../lib/p27";
 import { formatToolName } from "../lib/agents";
 
 const PAGE = 200;
-const POLL_MS = 3500;
-/** Ajan çalışırken: yalnız bu oturumun dosyası okunduğu için sık sorulabilir. */
-const POLL_BUSY_MS = 1200;
-const INGEST_MS = 3000;
-// Tam tarama tüm dökümleri gezer: birden çok bölme sohbet görünümündeyken de en çok INGEST_MS'de bir istenir.
-const lastIngest = { at: 0 };
+const POLL_MS = 2500;
+/** Ajan çalışırken: yalnız bu oturumun dosyasına eklenen satırlar okunduğu için sık sorulabilir. */
+const POLL_BUSY_MS = 700;
+/** Biten oturumun terminalinde yeni açılan ajan, süreç yoklaması yenilenecek kadar beklenir: eski süreç yeni sanılmasın. */
+const RELAUNCH_MS = 8000;
+
+/** Oturumun dökümü, ajanın kendi dosyasından. Dosya henüz açılmadıysa (ilk istem yazılmadı) boş konuşmadır. */
+const readTranscript = (id: string, sid: string, session: string | null) => async (offset: number, limit: number) => {
+  const d = await client.request("terminal.transcript", { id, provider: sid.startsWith("codex:") ? "codex" : "claude", session_id: session ?? "", offset, limit });
+  if (d.private) throw Object.assign(new Error("private"), { code: "private" });
+  return d;
+};
 
 /** Bekleyen adımın girdisinin tamamı: komut olduğu gibi, öteki araçlarda okunur JSON. */
 function fullInput(messages: readonly SohbetMessage[], call: ToolCall | undefined): string {
@@ -152,14 +158,25 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const agents = useStore((s) => s.agents);
   const exited = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.status === "exited");
   const isPrivate = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.hidden === true);
-  // Döküm sohbet arşivinden gelir; arşiv kapalıysa hiç dolmaz.
-  const archiveOff = useStore((s) => s.settings["sohbet_arsiv_acik"] === false);
   const reduceMotion = useStore((s) => s.settings["reduce_motion"] === true);
-  const agent = useMemo(() => agentForTerminal(agents, terminalId), [agents, terminalId]);
+  // Terminalde şu an çalışan ajan süreci; oturumu henüz bilinmiyor olabilir (Claude Code dosyasını sonradan açar).
+  const running0 = useStore((s) => s.terminals.find((x) => x.id === terminalId)?.agent ?? null);
+  const known = useMemo(() => agentForTerminal(agents, terminalId), [agents, terminalId]);
+  const over = known?.state === "ended" || known?.state === "interrupted" ? known.updated_at : null;
+  const [relaunched, setRelaunched] = useState<number | null>(null); // bu anda biten oturumun ardından yeni ajan açılmış
+  useEffect(() => {
+    if (over === null || !running0) return;
+    const h = setTimeout(() => setRelaunched(over), Math.max(0, over + RELAUNCH_MS - Date.now()));
+    return () => clearTimeout(h);
+  }, [over, running0]);
+  const fresh0 = running0 !== null && !exited && (known === null || (over !== null && relaunched === over)) ? running0 : null;
+  const agent = fresh0 ? null : known;
+  const provider = agent?.provider ?? fresh0;
   // Antigravity ve OpenCode dökümü sohbet arşivinde mesaj olarak yok: bu ajanlarda görünüm açıkça desteklenmediğini söyler.
-  const otherProvider = useMemo(() => (agent ? null : agents.find((a) => a.terminal_id === terminalId)?.provider ?? null), [agent, agents, terminalId]);
-  // Gizli oturumlar sohbet arşivine yazılmaz; döküm hiç gelmeyeceği için hiç sorgulanmaz.
-  const sid = agent && !isPrivate && !archiveOff ? archiveIdFor(agent) : null;
+  const otherProvider = useMemo(() => (provider ? null : agents.find((a) => a.terminal_id === terminalId)?.provider ?? null), [provider, agents, terminalId]);
+  // Gizli oturumun dökümü verilmez; hiç sorgulanmaz.
+  const sid = agent && !isPrivate ? archiveIdFor(agent) : null;
+  const session = agent?.session_id ?? null;
   // Terminale dönüp gelince konuşma bellekteki hâliyle hemen açılır, yalnız yeni satırlar istenir.
   const [first] = useState(() => (sid ? readKept(sid) : null));
   const [messages, setMessages] = useState<SohbetMessage[]>(first?.messages ?? []);
@@ -181,7 +198,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const [note, setNote] = useState("");
   const [stopping, setStopping] = useState(false);
   const [resuming, setResuming] = useState(false);
-  const resume = agent?.state === "ended" ? resumeCommand(agent) : null;
+  const resume = over !== null && agent ? resumeCommand(agent) : null;
   const paneRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -221,18 +238,10 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         if (old) { setMessages(old.messages); setLoadedFor(sid); }
       });
     }
-    const get = (offset: number, limit: number) => client.request("sohbet.get", { id: sid, offset, limit });
+    const get = readTranscript(terminalId, sid, session);
     const tick = async () => {
       const began = Date.now();
       try {
-        // Önce yalnız bu oturumun dosyası okunur; arşiv onu henüz tanımıyorsa tam tarama istenir.
-        const one = await client.request("sohbet.ingest", { id: sid }).catch(() => null);
-        if (!one?.read && !one?.already_running && Date.now() - lastIngest.at >= INGEST_MS) {
-          lastIngest.at = Date.now();
-          const r = await client.request("sohbet.ingest", { full: false }).catch(() => null);
-          // Tarama arka planda başlar; yeni satırlar arşive düşsün diye kısa bekle (yoksa bir tur geç görünür).
-          if (r?.started && alive) await new Promise((res) => setTimeout(res, 900));
-        }
         // Henüz sayfa yüklenmediyse uzun oturumun son sayfasından başlar (baştan 200 mesaj değil).
         const d = await fetchNew(get, nextOffset.current, PAGE);
         if (!alive) return;
@@ -252,9 +261,11 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         }
       } catch (e) {
         if (alive) {
-          // Oturum arşivden silindiyse bellekteki kopya da gösterilmez.
+          // Oturum artık bu terminalde değilse bellekteki kopya da gösterilmez.
           if ((e as { code?: string } | null)?.code === "not_found") { saveKept(sid, null); nextOffset.current = 0; setLoadedFor(null); }
-          setLoadNote(t("Oturum dökümü henüz arşivde yok; ajan ilk yanıtı yazınca görünür.", "The session transcript is not in the archive yet; it shows up after the agent's first reply."));
+          setLoadNote((e as { code?: string } | null)?.code === "private"
+            ? t("Bu klasör özel: konuşma sohbet görünümünde gösterilmez. Terminalde devam et.", "This folder is private: the conversation is not shown in the chat view. Keep working in the terminal.")
+            : t("Konuşma şu an okunamıyor, yeniden deneniyor. Yazdıkların yine gider.", "The conversation cannot be read right now, retrying. What you write still goes through."));
         }
       }
       // Çok büyük dökümde okuma uzarsa aralık da uzar: sürenin en çok beşte biri okumaya gider.
@@ -264,7 +275,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     void tick();
     return () => { alive = false; if (timer) clearTimeout(timer); };
     // stamp: ajan durumu değişince hemen yeniden çek
-  }, [sid, stamp]);
+  }, [sid, session, terminalId, stamp]);
 
   const [itemsFor, setItemsFor] = useState<{ messages: SohbetMessage[] | null; items: ChatItem[] }>({ messages: null, items: [] });
   const current = loadedFor === sid ? messages : null;
@@ -327,7 +338,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     const from = Math.max(0, firstOffset - PAGE);
     setOlderBusy(true);
     try {
-      const older = await fetchOlder((offset, limit) => client.request("sohbet.get", { id: sid, offset, limit }), from, firstOffset, PAGE);
+      const older = await fetchOlder(readTranscript(terminalId, sid, session), from, firstOffset, PAGE);
       if (sidRef.current !== sid) return;
       const el = listRef.current;
       keepScroll.current = el ? { top: el.scrollTop, height: el.scrollHeight } : null;
@@ -353,7 +364,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     if (hit !== null) listRef.current?.querySelector(`[data-idx="${hit}"]`)?.scrollIntoView?.({ block: "center" });
   }, [hit]);
   useEffect(() => markText(bodyRef.current, query), [query, items, hit]);
-  const state = stateAfterInterrupt(composerState(agent), items);
+  const state = fresh0 ? "ready" : stateAfterInterrupt(composerState(agent), items);
   useEffect(() => { working.current = state === "busy" || state === "permission" || waiting.length > 0; });
   // Dökümde yeni bir kesme kaydı belirdiyse (terminalde Esc) kuyruk duraklar; açılışta zaten orada olan sayılmaz.
   const noteSeen = useRef<number | null>(null);
@@ -384,7 +395,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       .catch(() => undefined);
     return () => { off = true; };
   }, [wantsCommands, terminalId]);
-  const slash = slashOff ? [] : slashSuggestions(agent?.provider, draft, ownCommands);
+  const slash = slashOff ? [] : slashSuggestions(provider, draft, ownCommands);
   const pick = Math.min(slashPick, Math.max(0, slash.length - 1));
   // Sekme/bölme bu sohbete geçince yazı kutusu odağı alır (terminal görünümündeki gibi); içeride başka öğe odaktaysa dokunulmaz.
   useEffect(() => {
@@ -432,6 +443,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     }
     // Önceki istemin Enter'ı henüz yazılıyor: bu basış unutulmaz, o bitince kutudaki yeni metin gönderilir.
     if (sending.current) { again.current = true; return; }
+    // Klasöre güven, giriş yöntemi gibi açılış soruları: yazılan istem ve Enter o soruyu yanıtlardı.
+    if (fresh0 && screenAsks(terminalId)) { setNote(t("Ajan terminalde bir şey soruyor; önce onu yanıtla.", "The agent is asking something in the terminal; answer it first.")); return; }
     // Terminalde yarım yazı varsa istem ona yapışıp tek mesaj olarak giderdi: önce söylenir, ikinci basış onaydır.
     if (hasUnsentInput(terminalId) && !joinOk.current) { joinOk.current = true; setNote(sendProblem("draft") ?? ""); return; }
     sending.current = true;
@@ -456,6 +469,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     });
   };
   useEffect(() => { sendRef.current = send; });
+  /** Ajanı bu terminalin kabuğunda açan komut. */
+  const typeInShell = (command: string, done = "") => {
+    setResuming(true);
+    void sendPromptToTerminal(terminalId, command).then((r) => {
+      setNote(r === "sent" ? done : t("Komut gönderilemedi; terminali kontrol et.", "The command could not be sent; check the terminal."));
+      setTimeout(() => setResuming(false), r === "sent" ? 5000 : 0);
+    });
+  };
   const openFind = () => {
     setFind((v) => v ?? "");
     requestAnimationFrame(() => { findRef.current?.focus(); findRef.current?.select(); });
@@ -480,7 +501,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
       }}>
       <header className="chat-pane-head">
         <span className="chat-badge">{t("Deneysel", "Experimental")}</span>
-        <span className="chat-pane-agent" title={agent ? t(`Oturum ${agent.session_id}`, `Session ${agent.session_id}`) : undefined}>{agent ? formatToolName(agent.provider ?? "claude") : t("Ajan yok", "No agent")}</span>
+        <span className="chat-pane-agent" title={agent ? t(`Oturum ${agent.session_id}`, `Session ${agent.session_id}`) : undefined}>{provider ? formatToolName(provider) : t("Ajan yok", "No agent")}</span>
         {agent && <ContextBadge agent={agent} />}
         {agent && contextLevel(agent.context_pct) === "high" && state !== "ended" && !draft && (
           // Bağlam doluyken tek tıkla /compact taslağa yazılır; gönderme kullanıcıda.
@@ -497,7 +518,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
               <Icon as={Search} size={14} />
             </button>
             <button type="button" className="chat-tool" aria-label={t("Dökümü kopyala", "Copy transcript")} title={mdCopied ? t("Kopyalandı", "Copied") : t("Yüklü dökümü Markdown olarak kopyala", "Copy the loaded transcript as Markdown")}
-              onClick={() => void copyText(chatToMarkdown(items, formatToolName(agent?.provider ?? "claude"), t("Sen", "You"))).then((ok) => {
+              onClick={() => void copyText(chatToMarkdown(items, formatToolName(provider ?? "claude"), t("Sen", "You"))).then((ok) => {
                 setNote(ok ? "" : t("Döküm kopyalanamadı.", "Could not copy the transcript."));
                 setMdCopied(ok);
                 if (ok) setTimeout(() => setMdCopied(false), 1400);
@@ -554,11 +575,17 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             {olderBusy ? t("Yükleniyor…", "Loading…") : t(`Daha eski mesajlar (${firstOffset})`, `Older messages (${firstOffset})`)}
           </button>
         )}
-        {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: döküm arşive yazılmadığı için sohbet görünümü kullanılamaz. Terminalde devam et.", "Private session: the transcript is not archived, so the chat view is not available. Keep working in the terminal.")}</p>}
-        {!isPrivate && archiveOff && <p className="chat-empty meta">{t("Sohbet arşivi kapalı, bu yüzden döküm gösterilemiyor. Sohbet Geçmişi ayarlarından açabilirsin.", "The chat archive is off, so the transcript cannot be shown. You can turn it on in Chat history settings.")}</p>}
-        {!isPrivate && !archiveOff && !agent && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}
-        {!isPrivate && !archiveOff && !agent && !otherProvider && <p className="chat-empty meta">{t("Sohbet görünümü bu terminalde çalışan bir Claude ya da Codex oturumu bulunca açılır.", "The chat view opens once a Claude or Codex session runs in this terminal.")}</p>}
-        {!isPrivate && !archiveOff && agent && items.length === 0 && waiting.length === 0 && (current && !loadNote && state !== "ended"
+        {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: konuşması sohbet görünümünde gösterilmez. Terminalde devam et.", "Private session: its conversation is not shown in the chat view. Keep working in the terminal.")}</p>}
+        {!isPrivate && !provider && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}
+        {!isPrivate && !provider && !otherProvider && !exited && (
+          <div className="chat-empty">
+            <Icon as={MessageSquareText} size={20} />
+            <p>{t("Bu terminalde açık bir ajan yok.", "No agent is running in this terminal.")}</p>
+            <p className="meta faint">{t("Sohbet etmek için Claude'u burada açabilirsin; açılınca yazı kutusu kendiliğinden etkinleşir.", "Open Claude here to chat; the box below turns on by itself once it is running.")}</p>
+            <button type="button" className="btn" disabled={resuming} onClick={() => typeInShell("claude")}>{resuming ? t("Açılıyor…", "Opening…") : t("Claude'u aç", "Open Claude")}</button>
+          </div>
+        )}
+        {!isPrivate && provider && items.length === 0 && waiting.length === 0 && (fresh0 || (current && !loadNote && state !== "ended")
           ? (
             <div className="chat-empty">
               <Icon as={MessageSquareText} size={20} />
@@ -603,8 +630,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           </button>
         </div>
       )}
-      {(state === "permission" || asking) && !exited && (
-        <ChatPermission terminalId={terminalId} asking={asking} call={asking ? undefined : pendingCall} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
+      {(state === "permission" || asking || fresh0) && !exited && (
+        <ChatPermission terminalId={terminalId} asking={asking || fresh0 !== null} call={asking || fresh0 ? undefined : pendingCall} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
       )}
       {exited ? (
         <div className="chat-ended" role="status">
@@ -616,14 +643,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           <span>{t("Oturum bitti; terminal kabuğa dönmüş olabilir, bu yüzden buradan istem gönderilmez.", "The session has ended; the terminal may be back at the shell, so prompts are not sent from here.")}</span>
           {agent && resume && (
             <button type="button" className="btn" disabled={resuming} title={t(`Terminale yazılır: ${resume}`, `Typed into the terminal: ${resume}`)}
-              onClick={() => {
-                setResuming(true);
-                void sendPromptToTerminal(terminalId, resume).then((r) => {
-                  setNote(r === "sent" ? t("Oturum bu terminalde yeniden açılıyor.", "The session is being reopened in this terminal.")
-                    : t("Komut gönderilemedi; terminali kontrol et.", "The command could not be sent; check the terminal."));
-                  setTimeout(() => setResuming(false), r === "sent" ? 5000 : 0);
-                });
-              }}>{t("Oturumu sürdür", "Resume session")}</button>
+              onClick={() => typeInShell(resume, t("Oturum bu terminalde yeniden açılıyor.", "The session is being reopened in this terminal."))}>{t("Oturumu sürdür", "Resume session")}</button>
           )}
         </div>
       )}
@@ -642,8 +662,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             ))}
           </ul>
         )}
-        <textarea ref={inputRef} className="chat-input" rows={1} value={draft} disabled={!agent || state === "ended"} autoFocus
-          placeholder={!agent ? "" : state === "busy" || state === "permission"
+        <textarea ref={inputRef} className="chat-input" rows={1} value={draft} disabled={!provider || state === "ended"} autoFocus
+          placeholder={!provider ? "" : state === "busy" || state === "permission"
             ? t("Sıraya yaz… (Enter kuyruğa alır, Shift+Enter yeni satır)", "Queue a message… (Enter queues, Shift+Enter new line)")
             : t("Ajana yaz… (Enter gönderir, Shift+Enter yeni satır)", "Message the agent… (Enter sends, Shift+Enter new line)")}
           aria-label={t("İstem", "Prompt")}
@@ -667,7 +687,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
               // Öneri listesi açıkken oklar seçer, Tab/Enter seçileni yazar, Esc listeyi kapatır (terminale dönmez).
               if (e.key === "ArrowDown") { e.preventDefault(); setSlashPick((pick + 1) % slash.length); return; }
               if (e.key === "ArrowUp") { e.preventDefault(); setSlashPick((pick - 1 + slash.length) % slash.length); return; }
-              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && (slashPick > 0 || !isSlashCommand(agent?.provider, draft, ownCommands)))) { e.preventDefault(); acceptSlash(slash[pick]); return; }
+              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && (slashPick > 0 || !isSlashCommand(provider, draft, ownCommands)))) { e.preventDefault(); acceptSlash(slash[pick]); return; }
               if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setSlashOff(true); return; }
             }
             // Kutu boşken ya da geçmişte gezinirken ↑/↓ önceki istemleri getirir (kabuktaki gibi); yazılan metne dokunmaz.
@@ -685,7 +705,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
             if (e.key === "End" && e.ctrlKey && !draft) { e.preventDefault(); jump(); return; }
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
           }} />
-        <button type="submit" className="chat-send" aria-label={state === "busy" || state === "permission" ? t("Sıraya ekle", "Add to queue") : t("Gönder", "Send")} disabled={!draft.trim() || state === "ended" || !agent}>
+        <button type="submit" className="chat-send" aria-label={state === "busy" || state === "permission" ? t("Sıraya ekle", "Add to queue") : t("Gönder", "Send")} disabled={!draft.trim() || state === "ended" || !provider}>
           <Icon as={ArrowUp} size={16} />
         </button>
       </form>

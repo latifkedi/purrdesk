@@ -7878,6 +7878,82 @@
       "title": "TerminalSetHiddenRequest",
       "type": "object"
     },
+    "TerminalTranscriptParams": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "claude",
+            "codex"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 200,
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "provider",
+        "session_id"
+      ],
+      "title": "TerminalTranscriptParams",
+      "type": "object"
+    },
+    "TerminalTranscriptRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "terminal.transcript",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalTranscriptParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "TerminalTranscriptRequest",
+      "type": "object"
+    },
     "TermlogListParams": {
       "additionalProperties": false,
       "properties": {
@@ -9154,6 +9230,7 @@
       "terminal.seal": "#/$defs/TerminalSealRequest",
       "terminal.seal_cancel": "#/$defs/TerminalSealCancelRequest",
       "terminal.set_hidden": "#/$defs/TerminalSetHiddenRequest",
+      "terminal.transcript": "#/$defs/TerminalTranscriptRequest",
       "termlog.list": "#/$defs/TermlogListRequest",
       "termlog.read": "#/$defs/TermlogReadRequest",
       "termlog.search": "#/$defs/TermlogSearchRequest",
@@ -9261,6 +9338,9 @@
     },
     {
       "$ref": "#/$defs/TerminalCommandsRequest"
+    },
+    {
+      "$ref": "#/$defs/TerminalTranscriptRequest"
     },
     {
       "$ref": "#/$defs/RestoreRunRequest"

@@ -100,6 +100,16 @@ def connect_agents(agents: AgentRegistry, terminals: TerminalManager, vault: Pol
 
     agents.account_envs = account_envs
 
+    def session_dirs() -> list[Path]:
+        """Varsayılan hesap önce: onun Purrdesk dışındaki oturumları da listelenir."""
+        from .history.service import claude_roots
+
+        roots = [r.config_dir for r in claude_roots(terminals.cfg, terminals.home)]
+        return [roots[-1], *roots[:-1]]
+
+    agents.session_dirs = session_dirs
+    agents.on_process = terminals.set_agent
+
     def agent_state(tid: str) -> str | None:
         states = [a.state for a in agents.list() if a.terminal_id == tid and a.state not in ("ended", "interrupted")]
         return states[-1] if states else None
@@ -416,8 +426,10 @@ def wire(app: FastAPI) -> None:
     from .history.service import setup_history
 
     setup_history(app)  # P29: oturum geçmişi ve arama
+    from .sohbet.canli import setup_canli
     from .sohbet.service import setup_sohbet
 
+    setup_canli(app)
     setup_sohbet(app)  # 0.5.0: sağlayıcıdan bağımsız sohbet arşivi
     from .search_global import setup_search_global
 

@@ -20,10 +20,12 @@ from .. import paths, protocol as p
 from ..ws_control import ControlHub
 from ..account_info import read_context
 from ..project_dirs import project_matcher
-from . import claude, state
+from . import claude, oturum_dosyalari, state
 
 LOG = logging.getLogger("masa.agents")
 POLL_INTERVAL_S = 5.0
+# Hook'u gelmeyen ajanın durumu yalnız yoklamayla öğrenilir: o sürerken oturum dosyalarına daha sık bakılır.
+FAST_POLL_S = 1.0
 MAX_AGENTS = 256
 MAX_SUBAGENT_IDS = 256
 FINAL_TTL_MS = 60 * 60 * 1000
@@ -53,6 +55,7 @@ HOOK_FRESH_MS = 30_000
 # Yeni açılan ya da sürdürülen oturum da ilk isteme kadar "başlıyor"da kalıyordu: ana ekran çalışıyor sayıyor,
 # "Mühürle ve kapat" süresi dolana dek bekliyordu.
 IDLE_CONFIRM_MS = 8_000
+FILE_IDLE_CONFIRM_MS = 2_500  # oturum dosyası "idle"ın son hook'tan sonra başladığını yazıyor: geciken Stop'a yetecek süre
 # SessionStart, Claude istem kutusunu açarken gelir. Bu süre içinde istem ya da araç gelmediyse oturum ilk istemi
 # bekliyordur. Süreç taraması bunu yalnız varsayılan hesapta görüyordu: başka hesapta oturum "başlıyor"da kalıyordu.
 START_CONFIRM_MS = 3_000
@@ -170,6 +173,8 @@ class _Entry:
     last_hook_at: int = 0
     unstarted_at: int = 0  # SessionStart gelmeden görülen ilk hook'un zamanı; 0 = başlangıç görüldü ya da hook yok
     idle_since: int | None = None
+    status_at: int = 0  # süreç durumunun son değişme anı (oturum dosyasından); hook'suz turu saymak için
+    closed_at: int = 0  # kesilmiş sayıldığı an
     turns_done: int = 0
     asked: bool = False  # "sıra sende" tur bitmeden sorulan sorudan (ör. MCP form isteği) geldi: tur hâlâ sürüyor
     permission_owner: str | None = None  # izni isteyen alt ajan kimliği; None = bilinmiyor
@@ -198,11 +203,19 @@ class AgentRegistry:
         self.hub, self.now_fn, self.probe_fn, self.poll_interval = hub, now_fn, probe_fn, poll_interval
         self._agents: dict[str, _Entry] = {}
         self._closed: deque[str] = deque(maxlen=256)
+        self._closed_at: dict[str, int] = {}
         self.headless: deque[str] = deque(maxlen=256)  # hook köprüsünün rutinden geldiğini bildirdiği oturumlar
         self._conflicts: set[tuple[str, str, str]] = set()  # günlükte bir kez yazılan durum çelişkileri
         self._task: asyncio.Task | None = None
         self.get_terminal: Callable[[str], Any] = lambda _tid: None
         self.terminal_pids: Callable[[], dict[str, int]] = dict
+        # Claude ayar dizinleri (ilki varsayılan hesap): hook'suz oturumların dosyaları burada
+        self.session_dirs: Callable[[], list[Path]] = list
+        # (terminal, ajan | None): terminalde çalışan ajan süreci her yoklamada bildirilir
+        self.on_process: Callable[[str, str | None], Any] | None = None
+        self._trees = oturum_dosyalari.ProcessTrees()
+        self._waiting_terms: set[str] = set()  # ajanı çalışan ama hook'u gelmeyen terminaller
+        self._last_cli = 0.0
         # Verilen terminallerin (varsayılan olmayan) Claude hesaplarının ortamları
         self.account_envs: Callable[[set[str]], list[dict[str, str]]] = lambda _tids: []
         # P28: tüm terminaller (agy oturumunu cwd+zamanla terminale eşlemek için)
@@ -216,6 +229,12 @@ class AgentRegistry:
         self.session_file: Callable[[str, str], Path | None] | None = None
         self._ctx_tasks: set[asyncio.Task] = set()
         self._pid_elsewhere: dict[tuple[str, int], bool] = {}
+
+    def _close(self, sid: str) -> None:
+        self._closed.append(sid)
+        self._closed_at[sid] = self.now_fn()
+        if len(self._closed_at) > 2 * (self._closed.maxlen or 256):
+            self._closed_at = {k: v for k, v in self._closed_at.items() if k in self._closed}
 
     def register(self) -> None:
         self.hub.register_snapshot("agents", self.list)
@@ -275,7 +294,7 @@ class AgentRegistry:
                 e.state, e.updated_at = "ended", ev.ts
                 model = e.model()
                 self._agents.pop(sid, None)
-                self._closed.append(sid)
+                self._close(sid)
                 self.hub.publish("agent.updated", model)
                 return model
             if ev.kind != "session.start":
@@ -336,7 +355,7 @@ class AgentRegistry:
                     and not (continued or answered):
                 return None
         elif ev.kind == "session.end":
-            self._closed.append(sid)
+            self._close(sid)
             return None
 
         prev_att = self.attention()
@@ -410,7 +429,7 @@ class AgentRegistry:
             e.subagent_ids.clear()
             model = e.model()
             self._agents.pop(sid, None)
-            self._closed.append(sid)
+            self._close(sid)
         else:
             model = e.model()
 
@@ -622,7 +641,7 @@ class AgentRegistry:
             e.attention, e.attention_since = False, None
             model = e.model()
             self._agents.pop(sid, None)
-            self._closed.append(sid)
+            self._close(sid)
         self.hub.publish("agent.updated", model)
         self._publish_attention_if_changed(prev)
         if self.on_state is not None and model.terminal_id:
@@ -680,20 +699,41 @@ class AgentRegistry:
             with contextlib.suppress(Exception):
                 self.on_state(e.terminal_id, e.state, "poll")
 
-    def _follow_process(self, e: _Entry, status: str, target: p.AgentState, now: int) -> bool:
+    def _follow_process(self, e: _Entry, status: str, target: p.AgentState, now: int, changed_at: int = 0) -> bool:
         """Hiç hook göndermeyen oturum (hook kurulu değil): tek kaynak süreçtir, durum onu izler. Eskiden yalnız ilk
         durum alınıyordu; oturum yeniden çalışırken "sıra sende"de, onaylanan izin de dikkat listesinde kalıyordu.
+        Durum değişme anı yazan oturum dosyasında "idle" da kesindir: tur bitmiştir. Yazmayan kaynakta (eski sürüm)
         "idle" burada işlenmez: onu IDLE_CONFIRM_MS bekleyen yol "sıra sende" yapar."""
-        if status not in ("busy", "waiting") or e.state == target:
+        ended = status == "idle" and changed_at > 0
+        # İki yoklama arasına sığan kısa tur: durum yine "idle"dir ama değişme anı ilerlemiştir.
+        missed = ended and e.state == "your_turn" and 0 < e.status_at < changed_at
+        e.status_at = max(e.status_at, changed_at)
+        if not (ended or status in ("busy", "waiting")) or (e.state == target and not missed):
             return False
-        e.state, e.updated_at = target, now
-        e.attention = status in _PROC_ATTENTION and target in state.ATTENTION and not e.silent
+        if ended and (missed or e.state in ("running", "tool", "permission")):
+            e.turns_done += 1
+        old = e.state
+        e.state, e.updated_at, e.idle_since = target, now, None
+        e.attention = target in state.ATTENTION and not e.silent and (status in _PROC_ATTENTION or old != "starting")
         e.attention_since = now if e.attention else None
         self.hub.publish("agent.updated", e.model())
         if self.on_state is not None and e.terminal_id:
             with contextlib.suppress(Exception):
                 self.on_state(e.terminal_id, e.state, "poll")
+        self._schedule_context(e.session_id)
         return True
+
+    def _reopened(self, e: _Entry | None, sid: str, item: dict) -> bool:
+        """Kapanmış sayılan oturum yeni bir süreçte yeniden açıldı mı (`claude --resume`, hook'suz: açılış olayı gelmez)."""
+        if not item.get("file"):
+            return False
+        closed = e.closed_at or e.updated_at if e is not None and e.state in state.FINAL else self._closed_at.get(sid)
+        if closed is None or (e is None and sid not in self._closed):
+            return False
+        if e is not None and e.pid is not None:
+            return item.get("pid") != e.pid
+        started = item.get("startedAt")
+        return isinstance(started, (int, float)) and started > closed
 
     def reconcile_processes(self, items: list[dict] | None, ts: int | None = None,
                             pid_terminals: dict[int, str] | None = None) -> None:
@@ -702,6 +742,7 @@ class AgentRegistry:
         now = ts if ts is not None else self.now_fn()
         prev = self.attention()
         seen: set[str] = set()
+        moved = {x["pid"] for x in items if x.get("file")}
         t_pids = self.terminal_pids()
         for item in items:
             sid = item.get("sessionId") or item.get("session_id")
@@ -710,6 +751,13 @@ class AgentRegistry:
             seen.add(sid)
             e = self._agents.get(sid)
             created = False
+            if item.get("other") and e is None and item.get("pid") not in (pid_terminals or {}):
+                continue  # başka hesabın Purrdesk dışındaki oturumu
+            if self._reopened(e, sid, item):
+                self._agents.pop(sid, None)
+                with contextlib.suppress(ValueError):
+                    self._closed.remove(sid)
+                e = None
             if e is None:
                 if sid in self._closed:
                     continue
@@ -719,6 +767,8 @@ class AgentRegistry:
                 created = True
             elif e.state in state.FINAL:
                 continue
+            if item.get("desktop") and e.terminal_id is None:
+                e.desktop = True
             if isinstance(pid := item.get("pid"), int):
                 if pid != e.pid and self._elsewhere(e, pid, t_pids):
                     continue  # aynı oturum eski terminalde de açık: onun süreci bu terminalin durumunu belirlemez
@@ -728,12 +778,14 @@ class AgentRegistry:
                         pid_terminals = self._match_terminals(items, t_pids)
                     if (tid := pid_terminals.get(pid)) is not None:
                         self._bind_context(e, tid, None, None, None)
+                        e.pid = pid  # bağlama, eski terminaldeki sürecin kimliğini siler
             published = False
+            changed_at = int(at) if isinstance(at := item.get("statusUpdatedAt"), (int, float)) and at > 0 else 0
             if item.get("status") != "idle" or e.state not in ("starting", "running", "tool", "permission"):
                 e.idle_since = None
             elif e.idle_since is None or e.idle_since < e.last_hook_at:
                 e.idle_since = now
-            elif now - e.idle_since >= IDLE_CONFIRM_MS:
+            elif now - e.idle_since >= (FILE_IDLE_CONFIRM_MS if changed_at > e.last_hook_at else IDLE_CONFIRM_MS):
                 self._settle_idle(e, now)
                 published = True
             if (status := item.get("status")) in _PROC_MAP:
@@ -741,12 +793,13 @@ class AgentRegistry:
                 if status == "waiting" and "permission" in str(item.get("waitingFor") or "").lower():
                     target = "permission"
                 if e.state == "unknown":
-                    e.state, e.updated_at = target, now
+                    e.state, e.updated_at, e.status_at = target, now, changed_at
+                    self._schedule_context(sid)
                     e.attention = status in _PROC_ATTENTION and target in state.ATTENTION and not e.silent
                     e.attention_since = now if e.attention else None
                     self.hub.publish("agent.updated", e.model())
                     published = True
-                elif not e.last_hook_at and self._follow_process(e, status, target, now):
+                elif not e.last_hook_at and self._follow_process(e, status, target, now, changed_at):
                     published = True
                 elif e.state not in compat and (key := (sid, e.state, status)) not in self._conflicts:
                     if len(self._conflicts) > 1024:
@@ -756,8 +809,11 @@ class AgentRegistry:
             if created and not published:
                 self.hub.publish("agent.updated", e.model())
         for e in list(self._agents.values()):
-            if e.state not in state.FINAL and e.pid is not None and e.session_id not in seen and not psutil.pid_exists(e.pid):
+            if e.state not in state.FINAL and e.pid is not None and e.session_id not in seen and (
+                    e.pid in moved or not psutil.pid_exists(e.pid)):
+                # moved: aynı süreç /clear ya da /resume ile başka oturuma geçti; eskisi listede açık kalmasın
                 e.state, e.attention, e.attention_since, e.subagents, e.updated_at = "interrupted", False, None, 0, now
+                e.closed_at = now
                 e.subagent_ids.clear()
                 self.hub.publish("agent.updated", e.model())
         self._publish_attention_if_changed(prev)
@@ -768,16 +824,40 @@ class AgentRegistry:
         quiet = self._quiet_terminals()
         envs = self.account_envs(quiet)[:MAX_ACCOUNT_PROBES] if quiet else []
         known = set(self._agents)
+        dirs = self.session_dirs()
+        hooked = {e.terminal_id for e in self._agents.values() if e.last_hook_at and e.state not in state.FINAL}
+        cli_due = not dirs or time.monotonic() - self._last_cli >= self.poll_interval - 0.5
 
-        def _scan() -> tuple[list[dict] | None, dict[int, str]]:
-            items = self.probe_fn()
+        def _scan() -> tuple[list[dict] | None, dict[int, str], dict[str, str | None]]:
+            pids, running = self._trees.scan(t_pids)
+            items = oturum_dosyalari.read_sessions(dirs) if dirs else None
+            if items is not None:
+                found = {pids.get(x["pid"]) for x in items}
+                if all(tid in found or tid in hooked for tid, a in running.items() if a == "claude"):
+                    return items, pids, running
+            if not cli_due:
+                return items, pids, running
+            # Oturum dosyası yazmayan (eski) sürüm: aynı bilgi komutla sorulur
+            self._last_cli = time.monotonic()
+            more = self.probe_fn()
+            if more is not None:
+                have = {x["sessionId"] for x in items or []}
+                items = [*(items or []), *(x for x in more if (x.get("sessionId") or x.get("session_id")) not in have)]
             for env in envs:
                 if (more := _probe_claude_agents(env)) is not None:
                     items = [*(items or []), *(x for x in more if x.get("sessionId") in known)]
-            return items, self._match_terminals(items, t_pids)
+            if items is None and dirs:
+                items = []  # açık oturum yok: süreci biten oturum kapanmış sayılır, istem kabuğa yazılmaz
+            return items, pids or self._match_terminals(items, t_pids), running
 
-        items, pid_terminals = await asyncio.to_thread(_scan)
+        items, pid_terminals, running = await asyncio.to_thread(_scan)
         self.reconcile_processes(items, pid_terminals=pid_terminals)
+        hooked = {e.terminal_id for e in self._agents.values() if e.last_hook_at and e.state not in state.FINAL}
+        self._waiting_terms = {tid for tid, a in running.items() if a == "claude" and tid not in hooked}
+        if self.on_process is not None:
+            for tid, agent in running.items():
+                with contextlib.suppress(Exception):
+                    self.on_process(tid, agent)
 
     async def start(self) -> None:
         if self._task is None:
@@ -792,6 +872,6 @@ class AgentRegistry:
 
     async def _loop(self) -> None:
         while True:
-            await asyncio.sleep(self.poll_interval)
+            await asyncio.sleep(min(self.poll_interval, FAST_POLL_S) if self._waiting_terms else self.poll_interval)
             with contextlib.suppress(Exception):
                 await self.poll_once()

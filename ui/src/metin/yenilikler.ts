@@ -3,6 +3,13 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.10",
+    items: [
+      { tr: "Sohbet görünümü artık her bilgisayarda çalışır: süren konuşma görünür, oradan yazabilirsin. Ayrı bir kurulum gerekmez.",
+        en: "The chat view now works on every computer: your running conversation shows and you can write there. No extra setup." },
+    ],
+  },
+  {
     version: "0.8.8",
     items: [
       { tr: "Uygulama yeniden açılınca tarayıcı bölmeleri de sekmeleriyle birlikte eski yerine ve boyutuna döner.",

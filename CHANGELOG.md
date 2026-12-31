@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.8.10 — 2026-12-31 (preview)
+
+The chat view works on every computer, and agents use the browser faster.
+
+- The chat view opens with your running conversation, and you can write in it, without a Claude Code hook. Before, on a computer set up with the installer, it stayed empty and nothing could be typed. Purrdesk now reads the session files Claude Code keeps itself: state, permission questions, queued prompts, Stop, /clear and resuming all work.
+- The conversation in the chat view comes straight from the agent's own file, not from the chat archive: it also shows while the archive is off or still indexing, and new messages appear sooner. Nothing extra is stored.
+- You can write to Claude as soon as it is open, before its session is known. If it is asking something first (trust this folder?), the question shows in the chat view and your prompt waits.
+- With no agent in the terminal, the chat view says so and has a button that opens Claude there.
+- After you stop a turn before any answer, the next prompt no longer sticks to the stopped one.
+
 ## 0.8.8 — 2026-12-31 (preview)
 
 - Browser panes come back when Purrdesk is opened again, at their old place and size, with their tabs. A page loads only when its pane is on screen. When you restore the last layout, the pane goes back between its terminals. Incognito, excluded and sign-in pages are not kept; addresses are kept without what follows the "?", as in history.
