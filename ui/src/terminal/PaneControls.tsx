@@ -3,7 +3,7 @@
 // yer değiştir); klavyede ok tuşları komşu bölmeyle yer değiştirir. HTML sürükle-bırak kabukta kapalı, işaretçi olayları kullanılır.
 import { GripHorizontal, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from "react";
 import { commitLayout, liveLayout } from "../app/actions";
 import { Icon } from "../components/ui";
 import { t } from "../lib/dil";
@@ -13,6 +13,13 @@ import { dropAt } from "./tiles";
 import type { Drop } from "./tiles";
 
 const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" } as const;
+
+const keepTyping = (e: MouseEvent) => {
+  e.preventDefault();
+  // Klavyeyle başka bir başlıkta kalmış odak bırakılır; tıklanan bölmenin terminali alır.
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at.closest(".pane-bar, .pane-ctl")) at.blur();
+};
 
 export function PaneControls({ tabId, paneId, name, dot, maxed, onMax, onClose, onPreview }: {
   tabId: string; paneId: string; /** Terminal bölmesinin adı; verilince pencere başlığı çizilir. */ name?: string; dot?: ReactNode;
@@ -70,7 +77,7 @@ export function PaneControls({ tabId, paneId, name, dot, maxed, onMax, onClose, 
   const size = maxed ? t("Eski boyuta dön", "Restore size") : t("Ekranı kapla", "Maximize");
   return (
     // Fareyle basmak odağı terminalden almaz: yoksa başlığa tıkladıktan sonra yazılan yazı boşa gider, ok tuşu bölmeyi taşırdı.
-    <div className={name === undefined ? "pane-ctl" : "pane-bar"} onMouseDown={(e) => e.preventDefault()}>
+    <div className={name === undefined ? "pane-ctl" : "pane-bar"} onMouseDown={keepTyping}>
       <button type="button" className="pane-grip" aria-label={name ? `${move1}: ${name}` : move1} title={t("Sürükleyip istediğin yere bırak (ok tuşları da taşır)", "Drag to where you want it (arrow keys work too)")}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onDoubleClick={onMax} onKeyDown={key}>
         {name !== undefined && <>{dot}<span className="pane-name">{name}</span></>}<Icon as={GripHorizontal} size={14} /></button>

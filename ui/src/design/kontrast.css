@@ -132,7 +132,8 @@
   max-height: max(var(--satir), round(down, 100cqh, var(--satir))); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; container-type: scroll-state;
   scroll-snap-type: y proximity;
 }
-.home-card-scroll :is(.agent-row, .proj-row, .task-item) { scroll-snap-align: start; }
+/* "Bitenler" başlığı da durak: yoksa liste açılınca ilk ajana atlar, ikinci tıklama ajana giderdi. */
+.home-card-scroll :is(.agent-row, .proj-row, .task-item, .strip-finished > .row) { scroll-snap-align: start; }
 .home-pad .home-card :is(.agent-row, .proj-row-head, .task-row, .proj-more, .strip-finished > .row) { height: var(--satir); min-height: 0; padding-block: 0; }
 .home-card-scroll:not(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: transparent; }
 .home-card-hint { position: absolute; inset: auto 0 calc(var(--sp-4) * -1) 0; display: grid; place-items: center; height: var(--sp-4); color: var(--text-3); pointer-events: none; opacity: 0; transition: opacity var(--dur-view) var(--ease); }
@@ -184,9 +185,13 @@
   .usage-ring { --ring-size: 158px; }
   .usage-center b { font-size: 1.3125rem; }
 }
-/* Dar kart: satırın kendisi zaten oraya götürür, ok düğmesi yerini ada bırakır. */
+/* Dar kart: ok düğmesi ada yer bırakır; satırın üstüne gelince ya da klavyeyle durum simgesinin yerinde belirir. */
 @container kart (max-width: 420px) {
-  .home-card .attn-go, .home-card .agent-sub-word { display: none; }
+  .home-card .agent-sub-word { display: none; }
+  .home-pad .home-card .agent-row { position: relative; }
+  .home-card .agent-row > .attn-go { position: absolute; right: var(--sp-2); background: var(--overlay); opacity: 0; transition: opacity var(--dur-hover) var(--ease); }
+  .home-card .agent-row:has(> .attn-chat) > .attn-go { right: calc(var(--sp-2) + 34px); }
+  .home-card .agent-row:is(:hover, :focus-within) > .attn-go { opacity: 1; }
   .home-pad .home-card .agent-row > .agent-row-main { column-gap: var(--sp-2); }
 }
 @container kart (max-width: 330px) {
@@ -257,8 +262,8 @@
 :root[data-reduce-motion="true"] .view-pad:not(.home-pad) .proj-list .proj-row { translate: 0 0; }
 .view-pad:not(.home-pad) .proj-list .proj-row::after { display: none; }
 .view-pad:not(.home-pad) .proj-list .proj-row-head {
-  grid-template: "ad ad ad durum" auto "adim adim adim adim" minmax(44px, 1fr) "tarih noktalar bosluk ok" auto / auto auto minmax(0, 1fr) auto;
-  align-content: stretch; gap: var(--sp-3) var(--sp-2); height: 100%; min-height: 168px; padding: var(--sp-4) var(--sp-5); background: transparent;
+  grid-template: "ad ad ad durum" auto "adim adim adim adim" minmax(40px, 1fr) "tarih noktalar bosluk ok" auto / auto auto minmax(0, 1fr) auto;
+  align-content: stretch; gap: var(--sp-2); height: 100%; min-height: 144px; padding: var(--sp-4) var(--sp-5); background: transparent;
 }
 .view-pad:not(.home-pad) .proj-list .proj-row[data-expanded="true"] .proj-row-head { min-height: 0; grid-template-rows: auto 0 auto; row-gap: var(--sp-2); }
 .view-pad:not(.home-pad) .proj-list .proj-row-head > .proj-mono { grid-area: ad; }
