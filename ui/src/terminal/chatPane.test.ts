@@ -12,7 +12,7 @@ vi.mock("./termPool", () => ({
 }));
 vi.mock("../app/connection", () => ({ client: { request: vi.fn(async (cmd: string, p: Record<string, unknown>) => {
   m.calls.push(cmd);
-  if (cmd === "terminal.transcript") {
+  if (cmd === "sohbet.canli") {
     if (m.priv) return { found: false, private: true, messages: [], total: 0, more: false };
     const from = p.offset as number;
     return { found: m.rows.length > 0, private: false, messages: m.rows.slice(from, from + (p.limit as number)), total: m.rows.length, more: false };
@@ -62,7 +62,7 @@ it("konuşma ajanın kendi dosyasından okunur: arşiv kapalıyken de görünür
   row({ text: "arşivsiz yanıt" });
   await open();
   expect(screen.getByText("arşivsiz yanıt")).toBeTruthy();
-  expect(new Set(m.calls)).toEqual(new Set(["terminal.transcript"]));
+  expect(new Set(m.calls)).toEqual(new Set(["sohbet.canli"]));
 });
 
 it("ilk istemden önce dosya yoktur: boş ekran yerine yazılabilir kutu", async () => {

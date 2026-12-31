@@ -121,6 +121,20 @@ export function BrowserPane({
   const covered = wantCover && coverReady;
   const activeNative = tauriMode && view === "terminals" && visible && !covered && Boolean(page?.url) && !page?.crashed && !loadFailed;
 
+  // Ajanın kasa isteği: bu sitede bu açılışta onaylandıysa sorulmadan doldurulur, yoksa şerit çıkar.
+  const triedFill = useRef("");
+  useEffect(() => {
+    if (!fillPrompt || triedFill.current === fillPrompt.request_id) return;
+    triedFill.current = fillPrompt.request_id;
+    void kasaFillBrowserPage(activeTabId, fillPrompt.entry_id, fillPrompt.entry_host, fillPrompt.entry_name || fillPrompt.site, true)
+      .then((res) => {
+        if (!res.filledPassword) return;
+        dismissKasaFillPrompt(fillPrompt.request_id);
+        setFillNoticeState({ tabId: activeTabId, msg: TR.tarayici.kasadanDoldurTamam });
+      })
+      .catch(() => undefined); // şerit durur: nedeni kullanıcı basınca yazar
+  }, [fillPrompt, activeTabId]);
+
   const pageUrl = page?.url ?? "";
 
   // Örtü açıkken sekme ya da adres değişse de sayfa pencerenin üstüne çıkmasın diye bunlar bağımlılık değil, ref'tir.

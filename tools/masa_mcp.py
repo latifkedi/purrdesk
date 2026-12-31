@@ -948,7 +948,7 @@ TOOLS["masa_kasa_ara"] = (
 
 
 def tool_kasa_doldur(args: dict[str, Any]) -> str:
-    """H2: açık dahili tarayıcı sekmesine kasadan doldurma isteği gönderir; şifre ajana dönmez, kullanıcı K1 onayı bekler."""
+    """H2: açık dahili tarayıcı sekmesine kasadan doldurma isteği gönderir; şifre ajana dönmez, sitede ilk seferde kullanıcı K1 onayı bekler."""
     params: dict[str, Any] = {}
     page_id = args.get("sayfa_id")
     if page_id is not None:
@@ -963,7 +963,7 @@ def tool_kasa_doldur(args: dict[str, Any]) -> str:
     data = daemon_call("kasa.fill.request", params)
     st = str(data.get("status", ""))
     notes = {
-        "pending_user_confirm": "Purrdesk tarayıcısında kullanıcı onayı bekleniyor. Şifre ajana dönmez; kullanıcı onaylarsa kabuk doğrudan doldurur.",
+        "pending_user_confirm": "Şifre ajana dönmez, Purrdesk doğrudan doldurur. Bu sitede bu açılışta onaylandıysa sorulmadan dolar (sayfayı özetle: şifre kutusu [dolu] görünür); ilk seferde kullanıcı onayı beklenir.",
         "locked": "Kasa kilitli. Kullanıcı Purrdesk > Ayarlar > Kasa'dan açmalı.",
         "no_match": "Açık sayfanın alan adıyla eşleşen kasa kaydı bulunamadı.",
         "no_https_page": "Açık ve geçerli bir https:// tarayıcı sekmesi yok (şifre yalnız https sayfalarında doldurulur).",
@@ -980,7 +980,8 @@ def tool_kasa_doldur(args: dict[str, Any]) -> str:
 TOOLS["masa_kasa_doldur"] = (
     tool_kasa_doldur,
     "Açık dahili tarayıcı sekmesindeki giriş formuna Purrdesk kasasından doldurma isteği gönderir. "
-    "Şifre ajana dönmez; Purrdesk penceresinde gerçek kullanıcı girdisiyle (K1) onay bekler.",
+    "Şifre ajana dönmez: giriş için en güvenli yol budur. Bir sitede ilk seferde Purrdesk penceresinde kullanıcı onaylar, "
+    "Purrdesk kapanana kadar o sitede yeniden sorulmaz.",
     {
         "type": "object",
         "properties": {
@@ -1076,14 +1077,14 @@ def tool_tarayici_tikla(args: dict[str, Any]) -> str:
 
 def tool_tarayici_yaz(args: dict[str, Any]) -> str:
     ref = args.get("ref")
-    text = args.get("metin")
+    text = _yazilacak(args)
     if not isinstance(ref, str) or not re.match(r"^e[1-9][0-9]{0,3}$", ref.strip()):
         raise ToolError("'ref' parametresi e1, e2 gibi geçerli bir öğe numarası olmalı.")
     if not isinstance(text, str):
-        raise ToolError("'metin' parametresi gerekli.")
+        raise ToolError("'metin' (şifrede 'gizli_metin') parametresi gerekli.")
     return _format_agent_result(_agent_browser_call({
-        "action": "type", "ref": ref.strip(), "text": text[:2000], **_ozet(args), **_opt_page_id(args),
-        **({"submit": True} if args.get("gonder") is True else {}),
+        "action": "type", "ref": ref.strip(), "text": text[:2000], **_opt_page_id(args),
+        **({"submit": True, **_ozet(args)} if args.get("gonder") is True else _ozet(args, False)),
     }))
 
 
@@ -1092,8 +1093,14 @@ _TUSLAR = ("Enter", "Tab", "Escape", "Backspace", "Delete", "Space", "ArrowUp", 
 _ADIMLAR = {"tikla": "click", "yaz": "type", "tus": "key", "kaydir": "scroll", "bekle": "wait", "uzerine_gel": "hover"}
 
 
-def _ozet(args: dict[str, Any]) -> dict[str, Any]:
-    return {"snapshot": True} if args.get("ozet") is True else {}
+def _ozet(args: dict[str, Any], kendiliginden: bool = True) -> dict[str, Any]:
+    """Adımın ardından sayfada değişenler: ajan sonucu görmek için bir çağrı daha yapmasın."""
+    return {"snapshot": True} if args.get("ozet", kendiliginden) is True else {}
+
+
+def _yazilacak(args: dict[str, Any]) -> Any:
+    """`gizli_metin` şifreler içindir: sohbet görünümü ve arşiv bu adın değerini gizler (sohbet/adapters.py)."""
+    return args.get("gizli_metin", args.get("metin"))
 
 
 def _adim(raw: Any, n: int) -> dict[str, Any]:
@@ -1106,7 +1113,7 @@ def _adim(raw: Any, n: int) -> dict[str, Any]:
         if not isinstance(ref, str) or not re.match(r"^e[1-9][0-9]{0,3}$", ref.strip()):
             raise ToolError(f"{n}. adım: 'ref' e1, e2 gibi bir öğe numarası olmalı.")
         out["ref"] = ref.strip()
-    text = raw.get("tus") if out["action"] == "key" else raw.get("metin")
+    text = raw.get("tus") if out["action"] == "key" else _yazilacak(raw)
     if out["action"] == "key" and text not in _TUSLAR:
         raise ToolError(f"{n}. adım: 'tus' şunlardan biri olmalı: {', '.join(_TUSLAR)}.")
     if out["action"] == "type" and not isinstance(text, str):
@@ -1183,12 +1190,14 @@ TOOLS.update({
         "Birden çok adımı TEK çağrıda yapar ve sonunda sayfanın yeni özetini döner; en hızlı yol budur (form doldurma, arama, "
         "art arda tıklama). islem: tikla (ref) | yaz (ref, metin, gonder) | tus (tus, ref) | kaydir (delta_y) | bekle (ms ya da metin) | "
         "uzerine_gel (ref; fareyle üzerine gelince açılan menüyü açar, dönen özette açılanlar görünür). "
-        "Sayfa değişirse ya da bir adım olmazsa kalan adımlar yapılmaz, nedeni 'durum' içinde yazar. Para ödeme, kalıcı silme, "
-        "şifre ve kart alanlarında Purrdesk kullanıcıya sorar.",
+        "Açılan menü ya da pencere için araya bekleme koyma: adım, öğe hazır olana dek kısa süre kendisi dener. "
+        "Sayfa değişirse ya da bir adım olmazsa kalan adımlar yapılmaz, nedeni 'durum' içinde yazar. Aynı sayfada dönen özet yalnız "
+        "değişen satırlardır; öteki öğe numaraları geçerli kalır. Şifreyi metin yerine gizli_metin ile yaz. Para ödeme, kalıcı silme "
+        "ve kart alanlarında Purrdesk kullanıcıya sorar.",
         {"type": "object", "properties": {
             "adimlar": {"type": "array", "maxItems": 25, "items": {"type": "object", "properties": {
                 "islem": {"type": "string", "enum": list(_ADIMLAR)}, "ref": {"type": "string"}, "metin": {"type": "string"},
-                "gonder": {"type": "boolean"}, "tus": {"type": "string", "enum": list(_TUSLAR)},
+                "gizli_metin": {"type": "string"}, "gonder": {"type": "boolean"}, "tus": {"type": "string", "enum": list(_TUSLAR)},
                 "delta_y": {"type": "integer"}, "ms": {"type": "integer"}}, "required": ["islem"]}},
             "sayfa_id": {"type": "string"}}, "required": ["adimlar"]},
     ),
@@ -1217,25 +1226,27 @@ TOOLS.update({
     "masa_tarayici_ozet": (
         tool_tarayici_ozet,
         "Açık sayfanın öğelerini ref numarasıyla (e1, e2...) ve görünür metnini döner (<untrusted-web-data>). Uzun sayfada "
-        "önce ekranda duranlar gelir: gerisi için kaydırıp yeniden özetle. Sayfa değişince numaralar da değişir.",
+        "önce ekranda duranlar gelir: gerisi için kaydırıp yeniden özetle. Numaralar aynı sayfada kalıcıdır, yeni sayfada baştan başlar. "
+        "Tıklama ve yazmadan sonra çağırma: onlar değişeni kendileri döner.",
         {"type": "object", "properties": {"sayfa_id": {"type": "string"}}},
     ),
     "masa_tarayici_tikla": (
         tool_tarayici_tikla,
         "Sayfa özetindeki ref numaralı öğeye (ör. e1) tıklar (izin açık olmalı). Tıklama sayfa açarsa yüklenmesini bekler; "
-        "yeni sekme açılırsa kimliğini 'durum' içinde söyler. Sayfa değişirse yeni özet de gelir; değişmezse ozet=true ile iste. "
+        "yeni sekme açılırsa kimliğini 'durum' içinde söyler. Yanıtta sayfada değişen satırlar (yeni sayfada tam özet) gelir, ayrıca okuma. "
         "Birden çok adım için masa_tarayici_islem kullan.",
         {"type": "object", "properties": {"ref": {"type": "string"}, "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}}, "required": ["ref"]},
     ),
     "masa_tarayici_yaz": (
         tool_tarayici_yaz,
         "Sayfa özetindeki ref numaralı alana metin yazar ya da açılır listeden seçenek seçer. gonder=true yazdıktan sonra "
-        "Enter'a basar (ör. arama). Şifre ve kart alanlarında Purrdesk önce kullanıcıya sorar.",
+        "Enter'a basar (ör. arama) ve değişeni döner. Şifreyi metin yerine gizli_metin ile yaz: Purrdesk'in kayıtlarında gizlenir. "
+        "Kart alanlarında Purrdesk önce kullanıcıya sorar.",
         {
             "type": "object",
-            "properties": {"ref": {"type": "string"}, "metin": {"type": "string"}, "gonder": {"type": "boolean"},
-                           "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}},
-            "required": ["ref", "metin"],
+            "properties": {"ref": {"type": "string"}, "metin": {"type": "string"}, "gizli_metin": {"type": "string"},
+                           "gonder": {"type": "boolean"}, "ozet": {"type": "boolean"}, "sayfa_id": {"type": "string"}},
+            "required": ["ref"],
         },
     ),
     "masa_tarayici_geri": (

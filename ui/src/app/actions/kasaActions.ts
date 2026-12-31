@@ -105,8 +105,10 @@ export async function kasaFillBrowserPage(
   entryId: string,
   entryHost: string,
   label: string,
+  /** Yalnız bu sitede daha önce onaylandıysa doldurur; pencere açmaz, onaysızsa `cancelled` döner. */
+  quiet = false,
 ): Promise<BrowserFillResult> {
-  const res = await invokeBrowser("browser_kasa_fill", { pageId, entryId, entryHost, label });
+  const res = await invokeBrowser("browser_kasa_fill", { pageId, entryId, entryHost, label, quiet });
   if (!res) {
     throw new ControlError("confirm_required", t("Şifre doldurma yalnız Purrdesk masaüstü uygulamasında çalışır.", "Password fill only works in the Purrdesk desktop app."));
   }

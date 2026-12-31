@@ -40,7 +40,7 @@ export interface BrowserCommands {
   browser_has_password_field: { args: { pageId: string }; result: boolean };
   /** H2: K1 gerçek girdi onayıyla kasadan üst çerçeveye form doldurma. */
   browser_kasa_fill: {
-    args: { pageId: string; entryId: string; entryHost: string; label: string };
+    args: { pageId: string; entryId: string; entryHost: string; label: string; quiet?: boolean };
     result: BrowserFillResult;
   };
   /** v0.3 (6): erişilebilirlik/snapshot tabanlı ref numaralı sayfa özeti. */

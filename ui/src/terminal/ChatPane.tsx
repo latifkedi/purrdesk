@@ -39,7 +39,7 @@ const RELAUNCH_MS = 8000;
 
 /** Oturumun dökümü, ajanın kendi dosyasından. Dosya henüz açılmadıysa (ilk istem yazılmadı) boş konuşmadır. */
 const readTranscript = (id: string, sid: string, session: string | null) => async (offset: number, limit: number) => {
-  const d = await client.request("terminal.transcript", { id, provider: sid.startsWith("codex:") ? "codex" : "claude", session_id: session ?? "", offset, limit });
+  const d = await client.request("sohbet.canli", { id, provider: sid.startsWith("codex:") ? "codex" : "claude", session_id: session ?? "", offset, limit });
   if (d.private) throw Object.assign(new Error("private"), { code: "private" });
   return d;
 };

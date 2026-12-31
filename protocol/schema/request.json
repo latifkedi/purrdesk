@@ -6413,6 +6413,37 @@
       "title": "SohbetAraRequest",
       "type": "object"
     },
+    "SohbetCanliRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.canli",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalTranscriptParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetCanliRequest",
+      "type": "object"
+    },
     "SohbetDurumRequest": {
       "additionalProperties": false,
       "properties": {
@@ -7923,37 +7954,6 @@
       "title": "TerminalTranscriptParams",
       "type": "object"
     },
-    "TerminalTranscriptRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "v": {
-          "const": 1,
-          "title": "V",
-          "type": "integer"
-        },
-        "id": {
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "cmd": {
-          "const": "terminal.transcript",
-          "title": "Cmd",
-          "type": "string"
-        },
-        "data": {
-          "$ref": "#/$defs/TerminalTranscriptParams"
-        }
-      },
-      "required": [
-        "v",
-        "id",
-        "cmd",
-        "data"
-      ],
-      "title": "TerminalTranscriptRequest",
-      "type": "object"
-    },
     "TermlogListParams": {
       "additionalProperties": false,
       "properties": {
@@ -9207,6 +9207,7 @@
       "setup.wizard_submit": "#/$defs/SetupWizardSubmitRequest",
       "snapshot": "#/$defs/SnapshotRequest",
       "sohbet.ara": "#/$defs/SohbetAraRequest",
+      "sohbet.canli": "#/$defs/SohbetCanliRequest",
       "sohbet.durum": "#/$defs/SohbetDurumRequest",
       "sohbet.export": "#/$defs/SohbetExportRequest",
       "sohbet.get": "#/$defs/SohbetGetRequest",
@@ -9230,7 +9231,6 @@
       "terminal.seal": "#/$defs/TerminalSealRequest",
       "terminal.seal_cancel": "#/$defs/TerminalSealCancelRequest",
       "terminal.set_hidden": "#/$defs/TerminalSetHiddenRequest",
-      "terminal.transcript": "#/$defs/TerminalTranscriptRequest",
       "termlog.list": "#/$defs/TermlogListRequest",
       "termlog.read": "#/$defs/TermlogReadRequest",
       "termlog.search": "#/$defs/TermlogSearchRequest",
@@ -9340,7 +9340,7 @@
       "$ref": "#/$defs/TerminalCommandsRequest"
     },
     {
-      "$ref": "#/$defs/TerminalTranscriptRequest"
+      "$ref": "#/$defs/SohbetCanliRequest"
     },
     {
       "$ref": "#/$defs/RestoreRunRequest"

@@ -2465,6 +2465,13 @@ export interface SohbetAraResult {
   indexing: boolean;
 }
 
+export interface SohbetCanliRequest {
+  v: 1;
+  id: string;
+  cmd: "sohbet.canli";
+  data: TerminalTranscriptParams;
+}
+
 export interface SohbetDurum {
   enabled: boolean;
   indexing: boolean;
@@ -3000,13 +3007,6 @@ export interface TerminalTranscriptParams {
   limit?: number;
 }
 
-export interface TerminalTranscriptRequest {
-  v: 1;
-  id: string;
-  cmd: "terminal.transcript";
-  data: TerminalTranscriptParams;
-}
-
 export interface TerminalUpdatedEvent {
   v: 1;
   seq: number;
@@ -3535,7 +3535,7 @@ export type ControlRequest =
   | TerminalSealCancelRequest
   | TerminalSetHiddenRequest
   | TerminalCommandsRequest
-  | TerminalTranscriptRequest
+  | SohbetCanliRequest
   | RestoreRunRequest
   | RestoreDismissRequest
   | HistorySearchRequest
@@ -3719,7 +3719,7 @@ export interface Commands {
   "terminal.seal_cancel": { params: TerminalSealParams; result: Terminal };
   "terminal.set_hidden": { params: TerminalHiddenParams; result: Terminal };
   "terminal.commands": { params: TerminalFocusParams; result: SlashItems };
-  "terminal.transcript": { params: TerminalTranscriptParams; result: TerminalTranscript };
+  "sohbet.canli": { params: TerminalTranscriptParams; result: TerminalTranscript };
   "restore.run": { params: Empty; result: RestoreResult };
   "restore.dismiss": { params: Empty; result: Empty };
   "history.search": { params: HistorySearchParams; result: HistorySearchResult };

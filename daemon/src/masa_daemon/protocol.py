@@ -1420,7 +1420,7 @@ COMMANDS: dict[str, tuple[type[M], type[M]]] = {
     "terminal.seal_cancel": (TerminalSealParams, Terminal),
     "terminal.set_hidden": (TerminalHiddenParams, Terminal),
     "terminal.commands": (TerminalFocusParams, SlashItems),
-    "terminal.transcript": (TerminalTranscriptParams, TerminalTranscript),
+    "sohbet.canli": (TerminalTranscriptParams, TerminalTranscript),
     "restore.run": (Empty, RestoreResult),
     "restore.dismiss": (Empty, Empty),
     "history.search": (HistorySearchParams, HistorySearchResult),

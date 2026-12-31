@@ -233,7 +233,7 @@
         "$ref": "#/$defs/SlashItems"
       }
     },
-    "terminal.transcript": {
+    "sohbet.canli": {
       "params": {
         "$ref": "#/$defs/TerminalTranscriptParams"
       },
@@ -15045,6 +15045,37 @@
       "title": "SohbetAraResult",
       "type": "object"
     },
+    "SohbetCanliRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "v": {
+          "const": 1,
+          "title": "V",
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "cmd": {
+          "const": "sohbet.canli",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/TerminalTranscriptParams"
+        }
+      },
+      "required": [
+        "v",
+        "id",
+        "cmd",
+        "data"
+      ],
+      "title": "SohbetCanliRequest",
+      "type": "object"
+    },
     "SohbetDurum": {
       "additionalProperties": false,
       "properties": {
@@ -18029,37 +18060,6 @@
         "session_id"
       ],
       "title": "TerminalTranscriptParams",
-      "type": "object"
-    },
-    "TerminalTranscriptRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "v": {
-          "const": 1,
-          "title": "V",
-          "type": "integer"
-        },
-        "id": {
-          "minLength": 1,
-          "title": "Id",
-          "type": "string"
-        },
-        "cmd": {
-          "const": "terminal.transcript",
-          "title": "Cmd",
-          "type": "string"
-        },
-        "data": {
-          "$ref": "#/$defs/TerminalTranscriptParams"
-        }
-      },
-      "required": [
-        "v",
-        "id",
-        "cmd",
-        "data"
-      ],
-      "title": "TerminalTranscriptRequest",
       "type": "object"
     },
     "TerminalUpdatedEvent": {

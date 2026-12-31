@@ -204,6 +204,17 @@ def test_canli_dokum_artimli_okunur_yarim_satir_beklenir(tmp_path):
     assert [m.text for m in _iste(live).messages] == ["baştan"]
 
 
+def test_oturum_baska_hesaba_tasininca_yeni_kopya_okunur(tmp_path):
+    eski, yeni = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    eski.write_text(_satir("user", "ilk"), "utf-8")
+    yer = [eski]
+    live = LiveTranscripts(lambda *_: yer[0], "kasa")
+    assert _iste(live).total == 1
+    yeni.write_text(_satir("user", "ilk") + _satir("user", "öteki hesapta"), "utf-8")
+    yer[0] = yeni
+    assert [m.text for m in _iste(live, offset=1).messages] == ["öteki hesapta"]
+
+
 def test_canli_dokum_sirri_maskeler_ozel_klasoru_gostermez(tmp_path):
     f = tmp_path / f"{SID}.jsonl"
     live = LiveTranscripts(lambda *_: f, "kasa")
@@ -213,6 +224,14 @@ def test_canli_dokum_sirri_maskeler_ozel_klasoru_gostermez(tmp_path):
     f.write_text(_satir("user", "x").replace("C:\\\\kod\\\\alfa", "C:\\\\kasa\\\\ozel\\\\gunluk"), "utf-8")
     d = _iste(live)
     assert (d.found, d.private, d.messages) == (False, True, [])
+
+
+def test_ajanin_tarayicida_yazdigi_sifre_sohbette_gizlenir(tmp_path):
+    f = tmp_path / f"{SID}.jsonl"
+    adim = {"adimlar": [{"islem": "yaz", "ref": "e1", "metin": "cebrail"}, {"islem": "yaz", "ref": "e2", "gizli_metin": "Kedi1234"}]}
+    f.write_text(_satir("assistant", [{"type": "tool_use", "id": "t1", "name": "mcp__masa__masa_tarayici_islem", "input": adim}]), "utf-8")
+    girdi = _iste(LiveTranscripts(lambda *_: f, "kasa")).messages[0].tool_input_json
+    assert "Kedi1234" not in girdi and "cebrail" in girdi and "•••" in girdi
 
 
 def test_dokum_yalniz_o_terminalin_oturumu_icin_verilir(tmp_path):
@@ -227,7 +246,7 @@ def test_dokum_yalniz_o_terminalin_oturumu_icin_verilir(tmp_path):
     setup_canli(app, tmp_path)
 
     def sor(sid):
-        return asyncio.run(kayitli["terminal.transcript"](p.TerminalTranscriptParams(id="t1", provider="claude", session_id=sid)))
+        return asyncio.run(kayitli["sohbet.canli"](p.TerminalTranscriptParams(id="t1", provider="claude", session_id=sid)))
 
     assert [m.text for m in sor(SID).messages] == ["merhaba"]
     with pytest.raises(ControlError):

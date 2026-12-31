@@ -37,7 +37,7 @@ LOG = logging.getLogger("masa.browser")
 
 EXCLUSIONS_KEY = "browser_exclusions"
 AGENT_CONTROL_KEY = "browser_agent_control_enabled"
-AGENT_RATE_LIMIT_PER_MIN = 60
+AGENT_RATE_LIMIT_PER_MIN = 240  # hızlı ajan dakikada 60'a takılıp bekliyordu
 AGENT_EXEC_TIMEOUT_S = 15.0
 AGENT_BATCH_TIMEOUT_S = 40.0
 AGENT_ASK_TIMEOUT_S = 90.0  # arayüz kullanıcıya 60 sn sorar, sonra işlemi bitirir

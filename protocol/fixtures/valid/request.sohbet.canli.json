@@ -1,7 +1,7 @@
 {
   "v": 1,
   "id": "816",
-  "cmd": "terminal.transcript",
+  "cmd": "sohbet.canli",
   "data": {
     "id": "t-1",
     "provider": "claude",

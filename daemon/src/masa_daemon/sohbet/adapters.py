@@ -118,7 +118,8 @@ def _mask_obj(value: Any) -> Any:
     if isinstance(value, str):
         return mask_secrets(clean(value))
     if isinstance(value, dict):
-        return {k: _mask_obj(v) for k, v in value.items()}
+        # gizli_metin: ajanın tarayıcıda yazdığı şifre (masa_mcp); biçimi olmadığı için adından tanınır
+        return {k: "•••" if k == "gizli_metin" and v else _mask_obj(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_mask_obj(v) for v in value]
     if isinstance(value, tuple):

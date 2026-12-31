@@ -210,7 +210,8 @@ export const TR_METIN = {
     ajanKontrolDurdur: "Durdur (Esc)",
     ajanKontrolDurdu: "Ajanı tarayıcıda durdurdun. Sen Devam et diyene kadar sayfalara dokunamaz ve okuyamaz.",
     ajanKontrolDevam: "Devam et",
-    ajanSoru: (tur: string, ad: string, site: string) => `Ajan ${site} sitesinde ${tur === "pay" ? "ödeme ya da sipariş" : tur === "delete" ? "silme" : "şifre ya da kart bilgisi yazma"} adımında${ad ? `: "${ad}"` : ""}. İzin veriyor musun?`,
+    ajanSoru: (tur: string, ad: string, site: string) => tur === "password" ? `Ajan ${site} sayfasına şifre yazacak ama ${ad}. İzin veriyor musun?`
+      : `Ajan ${site} sitesinde ${tur === "pay" ? "ödeme ya da sipariş" : tur === "delete" ? "silme" : "kart bilgisi yazma"} adımında${ad ? `: "${ad}"` : ""}. İzin veriyor musun?`,
     ajanSoruIzin: "İzin ver",
     ajanSoruHayir: "Hayır",
     ajanSekmesi: "Ajan bu sekmeyi kullanıyor",

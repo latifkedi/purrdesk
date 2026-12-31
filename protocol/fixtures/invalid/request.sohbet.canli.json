@@ -1,0 +1,14 @@
+{
+  "expect": "greater_than_equal",
+  "message": {
+    "v": 1,
+    "id": "399",
+    "cmd": "sohbet.canli",
+    "data": {
+      "id": "t-1",
+      "provider": "claude",
+      "session_id": "0198c1f2-aaaa-7bbb-8ccc-1234567890ab",
+      "limit": 0
+    }
+  }
+}

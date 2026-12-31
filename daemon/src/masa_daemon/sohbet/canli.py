@@ -70,17 +70,18 @@ class LiveTranscripts:
         self._lock = threading.Lock()
 
     def _entry(self, tid: str, provider: str, sid: str) -> _Open | None:
+        """Dosya her sorguda yeniden bulunur (Claude'da tek yol denetimi): oturum başka hesaba taşınınca eski kopya okunmasın."""
         key = (provider, sid)
         with self._lock:
             got = self._open.get(key)
-        if got is None or not got.path.is_file():
-            path = self.find(tid, provider, sid)
-            if path is None:
-                return None
-            got = _Open(path, provider, self.vault_name)
+        # Codex'te aramak klasör gezmektir ve oturum hesap değiştirmez: dosya durdukça aynısı okunur.
+        path = got.path if got is not None and provider == "codex" and got.path.is_file() else self.find(tid, provider, sid)
+        if path is None:
+            return None
         with self._lock:
-            got = self._open.setdefault(key, got) if self._open.get(key) is None or self._open[key].path.is_file() else got
-            self._open[key] = got
+            got = self._open.get(key)
+            if got is None or got.path != path:
+                got = self._open[key] = _Open(path, provider, self.vault_name)
             self._open.move_to_end(key)
             while len(self._open) > KEEP:
                 self._open.popitem(last=False)
@@ -142,6 +143,6 @@ def setup_canli(app: Any, home: Path | None = None) -> LiveTranscripts:
             raise ControlError("bad_request", "gizli oturum")
         return await asyncio.to_thread(live.get, params)
 
-    st.hub.register("terminal.transcript", transcript)
+    st.hub.register("sohbet.canli", transcript)
     st.canli = live
     return live

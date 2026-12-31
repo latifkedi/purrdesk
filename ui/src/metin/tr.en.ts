@@ -209,7 +209,8 @@ export const TR_EN: Metin = {
     ajanKontrolDurdur: "Stop (Esc)",
     ajanKontrolDurdu: "You stopped the agent in the browser. It can't read or touch pages until you press Continue.",
     ajanKontrolDevam: "Continue",
-    ajanSoru: (tur: string, ad: string, site: string) => `The agent is at a ${tur === "pay" ? "payment or order" : tur === "delete" ? "delete" : "password or card"} step on ${site}${ad ? `: "${ad}"` : ""}. Allow it?`,
+    ajanSoru: (tur: string, ad: string, site: string) => tur === "password" ? `The agent is about to type a password on ${site}, but ${ad}. Allow it?`
+      : `The agent is at a ${tur === "pay" ? "payment or order" : tur === "delete" ? "delete" : "card details"} step on ${site}${ad ? `: "${ad}"` : ""}. Allow it?`,
     ajanSoruIzin: "Allow",
     ajanSoruHayir: "No",
     ajanSekmesi: "An agent is using this tab",

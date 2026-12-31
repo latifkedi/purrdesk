@@ -7,6 +7,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     items: [
       { tr: "Sohbet görünümü artık her bilgisayarda çalışır: süren konuşma görünür, oradan yazabilirsin. Ayrı bir kurulum gerekmez.",
         en: "The chat view now works on every computer: your running conversation shows and you can write there. No extra setup." },
+      { tr: "Ajan tarayıcıda şifre yazarken her seferinde sormaz; yalnız şifre yanlış bir siteye gidiyor olabilirse sorar. Ödeme, silme ve kart bilgisi yine sorulur.",
+        en: "Agents no longer ask each time they type a password in the browser, only when it might go to the wrong site. Paying, deleting and card details are still asked about." },
+      { tr: "Ajan tarayıcıyı belirgin biçimde hızlı kullanır: adımlar arasında boşuna beklemez, sayfada yalnız değişeni okur.",
+        en: "Agents use the browser noticeably faster: no needless waiting between steps, and they read only what changed on the page." },
     ],
   },
   {

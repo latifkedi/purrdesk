@@ -575,7 +575,7 @@ export function screenChoice(id: string): TermChoice | null {
 
 /** Ekranda işaretli bir seçim listesi açık mı (klasöre güven, giriş yöntemi…)? Sorusu okunamasa da olur: o sırada yazılan
  *  metin ve Enter soruyu yanıtlardı. */
-export const screenAsks = (id: string): boolean => (screenLines(id) ?? []).slice(-14).some((l) => /^[\s│┃]*[❯›]\s*\d{1,2}[.)]\s/.test(l));
+export const screenAsks = (id: string): boolean => (screenLines(id) ?? []).slice(-14).some((l) => /^[\s│┃]*[❯›>]\s*\d{1,2}[.)]\s/.test(l));
 
 /** Claude Code, yanıt başlamadan kesilen istemi kendi kutusuna geri yazar: sonraki istem onun sonuna yapışıp tek mesaj
  *  olarak giderdi. Kesilen istem kutuda duruyorsa silinir (Ctrl+U, satır başına bir). */

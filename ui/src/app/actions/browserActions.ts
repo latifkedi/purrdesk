@@ -1136,12 +1136,26 @@ export function resumeAgentBrowser(): void {
   syncAgentPaused();
 }
 
-/** Ajanın sorulan adımı (para, kalıcı silme, şifre/kart): kullanıcı tek tuşla yanıtlar; Durdur ve süre dolması "hayır"dır. */
+/** Ajanın sorulan adımı (para, kalıcı silme, kart, yanlış yere gidiyor olabilecek şifre): kullanıcı tek tuşla yanıtlar; Durdur ve süre dolması "hayır"dır. */
 const AGENT_PAUSED_STORE = "masa.ajan_tarayicida_durdu";
 const AGENT_ASK_MS = 60_000;
 let askDone: ((ok: boolean) => void) | null = null;
-/** Şifre/kart izni aynı sayfadaki öteki alanlar için de geçerlidir (form her kutuda sormasın); ödeme ve silme her seferinde sorulur. */
+/** Kart izni aynı sayfadaki öteki alanlar için de geçerlidir (form her kutuda sormasın); ödeme ve silme her seferinde sorulur. */
 let secretOk: { page: string; until: number } | null = null;
+
+/** Ajanın yazdığı şifreler: hangi sitede kullanıldı. Şifre tutulmaz, yalnız bu açılışa özgü tuzla özeti; Purrdesk kapanınca biter. */
+const passwordSites = new Map<string, string>();
+const salt = crypto.randomUUID();
+async function passwordKey(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + text));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+/** Şifre her seferinde sorulmaz (Cebrail, 31.12.2026); yalnız yanlış yere gidiyor olabilecekse sorulur. Sorulacaksa nedeni. */
+function passwordDoubt(key: string, site: string, sendsTo: string): string {
+  const before = passwordSites.get(key);
+  return sendsTo ? t(`form onu başka bir siteye gönderiyor (${sendsTo})`, `the form sends it to another site (${sendsTo})`)
+    : before && before !== site ? t(`aynı şifre az önce ${before} sitesinde kullanıldı`, `the same password was just used on ${before}`) : "";
+}
 
 export function answerAgentAsk(ok: boolean): void {
   askDone?.(ok);
@@ -1193,24 +1207,26 @@ const agentAct = (pageId: string, action: string, refId = "", text = "", deltaY 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Sayfanın okunabilir olmasını bekler: belge açılmış ve 100 ms'dir değişmiyor. Görsellerin, reklamların bitmesi beklenmez.
- * `expectNew`: gezinme başladı, eski belge gidene kadar beklenir. Hep oynayan sayfada (sayaç, animasyon) 1,2 sn sonra bırakılır.
+ * Sayfanın okunabilir olmasını bekler: belge açılmış, adımın başlattığı istekler bitmiş ("net", en çok 2,5 sn) ve sayfa
+ * 80 ms'dir değişmiyor. Görsellerin, reklamların bitmesi beklenmez.
+ * `expectNew`: gezinme başladı, eski belge gidene kadar beklenir. Hep oynayan sayfada (sayaç, animasyon) yarım saniye, yeni sayfada 1,2 sn sonra bırakılır.
  */
 async function settleAgentPage(tabId: string, aborted: () => boolean, deadline: number, expectNew = false): Promise<{ tab: BrowserPageState | null; fresh: boolean }> {
   const find = () => findBrowserTab(useStore.getState().browserPages, tabId)?.tab ?? null;
   if (!insideTauri()) return { tab: find(), fresh: false };
   const endAt = Math.min(deadline, Date.now() + AGENT_LOAD_MS);
   const startedAt = Date.now();
-  let cap = startedAt + 1200;
+  let cap = startedAt + (expectNew ? 1200 : 500);
   let fresh = false;
   while (!aborted() && Date.now() < endAt) {
     const tab = find();
     if (!tab || tab.crashed || tab.error) return { tab, fresh };
     if (isPageMounted(tabId)) {
-      const st = /^ok:(same|new):(quiet|busy|loading)$/.exec((await agentAct(tabId, "state").catch(() => "")) ?? "");
+      const st = /^ok:(same|new):(quiet|busy|loading|net|wait)$/.exec((await agentAct(tabId, "state").catch(() => "")) ?? "");
       if (!st && !tab.loading) return { tab, fresh };
       if (st) {
         if (st[1] === "new" && !fresh) { fresh = true; cap = Date.now() + 1200; }
+        if (st[2] === "net") cap = Math.max(cap, Date.now() + 150);
         const calm = st[2] === "quiet" || (st[2] === "busy" && Date.now() > cap);
         // Aynı sayfanın içinde gezinme (#bölüm) belgeyi değiştirmez: yükleme bittiyse beklenmez.
         if (calm && (fresh || (!tab.loading && (!expectNew || Date.now() - startedAt > 600)))) return { tab: find(), fresh };
@@ -1224,8 +1240,13 @@ async function settleAgentPage(tabId: string, aborted: () => boolean, deadline: 
 type AgentStep = Pick<BrowserAgentPrompt, "ref" | "text" | "delta_y" | "wait_ms" | "submit"> & { action: string };
 interface AgentRun { aborted: () => boolean; deadline: number; asking: () => Promise<void> }
 
-/** Tek ajan adımı. Olmazsa nedenini hata olarak fırlatır. `changed`: sayfa değişti, öğe numaraları geçersiz. */
-async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRun): Promise<{ note: string; changed: boolean }> {
+/** Sayfa hazırlanırken geçici olan engeller: öğe birazdan açılır, etkinleşir ya da önündeki kapanır. */
+const NOT_YET = /üstünü başka bir şey|görünür değil|şu an kullanılamıyor/;
+const NOT_YET_BATCH = /üstünü başka bir şey|görünür değil|şu an kullanılamıyor|böyle bir seçenek yok/;
+
+/** Tek ajan adımı. Olmazsa nedenini hata olarak fırlatır. `changed`: sayfa değişti, öğe numaraları geçersiz.
+ *  `more`: ardından adım var; sayfa bir şey yüklemiyorsa durulması beklenmez, sıradaki adım engele takılırsa kısa süre yeniden denenir. */
+async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRun, more = false, after = false): Promise<{ note: string; changed: boolean }> {
   if (step.action === "wait") {
     const endAt = Math.min(run.deadline, Date.now() + Math.max(50, Math.min(10_000, step.wait_ms ?? 500)));
     while (Date.now() < endAt && !run.aborted()) {
@@ -1244,16 +1265,39 @@ async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRu
     res = "önceki sayfaya dönüldü";
   } else {
     const action = step.action === "type" && step.submit ? "submit" : step.action;
-    const act = (sure: string) => agentAct(tab.id, action + sure, step.ref ?? "", step.text ?? "", step.delta_y ?? 0);
-    res = await act("");
-    const asked = /^ask:(\w+):(.*)$/s.exec(res ?? "");
-    if (asked) {
+    const act = (flag: string) => agentAct(tab.id, action + flag, step.ref ?? "", step.text ?? "", step.delta_y ?? 0);
+    const allow = async (kind: string, label: string) => {
       await run.asking();
-      if (!await askAgentStep(tab, asked[1], asked[2])) throw new Error("kullanıcı bu adıma izin vermedi; yeniden deneme, ona sor");
+      if (!await askAgentStep(tab, kind, label)) throw new Error("kullanıcı bu adıma izin vermedi; yeniden deneme, ona sor");
       run.deadline = Date.now() + 12_000;
       if (run.aborted()) throw new Error("işlem durduruldu");
+    };
+    const triedAt = Date.now();
+    for (;;) {
+      try { res = await act(""); break; } catch (e) {
+        const late = Date.now() - triedAt > (after ? 1500 : 800) || Date.now() > run.deadline || run.aborted();
+        if (late || !(after ? NOT_YET_BATCH : NOT_YET).test(e instanceof Error ? e.message : String(e))) throw e;
+        await pause(50);
+      }
+    }
+    // Şifre kutusu: "pw:site:başka hedef". Yeri doğruysa sorulmadan yazılır; "~" yalnız bu kapıyı açar.
+    let flag = "";
+    const pw = /^pw:([^:]*):(.*)$/.exec(res ?? "");
+    if (pw) {
+      const key = await passwordKey(step.text ?? "");
+      const doubt = passwordDoubt(key, pw[1], pw[2]);
+      if (doubt) await allow("password", doubt);
+      flag = "~";
+      // Soru beklerken form değiştiyse denetim yeni hâliyle yinelenir.
+      if (doubt && await act("") !== res) throw new Error("soru beklerken sayfa değişti; yeniden özetle");
+      res = await act(flag);
+      passwordSites.set(key, pw[1]);
+    }
+    const asked = /^ask:(\w+):(.*)$/s.exec(res ?? "");
+    if (asked) {
+      await allow(asked[1], asked[2]);
       // Soru beklerken düğme değiştiyse izin ona geçmez.
-      const again = await act("");
+      const again = await act(flag);
       if (again !== res) {
         if (!again?.startsWith("ok:")) throw new Error("soru beklerken sayfa değişti; yeniden özetle");
         res = again;
@@ -1263,11 +1307,15 @@ async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRu
     if (action === "type") return { note: res || "tamam", changed: false };
     if (action === "scroll") return { note: res === "ok:scroll_end" ? "sayfanın sonu, daha kaymıyor" : res || "tamam", changed: false };
   }
-  const { tab: after, fresh } = await settleAgentPage(tab.id, run.aborted, run.deadline);
-  if (!after) return { note: `${res}; sekme kapandı`, changed: true };
-  const changed = fresh || stripQueryFragment(after.url) !== stripQueryFragment(tab.url);
+  if (more && step.action !== "back" && /^ok:same:(?:quiet|busy)$/.test(await agentAct(tab.id, "state").catch(() => "") ?? "")) {
+    const cur = findBrowserTab(useStore.getState().browserPages, tab.id)?.tab;
+    if (cur && !cur.loading && stripQueryFragment(cur.url) === stripQueryFragment(tab.url)) return { note: res || "tamam", changed: false };
+  }
+  const { tab: now, fresh } = await settleAgentPage(tab.id, run.aborted, run.deadline);
+  if (!now) return { note: `${res}; sekme kapandı`, changed: true };
+  const changed = fresh || stripQueryFragment(now.url) !== stripQueryFragment(tab.url);
   return {
-    note: [res || "tamam", changed ? "sayfa değişti" : "", after.error ? `sayfa açılamadı: ${after.error}` : ""].filter(Boolean).join("; "),
+    note: [res || "tamam", changed ? "sayfa değişti" : "", now.error ? `sayfa açılamadı: ${now.error}` : ""].filter(Boolean).join("; "),
     changed,
   };
 }
@@ -1276,9 +1324,32 @@ async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRu
 const maskLocalLines = (text: string) => text.split("\n")
   .map((ln) => (containsForbiddenLocalPath(ln) && !/(?:ozel|özel|\.depolar)/i.test(ln) ? "[yerel yol geçen satır gizlendi]" : ln)).join("\n");
 
-/** Sayfanın ajana verilecek özeti; verilemiyorsa nedeni. */
-async function readAgentPage(tabId: string): Promise<{ text: string; tab: BrowserPageState } | { error: string }> {
-  const snap = await invokeBrowser("browser_agent_snapshot", { pageId: tabId });
+/** Ajana en son verilen özet (sekme başına): aynı belgede bir sonraki adımın yanıtı yalnız değişen satırlar olur. */
+const lastRead = new Map<string, { doc: string; lines: string[] }>();
+const refIn = (line: string) => /^\[ref=(e\d+)\]/.exec(line)?.[1];
+
+/** Yeni özetin öncekine göre yeni ya da değişen satırları; fark özetin yarısını geçiyorsa null (tamamı verilir). */
+export function pageChanges(before: readonly string[], now: readonly string[]): string | null {
+  const had = new Map<string, number>();
+  for (const l of before) had.set(l, (had.get(l) ?? 0) + 1);
+  const fresh = now.filter((l) => {
+    const n = had.get(l) ?? 0;
+    if (n) had.set(l, n - 1);
+    return !n && l.trim() !== "";
+  }).filter((l) => !/^(?:URL: |--- sayfa metni|\(ekranın dışında)/.test(l));
+  const listed = new Set(now.map(refIn));
+  const gone = before.map(refIn).filter((x): x is string => x !== undefined && !listed.has(x));
+  const text = [now[0] ?? "", "(Yalnız yeni ya da değişen satırlar; öteki öğe numaraları geçerli. Tamamı için masa_tarayici_ozet.)",
+    ...(fresh.length ? fresh : ["Sayfada görünen bir değişiklik yok."]),
+    ...(gone.length ? [`Listeden çıkanlar: ${gone.slice(0, 20).join(", ")}${gone.length > 20 ? ` ve ${gone.length - 20} öğe daha` : ""}`] : [])].join("\n");
+  return text.length * 2 > now.join("\n").length && now.length > 12 ? null : text;
+}
+
+/** Sayfanın ajana verilecek özeti; verilemiyorsa nedeni. `changes`: aynı belgenin önceki özeti verildiyse yalnız farkı. */
+async function readAgentPage(tabId: string, changes = false): Promise<{ text: string; tab: BrowserPageState } | { error: string }> {
+  const raw = await invokeBrowser("browser_agent_snapshot", { pageId: tabId });
+  const doc = /^#belge (\w+)$/m.exec(raw ?? "")?.[1] ?? "";
+  const snap = raw?.replace(/^#belge \w+\n/m, "");
   // Beklerken sayfa hariç tutulan bir siteye geçtiyse içeriği verilmez.
   const tab = findBrowserTab(useStore.getState().browserPages, tabId)?.tab;
   const real = /^URL: (\S+)/.exec(snap ?? "")?.[1] ?? "";
@@ -1287,7 +1358,11 @@ async function readAgentPage(tabId: string): Promise<{ text: string; tab: Browse
   }
   if (!snap) return { error: tab.error ? `sayfa açılamadı: ${tab.error}` : "sayfa okunamadı; bekleyip yeniden dene" };
   const text = maskLocalLines(sanitizeSharedText(snap));
-  return containsForbiddenLocalPath(text) ? { error: "sayfa özetinde yasaklı yerel yol tespit edildi" } : { text, tab };
+  if (containsForbiddenLocalPath(text)) return { error: "sayfa özetinde yasaklı yerel yol tespit edildi" };
+  const lines = text.split("\n");
+  const old = lastRead.get(tabId);
+  if (doc) lastRead.set(tabId, { doc, lines }); else lastRead.delete(tabId);
+  return { text: (changes && doc && old?.doc === doc ? pageChanges(old.lines, lines) : null) ?? text, tab };
 }
 
 /** Ajan hedef sekme vermediğinde: odaktaki tarayıcı bölmesinin (odak terminaldeyse ilk bölmenin) etkin normal sekmesi. */
@@ -1520,7 +1595,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
       const steps: AgentStep[] = req.action === "batch" ? req.steps ?? [] : [req];
       const last = () => findBrowserTab(useStore.getState().browserPages, tab.id)?.tab ?? null;
       let note = "", done = 0, changed = false;
-      for (const step of steps) {
+      for (const [n, step] of steps.entries()) {
         // Durdur her adımın arasında geçerlidir.
         if (aborted()) break;
         const cur = last();
@@ -1530,7 +1605,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
               : Date.now() > run.deadline ? "süre doldu" : "";
         if (stop) { note = stop; break; }
         try {
-          const out = await runAgentStep(cur!, step, run);
+          const out = await runAgentStep(cur!, step, run, n < steps.length - 1, n > 0);
           note = out.note;
           changed ||= out.changed;
           done += 1;
@@ -1551,7 +1626,7 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
       const opened = allBrowserTabs(useStore.getState().browserPages).filter((p) => !p.incognito && !known.has(p.id)).map((p) => p.id);
       const after = last();
       const blocked = after?.blocked && after.blocked !== tab.blocked ? after.blocked.kind : null;
-      const read = after && (req.snapshot || changed) ? await readAgentPage(tab.id) : null;
+      const read = after && (req.snapshot || changed) ? await readAgentPage(tab.id, true) : null;
       if (aborted()) {
         await reply({ ok: false, page_id: tab.id, message: "işlem durduruldu" });
         return;
@@ -1609,6 +1684,8 @@ export function resetBrowserActionState(): void {
   agentChain = Promise.resolve();
   askDone = null;
   secretOk = null;
+  passwordSites.clear();
+  lastRead.clear();
   if (agentSessionTimer) clearTimeout(agentSessionTimer);
   sharingPages.clear();
   lastRecordedUrlByPage.clear();

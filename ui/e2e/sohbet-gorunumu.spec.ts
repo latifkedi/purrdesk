@@ -42,7 +42,7 @@ async function mock(page: Page, rows: Row[], state = "running") {
             started_at: now / 1000 - 600, last_activity_at: now / 1000, account_id: null, account_label: null, worktree_id: null, limit_reached: false }],
           agents: [agent],
         });
-      } else if (req.cmd === "terminal.transcript") {
+      } else if (req.cmd === "sohbet.canli") {
         const { offset = 0, limit = 200 } = req.data;
         reply({ found: true, private: false, messages: rows.slice(offset, offset + limit), total: rows.length, more: offset + limit < rows.length });
       } else reply({});
