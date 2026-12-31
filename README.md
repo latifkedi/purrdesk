@@ -124,7 +124,7 @@ Preview builds for Windows 10/11 (64-bit) are on the [GitHub Releases page](../.
 
 ## Building from source
 
-Purrdesk builds on Windows 10/11. You need Python 3.14+, Node.js 20+ with `npm`, and stable Rust with the MSVC toolchain. Packages are never installed globally: Python packages go into a `.venv` at the repository root and Node packages into `ui/node_modules`.
+Purrdesk builds on Windows 10/11. You need Python 3.14+, Node.js 22.22.2+ (or 24.15.0+, 26+) with `npm`, and stable Rust with the MSVC toolchain. Packages are never installed globally: Python packages go into a `.venv` at the repository root and Node packages into `ui/node_modules`.
 
 The internal names still use the project's original name, Masa (`masa.exe`, `masa_daemon`, `masa.toml`, `MASA_*` variables, `masa_hook`, `masa_mcp`). An existing Masa installation is upgraded in place by the Purrdesk installer.
 

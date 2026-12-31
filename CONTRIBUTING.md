@@ -12,7 +12,7 @@ Thanks for wanting to help. Purrdesk is a local-first Windows desk for AI coding
 
 ## Development setup
 
-Purrdesk builds on Windows 10/11 with Python 3.14, Node.js 20 and stable Rust (MSVC).
+Purrdesk builds on Windows 10/11 with Python 3.14, Node.js 22.22.2+ (or 24.15.0+, 26+) and stable Rust (MSVC).
 
 ```powershell
 python -m venv .venv

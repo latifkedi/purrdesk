@@ -16,7 +16,7 @@ Purrdesk, yapay zekâ ajanlarını (Claude Code, Antigravity, Codex) kalıcı te
 
 - **İşletim Sistemi:** Windows 10 / 11 (64-bit, ConPTY ve WebView2 destekli)
 - **Python:** Python 3.14+ ve depo kökünde `.venv` sanal ortamı (`pywinpty` dahil)
-- **Node.js:** Node.js 20+ ve `npm` (`ui/` bağımlılıkları ve derlemesi için)
+- **Node.js:** Node.js 22.22.2+, 24.15.0+ ya da 26+ (bkz. `ui/package.json` içindeki `engines`) ve `npm` (`ui/` bağımlılıkları ve derlemesi için)
 - **Rust:** Rust (`stable`, MSVC araç zinciri) ve Cargo (`shell/src-tauri` derlemesi için)
 
 > **Kural:** Paketler sisteme global olarak (`pip install`, `npm install -g`) kurulmaz; tüm Python paketleri `.venv` içine, Node paketleri `ui/node_modules` içine kurulur.
@@ -124,8 +124,10 @@ Depo kökündeki `kontrol.cmd`, projedeki tüm doğrulama adımlarını sırası
 1. `daemon`: `pytest` birim ve bütünleşik testleri
 2. `ui`: Üretilen protokol tipleri (`protocol.gen.ts`) için sıkı `tsc` kontrolü
 3. `ui`: `tsc --noEmit`, `eslint` ve `vitest run`
-4. `shell`: `cargo clippy --release -- -D warnings` (gerekirse önce `ui/dist` derlenir)
-5. `protocol`: `tools/gen_protocol.py --check` ile şema/tip güncelliği kontrolü
+4. `shell`: `cargo clippy --release -- -D warnings` ve `cargo test` (gerekirse önce `ui/dist` derlenir)
+5. `ui`: Playwright uçtan uca testleri (Microsoft Edge kullanır)
+6. `tools/surum.py --check` ile sürüm numaralarının tutarlılık kontrolü
+7. `protocol`: `tools/gen_protocol.py --check` ile şema/tip güncelliği kontrolü
 
 Çalıştırmak için:
 
@@ -134,7 +136,7 @@ cd <DEPO_YOLU>
 .\kontrol.cmd
 ```
 
-Kabuk Rust birim testlerini ayrıca çalıştırmak için:
+Yalnız kabuk Rust birim testlerini çalıştırmak için:
 
 ```powershell
 cd <DEPO_YOLU>\shell\src-tauri
