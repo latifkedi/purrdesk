@@ -264,7 +264,7 @@ impl Drop for FillSecret {
     }
 }
 
-/// H2: her doldurmada gösterilecek yerel Windows onay penceresi metni.
+/// H2: bir sitede ilk doldurmada gösterilecek yerel Windows onay penceresi metni.
 /// Punycode/ASCII alan adı açıkça görünür; kardeş alt alan adında hem kayıt hem sayfa alanı ayrı satırlarda yazılır.
 pub(crate) fn dialog_fill_text(english: bool, page_host: &str, entry_host: &str, label: &str) -> String {
     let ph = clean_label(page_host);
@@ -282,8 +282,8 @@ pub(crate) fn dialog_fill_text(english: bool, page_host: &str, entry_host: &str,
     }
     msg.push_str(dil::pick(
         english,
-        "\n\nŞifre yalnız bu sayfanın üst çerçevesindeki şifre alanına yazılır; ajana verilmez.",
-        "\n\nThe password is written only into the password field in this page's top frame; it is not given to the agent.",
+        "\n\nŞifre yalnız bu sayfanın üst çerçevesindeki şifre alanına yazılır; ajana verilmez. Purrdesk kapanana kadar bu sitede yeniden sorulmaz.",
+        "\n\nThe password is written only into the password field in this page's top frame; it is not given to the agent. You won't be asked again on this site until Purrdesk closes.",
     ));
     msg.push_str(dialog_foot(english));
     msg
@@ -408,15 +408,41 @@ fn request_fill(port: u16, entry_id: &str, page_url: &str) -> Result<FillSecret,
     Err(format!("daemon onay kanalına ulaşılamadı ({last}); Purrdesk'i yeniden başlatmayı deneyin"))
 }
 
-/// H2: her doldurmada yerel onay penceresi + gerçek girdi doğrulaması (K1) + borudan doğrudan sır teslimi.
+/// Bu açılışta onaylanmış (kayıt, site) çiftleri; yalnız bellekte, Purrdesk kapanınca biter (Cebrail, 31.12.2026: şifre
+/// girilirken her seferinde sorulmasın). Site tam kaynaktır (https + alan adı + kapı): benzer ya da alt alan adı sayılmaz.
+static APPROVED_FILLS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+pub(crate) fn fill_approved(entry_id: &str, origin: &str) -> bool {
+    APPROVED_FILLS.lock().map(|v| v.iter().any(|(e, o)| e == entry_id && o == origin)).unwrap_or(false)
+}
+
+pub(crate) fn approve_fill(entry_id: &str, origin: &str) {
+    if fill_approved(entry_id, origin) {
+        return;
+    }
+    if let Ok(mut v) = APPROVED_FILLS.lock() {
+        v.push((entry_id.into(), origin.into()));
+    }
+}
+
+/// H2: sitede ilk doldurmada yerel onay penceresi + gerçek girdi doğrulaması (K1) + borudan doğrudan sır teslimi.
+/// `quiet`: yalnız daha önce onaylanmışsa doldurur, pencere açmaz.
 pub(crate) fn confirm_and_fetch_fill(
     app: &AppHandle,
     entry_id: &str,
     page_url: &str,
-    page_host: &str,
+    (origin, page_host): (&str, &str),
     entry_host: &str,
     label: &str,
+    quiet: bool,
 ) -> Result<Option<FillSecret>, String> {
+    if fill_approved(entry_id, origin) {
+        let port = current_port().ok_or("daemon bağlı değil; Purrdesk'i yeniden başlatmayı deneyin")?;
+        return request_fill(port, entry_id, page_url).map(Some);
+    }
+    if quiet {
+        return Ok(None);
+    }
     let w = main_window(app).ok_or("ana pencere yok")?;
     if !(w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
         return Err("Purrdesk penceresi önde değil; işlemi pencereden yeniden başlatın".into());
@@ -429,7 +455,9 @@ pub(crate) fn confirm_and_fetch_fill(
         return Ok(None);
     }
     require_recent_genuine_input()?;
-    request_fill(port, entry_id, page_url).map(Some)
+    let secret = request_fill(port, entry_id, page_url)?;
+    approve_fill(entry_id, origin);
+    Ok(Some(secret))
 }
 
 /// Daemon borusundan belirteç ister. Boru meşgulse kısa aralıklarla yeniden dener.
@@ -519,6 +547,17 @@ mod tests {
             sa: *mut c_void,
         ) -> *mut c_void;
         fn CloseHandle(h: *mut c_void) -> i32;
+    }
+
+    #[test]
+    fn kasa_onayi_yalniz_ayni_kayit_ve_ayni_kaynakta_hatirlanir() {
+        assert!(!fill_approved("a1", "https://giris.ornek.com"));
+        approve_fill("a1", "https://giris.ornek.com");
+        assert!(fill_approved("a1", "https://giris.ornek.com"));
+        assert!(!fill_approved("a2", "https://giris.ornek.com"), "başka kayıt sorulur");
+        for other in ["http://giris.ornek.com", "https://ornek.com", "https://giris.ornek.com:8443", "https://giris.ornek.com.sahte.net"] {
+            assert!(!fill_approved("a1", other), "{other} sorulmalı");
+        }
     }
 
     #[test]

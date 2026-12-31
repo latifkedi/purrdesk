@@ -995,6 +995,7 @@ fn check_entry_id(id: &str) -> Result<(), String> {
 /// H2: kasadaki şifreyi gerçek kullanıcı onayıyla (K1) yalnız onaylı https üst çerçevesindeki forma doldurur.
 /// Şifre UI/WS/MCP/log katmanına hiç girmez; TOCTOU için onay öncesi ve sonrası COM Source() doğrulanır.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Tauri komutu: her alan arayüzün gönderdiği bir değerdir
 pub(crate) async fn browser_kasa_fill(
     caller: Webview,
     app: AppHandle,
@@ -1003,6 +1004,7 @@ pub(crate) async fn browser_kasa_fill(
     entry_id: String,
     entry_host: String,
     label: String,
+    quiet: Option<bool>,
 ) -> Result<BrowserFillResult, String> {
     ensure_main_webview(caller.label())?;
     check_page_id(&page_id)?;
@@ -1019,8 +1021,9 @@ pub(crate) async fn browser_kasa_fill(
     let app_for_confirm = app.clone();
     let entry_id_c = entry_id.clone();
     let host1_c = host1.clone();
+    let origin1_c = origin1.clone();
     let secret = tauri::async_runtime::spawn_blocking(move || {
-        crate::kasa::confirm_and_fetch_fill(&app_for_confirm, &entry_id_c, &src1, &host1_c, &entry_host, &label)
+        crate::kasa::confirm_and_fetch_fill(&app_for_confirm, &entry_id_c, &src1, (&origin1_c, &host1_c), &entry_host, &label, quiet == Some(true))
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -1081,7 +1084,8 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       if (!el) return false;
       const t = (el.type || "").toLowerCase();
       const ac = (el.getAttribute && (el.getAttribute("autocomplete") || "").toLowerCase()) || "";
-      return t === "password" || ac.includes("password");
+      // __masaPw: ajanın şifre yazdığı kutu; "şifreyi göster" türünü değiştirse de içeriği verilmez.
+      return t === "password" || ac.includes("password") || !!el.__masaPw;
     };
     const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 120);
     // Yazısı olmayan düğmenin adı: içindeki resmin ya da simgenin adı, o da yoksa simge sınıfı ve kimliği.
@@ -1143,10 +1147,23 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     }
     const typed = (e) => { if (e.isTrusted && Date.now() > (window.__masaUser.agent || 0)) window.__masaUser.t = Date.now(); };
     for (const d of docs) if (!d.__masaKeys) { d.__masaKeys = 1; d.addEventListener("keydown", typed, true); }
-    const refs = [];
+    // Öğe, belge durdukça hep aynı numarayı taşır: ajan her adımdan sonra sayfayı baştan okumak zorunda kalmaz.
+    const ids = window.__masaIds || (window.__masaIds = new WeakMap());
+    let refs = Array.isArray(window.__masaRefs) && window.__masaRefs.length < 9000 ? window.__masaRefs : [];
+    refs.forEach((el, i) => { if (el && !(el.isConnected && docs.includes(el.ownerDocument))) refs[i] = null; });
+    if (!refs.some(Boolean)) refs = []; // sayfanın tamamı değişti: numaralar baştan
+    const refOf = (el) => {
+      const old = ids.get(el);
+      if (old && refs[old - 1] === el) return old;
+      const n = refs.push(el);
+      ids.set(el, n);
+      return n;
+    };
+    let listed = 0;
     const lines = [];
     const cleanUrl = (location.origin || "") + (location.pathname || "");
     lines.push("URL: " + cleanUrl);
+    lines.push("#belge " + (window.__masaDoc || (window.__masaDoc = Math.random().toString(36).slice(2, 10))));
     lines.push("Başlık: " + clean(document.title));
     const scroller = (d) => {
       const w = d.defaultView, doc = d.scrollingElement || d.documentElement;
@@ -1196,7 +1213,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     let used = 0, left = 0;
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
-      if (refs.length >= 120 || used > 6500) { left = nodes.length - i; break; }
+      if (listed >= 120 || used > 6500) { left = nodes.length - i; break; }
       let line = "";
       const tag = (el.tagName || "").toLowerCase();
       if (i === near.length && i > 0) lines.push("(ekranın dışında kalanlar)");
@@ -1207,12 +1224,13 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       }
       const type = (el.type || "").toLowerCase();
       if (tag === "input" && type === "hidden") continue;
-      const idx = refs.push(el);
+      const idx = refOf(el);
+      listed++;
       const ref = "e" + idx;
       const attr = (n) => (el.getAttribute && el.getAttribute(n)) || "";
       const role = attr("role") || (tag === "a" ? "link" : tag === "input" ? (type || "text") : /^(div|span|li|td|tr|img|i|svg|p|b)$/.test(tag) ? "button" : tag);
       if (isPw(el)) {
-        line = "[ref=" + ref + "] password \"•••\" (kullanıcıya sorulur)";
+        line = "[ref=" + ref + "] password \"•••\"" + (el.value ? " [dolu]" : "");
       } else {
         let lbl = labelOf(el);
         let extra = el.disabled || attr("aria-disabled") === "true" ? " [disabled]" : "";
@@ -1256,12 +1274,13 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
   } catch (_) { return ""; }
 })()"##;
 
-/// v0.3 (6): Ajan tarayıcı eylem betiği (tıkla / yaz / kaydır). Şifre alanına yazma KESİNLİKLE yasaktır.
+/// v0.3 (6): Ajan tarayıcı eylem betiği (tıkla / yaz / kaydır). Şifre alanı önce "pw:site:hedef" döner; arayüz yeri denetleyip "~" ile yineler.
 pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y: i32) -> Result<String, String> {
     // "submit" = yaz, sonra Enter.
-    // Sondaki "!": kullanıcı sorulan adıma izin verdi.
+    // Sondaki "!": kullanıcı sorulan adıma izin verdi. "~": şifrenin gideceği yer denetlendi (yalnız şifre kapısını açar).
     let sure = action.ends_with('!');
-    let action = action.trim_end_matches('!');
+    let known = sure || action.ends_with('~');
+    let action = action.trim_end_matches(['!', '~']);
     let submit = action == "submit";
     let action = if submit { "type" } else { action };
     let act_j = serde_json::to_string(action).unwrap_or_else(|_| "\"\"".into());
@@ -1272,7 +1291,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         "click" | "type" | "key" | "hover" => {
             let num = ref_id.strip_prefix('e').ok_or("geçersiz ref numarası")?;
             let n: usize = num.parse().map_err(|_| "geçersiz ref numarası")?;
-            if n == 0 || n > 1000 {
+            if n == 0 || n > 9999 {
                 return Err("geçersiz ref numarası".into());
             }
             n
@@ -1303,19 +1322,34 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       return a;
     }};
     const inside = (box, x) => {{ for (let n = x; n; n = n.parentNode || n.host) if (n === box) return true; return false; }};
-    // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, şifre/kart. Yaklaşık tanıma: düğmenin yazısı (yaygın diller),
+    // Sorulacak üç durum (Cebrail, 30.12.2026): para, kalıcı silme, kart. Şifre sorulmaz (31.12.2026), gideceği yer denetlenir. Yaklaşık tanıma: düğmenin yazısı (yaygın diller),
     // yazısı yoksa simgesinin adı, "Evet/Onayla" gibi genel yazıda açık pencerenin metni.
     const low = (x) => String(x || "").replace(/[İIı]/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
     const attrOf = (x, n) => (x.getAttribute && x.getAttribute(n)) || "";
     const nameOf = (x) => low([x.innerText || x.value && /^(submit|button|reset)$/i.test(x.type || "") && x.value, attrOf(x, "aria-label"), attrOf(x, "title")].filter(Boolean).join(" ")).slice(0, 160);
     const hintOf = (x) => low([x, ...(x.querySelectorAll ? x.querySelectorAll("img,svg,use,i,span,title") : [])].map((y) => [attrOf(y, "class"), attrOf(y, "alt"), attrOf(y, "href"), attrOf(y, "data-testid"), attrOf(y, "data-icon"), attrOf(y, "title"), attrOf(y, "aria-label"), y.id, y.tagName === "title" ? y.textContent : ""].join(" ")).join(" ")).slice(0, 600);
-    const secretField = (x) => {{
-      const ac = low(attrOf(x, "autocomplete"));
-      if (low(x.type) === "password" || ac.includes("password") || /\bcc-/.test(ac)) return true;
+    const labelOf = (x) => {{
       const cell = x.closest && x.closest("td,th,dd"), left = cell && cell.previousElementSibling;
       const lb = x.labels && x.labels[0] ? x.labels[0].innerText : left ? String(left.textContent || "").slice(0, 80) : "";
-      return /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
+      return low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" "));
     }};
+    // Kredi kartı kutusu: formunu gönderen düğme hangi dilde ne derse desin ödemedir ("Weiter", "Suivant").
+    const cardField = (x) => /\bcc-/.test(low(attrOf(x, "autocomplete"))) || /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kredi kart|card ?number|credit ?card|\bcvv|\bcvc/.test(labelOf(x));
+    const passField = (x) => low(x.type) === "password" || low(attrOf(x, "autocomplete")).includes("password") || !!x.__masaPw;
+    // Alan adının kayıtlı kısmı: "giris.okul.edu.tr" ve "okul.edu.tr" aynı sitedir.
+    const siteOf = (h) => {{ const p = h.split("."); return p.slice(p.length > 2 && p[p.length - 1].length === 2 && p[p.length - 2].length <= 3 ? -3 : -2).join("."); }};
+    // Şifre nereye gidecek: şifresiz bağlantıya yazılmaz; form başka siteye gönderiyorsa söylenir.
+    const passTo = (x) => {{
+      const at = x.ownerDocument.defaultView.location, own = /^(localhost|127(\.\d+){{3}}|\[::1\])$/;
+      const safe = (u) => u.protocol === "https:" || own.test(u.hostname);
+      let to = at;
+      try {{ if (x.form && x.form.getAttribute("action")) to = new URL(x.form.getAttribute("action"), x.ownerDocument.baseURI); }} catch (_) {{}}
+      if (!safe(at) || /^https?:$/.test(to.protocol) && !safe(to)) return "err:insecure_password";
+      const there = /^https?:$/.test(to.protocol) && siteOf(to.hostname) !== siteOf(at.hostname) ? to.hostname : "";
+      return "pw:" + siteOf(location.hostname) + ":" + there;
+    }};
+    const cardLike = (x) => cardField(x)
+      || /kart (no|numaras)|güvenlik kodu|card ?no\b|\biban\b/.test(labelOf(x));
     const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayl|tamaml)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
       : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b|silinecek|silinsin|silmek (istedi|üzere)|löschen|supprimer|\beliminar\b|\bborrar\b|\belimina\b|\bexcluir\b|\bapagar\b|verwijderen|удалить|حذف|削除|删除|刪除|삭제/.test(w) ? "delete" : "";
     const ask = (why, x) => "ask:" + why + ":" + String((/^(input|textarea|select)$/i.test(x.tagName) ? "" : x.innerText) || attrOf(x, "aria-label") || (x.labels && x.labels[0] && x.labels[0].innerText) || (/^(submit|button)$/i.test(x.type || "") && x.value) || x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -1336,7 +1370,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         if (!own && /^(onayl?a|bitir|tamamla|confirm|finish|complete)/.test(said) && /checkout|payment|odeme|satinal|siparis-?(onay|ozet)/.test(low((hit.ownerDocument.location || location).pathname))) own = "pay";
       }}
       if (own || !f || !sends) return own;
-      if (Array.from(f.elements).some((y) => /\bcc-/.test(low(attrOf(y, "autocomplete"))))) return "pay";
+      if (Array.from(f.elements).some(cardField)) return "pay";
       const b = Array.from(f.elements).find((y) => /^submit$/i.test(y.type || ""));
       return enter && b ? riskWord(nameOf(b)) : "";
     }};
@@ -1399,12 +1433,40 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         d.defaultView.addEventListener("beforeunload", () => {{ m.nav = Date.now(); }});
       }}
     }};
+    // Tıklamanın başlattığı istekler (fetch, XHR) sayılır: yanıt gelip ekrana çizilmeden sayfa "durgun" sayılmaz, ajan yarım
+    // sayfa okuyup bir tur daha harcamaz. Sayaç yalnız adım sürerken takılıdır, içerik ya da adres okunmaz.
+    const net = () => {{
+      const m = window.__masaMut;
+      if (m.off) m.off();
+      m.open = 0;
+      m.netAt = now;
+      const undo = [];
+      for (const d of docs) {{
+        const w = d.defaultView, was = w.fetch, X = w.XMLHttpRequest && w.XMLHttpRequest.prototype, send = X && X.send;
+        const done = () => {{ m.open = Math.max(0, m.open - 1); m.t = Date.now(); }};
+        if (typeof was === "function") {{
+          const mine = function (...a) {{ m.open++; const p = was.apply(this, a); p.then(done, done); return p; }};
+          w.fetch = mine;
+          undo.push(() => {{ if (w.fetch === mine) w.fetch = was; }});
+        }}
+        if (send) {{
+          const mine = function (...a) {{ m.open++; this.addEventListener("loadend", done, {{ once: true }}); return send.apply(this, a); }};
+          X.send = mine;
+          undo.push(() => {{ if (X.send === mine) X.send = send; }});
+        }}
+      }}
+      m.off = () => {{ undo.forEach((f) => f()); m.off = null; }};
+    }};
     if (act === "mark") {{ window.__masaMark = 1; watch(); window.__masaMut.t = now; return "ok:marked"; }}
     if (act === "state") {{
       // Sayfa durumu: işaret duruyorsa aynı belge; "quiet" = belge okunabilir ve 100 ms'dir değişmiyor.
       watch();
-      const early = document.readyState === "loading" || location.href === "about:blank" || now - (window.__masaMut.nav || 0) < 5000;
-      return (window.__masaMark ? "ok:same:" : "ok:new:") + (early ? "loading" : now - window.__masaMut.t >= 100 ? "quiet" : "busy");
+      const m = window.__masaMut;
+      const early = document.readyState === "loading" || location.href === "about:blank" || now - (m.nav || 0) < 5000;
+      const quiet = !early && now - m.t >= 80;
+      const asking = m.open > 0 && now - m.netAt < 2500;
+      if (quiet && !asking && m.off) m.off();
+      return (window.__masaMark ? "ok:same:" : "ok:new:") + (early ? "loading" : asking ? "net" : m.goes && m.t <= m.goes && now - m.goes < 250 ? "wait" : quiet ? "quiet" : "busy");
     }}
     if (act === "find") return docs.map((d) => (d.body && d.body.innerText) || "").join("\n").toLowerCase().includes({text_j}.toLowerCase()) ? "ok:found" : "ok:missing";
     const editable = (x) => !!x && (x.isContentEditable || /^(input|textarea)$/i.test(x.tagName || ""));
@@ -1414,7 +1476,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       const at = focused();
       if ({text_j} === "Enter" && !{sure} && at) {{ const why = riskOf(at, true); if (why) return ask(why, at); }}
       if (window.__masaUser) window.__masaUser.agent = now + 400;
-      window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      window.__masaMark = 1; watch(); window.__masaMut.t = now; net();
       return "ok:key";
     }}
     const refs = window.__masaRefs;
@@ -1437,7 +1499,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if ({text_j} === "Enter" && !{sure}) {{ const why = riskOf(el, true); if (why) return ask(why, el); }}
       if (typeof el.focus === "function") el.focus();
       if (window.__masaUser) window.__masaUser.agent = now + 400;
-      window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      window.__masaMark = 1; watch(); window.__masaMut.t = now; net();
       return "ok:key";
     }}
     if (act === "click" || act === "hover") {{
@@ -1457,7 +1519,10 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         const over = f.ownerDocument.elementFromPoint && f.ownerDocument.elementFromPoint(px, py);
         if (over && !inside(over, f)) return "err:covered";
       }}
-      window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      window.__masaMark = 1; watch(); window.__masaMut.t = now; net();
+      // Bağlantı ve gönderme düğmesi sayfa açabilir: gezinme bildirilene ya da sayfa değişene dek kısa süre beklenir.
+      const link = el.closest && el.closest("a[href]");
+      window.__masaMut.goes = act === "click" && (link && !/^\s*(#|javascript:)/i.test(link.getAttribute("href")) || /^(submit|image)$/i.test(el.type || "") && el.form) ? now : 0;
       if (act === "hover") {{
         // Betik olayları arkadaki sekmede de çalışır; yalnız :hover ile açılan menü için gerçek fare hareketini kabuk yollar.
         const spot = {{ cancelable: true, composed: true, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
@@ -1478,7 +1543,11 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     }}
     if (act === "type") {{
       const t = (el.type || "").toLowerCase();
-      if (!{sure} && secretField(el)) return ask("secret", el);
+      if (!{sure} && cardLike(el)) return ask("secret", el);
+      if (passField(el)) {{
+        if (!{known}) return passTo(el);
+        el.__masaPw = 1;
+      }}
       if (!{sure} && {submit}) {{ const why = riskOf(el, true); if (why) return ask(why, el); }}
       const tag = (el.tagName || "").toLowerCase();
       // Tarih, saat ve sayı kutusu yalnız kendi biçimini alır; başka yazım sessizce boş kalırdı.
@@ -1524,7 +1593,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         }}
       }} else return "err:not_editable";
       if (!{submit}) return "ok:typed";
-      window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      window.__masaMark = 1; watch(); window.__masaMut.t = now; net();
       const key = {{ key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }};
       const heard = talk(() => {{
         const go = el.dispatchEvent(new KeyboardEvent("keydown", key)) && el.dispatchEvent(new KeyboardEvent("keypress", key));
@@ -1626,7 +1695,7 @@ pub(crate) async fn browser_agent_act(
         return Ok("ok:hovered".into());
     }
     match status.as_str() {
-        s if s.starts_with("ok:") || s.starts_with("ask:") => Ok(status),
+        s if s.starts_with("ok:") || s.starts_with("ask:") || s.starts_with("pw:") => Ok(status),
         "err:covered" => Err("öğenin üstünü başka bir şey örtüyor (pencere, çerez kutusu); yeniden özetleyip önce onu kapatın".into()),
         "err:no_snapshot" => Err("önce masa_tarayici_ozet ile sayfa özeti alınmalı".into()),
         "err:ref_not_found" => Err("hedef öğe bulunamadı; sayfayı yeniden özetleyin".into()),
@@ -1634,6 +1703,7 @@ pub(crate) async fn browser_agent_act(
         "err:disabled" => Err("hedef öğe şu an kullanılamıyor (devre dışı ya da salt okunur)".into()),
         "err:no_option" => Err("listede böyle bir seçenek yok; özetteki seçeneklerden birini yazın".into()),
         "err:bad_value" => Err("kutu bu yazımı almadı: tarih 2026-12-31, saat 09:30, sayı 12.5 biçiminde yazın".into()),
+        "err:insecure_password" => Err("bu sayfanın bağlantısı şifreli değil (https yok); şifre yazılmadı. Kullanıcıya söyle, isterse kendi yazar".into()),
         "err:user_busy" => Err("kullanıcı şu an bu sayfada yazıyor; birkaç saniye bekleyip yeniden deneyin".into()),
         "err:not_editable" => Err("hedef öğe metin giriş alanı değil".into()),
         _ => Err("tarayıcı eylemi uygulanamadı".into()),
@@ -3211,7 +3281,7 @@ mod tests {
                 agent_act("type", "e2", "iki"),
                 agent_act("click", "e3", ""),
                 agent_act("type", "e4", "x"),
-                agent_act("type!", "e4", "x"),
+                agent_act("type~", "e4", "x"),
                 eval(r#"window.__olay.join(",") + "|" + document.querySelector("select").value"#),
             ];
 
@@ -3315,7 +3385,7 @@ mod tests {
             assert!((zoom - 1.25).abs() < 0.001, "yakınlaştırma uygulanmadı: {zoom}");
             assert!(agent_snap.contains("SON-SOZ") && agent_snap.contains("[seçili: Bir]"), "ajan özeti eksik: {agent_snap}");
             assert!(!agent_snap.contains("gizli-deger"), "şifre değeri özete girdi: {agent_snap}");
-            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "ask:secret:", "ok:typed", "gonder:merhaba,tik|2"]);
+            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "pw:example.com:", "ok:typed", "gonder:merhaba,tik|2"]);
             assert_eq!(agent_step7, ["ok:key", "ask:pay:Satın al", "enter", "ok:scroll_end", "ok:same:quiet"]);
             assert!(still_head.contains("/9j/"), "sayfa resmi JPEG değil ({still_ms} ms): {still_head}");
         }
@@ -3328,12 +3398,15 @@ mod tests {
         assert!(!args.to_ascii_lowercase().contains("remote-debugging-port"), "{args}");
         // Snapshot betiği üst çerçeve denetler ve şifre değeri okumaz
         assert!(AGENT_SNAPSHOT_JS.contains("window.top !== window"));
-        assert!(AGENT_SNAPSHOT_JS.contains("kullanıcıya sorulur"));
+        assert!(AGENT_SNAPSHOT_JS.contains("password \\\"•••\\\""));
         assert!(!AGENT_SNAPSHOT_JS.contains(".value"));
         // Yazma betiği şifre alanını kesin engeller
         let js = build_agent_act_js("type", "e1", "merhaba", 0).unwrap();
-        assert!(js.contains("!false && secretField"), "izin verilmeden şifre alanına yazılmaz");
-        assert!(build_agent_act_js("type!", "e1", "x", 0).unwrap().contains("!true && secretField"));
+        assert!(js.contains("!false && cardLike"), "izin verilmeden kart alanına yazılmaz");
+        assert!(js.contains("if (!false) return passTo(el);"), "yeri denetlenmeden şifre alanına yazılmaz");
+        assert!(build_agent_act_js("type!", "e1", "x", 0).unwrap().contains("!true && cardLike"));
+        let known = build_agent_act_js("type~", "e1", "x", 0).unwrap();
+        assert!(known.contains("!false && cardLike") && known.contains("if (!true) return passTo(el);"), "~ yalnız şifre kapısını açar");
         assert!(key_events("a").is_err() && key_events("Ctrl+W").is_err() && key_events("Enter").is_ok());
         assert!(js.contains("window.top !== window"));
         // Geçersiz ref / eylem reddedilir
