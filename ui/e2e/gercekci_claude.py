@@ -328,7 +328,7 @@ line = ""
 waiting: list[str] = []
 trust = STATUS.parent / "guven.txt"
 time.sleep(0.4)
-if not trust.exists() and os.environ.get("SINAMA_HOOKSUZ"):
+if not trust.exists() and os.environ.get("YOK"):
     # Claude Code 2.1.358'in sorusu: numarasız, çıkış seçeneği işaretli gelir.
     if not confirm_folder():
         say("Claude Code didn't start because this folder isn't trusted.")

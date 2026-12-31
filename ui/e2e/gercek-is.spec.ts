@@ -1,12 +1,12 @@
 // Gerçek profillerle iş akışı: worktree'de ajan, uzun istem, bol çıktı, limit dolunca öteki hesap, mühürleme.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./kaldiTest";
 import type { Page } from "@playwright/test";
 import { skipFirstSetup } from "./daemonRun";
 import { ask, chat, focusTerm, GercekOrtam, git, report, screenText, setSetting } from "./gercekOrtam";
 
-const env = new GercekOrtam();
+const env = new GercekOrtam(true);
 const open = env.open.bind(env);
 const tab = (page: Page, i: number) => page.locator('.tabs [role="tab"]').nth(i);
 /** Oturumun dökümündeki kullanıcı istemleri. */

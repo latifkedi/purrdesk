@@ -2,11 +2,11 @@
 // benzetimdir (gercekci_claude.py). Kabukta kalan terminal, güven sorusu, /clear, /compact, Esc ve /exit burada sınanır.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./kaldiTest";
 import { skipFirstSetup } from "./daemonRun";
 import { ask, box, chat, focusTerm, GercekOrtam, report, screenText, setSetting } from "./gercekOrtam";
 
-const env = new GercekOrtam();
+const env = new GercekOrtam(true);
 const open = env.open.bind(env);
 let session = "";
 
