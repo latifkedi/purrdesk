@@ -1404,8 +1404,16 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         if (over && !inside(over, f)) return "err:covered";
       }}
       window.__masaMark = 1; watch(); window.__masaMut.t = now;
-      // Gerçek fare hareketini kabuk yollar: yalnız :hover ile açılan menü betik olayıyla açılmaz.
-      if (act === "hover") return "ok:hover:" + Math.round(px) + "," + Math.round(py);
+      if (act === "hover") {{
+        // Betik olayları arkadaki sekmede de çalışır; yalnız :hover ile açılan menü için gerçek fare hareketini kabuk yollar.
+        const spot = {{ cancelable: true, composed: true, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
+        for (const [kind, make] of [["pointer", PointerEvent], ["mouse", MouseEvent]]) {{
+          el.dispatchEvent(new make(kind + "over", {{ ...spot, bubbles: true }}));
+          for (let n = el; n && n.dispatchEvent && n !== n.ownerDocument; n = n.parentElement) n.dispatchEvent(new make(kind + "enter", spot));
+          el.dispatchEvent(new make(kind + "move", {{ ...spot, bubbles: true }}));
+        }}
+        return "ok:hover:" + Math.round(px) + "," + Math.round(py);
+      }}
       const init = {{ bubbles: true, cancelable: true, composed: true, button: 0, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
       el.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
       el.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
@@ -1466,10 +1474,10 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     ))
 }
 
-/// "ok:hover:x,y" yanıtından fare olayı; sayfa yakınlaştırması pencere noktasına çevrilir.
-pub(crate) fn hover_event(status: &str, zoom: f64) -> Option<String> {
+/// "ok:hover:x,y" yanıtından fare olayı. Yer sayfanın kendi (CSS) noktasıdır: %125 yakınlaştırmada da çarpılmaz (WebView2'de ölçüldü).
+pub(crate) fn hover_event(status: &str) -> Option<String> {
     let (x, y) = status.strip_prefix("ok:hover:")?.split_once(',')?;
-    let at = |v: &str| v.parse::<f64>().ok().filter(|v| (0.0..=20_000.0).contains(v)).map(|v| v * zoom);
+    let at = |v: &str| v.parse::<f64>().ok().filter(|v| (0.0..=20_000.0).contains(v));
     Some(serde_json::json!({ "type": "mouseMoved", "x": at(x)?, "y": at(y)?, "button": "none", "pointerType": "mouse" }).to_string())
 }
 
@@ -1548,8 +1556,8 @@ pub(crate) async fn browser_agent_act(
     let status: String = serde_json::from_str(&raw).unwrap_or_default();
     if status == "ok:key" {
         com::press(&wv, keys)?;
-    } else if status.starts_with("ok:hover:") {
-        com::hover(&wv, status)?;
+    } else if let Some(event) = hover_event(&status) {
+        com::hover(&wv, event)?;
         return Ok("ok:hovered".into());
     }
     match status.as_str() {
@@ -1724,20 +1732,8 @@ mod com {
         with_core(wv, move |core| events.iter().try_for_each(|e| send_key(&core, e)))
     }
 
-    pub(super) fn hover(wv: &Webview, status: String) -> Result<(), String> {
-        wv.with_webview(move |pw| {
-            let move_to = || -> windows::core::Result<()> {
-                let controller = pw.controller();
-                let mut zoom = 1.0f64;
-                unsafe { controller.ZoomFactor(&mut zoom)? };
-                let Some(ev) = super::hover_event(&status, zoom) else { return Ok(()) };
-                send_mouse(&unsafe { controller.CoreWebView2()? }, &ev)
-            };
-            if let Err(e) = move_to() {
-                log(&format!("tarayıcı fare hareketi başarısız: {e}"));
-            }
-        })
-        .map_err(|e| e.to_string())
+    pub(super) fn hover(wv: &Webview, event: String) -> Result<(), String> {
+        with_core(wv, move |core| send_mouse(&core, &event))
     }
 
     pub(super) fn send_mouse(core: &ICoreWebView2, params: &str) -> windows::core::Result<()> {
@@ -3196,14 +3192,7 @@ mod tests {
             eval(r#"document.body.innerHTML = '<style>ul{display:none}li:hover ul,li:has(button:hover) ul{display:block}</style><div style="height:90px"></div><li style="margin-left:150px;width:80px"><button>Menü</button><ul><a href="https://example.com/not">Not girişi</a></ul></li>'; "tamam""#);
             let closed_menu = eval(AGENT_SNAPSHOT_JS);
             let hover_status = agent_act("hover", "e1", "");
-            eval(r#"window.__m = []; addEventListener("mousemove", (e) => window.__m.push([e.clientX, e.clientY])); window.__raf = 0; requestAnimationFrame(() => { window.__raf = 1; }); "x""#);
-            for (ad, z) in [("carpansiz", 1.0), ("carpanli", zoom), ("carpansiz2", 1.0), ("bolunmus", 1.0 / zoom)] {
-                com::send_mouse(&core, &hover_event(&hover_status, z).expect("fare olayı")).unwrap();
-                for _ in 0..12 {
-                    pump();
-                }
-                eprintln!("OLCUM {ad} {hover_status} m={} hover={} raf={} dpr={} kutu={}", eval("JSON.stringify(window.__m.splice(0))"), eval("String(document.querySelector('li').matches(':hover'))"), eval("window.__raf"), eval("devicePixelRatio + ' ' + innerWidth + 'x' + innerHeight + ' ' + document.visibilityState"), eval("JSON.stringify(document.querySelector('button').getBoundingClientRect())"));
-            }
+            com::send_mouse(&core, &hover_event(&hover_status).expect("fare olayı")).unwrap();
             let start = Instant::now();
             let mut open_menu = String::new();
             while start.elapsed() < Duration::from_secs(3) && !open_menu.contains("Not girişi") {
@@ -3266,8 +3255,8 @@ mod tests {
         assert!(build_agent_act_js("eval", "e1", "", 0).is_err());
         assert!(build_agent_act_js("scroll", "", "", 400).is_ok());
         assert!(build_agent_act_js("hover", "", "", 0).is_err());
-        assert!(hover_event("ok:hover:100,40", 1.25).unwrap().contains(r#""x":125.0"#));
-        assert_eq!(hover_event("ok:hover:-5,40", 1.0), None);
-        assert_eq!(hover_event("ok:clicked", 1.0), None);
+        assert!(hover_event("ok:hover:100,40").unwrap().contains(r#""x":100.0"#));
+        assert_eq!(hover_event("ok:hover:-5,40"), None);
+        assert_eq!(hover_event("ok:clicked"), None);
     }
 }
