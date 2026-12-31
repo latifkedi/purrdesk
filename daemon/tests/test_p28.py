@@ -473,6 +473,68 @@ def test_surdurulen_codex_oturumu_kendi_terminaline_donger(tmp_path: Path):
     assert reg.claim_terminal("codex", "c1", str(proj), 12_000) is None  # zaten bağlı
 
 
+def _v7(ms: int) -> str:
+    h = f"{ms:012x}7abc8abc0123456789ab"[:32]
+    return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+
+
+def test_ayni_klasorde_iki_codex_terminali_surecin_acilisindan_ayrilir(tmp_path: Path):
+    """İki Codex terminali açılınca ikisinin de sohbeti boş kalıyordu: oturum hiçbirine bağlanmıyordu."""
+    reg = _reg([200_000])
+    proj = tmp_path / "proje"
+    proj.mkdir()
+    terms = {t.id: t for t in (_Term("t1", "codex", str(proj), 100_000), _Term("t2", "powershell", str(proj), 100_000))}
+    reg.terminals_list = lambda: list(terms.values())
+    reg.get_terminal = terms.get
+    bir, iki = _v7(102_000), _v7(131_000)
+    assert reg.claim_terminal("codex", bir, str(proj), 140_000) == "t1"  # kabuk terminali, süreci görülmeden aday değil
+    reg._procs = {"t1": ("codex", 101_000), "t2": ("codex", 130_000)}  # ikincisinde codex elle açılmış
+    assert reg.claim_terminal("codex", bir, str(proj), 140_000) == "t1"
+    assert reg.claim_terminal("codex", iki, str(proj), 140_000) == "t2"
+    assert reg.claim_terminal("codex", _v7(190_000), str(proj), 195_000) is None  # iki terminalde de olabilir
+    assert reg.claim_terminal("codex", "eski-bicim", str(proj), 195_000) is None
+    # terminali sonradan anlaşılan oturum, durumu değişmese de bağlanır
+    reg.apply_polled("codex", iki, "your_turn", cwd=str(proj))
+    reg.apply_polled("codex", iki, "your_turn", cwd=str(proj), terminal_id="t2")
+    assert {a.session_id: a.terminal_id for a in reg.list()} == {iki: "t2"}
+
+
+def test_codex_sessiz_kalinca_bitmez_sureci_kapaninca_biter(tmp_path: Path):
+    """30 dk yazmayan Codex oturumu, terminalde açık olduğu hâlde bitti sayılıyor, konuşması sohbetten siliniyordu;
+    /quit sonrası ise 30 dk "sıra sende" kalıp yazılan istem kabuğa gidiyordu."""
+    now = [10.0]
+    reg = _reg([10_000])
+    proj = tmp_path / "proje"
+    proj.mkdir()
+    terms = {"t1": _Term("t1", "codex", str(proj), 5_000)}
+    reg.terminals_list = lambda: list(terms.values())
+    reg.get_terminal = terms.get
+    bulunan: list = [[("codex", "c1", "running", str(proj), 9_000)]]
+    w = agy.AntigravityWatcher(reg, tmp_path / "yok", now_fn=lambda: now[0], proc_fn=lambda: True, extra=[lambda _t: bulunan[0]])
+
+    def tur() -> dict:
+        now[0] += 1.0
+        asyncio.run(w.poll_once())
+        return {a.session_id: a.state for a in reg.list()}
+
+    acik, kapali = {"t1": "codex"}, {"t1": None}
+    reg._end_vanished(acik)
+    reg._procs = {"t1": ("codex", 6_000)}
+    assert tur() == {"c1": "running"}
+    bulunan[0] = [("codex", "c1", "ended", str(proj), 9_000)]  # 10 dk süren adım
+    assert tur() == {"c1": "running"}
+    bulunan[0] = [("codex", "c1", "your_turn", str(proj), 9_500)]
+    tur()
+    bulunan[0] = []  # 30 dk sessiz
+    assert tur() == tur() == {"c1": "your_turn"}
+    bulunan[0] = [("codex", "c1", "your_turn", str(proj), 9_500)]
+    reg._end_vanished(kapali)
+    assert tur() == {"c1": "your_turn"}
+    reg._end_vanished(kapali)
+    reg._procs = {"t1": (None, 0)}
+    assert tur() == tur() == {"c1": "interrupted"}
+
+
 def test_codex_butun_hesaplarin_klasorleri(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "ana"))
     _codex(tmp_path / "ana" / "sessions", ["task_complete"], "bir")

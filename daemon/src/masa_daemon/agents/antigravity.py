@@ -244,7 +244,11 @@ class AntigravityWatcher:
                 bulunan = await asyncio.to_thread(fn, self.now_fn())
                 simdi = set()
                 now_ms = int(self.now_fn() * 1000)
+                sahip = {(a.provider, a.session_id): a for a in self.registry.list()}
                 for provider, sid, s, cwd, *son in bulunan:
+                    a = sahip.get((provider, sid))
+                    if s == "ended" and a is not None and self.registry.agent_alive(a.terminal_id, provider):
+                        s = a.state  # uzun süren adım 10 dk yazmaz: süreci terminalde çalışan oturum bitmiş değildir
                     simdi.add((provider, sid))
                     # Codex'in hook'u yok: terminal, klasör ve son yazma zamanıyla eşlenir (yoksa sohbet görünümü,
                     # sekme noktası ve "terminale git" bu oturumu hiç bulamaz)
@@ -264,6 +268,11 @@ class AntigravityWatcher:
         kayip = onceki - simdi
         if not kayip:
             return
+        # Terminalde hâlâ açık duran oturum bitmiş değildir: 30 dakika yazılmayınca konuşması sohbetten silinirdi.
+        acik = {(a.provider, a.session_id) for a in self.registry.list()
+                if (a.provider, a.session_id) in kayip and self.registry.agent_alive(a.terminal_id, a.provider)}
+        simdi |= acik
+        kayip -= acik
         now = self.now_fn()
         for a in self.registry.list():
             if (a.provider, a.session_id) in kayip and a.state not in ("ended", "interrupted"):

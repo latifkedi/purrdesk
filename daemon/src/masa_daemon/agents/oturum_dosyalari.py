@@ -153,6 +153,8 @@ class ProcessTrees:
         self._resumed: dict[tuple[int, float], str | None] = {}
         #: Son taramada terminallerde çalışan, sürdürülen oturumlar: (süreç, oturum, başlangıç ms)
         self.resumed: list[tuple[int, str, int]] = []
+        #: Son taramada terminalde görülen ajan sürecinin başlangıcı (ms)
+        self.started: dict[str, int] = {}
 
     def _kind(self, proc: psutil.Process) -> str | None:
         name = proc.name()
@@ -178,6 +180,7 @@ class ProcessTrees:
         pids: dict[int, str] = {}
         agents: dict[str, str | None] = {}
         self.resumed = []
+        self.started = {}
         trees = _descendants(roots.values())
         for tid, root in roots.items():
             agents[tid] = None
@@ -186,6 +189,8 @@ class ProcessTrees:
                 if agents[tid] is None:
                     with contextlib.suppress(psutil.Error, OSError):
                         agents[tid] = self._kind(proc)
+                        if agents[tid] is not None:
+                            self.started[tid] = int(proc.create_time() * 1000)
                         if agents[tid] == "claude":
                             self._note_resumed(proc)
         return pids, agents

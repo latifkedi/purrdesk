@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import time
+import uuid
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -62,6 +63,7 @@ FILE_IDLE_CONFIRM_MS = 2_500  # oturum dosyası "idle"ın son hook'tan sonra ba�
 # SessionStart, Claude istem kutusunu açarken gelir. Bu süre içinde istem ya da araç gelmediyse oturum ilk istemi
 # bekliyordur. Süreç taraması bunu yalnız varsayılan hesapta görüyordu: başka hesapta oturum "başlıyor"da kalıyordu.
 START_CONFIRM_MS = 3_000
+SESSION_OPEN_MS = 30_000  # ajan süreci başladıktan sonra oturumunu en geç bu kadar sürede açar
 MAX_ACCOUNT_PROBES = 3
 # İlk mesajla açılan oturumda SessionStart ile istem aynı anda çıkar; hook'lar ayrı süreçler olduğundan istem önce
 # gelebilir. İlk hook'tan bu kadar sonrasına dek gelen SessionStart geç kalmıştır, süren turu başa almaz.
@@ -217,7 +219,8 @@ class AgentRegistry:
         # (terminal, ajan | None): terminalde çalışan ajan süreci her yoklamada bildirilir
         self.on_process: Callable[[str, str | None], Any] | None = None
         self._trees = oturum_dosyalari.ProcessTrees()
-        self._ran: dict[str, int] = {}  # Claude'un görüldüğü terminal → sonra üst üste kaç taramada görülmedi
+        self._procs: dict[str, tuple[str | None, int]] = {}  # terminal → (son taramada çalışan ajan, sürecin başlangıcı ms)
+        self._ran: dict[str, int] = {}  # ajanın görüldüğü terminal → sonra üst üste kaç taramada görülmedi
         self._waiting_terms: set[str] = set()  # ajanı çalışan ama hook'u gelmeyen terminaller
         self._last_cli = 0.0
         self._known_terms: set[str] = set()
@@ -555,7 +558,7 @@ class AgentRegistry:
         e = self._agents.get(sid)
         # Bu oturumla sürdürülen terminal kesin eştir. Oturum önceki terminaliyle kapanmış sayılıyorsa yeniden açılır
         # (Codex açılışta haber vermez; yoksa sürdürülen oturum listede "kesildi" kalırdı).
-        own = next((t for t in self.terminals_list() if getattr(t, "profile", None) in _PROFILES.get(provider, ())
+        own = next((t for t in self.terminals_list() if self._runs(t, provider)
                     and getattr(t, "last_session_id", None) == sid and not getattr(t.session, "exited", False)), None)
         if own is not None:
             if e is not None and e.state not in state.FINAL:
@@ -570,7 +573,7 @@ class AgentRegistry:
         owner = {x.terminal_id: x for x in self._agents.values() if x.terminal_id and x.state not in state.FINAL}
         free = [t for t in opened if t.id not in owner]
         if free:
-            return free[0].id if len(free) == 1 else None
+            return free[0].id if len(free) == 1 else self._by_start(free, sid)
         idle = [t for t in opened if owner[t.id].provider == provider and owner[t.id].state in ("your_turn", "error")
                 and owner[t.id].updated_at < last_write]
         if len(opened) != 1 or not idle:
@@ -578,14 +581,39 @@ class AgentRegistry:
         self.apply_polled(provider, owner[idle[0].id].session_id, "ended", ts=self.now_fn())  # type: ignore[arg-type]
         return idle[0].id
 
+    def agent_alive(self, terminal_id: str | None, provider: str) -> bool:
+        """Son taramada bu terminalde o ajanın süreci çalışıyor muydu?"""
+        return terminal_id is not None and self._procs.get(terminal_id, (None, 0))[0] == provider
+
+    def _runs(self, t: Any, provider: str) -> bool:
+        """Terminal o ajanınki mi: süreci görülüyorsa (kabukta elle açılmış da olur) o belirler. Süreci hiç
+        tanınmadıysa (henüz taranmadı, WSL) profiline bakılır; tanınmış ve kapanmışsa terminal artık kabuktur."""
+        now = self._procs.get(t.id, (None, 0))[0]
+        if now is not None or t.id in self._ran:
+            return now == provider
+        return getattr(t, "profile", None) in _PROFILES.get(provider, ())
+
+    def _by_start(self, cands: "list[Any]", sid: str) -> str | None:
+        """Aynı klasörde birkaç boş terminal varsa: oturum, sürecinden hemen sonra açılmış olandır. Kimlik UUIDv7'dir,
+        ilk 48 biti açılış anıdır. Süreci oturumdan sonra başlayan terminal aday değildir."""
+        with contextlib.suppress(ValueError):
+            key = uuid.UUID(sid)
+            if key.version != 7:
+                return None
+            born = key.int >> 80
+            starts = sorted((self._procs[t.id][1], t.id) for t in cands if self._procs.get(t.id, (None, 0))[1])
+            before = [x for x in starts if x[0] <= born + 1000]
+            if len(starts) == len(cands) and before and (len(before) == 1 or born - before[-1][0] <= SESSION_OPEN_MS):
+                return before[-1][1]
+        return None
+
     def _open_terminals(self, provider: str, cwd: str | None, ts: int, slack: int | None = None) -> "list[Any]":
         from .antigravity import TERMINAL_SLACK_MS
 
         slack = TERMINAL_SLACK_MS if slack is None else slack
-        profiles = _PROFILES.get(provider, frozenset())
         cands = []
         for t in self.terminals_list():
-            if getattr(t, "profile", None) not in profiles or getattr(t.session, "exited", False):
+            if not self._runs(t, provider) or getattr(t.session, "exited", False):
                 continue
             if t.started_at - slack > ts:
                 continue
@@ -617,7 +645,12 @@ class AgentRegistry:
             self.hub.publish("agent.updated", model)
             self._publish_attention_if_changed(prev)
             return model
-        if e.state in state.FINAL or target == e.state:
+        if e.state in state.FINAL:
+            return None
+        if target == e.state:
+            if e.terminal_id is None and terminal_id:  # terminali sonradan anlaşıldı
+                self._bind_context(e, terminal_id, None, None, cwd)
+                self.hub.publish("agent.updated", e.model())
             return None
         if e.last_hook_at and now - e.last_hook_at < HOOK_FRESH_MS:
             override = (
@@ -910,6 +943,7 @@ class AgentRegistry:
         items, pid_terminals, running = await asyncio.to_thread(_scan)
         self.reconcile_processes(items, pid_terminals=pid_terminals)
         self._end_vanished(running)
+        self._procs = {tid: (a, self._trees.started.get(tid, 0)) for tid, a in running.items()}
         hooked = {e.terminal_id for e in self._agents.values() if e.last_hook_at and e.state not in state.FINAL}
         self._waiting_terms = {tid for tid, a in running.items() if a == "claude" and tid not in hooked}
         if self.on_process is not None:
@@ -918,13 +952,15 @@ class AgentRegistry:
                     self.on_process(tid, agent)
 
     def _end_vanished(self, running: dict[str, str | None]) -> None:
-        """Süreci daha öğrenilmeden habersiz çöken hook'lu oturum "çalışıyor" kalmasın: terminalinde görülen ajan artık yok."""
-        missed = {tid: n + 1 for tid, n in self._ran.items() if tid in running and running[tid] is None and n < 2}
-        self._ran = {tid: 0 for tid, a in running.items() if a == "claude"} | missed
-        gone = {tid for tid, n in missed.items() if n == 2}  # iki tarama üst üste: süreç o an okunamamış olabilir
+        """Terminalinde görülen ajan artık yoksa oturumu "çalışıyor" ya da "sıra sende" kalmasın, istem kabuğa yazılmasın:
+        süreci daha öğrenilmeden habersiz çöken hook'lu Claude ve kapanışını hiç bildirmeyen Codex."""
+        # İki tarama üst üste: süreç o an okunamamış olabilir. Kapanmış ajan terminal kapanana dek listede kalır (_runs).
+        self._ran = {tid: 0 if a else self._ran[tid] + 1 for tid, a in running.items() if a or tid in self._ran}
+        gone = {tid for tid, n in self._ran.items() if n == 2}
         now, prev, ended = self.now_fn(), self.attention(), False
         for e in self._agents.values():
-            if e.terminal_id in gone and e.pid is None and e.last_hook_at and e.provider == "claude" and e.state not in state.FINAL:
+            if e.terminal_id in gone and e.state not in state.FINAL and (
+                    e.provider == "codex" or (e.provider == "claude" and e.pid is None and e.last_hook_at)):
                 e.state, e.attention, e.attention_since, e.subagents, e.updated_at = "interrupted", False, None, 0, now
                 e.closed_at, ended = now, True
                 e.subagent_ids.clear()
