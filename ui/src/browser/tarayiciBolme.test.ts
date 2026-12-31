@@ -56,6 +56,23 @@ afterEach(() => {
   delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
 });
 
+describe("yeri değişen bölme", () => {
+  it("boyu aynı kalıp yalnız yeri değişince web sayfası yeni yerine taşınır", async () => {
+    const { notifyBrowserRelayout } = await import("./useBrowserBridge");
+    const id = A.openBrowserPage("https://a.example.com/", { newTab: true })!;
+    markPageMounted(id, true);
+    await show(id);
+    await wait();
+    expect(last("browser_set_bounds", id)).toMatchObject({ x: 0, y: 0 });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(400, 0, 800, 600));
+    await wait();
+    expect(last("browser_set_bounds", id)).toMatchObject({ x: 0 });
+    notifyBrowserRelayout();
+    await wait();
+    expect(last("browser_set_bounds", id)).toMatchObject({ x: 400, width: 800 });
+  });
+});
+
 describe("bölmenin içindeki kısayollar", () => {
   it("Ctrl+W yalnız etkin sekmeyi kapatır ve pencereye ulaşmaz; Ctrl+Tab sekme değiştirir", async () => {
     const a = A.openBrowserPage("https://a.example.com", { newTab: true })!;

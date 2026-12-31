@@ -8,6 +8,7 @@ import {
   liveLayout, notifyActionError, openBrowserPage, renameTabAction, sealTerminal, setTerminalHidden, splitTab,
 } from "../../app/actions";
 import { BrowserPane } from "../../browser/BrowserPane";
+import { notifyBrowserRelayout } from "../../browser/useBrowserBridge";
 import { NextAccountButton } from "../../components/AccountBadge";
 import { LimitResume } from "../../components/LimitResume";
 import { limitResetAt, useLimitWait } from "../../terminal/limitWait";
@@ -247,6 +248,8 @@ export function Terminals() {
     }
     pruneTermPool(keep);
   }, [mounted, layout.tabs]);
+
+  useEffect(() => { notifyBrowserRelayout(); }, [layout.tabs]);
 
   useEffect(() => {
     if (currentId) focusTerminalAction(currentId);

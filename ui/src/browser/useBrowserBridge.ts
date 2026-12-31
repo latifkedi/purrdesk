@@ -57,6 +57,10 @@ export function subscribeBrowserRelayout(fn: () => void): () => void {
   relayoutListeners.add(fn);
   return () => { relayoutListeners.delete(fn); };
 }
+/** Bölme boyu değişmeden yeri değiştiyse (ok tuşuyla yer değiştirme) ResizeObserver susar; sayfa yeni yerine böyle taşınır. */
+export function notifyBrowserRelayout(): void {
+  for (const fn of relayoutListeners) fn();
+}
 
 export function useBrowserBridge(): void {
   const loaded = useStore((s) => s.loaded);
@@ -242,9 +246,7 @@ export function useBrowserBridge(): void {
       }
     }));
     bind(listenBrowserEvent(BROWSER_EVENT_SHUTDOWN, () => { void flushBrowserVisits(); }));
-    bind(listenBrowserEvent(BROWSER_EVENT_RELAYOUT, () => {
-      for (const fn of relayoutListeners) fn();
-    }));
+    bind(listenBrowserEvent(BROWSER_EVENT_RELAYOUT, notifyBrowserRelayout));
     bind(listenBrowserEvent(BROWSER_EVENT_SHORTCUT, (ev) => {
       const s = useStore.getState();
       if (ev.key === "Ctrl+K" || ev.key === "Ctrl+H" || ev.key === "Ctrl+Shift+T") returnFocusTo = ev.pageId;
