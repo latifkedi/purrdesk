@@ -1240,6 +1240,10 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
           const opts = Array.from(el.options || []);
           extra += " [seçili: " + clean((opts[el.selectedIndex] || {}).text) + "] [seçenekler: "
             + opts.slice(0, 15).map((o) => clean(o.text).slice(0, 40)).join(" | ") + (opts.length > 15 ? " | …" : "") + "]";
+        } else if (role === "combobox" && tag !== "input") {
+          // Sitenin kendi açılır listesi: seçili olan yazısındadır, aria-label'ı olan listede görünmezdi.
+          const now = clean(el.innerText).slice(0, 60);
+          if (now && now !== lbl) extra += " [seçili: " + now + "]";
         } else if (type === "checkbox" || type === "radio" || attr("aria-checked")) {
           extra += el.checked || attr("aria-checked") === "true" ? " [işaretli]" : " [işaretsiz]";
         }

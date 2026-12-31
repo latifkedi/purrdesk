@@ -29,6 +29,7 @@ import { comboHint } from "../lib/shortcuts";
 import { ContextBadge } from "../components/ContextBadge";
 import { contextLevel } from "../lib/p27";
 import { formatToolName } from "../lib/agents";
+import { profileTool } from "../lib/accounts";
 
 const PAGE = 200;
 const POLL_MS = 2500;
@@ -36,6 +37,7 @@ const POLL_MS = 2500;
 const POLL_BUSY_MS = 700;
 /** Biten oturumun terminalinde yeni açılan ajan, süreç yoklaması yenilenecek kadar beklenir: eski süreç yeni sanılmasın. */
 const RELAUNCH_MS = 8000;
+const START_MS = 15_000;
 
 /** Oturumun dökümü, ajanın kendi dosyasından. Dosya henüz açılmadıysa (ilk istem yazılmadı) boş konuşmadır. */
 const readTranscript = (id: string, sid: string, session: string | null) => async (offset: number, limit: number) => {
@@ -172,6 +174,14 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const fresh0 = running0 !== null && !exited && (known === null || (over !== null && relaunched === over)) ? running0 : null;
   const agent = fresh0 ? null : known;
   const provider = agent?.provider ?? fresh0;
+  // Claude ya da Codex terminali yeni açıldı: ajanın süreci görünene kadar "ajan yok" denmez, kabuğa ikinci kez yazılmaz.
+  const bornAt = useStore((s) => { const x = s.terminals.find((y) => y.id === terminalId); return x?.profile && profileTool(x.profile) !== null ? x.started_at : 0; });
+  const [starting, setStarting] = useState(() => Date.now() - bornAt < START_MS);
+  useEffect(() => {
+    if (!starting) return;
+    const h = setTimeout(() => setStarting(false), Math.max(0, bornAt + START_MS - Date.now()));
+    return () => clearTimeout(h);
+  }, [starting, bornAt]);
   // Antigravity ve OpenCode dökümü sohbet arşivinde mesaj olarak yok: bu ajanlarda görünüm açıkça desteklenmediğini söyler.
   const otherProvider = useMemo(() => (provider ? null : agents.find((a) => a.terminal_id === terminalId)?.provider ?? null), [provider, agents, terminalId]);
   // Gizli oturumun dökümü verilmez; hiç sorgulanmaz.
@@ -578,7 +588,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         )}
         {isPrivate && <p className="chat-empty meta">{t("Gizli oturum: konuşması sohbet görünümünde gösterilmez. Terminalde devam et.", "Private session: its conversation is not shown in the chat view. Keep working in the terminal.")}</p>}
         {!isPrivate && !provider && otherProvider && <p className="chat-empty meta">{t(`Sohbet görünümü şimdilik yalnız Claude ve Codex oturumlarında çalışır; bu terminalde ${formatToolName(otherProvider)} var. Terminalde devam et.`, `The chat view only works with Claude and Codex sessions for now; this terminal runs ${formatToolName(otherProvider)}. Keep working in the terminal.`)}</p>}
-        {!isPrivate && !provider && !otherProvider && !exited && (
+        {!isPrivate && !provider && !otherProvider && !exited && starting && <p className="chat-empty meta" role="status">{t("Ajan açılıyor…", "The agent is starting…")}</p>}
+        {!isPrivate && !provider && !otherProvider && !exited && !starting && (
           <div className="chat-empty">
             <Icon as={MessageSquareText} size={20} />
             <p>{t("Bu terminalde açık bir ajan yok.", "No agent is running in this terminal.")}</p>

@@ -26,6 +26,8 @@ LOG = logging.getLogger("masa.agents")
 POLL_INTERVAL_S = 5.0
 # Hook'u gelmeyen ajanın durumu yalnız yoklamayla öğrenilir: o sürerken oturum dosyalarına daha sık bakılır.
 FAST_POLL_S = 1.0
+# Yeni açılan terminalde ajanın süreci birkaç saniyede belirir: sohbet görünümü "ajan yok" demesin diye o süre sık bakılır.
+NEW_TERMINAL_S = 20.0
 MAX_AGENTS = 256
 MAX_SUBAGENT_IDS = 256
 FINAL_TTL_MS = 60 * 60 * 1000
@@ -216,6 +218,8 @@ class AgentRegistry:
         self._trees = oturum_dosyalari.ProcessTrees()
         self._waiting_terms: set[str] = set()  # ajanı çalışan ama hook'u gelmeyen terminaller
         self._last_cli = 0.0
+        self._known_terms: set[str] = set()
+        self._new_until = self._polled_at = 0.0
         # Verilen terminallerin (varsayılan olmayan) Claude hesaplarının ortamları
         self.account_envs: Callable[[set[str]], list[dict[str, str]]] = lambda _tids: []
         # P28: tüm terminaller (agy oturumunu cwd+zamanla terminale eşlemek için)
@@ -710,16 +714,19 @@ class AgentRegistry:
         e.status_at = max(e.status_at, changed_at)
         if not (ended or status in ("busy", "waiting")) or (e.state == target and not missed):
             return False
-        if ended and (missed or e.state in ("running", "tool", "permission")):
+        done = ended and (missed or e.state in ("running", "tool", "permission"))
+        if done:
             e.turns_done += 1
         old = e.state
         e.state, e.updated_at, e.idle_since = target, now, None
         e.attention = target in state.ATTENTION and not e.silent and (status in _PROC_ATTENTION or old != "starting")
         e.attention_since = now if e.attention else None
         self.hub.publish("agent.updated", e.model())
+        # Hook'suz oturumda istemin ve tur sonunun haberi yalnız buradan gelir: başlık tazelenir, "Mühürle ve kapat" bitebilir.
+        kind = "turn.end" if done else "prompt" if status == "busy" and old != "permission" else "ask" if status == "waiting" else "poll"
         if self.on_state is not None and e.terminal_id:
             with contextlib.suppress(Exception):
-                self.on_state(e.terminal_id, e.state, "poll")
+                self.on_state(e.terminal_id, e.state, kind)
         self._schedule_context(e.session_id)
         return True
 
@@ -870,8 +877,19 @@ class AgentRegistry:
                 await self._task
             self._task = None
 
+    def _poll_due(self, now: float) -> bool:
+        """Yoklama zamanı geldi mi: olağan aralık doldu, hook'suz ajan çalışıyor ya da az önce terminal açıldı."""
+        tids = set(self.terminal_pids())
+        if tids - self._known_terms:
+            self._new_until = now + NEW_TERMINAL_S
+        self._known_terms = tids
+        return bool(self._waiting_terms) or now < self._new_until or now - self._polled_at >= self.poll_interval
+
     async def _loop(self) -> None:
+        self._polled_at = time.monotonic()
         while True:
-            await asyncio.sleep(min(self.poll_interval, FAST_POLL_S) if self._waiting_terms else self.poll_interval)
+            await asyncio.sleep(min(self.poll_interval, FAST_POLL_S))
             with contextlib.suppress(Exception):
-                await self.poll_once()
+                if self._poll_due(time.monotonic()):
+                    self._polled_at = time.monotonic()
+                    await self.poll_once()

@@ -251,3 +251,14 @@ it("ajan boştayken terminalde açık pencere sohbette belli olur; okunan seçen
   await wait(450);
   expect(screen.queryByText("Hangi renk olsun?")).toBeNull(); // ekranda kalan eski liste soru sayılmaz
 });
+
+it("yeni açılan Claude terminalinde ajan görünene kadar 'ajan yok' denmez", async () => {
+  useStore.setState({ agents: [], terminals: [{ id: "t1", status: "running", profile: "claude", started_at: Date.now() } as Terminal] });
+  await open();
+  expect(screen.getByText(/Ajan açılıyor|agent is starting/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Claude'u aç|Open Claude/ })).toBeNull();
+  cleanup();
+  useStore.setState({ terminals: [{ id: "t1", status: "running", profile: "claude", started_at: Date.now() - 60_000 } as Terminal] });
+  await open();
+  expect(screen.getByRole("button", { name: /Claude'u aç|Open Claude/ })).toBeTruthy();
+});

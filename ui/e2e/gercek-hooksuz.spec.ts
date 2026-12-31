@@ -108,3 +108,11 @@ test("/clear, /exit ve yeniden sürdürme: istem kabuğa düşmez, konuşma geri
   await expect(chat(page).getByText("Yanıt: sürdürdükten sonra")).toBeVisible({ timeout: 40_000 });
   await expect(chat(page).getByText("Yanıt: temizlikten sonra")).toBeVisible();
 });
+
+test("mühürle ve kapat hook olmadan da biter", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sürdürdükten sonra");
+  await page.getByRole("button", { name: "Mühürle ve kapat" }).click();
+  await expect(page.getByText("Mühürlendi ve kapatıldı")).toBeVisible({ timeout: 60_000 });
+});

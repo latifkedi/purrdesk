@@ -271,3 +271,28 @@ def test_dokum_yalniz_o_terminalin_oturumu_icin_verilir(tmp_path):
     term.hidden = True
     with pytest.raises(ControlError):
         sor(SID)
+
+
+def test_yeni_terminalde_ajan_sik_aranir_sonra_olagan_araliga_doner():
+    reg = AgentRegistry(ControlHub("t", {"x"}, "0"), poll_interval=5.0)
+    reg._polled_at = 100.0
+    assert not reg._poll_due(101.0)
+    reg.terminal_pids = lambda: {"t1": 10}
+    assert reg._poll_due(102.0) and reg._poll_due(121.0)
+    reg._polled_at = 121.0
+    assert not reg._poll_due(123.0) and reg._poll_due(126.0)
+
+
+def test_hooksuz_istem_ve_tur_sonu_terminale_bildirilir(tmp_path, surec):
+    """ "Mühürle ve kapat" tur sonunu bekler; hook'suz bilgisayarda bu haber gelmediği için süresi dolana dek açık kalıyordu."""
+    pid = surec()
+    reg, _ = _kayit([tmp_path], {"t1": pid})
+    olay = []
+    reg.on_state = lambda tid, durum, tur: olay.append((durum, tur))
+    for durum, at, ek in (("idle", 10, {}), ("busy", 20, {}), ("waiting", 30, {"waitingFor": "permission prompt"}), ("busy", 40, {}),
+                          ("idle", 50, {}), ("idle", 60, {}), ("waiting", 70, {"waitingFor": "dialog open"})):
+        _yaz(tmp_path, pid, status=durum, at=at, **ek)
+        _tur(reg)
+    assert ("running", "prompt") in olay and [t for _, t in olay].count("turn.end") == 2
+    assert [t for d, t in olay if d == "permission"] == ["ask"]
+

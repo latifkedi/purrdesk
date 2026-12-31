@@ -411,6 +411,8 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     expect(list).toContain('button "Kart aç"');
     expect(list.filter((x) => x.includes("Gerçek düğme"))).toEqual(['button "Gerçek düğme"']);
     expect(list).toHaveLength(7);
+    document.body.innerHTML = `<div role="combobox" tabindex="0" aria-label="Şehir" aria-expanded="false">Bursa</div><button role="combobox" aria-expanded="false">Seç</button>`;
+    expect(names()).toEqual(['combobox "Şehir" [seçili: Bursa] [kapalı]', 'combobox "Seç" [kapalı]']);
   });
 
   it("süslü onay kutusu (gizli kutu, görünen etiket) listelenir ve tıklanır; tarih ve sayı kutusunun biçimine çevrilir", () => {

@@ -12,10 +12,13 @@ The chat view works on every computer, and agents use the browser faster.
 - Claude Code's current folder-trust question (without numbers) can be answered from the chat view; it used to stay invisible there.
 - When the agent has a window open in the terminal (`/model`, settings, a question), the chat view says so, and a prompt you write is kept instead of being typed into that window.
 - What Claude Code answers by itself shows in the chat view too: `/context`, an unknown command, and `!` shell commands with their output. Long pasted text no longer shows its wrapper tags.
+- "Seal and close" also finishes on a computer without the hook; it used to wait until its time ran out. Terminal titles follow the conversation there too.
+- A Claude terminal that has just opened says the agent is starting; it no longer claims there is no agent for a few seconds.
 - Agents type passwords without asking you each time. Purrdesk checks where the password goes instead: it is never typed on a page without https, and you are asked only when the form sends it to another site or the same password was just used on a different one. Passwords stay out of page summaries, logs, the chat view and the chat archive. Paying, permanent deletion and card details are still asked about.
 - Filling from the password safe asks once per site; until Purrdesk closes, that site is filled without a question.
 - Agents use the browser faster. Steps in a row no longer wait for the page to go still after each one, and pages that keep moving (a clock, an animation) no longer cost over a second per step. After a click, Purrdesk waits for the data the click asked for, so the agent reads the finished page the first time.
 - After an action, agents get only what changed on the page, and element numbers stay the same while the page is open, so they don't have to read the whole page again. A button that is about to appear or become active is tried again for a moment instead of failing.
+- Agents can read what is selected in a site's own dropdown lists.
 
 ## 0.8.8 — 2026-12-31 (preview)
 
