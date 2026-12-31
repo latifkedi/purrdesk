@@ -704,81 +704,53 @@ class AgentRegistry:
             with contextlib.suppress(Exception):
                 self.on_state(e.terminal_id, e.state, "poll")
 
-    def _follow_process(self, e: _Entry, status: str, target: p.AgentState, now: int, changed_at: int = 0) -> bool:
+    def _follow_process(self, e: _Entry, status: str, target: p.AgentState, now: int, changed_at: int = 0,
+                        failed: str | None = None) -> bool:
         """Hiç hook göndermeyen oturum (hook kurulu değil): tek kaynak süreçtir, durum onu izler. Eskiden yalnız ilk
         durum alınıyordu; oturum yeniden çalışırken "sıra sende"de, onaylanan izin de dikkat listesinde kalıyordu.
         Durum değişme anı yazan oturum dosyasında "idle" da kesindir: tur bitmiştir. Yazmayan kaynakta (eski sürüm)
         "idle" burada işlenmez: onu IDLE_CONFIRM_MS bekleyen yol "sıra sende" yapar."""
         ended = status == "idle" and changed_at > 0
         # İki yoklama arasına sığan kısa tur: durum yine "idle"dir ama değişme anı ilerlemiştir.
-        missed = ended and e.state == "your_turn" and 0 < e.status_at < changed_at
+        missed = ended and e.state in ("your_turn", "error") and 0 < e.status_at < changed_at
         e.status_at = max(e.status_at, changed_at)
         if not (ended or status in ("busy", "waiting")) or (e.state == target and not missed):
             return False
         if ended and e.state == "error" and not missed:
             return False  # tur hatayla bitti; yeni istem gelene kadar öyle görünür
         done = ended and (missed or e.state in ("running", "tool", "permission"))
+        if done and failed is not None:  # limit ya da API hatası (hook'ta StopFailure): tamamlanan tur sayılmaz
+            target, done = "error", False
+        else:
+            failed = None
         if done:
             e.turns_done += 1
         old = e.state
-        e.state, e.updated_at, e.idle_since, e.error_reason = target, now, None, None
+        e.state, e.updated_at, e.idle_since, e.error_reason = target, now, None, failed
         e.attention = target in state.ATTENTION and not e.silent and (status in _PROC_ATTENTION or old != "starting")
         e.attention_since = now if e.attention else None
         self.hub.publish("agent.updated", e.model())
         # Hook'suz oturumda istemin ve tur sonunun haberi yalnız buradan gelir: başlık tazelenir, "Mühürle ve kapat" bitebilir.
-        kind = "turn.end" if done else "prompt" if status == "busy" and old != "permission" else "ask" if status == "waiting" else "poll"
-        later = done and e.terminal_id is not None and self.session_file is not None and self._spawn_check(e)
+        kind = "turn.end" if done else "turn.error" if failed is not None else "prompt" if status == "busy" and old != "permission" else "ask" if status == "waiting" else "poll"
         if self.on_state is not None and e.terminal_id:
             with contextlib.suppress(Exception):
                 if missed:  # başı da sonu da iki yoklama arasında kalan tur
                     self.on_state(e.terminal_id, "running", "prompt")
-                if not later:
-                    self.on_state(e.terminal_id, e.state, kind)
+                self.on_state(e.terminal_id, e.state, kind)
         self._schedule_context(e.session_id)
         return True
 
-    def _spawn_check(self, e: _Entry) -> bool:
-        try:
-            task = asyncio.get_running_loop().create_task(self._check_failed(e.session_id, e.turns_done))
-        except RuntimeError:
-            return False  # olay döngüsü yok (eşzamanlı test)
-        self._ctx_tasks.add(task)
-        task.add_done_callback(self._ctx_tasks.discard)
-        return True
-
-    async def _check_failed(self, sid: str, turn: int) -> None:
-        """Hook'suz oturumda biten tur limit ya da API hatasıyla mı bitti (hook'ta StopFailure bildirir)? Hesap geçişi,
-        limit sonrası sürdürme, istem kuyruğu ve mühürleme bu duruma bakar; tur sonu haberi bu yüzden bakıldıktan sonra gider."""
-        for wait in (0.0, 1.0):  # döküm satırı durumdan az sonra yazılabilir
-            await asyncio.sleep(wait)
-            e = self._agents.get(sid)
-            if e is None or self.session_file is None or e.terminal_id is None or e.last_hook_at \
-                    or e.state != "your_turn" or e.turns_done != turn:
-                return
-            tid, finder = e.terminal_id, self.session_file
-
-            def _read(tid: str = tid, finder: Callable[[str, str], Path | None] = finder) -> str | None:
-                path = finder(tid, sid)
-                return oturum_dosyalari.failed_turn(path) if path is not None else None
-
-            try:
-                reason = await asyncio.to_thread(_read)
-            except OSError:
-                reason = None
-            if self._agents.get(sid) is not e or e.state != "your_turn" or e.turns_done != turn:
-                return
-            if reason is not None:
-                prev = self.attention()
-                now = self.now_fn()
-                e.state, e.updated_at, e.error_reason = "error", now, reason
-                e.attention, e.attention_since = not e.silent, now
-                self.hub.publish("agent.updated", e.model())
-                self._publish_attention_if_changed(prev)
-            if self.on_state is not None and (reason is not None or wait == 0.0):
-                with contextlib.suppress(Exception):
-                    self.on_state(tid, e.state, "turn.error" if reason is not None else "turn.end")
-            if reason is not None:
-                return
+    def _note_failed(self, item: dict, was: tuple[str, str, int] | None) -> None:
+        """Hook'suz oturumun turu yeni bittiyse dökümden bakar: limit ya da API hatasıyla mı bitti? Hesap geçişi, limit
+        sonrası sürdürme, istem kuyruğu ve mühürleme buna bağlıdır; durum bu yüzden bilinmeden yayılmaz."""
+        at = item.get("statusUpdatedAt")
+        if was is None or self.session_file is None or item.get("status") != "idle" or not isinstance(at, (int, float)):
+            return
+        tid, before, status_at = was
+        if before in ("running", "tool", "permission") or at > status_at:
+            with contextlib.suppress(Exception):
+                path = self.session_file(tid, item["sessionId"])
+                item["failed"] = oturum_dosyalari.failed_turn(path) if path is not None else None
 
     def _reopened(self, e: _Entry | None, sid: str, item: dict) -> bool:
         """Kapanmış sayılan oturum yeni bir süreçte yeniden açıldı mı (`claude --resume`, hook'suz: açılış olayı gelmez)."""
@@ -873,7 +845,7 @@ class AgentRegistry:
                     e.attention_since = now if e.attention else None
                     self.hub.publish("agent.updated", e.model())
                     published = True
-                elif not e.last_hook_at and self._follow_process(e, status, target, now, changed_at):
+                elif not e.last_hook_at and self._follow_process(e, status, target, now, changed_at, item.get("failed")):
                     published = True
                 elif e.state not in compat and (key := (sid, e.state, status)) not in self._conflicts:
                     if len(self._conflicts) > 1024:
@@ -901,6 +873,8 @@ class AgentRegistry:
         dirs = self.session_dirs()
         hooked = {e.terminal_id for e in self._agents.values() if e.last_hook_at and e.state not in state.FINAL}
         since_cli = time.monotonic() - self._last_cli
+        followed = {sid: (e.terminal_id, e.state, e.status_at) for sid, e in self._agents.items()
+                    if e.terminal_id and not e.last_hook_at and e.state not in state.FINAL}
 
         def _scan() -> tuple[list[dict] | None, dict[int, str], dict[str, str | None]]:
             pids, running = self._trees.scan(t_pids)
@@ -910,6 +884,8 @@ class AgentRegistry:
             for pid, sid, born in self._trees.resumed:
                 if pid not in have_pids and pids.get(pid) not in hooked and self.now_fn() - born >= START_CONFIRM_MS:
                     items = [*(items or []), {"pid": pid, "sessionId": sid, "status": "idle", "startedAt": born, "resumed": True}]
+            for item in items or []:
+                self._note_failed(item, followed.get(item["sessionId"]))
             if items is not None:
                 found = {pids.get(x["pid"]) for x in items}
                 if all(tid in found or tid in hooked for tid, a in running.items() if a == "claude"):
