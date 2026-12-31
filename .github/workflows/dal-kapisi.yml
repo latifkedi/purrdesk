@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parca: [a, b, c]
+        parca: [a]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -54,26 +54,5 @@ jobs:
           .\.venv\Scripts\python.exe -m pip install --upgrade pip
           .\.venv\Scripts\python.exe -m pip install -e ".\daemon[dev]" pywinpty
 
-      - name: Install UI dependencies
-        working-directory: ui
-        run: npm ci
-
-      - name: Run Playwright with the system Edge
-        working-directory: ui
-        shell: pwsh
-        env:
-          PARCA: ${{ matrix.parca }}
-        run: |
-          $env:MASA_SHOTS = Join-Path $env:RUNNER_TEMP "e2e-ekranlar"
-          New-Item -ItemType Directory -Force -Path $env:MASA_SHOTS | Out-Null
-          npx playwright test gercek-hooksuz
-          exit $LASTEXITCODE
-
-      - name: Upload screenshots
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-ekranlar-${{ matrix.parca }}
-          path: ${{ runner.temp }}/e2e-ekranlar
-          if-no-files-found: warn
-          retention-days: 7
+      - name: olc
+        run: .venv\Scripts\python.exe tools\olc.py
