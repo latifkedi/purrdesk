@@ -2,6 +2,9 @@
 // hiçbirine girmez; adresler geçmişteki gibi ?sorgu ve #parça olmadan saklanır.
 import { isSafeHttpUrl } from "../lib/daemon";
 import type { BrowserPageState } from "../lib/store";
+import { faviconFor } from "./favicons";
+import { MAX_BROWSER_TABS } from "./ipc";
+import { takeTabs } from "./reloadTabs";
 import { containsForbiddenLocalPath, isAuthPath, sanitizeTitle, stripQueryFragment } from "./url";
 
 export interface SavedTab { url: string; title: string }
@@ -52,9 +55,55 @@ export function saveSessionTabs(tabs: readonly BrowserPageState[]): void {
   } catch { /* depo kapalı */ }
 }
 
+/** Açık tarayıcı bölmeleri, kimlikleriyle: uygulama yeniden açılınca düzendeki yerlerine dönerler. Kapanan bölme kayıttan da çıkar. */
+export const PANES_KEY = "masa.tarayici_bolmeler";
+type SavedPane = { id: string; active: string; tabs: (SavedTab & { id: string })[] };
+
+export function saveSessionPanes(pages: readonly BrowserPageState[]): void {
+  try {
+    const out: SavedPane[] = pages.map((pane) => ({
+      id: pane.id, active: pane.activeTabId ?? pane.id,
+      tabs: (pane.tabs?.length ? pane.tabs : [pane]).filter(saveable).map((p) => ({ id: p.id, url: stripQueryFragment(p.url), title: sanitizeTitle(p.title) })),
+    })).filter((pane) => pane.tabs.length > 0);
+    localStorage.setItem(PANES_KEY, JSON.stringify(out));
+  } catch { /* depo kapalı */ }
+}
+
+const PAGE_ID = /^p\d+$/;
+/** Pencere açılırken: yenilenen pencerenin sekmeleri, yoksa önceki açılışın bölmeleri. Sayfa ancak bölme ekrana gelince yüklenir. */
+export function openingPanes(): BrowserPageState[] {
+  const kept = takeTabs();
+  if (kept.length > 0) return kept;
+  const out: BrowserPageState[] = [];
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(PANES_KEY) ?? "[]");
+    const seen = new Set<string>();
+    let count = 0;
+    for (const pane of Array.isArray(raw) ? raw as Partial<SavedPane>[] : []) {
+      if (typeof pane?.id !== "string" || !PAGE_ID.test(pane.id) || out.some((p) => p.id === pane.id)) continue;
+      const tabs: BrowserPageState[] = [];
+      for (const x of Array.isArray(pane.tabs) ? pane.tabs : []) {
+        if (typeof x?.id !== "string" || !PAGE_ID.test(x.id) || seen.has(x.id) || typeof x.url !== "string" || typeof x.title !== "string") continue;
+        if (count >= MAX_BROWSER_TABS || !saveable({ url: x.url, incognito: false, excluded: false })) continue;
+        seen.add(x.id);
+        count += 1;
+        tabs.push({
+          id: x.id, url: x.url, title: x.title, loading: false, canGoBack: false, canGoForward: false, incognito: false, excluded: false,
+          shared: false, shareDesired: true, hasKasaEntry: false, hasPasswordField: false, sharedOrigin: null, sharedExpiresAt: null,
+          muted: false, crashed: null, blocked: null, error: null, visitId: null, visitStartedAt: null, redirectChain: [], favicon: faviconFor(x.url),
+        });
+      }
+      const active = tabs.find((p) => p.id === pane.active) ?? tabs[0];
+      if (active) out.push({ ...active, id: pane.id, activeTabId: active.id, tabs });
+    }
+  } catch { return []; }
+  if (out.length > 0) takeLastSession(); // zaten açıldılar: "son oturum" diye bir daha önerilmez
+  return out;
+}
+
 export function forgetSessionTabs(): void {
   previous = [];
-  try { localStorage.removeItem(LAST_SESSION_KEY); sessionStorage.setItem(LAST_SESSION_KEY, "[]"); } catch { /* depo kapalı */ }
+  try { localStorage.removeItem(PANES_KEY); localStorage.removeItem(LAST_SESSION_KEY); sessionStorage.setItem(LAST_SESSION_KEY, "[]"); } catch { /* depo kapalı */ }
 }
 
 /** Alan adı hariç tutulunca eski izleri de silinir (geçmiş kayıtları gibi). */
@@ -64,6 +113,10 @@ export function dropSessionTabs(excluded: (url: string) => boolean): void {
     sessionStorage.setItem(LAST_SESSION_KEY, JSON.stringify(previous));
     const raw: unknown = JSON.parse(localStorage.getItem(LAST_SESSION_KEY) ?? "[]");
     if (Array.isArray(raw)) localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(raw.filter((x) => !excluded(String(x?.url ?? "")))));
+    const panes: unknown = JSON.parse(localStorage.getItem(PANES_KEY) ?? "[]");
+    if (Array.isArray(panes)) {
+      localStorage.setItem(PANES_KEY, JSON.stringify((panes as SavedPane[]).map((p) => ({ ...p, tabs: (p?.tabs ?? []).filter((x) => !excluded(String(x?.url ?? ""))) }))));
+    }
   } catch { /* depo kapalı */ }
 }
 

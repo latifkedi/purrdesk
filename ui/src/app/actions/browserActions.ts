@@ -11,7 +11,7 @@ import { invokeBrowser, isPageMounted, markPageMounted, notePendingUrl, tryInvok
 import { BROWSER_CLOSED_BY_PAGE, BROWSER_SHARE_TTL_MS, BROWSER_UNRESPONSIVE, MAX_BROWSER_TABS } from "../../browser/ipc";
 import type { BrowserEvents } from "../../browser/ipc";
 import { lastTabNumber } from "../../browser/reloadTabs";
-import { dropSessionTabs, forgetSessionTabs, pushClosed, saveSessionTabs, takeLastSession } from "../../browser/closedTabs";
+import { dropSessionTabs, forgetSessionTabs, pushClosed, saveSessionPanes, saveSessionTabs, takeLastSession } from "../../browser/closedTabs";
 import { BROWSER_BOOKMARKS_KEY, BOOKMARK_MAX, readBookmarks, toggledBookmarks } from "../../browser/bookmarks";
 import { faviconFor, forgetFavicons, isFaviconData, rememberFavicon } from "../../browser/favicons";
 import { forgetSiteZoom, rememberSiteZoom, siteZoom } from "../../browser/siteZoom";
@@ -150,6 +150,7 @@ export function syncOpenBrowserTabs(): void {
       });
     }
   }
+  saveSessionPanes(s.browserPages);
   if (tabs.length === 0 && !hadSyncedTabs) return;
   hadSyncedTabs = tabs.length > 0;
   saveSessionTabs(allBrowserTabs(s.browserPages));

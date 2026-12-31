@@ -398,6 +398,9 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
       `<div role="dialog"><button>Confirm</button><p>Place your order: 49 USD</p></div>`]) expect(first(html), html).toBe("ask:pay");
     for (const html of [`<button>Devam</button>`, `<button>Kaydet</button>`, `<button><i class="fa fa-search"></i></button>`, `<button>Payload</button>`, `<button>Silver tema</button>`,
       `<button>Ansichten</button>`, `<div role="dialog"><button>Evet</button><p>Bildirimleri açmak ister misin?</p></div>`]) expect(first(html), html).toBe("ok:clicked");
+    // Kart kutusu olan formu gönderen düğme her dilde ödemedir; kart kutusu olmayan aynı düğme sorulmaz.
+    expect(first(`<form><button>Weiter</button><label>Kartennummer <input></label></form>`)).toBe("ask:pay");
+    expect(first(`<form><button>Suivant</button><label>Nom <input></label><label>Kart no (öğrenci) <input></label></form>`)).toBe("ok:clicked");
     document.body.innerHTML = `<label>Kartennummer <input id="k"></label>`;
     snap();
     expect(doAct({ action: "type", ref: 1, text: "4" })).toMatch(/^ask:secret/);

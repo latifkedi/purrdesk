@@ -61,6 +61,16 @@ describe("P27 geri yükleme", () => {
     expect(out.tabs[1]).toMatchObject({ dir: "rows", panes: ["n1", "n2"], focus: "n2" });
     expect(mergeRestoredLayout(cur, null)).toEqual(cur);
   });
+
+  it("terminaller geri gelince tarayıcı bölmesi aralarındaki eski yerine ve boyutuna döner; başka yere konduysa orada kalır", () => {
+    const shape = { d: "cols", r: 0.7, a: 0, b: { d: "rows", r: 0.4, a: 0, b: 0 } } as const;
+    const eski = { tabs: [{ id: "tab-r-A", name: "iş", dir: "cols", panes: ["A", "page:p1", "B"], focus: "A", shape }] };
+    const alone = { tabs: [{ id: "x", name: "", dir: "cols" as const, panes: ["page:p1"], focus: "page:p1" }] };
+    expect(mergeRestoredLayout(alone, eski).tabs).toEqual([expect.objectContaining({ panes: ["A", "page:p1", "B"], shape })]);
+    const moved = { tabs: [{ id: "x", name: "", dir: "cols" as const, panes: ["C", "page:p1"], focus: "C" }] };
+    expect(mergeRestoredLayout(moved, eski).tabs.map((t) => t.panes)).toEqual([["C", "page:p1"], ["A", "B"]]);
+    expect(mergeRestoredLayout(moved, eski).tabs[1].shape).toEqual({ d: "cols", r: 0.7, a: 0, b: 0 });
+  });
   it("store: snapshot önerisi ve restore.changed ile kalkması", () => {
     let s = applySnapshot(emptyServerData(), {
       projects: [], terminals: [], agents: [], tasks: [], attention: [], settings: {}, restore: offer(),

@@ -51,18 +51,20 @@ def remap_layout(layout: Any, ids: dict[str, str]) -> Any:
     for tab in tabs if isinstance(tabs, list) else []:
         if not isinstance(tab, dict) or not isinstance(tab.get("panes"), list):
             continue
-        panes = [ids[x] for x in tab["panes"] if isinstance(x, str) and x in ids]
-        if not panes:
+        if not any(isinstance(x, str) and x in ids for x in tab["panes"]):
             continue
-        # Açılamayan ya da geri gelmeyen (tarayıcı) bölme dizilimden de çıkar; yoksa sayı tutmaz, bütün yerleşim eşit dizilime dönerdi.
+        # Tarayıcı bölmesinin kimliği yeniden açılışta değişmez; arayüz onu açmadıysa düzenden kendisi düşürür.
+        kept = {x: ids.get(x, x) for x in tab["panes"] if isinstance(x, str) and (x in ids or x.startswith("page:"))}
+        panes = list(kept.values())
+        # Açılamayan terminalin bölmesi dizilimden de çıkar; yoksa sayı tutmaz, bütün yerleşim eşit dizilime dönerdi.
         shape = tab.get("shape")
         if isinstance(shape, dict) and _leaves(shape) == len(tab["panes"]):
-            for i in reversed([i for i, x in enumerate(tab["panes"]) if not (isinstance(x, str) and x in ids)]):
+            for i in reversed([i for i, x in enumerate(tab["panes"]) if not (isinstance(x, str) and x in kept)]):
                 shape = _drop_leaf(shape, i)
             tab = {**tab, "shape": shape}
-        focus = ids.get(tab.get("focus")) if isinstance(tab.get("focus"), str) else None
+        focus = kept.get(tab.get("focus")) if isinstance(tab.get("focus"), str) else None
         # old_id: arayüz bölme oranlarını eski sekme kimliğiyle saklar, yenisine taşır
-        out.append({**tab, "id": f"tab-r-{panes[0]}", "old_id": tab.get("id"), "panes": panes, "focus": focus if focus in panes else panes[0]})
+        out.append({**tab, "id": f"tab-r-{next(v for k, v in kept.items() if k in ids)}", "old_id": tab.get("id"), "panes": panes, "focus": focus if focus in panes else panes[0]})
     return {"tabs": out}
 
 

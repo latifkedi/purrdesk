@@ -104,7 +104,7 @@ export function SetupDialog() {
             )}
             {cfg && cfg.accounts === 0 && (
               <span className="meta faint" data-testid="kurulum-hesap">
-                {t("AI hesabı tanımlı değil. Ayarlar > AI hesapları bölümünden hesap ekleyebilirsin.", "No AI account is set up. You can add one in Settings > AI accounts.")}
+                {t("AI hesabı tanımlı değil. Ayarlar > Ajanlar ve hesaplar bölümünden hesap ekleyebilirsin.", "No AI account is set up. You can add one in Settings > Agents and accounts.")}
               </span>
             )}
             <span className="meta">

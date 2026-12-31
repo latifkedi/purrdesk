@@ -261,14 +261,17 @@ def test_remap_duzen():
 
 
 def test_remap_acilamayan_bolme_dizilimi_bozmaz():
-    """Solda büyük terminal, sağda alt alta tarayıcı + terminal: tarayıcı gelmeyince kalan iki bölme yerini ve payını korur."""
+    """Solda büyük terminal, sağda alt alta tarayıcı + terminal: tarayıcı yerinde kalır, açılamayan terminalin komşusu yerini doldurur."""
     sag = {"d": "rows", "r": 0.4, "a": 0, "b": 0}
     tab = {"id": "t", "name": "", "dir": "rows", "panes": ["a", "page:1", "b"], "focus": "page:1",
            "shape": {"d": "cols", "r": 0.7, "a": 0, "b": sag}}
     out = remap_layout({"tabs": [tab]}, {"a": "A", "b": "B"})["tabs"][0]
-    assert out["panes"] == ["A", "B"] and out["shape"] == {"d": "cols", "r": 0.7, "a": 0, "b": 0} and out["focus"] == "A"
+    assert out["panes"] == ["A", "page:1", "B"] and out["shape"] == tab["shape"] and out["focus"] == "page:1" and out["id"] == "tab-r-A"
+    out = remap_layout({"tabs": [tab]}, {"a": "A"})["tabs"][0]
+    assert out["panes"] == ["A", "page:1"] and out["shape"] == {"d": "cols", "r": 0.7, "a": 0, "b": 0}
     out = remap_layout({"tabs": [tab]}, {"b": "B"})["tabs"][0]
-    assert out["panes"] == ["B"] and out["shape"] == 0
+    assert out["panes"] == ["page:1", "B"] and out["shape"] == sag and out["id"] == "tab-r-B"
+    assert remap_layout({"tabs": [tab]}, {"c": "C"}) == {"tabs": []}
     kirik = remap_layout({"tabs": [{**tab, "shape": {"d": "cols", "r": 0.5, "a": 0, "b": 0}}]}, {"a": "A", "b": "B"})["tabs"][0]
     assert kirik["shape"] == {"d": "cols", "r": 0.5, "a": 0, "b": 0}
 

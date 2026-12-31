@@ -89,7 +89,7 @@ export function shapeOf(t: Pick<Tab, "dir" | "panes" | "shape">): Shape {
 }
 
 /** Yalnız `keep`'e uyan bölmeler kalır; kalanlar boşluğu doldurur, odak en yakına geçer. */
-function keepPanes(t: Tab, keep: (id: string) => boolean): Tab {
+export function keepPanes(t: Tab, keep: (id: string) => boolean): Tab {
   if (t.panes.every(keep)) return t;
   let shape = shapeOf(t);
   for (let i = t.panes.length - 1; i >= 0; i--) if (!keep(t.panes[i])) shape = removeLeaf(shape, i);

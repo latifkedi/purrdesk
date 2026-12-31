@@ -1309,13 +1309,15 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     const attrOf = (x, n) => (x.getAttribute && x.getAttribute(n)) || "";
     const nameOf = (x) => low([x.innerText || x.value && /^(submit|button|reset)$/i.test(x.type || "") && x.value, attrOf(x, "aria-label"), attrOf(x, "title")].filter(Boolean).join(" ")).slice(0, 160);
     const hintOf = (x) => low([x, ...(x.querySelectorAll ? x.querySelectorAll("img,svg,use,i,span,title") : [])].map((y) => [attrOf(y, "class"), attrOf(y, "alt"), attrOf(y, "href"), attrOf(y, "data-testid"), attrOf(y, "data-icon"), attrOf(y, "title"), attrOf(y, "aria-label"), y.id, y.tagName === "title" ? y.textContent : ""].join(" ")).join(" ")).slice(0, 600);
-    const secretField = (x) => {{
-      const ac = low(attrOf(x, "autocomplete"));
-      if (low(x.type) === "password" || ac.includes("password") || /\bcc-/.test(ac)) return true;
+    const labelOf = (x) => {{
       const cell = x.closest && x.closest("td,th,dd"), left = cell && cell.previousElementSibling;
       const lb = x.labels && x.labels[0] ? x.labels[0].innerText : left ? String(left.textContent || "").slice(0, 80) : "";
-      return /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
+      return low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" "));
     }};
+    // Kredi kartı kutusu: formunu gönderen düğme hangi dilde ne derse desin ödemedir ("Weiter", "Suivant").
+    const cardField = (x) => /\bcc-/.test(low(attrOf(x, "autocomplete"))) || /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kredi kart|card ?number|credit ?card|\bcvv|\bcvc/.test(labelOf(x));
+    const secretField = (x) => low(x.type) === "password" || low(attrOf(x, "autocomplete")).includes("password") || cardField(x)
+      || /kart (no|numaras)|güvenlik kodu|card ?no\b|\biban\b/.test(labelOf(x));
     const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayl|tamaml)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
       : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b|silinecek|silinsin|silmek (istedi|üzere)|löschen|supprimer|\beliminar\b|\bborrar\b|\belimina\b|\bexcluir\b|\bapagar\b|verwijderen|удалить|حذف|削除|删除|刪除|삭제/.test(w) ? "delete" : "";
     const ask = (why, x) => "ask:" + why + ":" + String((/^(input|textarea|select)$/i.test(x.tagName) ? "" : x.innerText) || attrOf(x, "aria-label") || (x.labels && x.labels[0] && x.labels[0].innerText) || (/^(submit|button)$/i.test(x.type || "") && x.value) || x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -1336,7 +1338,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         if (!own && /^(onayl?a|bitir|tamamla|confirm|finish|complete)/.test(said) && /checkout|payment|odeme|satinal|siparis-?(onay|ozet)/.test(low((hit.ownerDocument.location || location).pathname))) own = "pay";
       }}
       if (own || !f || !sends) return own;
-      if (Array.from(f.elements).some((y) => /\bcc-/.test(low(attrOf(y, "autocomplete"))))) return "pay";
+      if (Array.from(f.elements).some(cardField)) return "pay";
       const b = Array.from(f.elements).find((y) => /^submit$/i.test(y.type || ""));
       return enter && b ? riskWord(nameOf(b)) : "";
     }};

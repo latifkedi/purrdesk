@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 0.8.8 — 2026-12-31 (preview)
+
+- Browser panes come back when Purrdesk is opened again, at their old place and size, with their tabs. A page loads only when its pane is on screen. When you restore the last layout, the pane goes back between its terminals. Incognito, excluded and sign-in pages are not kept; addresses are kept without what follows the "?", as in history.
+- Before sending a form that has a credit card field, an agent asks you whatever language the button is in ("Weiter", "Suivant"). Forms without a card field are not asked about.
+- The Projects page says "click a card" now, a failed "Add pane" says so, and two hints name the settings tab by its real name.
+
 ## 0.8.7 — 2026-12-31 (preview)
 
 The new look reaches every page, and moved panes behave.

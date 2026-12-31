@@ -2,7 +2,7 @@
 import type { AccountSummary, AccountSwitch, Agent, RestoreOffer, Terminal } from "./protocol.gen";
 import { isAccountFull } from "./accounts";
 import { formatPct } from "./format";
-import { parseLayout } from "../terminal/layout";
+import { isPagePane, keepPanes, parseLayout } from "../terminal/layout";
 import type { Layout } from "../terminal/layout";
 import { t } from "./dil";
 
@@ -38,13 +38,16 @@ export function restoreAge(savedAt: number, now: number): { text: string; old: b
   return { text, old: diff > RESTORE_OLD_MS };
 }
 
-/** Geri yüklenen sekmeler mevcut düzenin sonuna eklenir (aynı terminal iki sekmede olmaz). */
+/** Geri yüklenen sekmeler mevcut düzenin sonuna eklenir (aynı terminal iki sekmede olmaz). Açılışta tek başına dönen tarayıcı
+ * bölmesi terminallerinin yanındaki eski yerine geçer; kullanıcı onu başka yere koyduysa orada kalır. */
 export function mergeRestoredLayout(current: Layout, restored: unknown): Layout {
   const extra = parseLayout(restored).tabs;
+  const back = new Set(extra.flatMap((t) => t.panes).filter(isPagePane));
+  current = { tabs: current.tabs.filter((t) => t.panes.length > 1 || !back.has(t.panes[0])) };
   const used = new Set(current.tabs.flatMap((t) => t.panes));
   const ids = new Set(current.tabs.map((t) => t.id));
   const add = extra
-    .map((t) => ({ ...t, panes: t.panes.filter((p) => !used.has(p)) }))
+    .map((t) => keepPanes(t, (p) => !used.has(p)))
     .filter((t) => t.panes.length > 0 && !ids.has(t.id))
     .map((t) => ({ ...t, focus: t.panes.includes(t.focus) ? t.focus : t.panes[0] }));
   return { tabs: [...current.tabs, ...add] };

@@ -157,7 +157,7 @@ export function LimitPage() {
       {api.length === 0 && (
         <>
           <p className="empty-title">{t("API anahtarı eklenmemiş", "No API key added")}</p>
-          <p className="meta limit-note">{t("Ayarlar > Hesaplar bölümünden kendi LLM anahtarını ekleyebilirsin.", "You can add your own LLM key in Settings > Accounts.")}</p>
+          <p className="meta limit-note">{t("Ayarlar > Ajanlar ve hesaplar bölümünden kendi LLM anahtarını ekleyebilirsin.", "You can add your own LLM key in Settings > Agents and accounts.")}</p>
         </>
       )}
       {api.map((a) => (

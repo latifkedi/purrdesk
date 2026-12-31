@@ -3,6 +3,15 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.8",
+    items: [
+      { tr: "Uygulama yeniden açılınca tarayıcı bölmeleri de sekmeleriyle birlikte eski yerine ve boyutuna döner.",
+        en: "Browser panes come back with their tabs, at their old place and size, when the app is opened again." },
+      { tr: "Ajan, kredi kartı kutusu olan bir formu göndermeden önce her dilde sana sorar.",
+        en: "Before sending a form with a credit card field, an agent asks you in any language." },
+    ],
+  },
+  {
     version: "0.8.7",
     items: [
       { tr: "Yeni görünüm bütün sayfalarda: projeler ışıklı kartlar, rutinlerde sıradaki saat büyük, seçili satır ve sekmeler zeminin tersi renkte.",

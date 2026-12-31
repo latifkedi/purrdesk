@@ -166,6 +166,17 @@ test.describe("sahte daemon: kayıtlı düzen", () => {
     expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true);
   });
 
+  test("uygulama yeniden açılınca tarayıcı bölmesi sekmeleriyle eski yerine ve boyutuna döner", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("masa.tarayici_bolmeler", JSON.stringify([{ id: "p4", active: "p5",
+      tabs: [{ id: "p4", url: "https://a.example.com/", title: "Bir" }, { id: "p5", url: "https://b.example.com/", title: "İki" }] }])));
+    await routeControl(page, { [KEY]: { tabs: [{ id: "A", name: "İş", dir: "cols", panes: ["t1", "page:p4"], focus: "t1", shape: { d: "cols", r: 0.7, a: 0, b: 0 } }] } });
+    await open(page);
+    await expect(page.locator(".pane-browser .browser-tab-item")).toHaveCount(2);
+    const [t, b] = [await box(page, "t1"), await box(page, "page:p4")];
+    expect(b.x).toBeGreaterThan(t.x + t.width - 2);
+    expect(Math.round((t.width / (t.width + b.width)) * 10)).toBe(7);
+  });
+
   test("900 px: iki bölme okunaklı, alt alta düzen de çalışır", async ({ page }) => {
     await routeControl(page, { [KEY]: SPLIT });
     await page.setViewportSize({ width: 900, height: 800 });

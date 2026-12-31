@@ -210,7 +210,7 @@ export function Projects() {
       <div className="page-head">
         <div>
           <h1 className="page-title">{t("Projeler", "Projects")}</h1>
-          <p className="meta">{t("Son değişen projeler üstte. Ayrıntı ve proje sayfası bağlantısı için satıra tıkla.", "Recently changed projects first. Click a row for details and a link to the project page.")}</p>
+          <p className="meta">{t("Son değişen projeler üstte. Ayrıntı ve proje sayfası bağlantısı için karta tıkla.", "Recently changed projects first. Click a card for details and a link to the project page.")}</p>
         </div>
       </div>
       <div className="projects-bar">

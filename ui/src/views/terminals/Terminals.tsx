@@ -223,7 +223,7 @@ export function Terminals() {
   const split = () => {
     if (!tab) return;
     setError("");
-    splitTab(tab.id).catch((e: Error) => setError(e.message || L("Terminal bölünemedi", "Could not split the terminal")));
+    splitTab(tab.id).catch((e: Error) => setError(e.message || L("Bölme eklenemedi", "Couldn't add a pane")));
   };
   const openPageSplit = () => {
     setError("");
@@ -306,7 +306,7 @@ export function Terminals() {
         const step = hit.id === "tab.next" ? 1 : -1;
         s.go("terminals", { terminalId: tabs[(at + step + tabs.length) % tabs.length].focus });
       } else if (hit?.id === "split") {
-        splitTab(cur.id).catch((err: Error) => setError(err.message || L("Terminal bölünemedi", "Could not split the terminal")));
+        splitTab(cur.id).catch((err: Error) => setError(err.message || L("Bölme eklenemedi", "Couldn't add a pane")));
       } else if (hit?.id === "pane.next" || hit?.id === "pane.prev") {
         commitLayout(cycleFocus(focusPane(live, cur.id, cur.focus), cur.id, hit.id === "pane.next" ? 1 : -1));
       } else if (hit?.id === "chat.toggle") {
