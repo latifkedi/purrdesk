@@ -1341,9 +1341,11 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         d.__masaSeen = 1;
         new MutationObserver(() => {{ m.t = Date.now(); }}).observe(d, {{ subtree: true, childList: true, attributes: true, characterData: true }});
         if (d === document) continue;
-        // Çerçevede gezinme üst sayfaya bildirilmez: başladığı an yazılır, yeni belge görülünce biter.
+        // Çerçevede gezinme üst sayfaya bildirilmez: başladığı an yazılır, yeni belge okununca biter. En çok 5 sn beklenir;
+        // hiç bitmeyen bir çerçeve her adımı yavaşlatmasın.
         m.t = now;
-        m.nav = 0;
+        m.nav = d.readyState === "loading" ? now : 0;
+        d.addEventListener("DOMContentLoaded", () => {{ m.t = Date.now(); m.nav = 0; }});
         d.defaultView.addEventListener("beforeunload", () => {{ m.nav = Date.now(); }});
       }}
     }};
@@ -1351,7 +1353,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     if (act === "state") {{
       // Sayfa durumu: işaret duruyorsa aynı belge; "quiet" = belge okunabilir ve 100 ms'dir değişmiyor.
       watch();
-      const early = docs.some((d) => d.readyState === "loading") || location.href === "about:blank" || now - (window.__masaMut.nav || 0) < 5000;
+      const early = document.readyState === "loading" || location.href === "about:blank" || now - (window.__masaMut.nav || 0) < 5000;
       return (window.__masaMark ? "ok:same:" : "ok:new:") + (early ? "loading" : now - window.__masaMut.t >= 100 ? "quiet" : "busy");
     }}
     if (act === "find") return docs.map((d) => (d.body && d.body.innerText) || "").join("\n").toLowerCase().includes({text_j}.toLowerCase()) ? "ok:found" : "ok:missing";
