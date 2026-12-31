@@ -6,6 +6,7 @@ sürerken Esc ile kesilir, /clear ve /compact yeni oturum başlatır, `claude ag
 SINAMA_HOOKSUZ=1: hook kurulmamış bilgisayar. Olay yollanmaz; gerçeğinin yazdığı `sessions/<pid>.json` yazılır, o da (2.1.358'de
 görüldüğü gibi) ilk tuşa kadar yoktur."""
 
+import contextlib
 import ctypes
 import datetime
 import json
@@ -317,6 +318,9 @@ def restart(source: str) -> None:
 prompt = ""
 if "--resume" in args:
     sid = args[args.index("--resume") + 1]
+    with contextlib.suppress(OSError):  # gerçeği gibi: sürdürülen oturumun ilk istemi son satıra bağlanır
+        for row in (FOLDER / f"{sid}.jsonl").read_text("utf-8").splitlines():
+            last_uuid = json.loads(row).get("uuid") or last_uuid
     if not (FOLDER / f"{sid}.jsonl").exists():
         say(f"No conversation found with session ID: {sid}")
         sys.exit(1)
