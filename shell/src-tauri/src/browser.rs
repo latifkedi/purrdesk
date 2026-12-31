@@ -588,11 +588,22 @@ pub(crate) struct Browser {
     closing: AtomicBool,
     /// saha(e): en az bir sekme kancaları başarıyla kurdu (profil hazır).
     warm: AtomicBool,
+    /// Ajanın son işlem yaptığı sekme ve anı: onun tıklamasının açtığı pencere de kullanıcınınki gibi sekme olur.
+    agent_acted: Mutex<Option<(String, Instant)>>,
 }
 
 impl Browser {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Tab>> {
         self.tabs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn note_agent_act(&self, page_id: &str) {
+        *self.agent_acted.lock().unwrap_or_else(|e| e.into_inner()) = Some((page_id.to_string(), Instant::now()));
+    }
+
+    fn agent_just_acted(&self, page_id: &str) -> bool {
+        let last = self.agent_acted.lock().unwrap_or_else(|e| e.into_inner());
+        last.as_ref().is_some_and(|(p, at)| p == page_id && at.elapsed() < Duration::from_secs(3))
     }
 
     fn webview(&self, page_id: &str) -> Result<Webview, String> {
@@ -1155,6 +1166,10 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     const tall = root === (own.scrollingElement || own.documentElement) ? own.defaultView.innerHeight : root.clientHeight;
     const span = Math.max(1, root.scrollHeight - tall);
     if (root.scrollHeight > tall + 40) lines.push("Kaydırma: %" + Math.min(100, Math.round(root.scrollTop / span * 100)));
+    if (window.__masaSaid) {
+      lines.push("Sayfa bir kutuda şunu dedi: " + window.__masaSaid.join(" | "));
+      delete window.__masaSaid;
+    }
     if (closed) lines.push("Not: sayfada başka siteden " + closed + " çerçeve var, içleri okunamaz");
     const sel = 'h1,h2,h3,a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="checkbox"],[role="switch"],[role="radio"],[role="tab"],[role="option"],[role="menuitem"],[contenteditable="true"]';
     // Açık gölge ağacı (web bileşeni) da taranır; bileşenin öğeleri bulunduğu belgenin sonuna eklenir.
@@ -1289,8 +1304,8 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       const lb = x.labels && x.labels[0] ? x.labels[0].innerText : "";
       return /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
     }};
-    const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayla|tamamla)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
-      : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b|silinecek|silmek (istedi|üzere)|löschen|supprimer|\beliminar\b|\bborrar\b|\belimina\b|\bexcluir\b|\bapagar\b|verwijderen|удалить|حذف|削除|删除|刪除|삭제/.test(w) ? "delete" : "";
+    const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayl|tamaml)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
+      : /(^|[^a-zçğiöşü])sil(iniz|in|me)?($|[^a-zçğiöşü])|kalici olarak|hesabi(mi|ni)? (kapat|sil)|çöpü boşalt|\bdelete\b|\berase\b|permanently|empty (trash|bin)|close (my )?account|\bdestroy\b|silinecek|silinsin|silmek (istedi|üzere)|löschen|supprimer|\beliminar\b|\bborrar\b|\belimina\b|\bexcluir\b|\bapagar\b|verwijderen|удалить|حذف|削除|删除|刪除|삭제/.test(w) ? "delete" : "";
     const ask = (why, x) => "ask:" + why + ":" + String((/^(input|textarea|select)$/i.test(x.tagName) ? "" : x.innerText) || attrOf(x, "aria-label") || (x.labels && x.labels[0] && x.labels[0].innerText) || (/^(submit|button)$/i.test(x.type || "") && x.value) || x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
     const riskOf = (x, enter) => {{
       const hit = x.closest ? x.closest("button,a,[role='button'],[role='menuitem'],input,summary") || x : x;
@@ -1312,6 +1327,29 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (Array.from(f.elements).some((y) => /\bcc-/.test(low(attrOf(y, "autocomplete"))))) return "pay";
       const b = Array.from(f.elements).find((y) => /^submit$/i.test(y.type || ""));
       return enter && b ? riskWord(nameOf(b)) : "";
+    }};
+    // Tıklamayla açılan tarayıcı kutusu (alert/confirm/prompt) sayfayı ve ajanı dondurur, kullanıcının da önüne çıkardı. Ajanın tıklaması
+    // sürerken kutular burada yanıtlanır: ödeme ya da silme soruyorsa önce kullanıcıya sorulur, değilse onaylanır; metin özete yazılır.
+    const talk = (fn) => {{
+      const views = docs.map((d) => d.defaultView);
+      const old = views.map((w) => [w.alert, w.confirm, w.prompt]);
+      const said = [];
+      let why = "", what = "";
+      const hear = (m) => {{ const t = String(m ?? "").replace(/\s+/g, " ").trim(); if (t) said.push(t.slice(0, 200)); return t; }};
+      for (const w of views) {{
+        w.alert = (m) => {{ hear(m); }};
+        w.confirm = (m) => {{
+          const t = hear(m), risk = {sure} ? "" : riskWord(low(t));
+          if (!risk) return true;
+          why = risk;
+          what = t.slice(0, 60);
+          return false;
+        }};
+        w.prompt = (m) => {{ hear(m); return null; }};
+      }}
+      try {{ fn(); }} finally {{ views.forEach((w, i) => {{ [w.alert, w.confirm, w.prompt] = old[i]; }}); }}
+      if (said.length) window.__masaSaid = said.slice(0, 5);
+      return why ? "ask:" + why + ":" + what : said.length ? ":said" : "";
     }};
     if (act === "scroll") {{
       // Asıl kayan alan sayfanın içindeki bir kutu olabilir (uygulama düzeni): belge kaymıyorsa o kaydırılır.
@@ -1419,8 +1457,8 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       el.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
       el.dispatchEvent(new PointerEvent("pointerup", {{ ...init, pointerType: "mouse", isPrimary: true }}));
       el.dispatchEvent(new MouseEvent("mouseup", init));
-      el.click();
-      return "ok:clicked";
+      const heard = talk(() => el.click());
+      return heard.startsWith("ask:") ? heard : "ok:clicked" + heard;
     }}
     if (act === "type") {{
       const t = (el.type || "").toLowerCase();
@@ -1463,10 +1501,12 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       if (!{submit}) return "ok:typed";
       window.__masaMark = 1; watch(); window.__masaMut.t = now;
       const key = {{ key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }};
-      const go = el.dispatchEvent(new KeyboardEvent("keydown", key)) && el.dispatchEvent(new KeyboardEvent("keypress", key));
-      el.dispatchEvent(new KeyboardEvent("keyup", key));
-      if (go && tag === "input" && el.form) el.form.requestSubmit();
-      return "ok:submitted";
+      const heard = talk(() => {{
+        const go = el.dispatchEvent(new KeyboardEvent("keydown", key)) && el.dispatchEvent(new KeyboardEvent("keypress", key));
+        el.dispatchEvent(new KeyboardEvent("keyup", key));
+        if (go && tag === "input" && el.form) el.form.requestSubmit();
+      }});
+      return heard.startsWith("ask:") ? heard : "ok:submitted" + heard;
     }}
     return "err:unknown_action";
   }} catch (_) {{ return "err:exception"; }}
@@ -1544,6 +1584,9 @@ pub(crate) async fn browser_agent_act(
     let wv = state.non_incognito_webview(&page_id)?;
     let js = build_agent_act_js(&action, &ref_id, &text, delta_y)?;
     let keys = if action.starts_with("key") { key_events(&text)? } else { Vec::new() };
+    if matches!(action.trim_end_matches('!'), "click" | "submit" | "key") {
+        state.note_agent_act(&page_id);
+    }
     let (tx, rx) = std::sync::mpsc::channel();
     wv.eval_with_callback(&js, move |json| {
         let _ = tx.send(json);
@@ -2168,7 +2211,8 @@ mod com {
                 let now = Instant::now();
                 recent.retain(|t| now.duration_since(*t) < Duration::from_secs(2));
                 let open = a.try_state::<Browser>().map_or(super::MAX_TABS, |st| st.lock().len());
-                match new_window_decision(user.as_bool(), &uri, recent.len(), open, local) {
+                let asked = user.as_bool() || a.try_state::<Browser>().is_some_and(|st| st.agent_just_acted(&p));
+                match new_window_decision(asked, &uri, recent.len(), open, local) {
                     Ok(target) => {
                         recent.push_back(now);
                         // Ctrl ile tıklanan bağlantı arkada açılır (Ctrl+Shift öne getirir); düğme bırakılırken Ctrl hâlâ basılıdır.
@@ -3200,6 +3244,29 @@ mod tests {
                 open_menu = eval(AGENT_SNAPSHOT_JS);
             }
 
+            {
+                use webview2_com::NewWindowRequestedEventHandler;
+                let mut tk = Default::default();
+                core.add_NewWindowRequested(&NewWindowRequestedEventHandler::create(Box::new(|_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut user = Default::default();
+                    args.IsUserInitiated(&mut user)?;
+                    args.SetHandled(true)?;
+                    eprintln!("OLCUM pencere kullanici={}", user.as_bool());
+                    Ok(())
+                })), &mut tk).unwrap();
+                eval(r#"document.body.innerHTML = '<a href="https://example.com/x" target="_blank">Yeni sayfa</a>'; "x""#);
+                eval(AGENT_SNAPSHOT_JS);
+                eprintln!("OLCUM tik {}", agent_act("click", "e1", ""));
+                for _ in 0..20 {
+                    pump();
+                }
+            }
+            // Onay kutusu: betik donmaz, silme sorusu ajana değil kullanıcıya gider.
+            eval(r#"document.body.innerHTML = '<button onclick="window.__sil = confirm(&quot;Kaydı silmek istediğinize emin misiniz?&quot;)">Kaldır</button>'; "tamam""#);
+            eval(AGENT_SNAPSHOT_JS);
+            let confirm_steps = [agent_act("click", "e1", ""), eval("String(window.__sil)"), agent_act("click!", "e1", ""), eval("String(window.__sil)")];
+
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
             let _ = std::fs::remove_dir_all(&profile_dir);
@@ -3214,6 +3281,7 @@ mod tests {
             assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
             assert!(frame_text.contains("Not dökümü") && frame_text.contains("Notları göster"), "çerçevenin içi okunmalı: {frame_text}");
             assert_eq!((frame_click.as_str(), frame_count.as_str()), ("ok:clicked", "1"), "çerçevedeki düğmeye tıklanmalı");
+            assert_eq!(confirm_steps, ["ask:delete:Kaydı silmek istediğinize emin misiniz?", "false", "ok:clicked:said", "true"]);
             assert!(!closed_menu.contains("Not girişi"), "kapalı menü özette olmamalı: {closed_menu}");
             assert!(open_menu.contains("Not girişi"), "üzerine gelince menü açılmalı: {hover_status} | {open_menu}");
             assert_eq!(total_hits, 0, "yerel dinleyiciye 0 bağlantı ulaşmalıydı, gelen: {hit_paths:?} | rapor: {report_str}");
