@@ -292,12 +292,13 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     const inner = frame.contentDocument!;
     inner.body.innerHTML = "<p>Notlar burada</p><button>Notları göster</button><input aria-label='Öğrenci no'><button>Kaydı sil</button>";
     const shadow = document.querySelector("x-kart")!.attachShadow({ mode: "open" });
-    shadow.innerHTML = "<button>Bileşen düğmesi</button>";
+    shadow.innerHTML = "<p>Bileşenin yazısı</p><button>Bileşen düğmesi</button>";
     let clicks = 0;
     inner.querySelector("button")!.addEventListener("click", () => { clicks += 1; });
     shadow.querySelector("button")!.addEventListener("click", () => { clicks += 10; });
     const text = snap();
     expect(text).toContain("Notlar burada");
+    expect(text).toContain("Bileşenin yazısı");
     expect(text).toContain("başka siteden 1 çerçeve var");
     const no = (label: string) => Number(new RegExp(`\\[ref=e(\\d+)\\][^\\n]*"${label}"`).exec(text)![1]);
     expect(doAct({ action: "click", ref: no("Notları göster") })).toBe("ok:clicked");
@@ -326,6 +327,21 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
       <span id="ad">Dil seçimi</span><button aria-labelledby="ad"></button><label>Beni hatırla <input type="checkbox"></label>`;
     expect(names()).toEqual(['submit "Giriş"', 'button "7"', 'button "Klavye"', 'button "Yenile"', 'button "simge: trash"', 'button "simge: ara-btn"',
       'button "Dil seçimi"', 'checkbox "Beni hatırla" [işaretsiz]']);
+  });
+
+  it("eski tip sayfa: tablo formunun kutuları soldaki hücreden ad alır; onclick'li ve imleci el olan öğe düğme sayılır", () => {
+    document.body.innerHTML = `<table><tr><td>Öğrenci No:</td><td><input name="txt1"></td></tr><tr><td>Dönem</td><td><select name="ddl"><option>Güz</option><option>Bahar</option></select></td></tr></table>
+      <label>Şube <select name="s"><option>A</option></select></label>Ad <input name="ad"><a onclick="x()">Not listesi</a>
+      <div style="cursor:pointer"><span>Kart aç</span></div><div style="cursor:pointer"><button>Gerçek düğme</button></div><div>Düz yazı</div>`;
+    const list = names();
+    expect(list).toContain('text "Öğrenci No:"');
+    expect(list).toContain('select "Dönem" [seçili: Güz] [seçenekler: Güz | Bahar]');
+    expect(list).toContain('select "Şube" [seçili: A] [seçenekler: A]');
+    expect(list).toContain('text "Ad"');
+    expect(list).toContain('link "Not listesi"');
+    expect(list).toContain('button "Kart aç"');
+    expect(list.filter((x) => x.includes("Gerçek düğme"))).toEqual(['button "Gerçek düğme"']);
+    expect(list).toHaveLength(7);
   });
 
   it("süslü onay kutusu (gizli kutu, görünen etiket) listelenir ve tıklanır; tarih ve sayı kutusunun biçimine çevrilir", () => {
