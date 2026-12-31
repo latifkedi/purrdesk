@@ -1306,6 +1306,8 @@ class BrowserService:
         fut: asyncio.Future[p.BrowserAgentReplyParams] = loop.create_future()
         with self._lock:
             self._agent_pending[req_id] = fut
+        # İptal edilen isteği artık kimse beklemiyor olabilir; asyncio "never retrieved" diye günlüğe hata yazmasın.
+        fut.add_done_callback(lambda f: f.cancelled() or f.exception())
 
         ev = p.BrowserAgentPrompt(
             request_id=req_id,

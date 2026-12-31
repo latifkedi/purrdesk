@@ -94,7 +94,7 @@
 .home-card {
   position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: 20px;
   border: var(--hairline) solid var(--edge); background-color: var(--surface); background-image: var(--sheen); box-shadow: var(--rim), var(--lift); container: kart / inline-size;
-  animation: card-in var(--dur-card) var(--ease-glide) both; animation-delay: calc(var(--i, 0) * var(--stagger-card));
+  animation: card-in var(--dur-card) var(--ease-glide) both; animation-delay: calc(min(var(--i, 0), 6) * var(--stagger-card));
 }
 .home-card-head { display: flex; align-items: baseline; gap: var(--sp-2); flex: none; padding: var(--sp-4) var(--sp-5) var(--sp-2); min-width: 0; }
 .home-card-head h2 { margin: 0; color: var(--text-strong); font-size: var(--fs-card); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }

@@ -2753,6 +2753,11 @@ mod tests {
             ) -> *mut c_void;
             fn DestroyWindow(hwnd: *mut c_void) -> i32;
             fn ShowWindow(hwnd: *mut c_void, cmd: i32) -> i32;
+            fn PostThreadMessageW(thread: u32, msg: u32, wparam: usize, lparam: isize) -> i32;
+        }
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentThreadId() -> u32;
         }
 
         let l4 = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -2946,6 +2951,18 @@ mod tests {
                 serde_json::from_str(&raw).unwrap_or(raw)
             };
 
+            // wait_with_pump GetMessage'te uyur; sayfa sessizse kanal dolsa da uyanmaz. Boş bir pencere iletisi döngüyü uyandırır.
+            let ui_thread = GetCurrentThreadId();
+            let pump = || {
+                let (ttx, trx) = std::sync::mpsc::channel::<()>();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(50));
+                    let _ = ttx.send(());
+                    PostThreadMessageW(ui_thread, 0, 0, 0);
+                });
+                let _ = wait_with_pump(trx);
+            };
+
             let nav_and_wait = |url: &str, expected_title_prefix: &str| -> String {
                 core.Navigate(&HSTRING::from(url)).unwrap();
                 let start = Instant::now();
@@ -2956,12 +2973,7 @@ mod tests {
                     if t.starts_with(expected_title_prefix) {
                         return t;
                     }
-                    let (ttx, trx) = std::sync::mpsc::channel::<()>();
-                    std::thread::spawn(move || {
-                        std::thread::sleep(Duration::from_millis(50));
-                        let _ = ttx.send(());
-                    });
-                    let _ = wait_with_pump(trx);
+                    pump();
                 }
                 String::new()
             };
@@ -2996,14 +3008,6 @@ mod tests {
             controller.ZoomFactor(&mut zoom).unwrap();
             let start = Instant::now();
             let got = |f: &dyn Fn(&DetailPayload) -> bool| details.borrow().iter().any(f);
-            let pump = || {
-                let (ttx, trx) = std::sync::mpsc::channel::<()>();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(50));
-                    let _ = ttx.send(());
-                });
-                let _ = wait_with_pump(trx);
-            };
             while start.elapsed() < Duration::from_secs(8) && !got(&|d| d.favicon.as_deref().is_some_and(|f| !f.is_empty())) {
                 pump();
             }
