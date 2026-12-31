@@ -157,6 +157,8 @@
 /* Yer ve boyut satır içidir (terminal/tiles.ts); bölme taşınırken öğe yerinde kalır, terminal ve web sayfası yeniden kurulmaz. */
 .pane-grid { position: relative; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--terminal-bg); }
 .pane-grid[hidden] { display: none; }
+/* Tek bölmede sohbet görünümü alanın iç boşluğuna taşar (sohbet.css, eksi inset): kırpılmaz. */
+.pane-grid[data-split="false"] { overflow: visible; }
 .pane { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--terminal-bg); }
 .pane[hidden] { display: none; }
 .pane:has(> .pane-bar) { grid-template-rows: auto minmax(0, 1fr); }

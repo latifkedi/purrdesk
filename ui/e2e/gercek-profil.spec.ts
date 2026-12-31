@@ -40,6 +40,11 @@ test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yan�
   await expect(page.locator(".pane-chat-toggle").first()).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("Control+Shift+M");
   await expect(chat(page)).toBeVisible({ timeout: 10_000 });
+  // Tek bölmede sohbet alanın kenarına kadar uzanır; kapsayıcısı köşelerini kırpmaz.
+  expect(await chat(page).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [[r.left + 3, r.top + 3], [r.right - 3, r.bottom - 3]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+  })).toBe(true);
   await ask(page, "araç kullan\nikinci satır");
   await expect(chat(page).getByText("Yanıt: araç kullan")).toBeVisible({ timeout: 30_000 });
 });
