@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ send: vi.fn(), pins: new Map<string, boolean>() }));
-vi.mock("./termPool", () => ({ pinTermInstance: (id: string, on: boolean, owner = "queue") => { if (owner === "limit") m.pins.set(id, on); }, sendPromptToTerminal: m.send, connectTermInstance: async () => true }));
+vi.mock("./termPool", () => ({  closeLimitMenu: async () => undefined,
+ pinTermInstance: (id: string, on: boolean, owner = "queue") => { if (owner === "limit") m.pins.set(id, on); }, sendPromptToTerminal: m.send, connectTermInstance: async () => true }));
 
 const elsewhere = vi.hoisted(() => ({ on: false }));
 vi.mock("../app/actions/accountActions", () => ({ continuesElsewhere: () => elsewhere.on }));

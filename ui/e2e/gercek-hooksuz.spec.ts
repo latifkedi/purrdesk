@@ -23,14 +23,14 @@ test("açılış sorusu sohbetten yanıtlanır; oturum tanınmadan da yazılır,
   await page.getByRole("button", { name: "main için terminal aç" }).click({ timeout: 30_000 });
   await page.getByRole("group", { name: "main içinde açılacak araç" }).getByRole("button", { name: /Claude/ }).first().click();
   await page.evaluate(() => { location.hash = "#/terminaller"; });
-  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Do you trust");
+  await expect.poll(() => screenText(page), { timeout: 60_000 }).toContain("Trust this folder?");
   await page.keyboard.press("Control+Shift+M");
   await expect(chat(page)).toBeVisible({ timeout: 10_000 });
   await expect(box(page)).toBeEnabled({ timeout: 20_000 });
   await ask(page, "erken istem");
   await expect(chat(page).getByText(/önce onu yanıtla/)).toBeVisible();
-  await chat(page).getByRole("list", { name: "Terminaldeki seçenekler" }).getByRole("button", { name: /Yes, proceed/ }).click();
-  await expect(chat(page).getByText(/Do you trust/)).toHaveCount(0, { timeout: 20_000 });
+  await chat(page).getByRole("list", { name: "Terminaldeki seçenekler" }).getByRole("button", { name: /Yes, I trust this folder/ }).click();
+  await expect(chat(page).getByText(/Trust this folder/)).toHaveCount(0, { timeout: 20_000 });
   await box(page).press("Enter");
   await expect(chat(page).getByText("Yanıt: erken istem")).toBeVisible({ timeout: 30_000 });
 });
@@ -68,10 +68,29 @@ test("izin sorusu, sıraya yazma ve durdurma hook olmadan da çalışır", async
   await expect(chat(page).getByRole("button", { name: "Durdur" })).toHaveCount(0, { timeout: 20_000 });
 });
 
-test("/clear, /exit ve yeniden sürdürme: istem kabuğa düşmez, konuşma geri gelir", async ({ page }) => {
+test("sohbette gösterilemeyen pencere belli olur; o sırada yazılan istem kaybolmaz, pencere kapanınca gider", async ({ page }) => {
   test.setTimeout(150_000);
   await open(page, "#/terminaller");
   await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Interrupted");
+  await page.keyboard.press("Control+Shift+M");
+  await ask(page, "/model");
+  await expect(chat(page).getByText(/açık bir sorusu ya da penceresi var/)).toBeVisible({ timeout: 20_000 });
+  await ask(page, "pencereden sonra");
+  await expect(chat(page).getByText(/önce onu yanıtla ya da kapat/)).toBeVisible();
+  await expect(box(page)).toHaveValue("pencereden sonra");
+  await page.keyboard.press("Control+Shift+M");
+  await focusTerm(page);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => screenText(page), { timeout: 20_000 }).toContain("Kept model");
+  await page.keyboard.press("Control+Shift+M");
+  await box(page).press("Enter");
+  await expect(chat(page).getByText("Yanıt: pencereden sonra")).toBeVisible({ timeout: 30_000 });
+});
+
+test("/clear, /exit ve yeniden sürdürme: istem kabuğa düşmez, konuşma geri gelir", async ({ page }) => {
+  test.setTimeout(150_000);
+  await open(page, "#/terminaller");
+  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit pencereden sonra");
   await page.keyboard.press("Control+Shift+M");
   await ask(page, "/clear");
   await expect(chat(page).getByText("Yanıt: sıradaki istem")).toHaveCount(0, { timeout: 30_000 });

@@ -5,9 +5,9 @@ import { createElement } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], calls: [] as string[], priv: false, asks: false, sent: [] as string[], choice: null as unknown, locked: false, answered: [] as unknown[] }));
+const m = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], calls: [] as string[], priv: false, asks: false, dialog: false, sent: [] as string[], choice: null as unknown, locked: false, answered: [] as unknown[] }));
 vi.mock("./termPool", () => ({
-  pinTermInstance: () => undefined, sendPromptToTerminal: async (_id: string, text: string) => { m.sent.push(text); return "sent"; }, screenAsks: () => m.asks, interruptTerminal: () => true, hasOnlyImage: () => false,
+  pinTermInstance: () => undefined, sendPromptToTerminal: async (_id: string, text: string) => { m.sent.push(text); return "sent"; }, screenAsks: () => m.asks || m.dialog, screenDialog: () => m.dialog, interruptTerminal: () => true, hasOnlyImage: () => false,
   pollChoice: () => ({ choice: m.choice, locked: m.locked }), answerChoice: async (...a: unknown[]) => { m.answered.push(a); return "sent"; },
 }));
 vi.mock("../app/connection", () => ({ client: { request: vi.fn(async (cmd: string, p: Record<string, unknown>) => {
@@ -34,7 +34,7 @@ const open = async () => { const r = render(createElement(ChatPane, { terminalId
 
 beforeEach(() => {
   sid = `s${++n}`;
-  m.rows = []; m.calls = []; m.priv = false; m.asks = false; m.sent = []; m.choice = null; m.locked = false; m.answered = [];
+  m.rows = []; m.calls = []; m.priv = false; m.asks = false; m.dialog = false; m.sent = []; m.choice = null; m.locked = false; m.answered = [];
   useStore.setState({ loaded: true, settings: {}, terminals: [{ id: "t1", status: "running" } as Terminal] });
   agent("your_turn");
 });
@@ -234,4 +234,20 @@ it("onaya sunulan plan okunur metin olarak görünür", async () => {
   await open();
   expect(screen.getByRole("heading", { name: "Plan" })).toBeTruthy();
   expect(screen.getByText("test").tagName).toBe("STRONG");
+});
+
+it("ajan boştayken terminalde açık pencere sohbette belli olur; okunan seçenekler buradan yanıtlanır", async () => {
+  row({ text: "yanıt" });
+  m.dialog = true;
+  await open();
+  await wait(1000);
+  expect(screen.getByText(/açık bir sorusu ya da penceresi|has a question or window open/)).toBeTruthy();
+  m.choice = { question: "Hangi renk olsun?", options: ["Siyah", "Beyaz"], selected: 0, context: null, seen: "", key: "renk" };
+  await wait(450);
+  await wait(550);
+  fireEvent.click(screen.getByRole("button", { name: /Beyaz/ }));
+  expect(m.answered).toEqual([["t1", "renk", 1, true]]);
+  m.dialog = false;
+  await wait(450);
+  expect(screen.queryByText("Hangi renk olsun?")).toBeNull(); // ekranda kalan eski liste soru sayılmaz
 });

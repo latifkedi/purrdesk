@@ -8,7 +8,7 @@ import { t } from "../lib/dil";
 import { EditDiff } from "./ChatSteps";
 import { editView, stepName } from "./toolSteps";
 import type { ToolCall } from "./chatView";
-import { answerChoice, pollChoice } from "./termPool";
+import { answerChoice, pollChoice, screenAsks, screenDialog } from "./termPool";
 import { sameEdit, type TermChoice } from "./termChoice";
 
 const READ_MS = 400;
@@ -18,28 +18,37 @@ const ARM_MS = 500;
 const WRITES = /^(?:type something|chat about this|other\b)/i;
 
 /** call: dökümdeki yanıtsız adım (çıkarım); full: onun girdisinin tamamı. Terminal kutusu okunabiliyorsa o esastır. */
-export function ChatPermission({ terminalId, asking, call, full, onShowTerminal, onNote }: {
+export function ChatPermission({ terminalId, asking, quiet = false, call, full, onShowTerminal, onNote }: {
   /** Ajan durumu "izin bekliyor" değil ama kendi soru aracı açık: soru ekranda okunana kadar kart çıkmaz. */
   asking: boolean;
+  /** Ajan boşta: yalnız terminalde gerçekten açık bir pencere varsa (`/model`, ayarlar, sorusu) kart çıkar. */
+  quiet?: boolean;
   terminalId: string; call: ToolCall | undefined; full: string; onShowTerminal(): void; onNote(text: string): void;
 }) {
   const [choice, setChoice] = useState<TermChoice | null>(null);
   const [locked, setLocked] = useState(false);
+  /** Ekranda soru var ama okunamıyor (çoklu seçim, giriş yöntemi…): terminale yönlendirilir. */
+  const [unread, setUnread] = useState(false);
   const [armed, setArmed] = useState("");
   const [busy, setBusy] = useState(false);
   const sending = useRef(false); // çift tıklamada ikinci basış, çizimi beklemeden burada durur
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
+    let blind = 0;
     const read = () => {
-      const { choice: c, locked: l } = pollChoice(terminalId);
+      const { choice: seen, locked: l } = pollChoice(terminalId);
+      const c = quiet && !screenDialog(terminalId) ? null : seen;
       setLocked(l);
       setChoice((prev) => (prev?.key === c?.key && prev?.selected === c?.selected ? prev : c));
+      // Tek okuma yarım çizilmiş ekran olabilir.
+      blind = !c && (quiet ? screenDialog : screenAsks)(terminalId) ? blind + 1 : 0;
+      setUnread(blind >= 3);
     };
     read();
     const h = setInterval(read, READ_MS);
     return () => { alive.current = false; clearInterval(h); };
-  }, [terminalId]);
+  }, [terminalId, quiet]);
   const key = choice?.key ?? "";
   useEffect(() => {
     if (!key) return;
@@ -69,7 +78,7 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
     if (!choice || !all) return all;
     return all.every((e) => sameEdit(choice, e.path, editView(e).rows.filter((r) => r.kind === "add" || r.kind === "del").map((r) => r.text))) ? all : undefined;
   }, [choice, call]);
-  if (asking && !choice) return null;
+  if (asking && !choice && !unread) return null;
   const context = choice?.context?.length ? choice.context : null;
   // Neye onay verildiği görünmüyorsa düğme çıkmaz: dökümdeki son adım yalnız tahmindir (paralel adımda yanlış olabilir).
   const clear = asking || context !== null || edits?.length === 1;
@@ -77,7 +86,9 @@ export function ChatPermission({ terminalId, asking, call, full, onShowTerminal,
     <div className="chat-perm" role="group" aria-label={asking ? t("Ajanın sorusu", "Question from the agent") : t("İzin isteği", "Permission request")} data-asking={asking || undefined} data-readable={choice ? "true" : undefined}>
       <div className="chat-perm-top">
         <Icon as={ShieldQuestion} size={16} />
-        <span role="status">{choice ? shown(choice.question) : t("Ajan izin bekliyor. Onayı terminalde ver.", "The agent is waiting for permission. Answer it in the terminal.")}</span>
+        <span role="status">{choice ? shown(choice.question) : asking
+          ? t("Ajanın terminalde açık bir sorusu ya da penceresi var; burada gösterilemiyor. Terminalde yanıtla ya da kapat.", "The agent has a question or window open in the terminal that can't be shown here. Answer or close it there.")
+          : t("Ajan izin bekliyor. Onayı terminalde ver.", "The agent is waiting for permission. Answer it in the terminal.")}</span>
         <button type="button" className="btn" data-variant={choice ? "ghost" : undefined} onClick={onShowTerminal}><Icon as={SquareTerminal} size={13} />{t("Terminale geç", "Go to terminal")}</button>
       </div>
       {asking && !context ? null : edits?.length

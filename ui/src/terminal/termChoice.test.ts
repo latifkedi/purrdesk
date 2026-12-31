@@ -1,6 +1,6 @@
 // Terminaldeki izin sorusunun okunması: seçenekler olduğu gibi, eksik ya da kuşkulu ekranda null.
 import { describe, expect, it } from "vitest";
-import { readTermChoice, sameEdit } from "./termChoice";
+import { asksOnScreen, dialogOnScreen, readTermChoice, sameEdit } from "./termChoice";
 
 const rule = "─".repeat(60);
 const bash = (cmd: string, mark = 1) => [
@@ -59,5 +59,38 @@ describe("readTermChoice", () => {
     expect(sameEdit(ask(long.slice(3).map((l, i) => ` ${i} + ${l}`), false), "src/App.tsx", long)).toBe(true);
     expect(sameEdit(ask(long.slice(3).map((l, i) => ` ${i} + ${l}`), false), "src/App.tsx", [...long, "son"])).toBe(false);
     expect(sameEdit(ask(first), "src/App.tsx", [])).toBe(false);
+  });
+});
+
+// Claude Code 2.1.358'in gerçek açılış sorusu: numarasız, "No, exit" işaretli gelir.
+describe("numarasız seçim kutusu", () => {
+  const trust = (at: 0 | 1) => ["─".repeat(80), " Trust this folder?", "", " C:\\kod\\alfa", "",
+    " Files here can run code without asking. Learn more: https://code.claude.com/docs/en/permissions", "",
+    at ? "   No, exit" : " ❯ No, exit", at ? " ❯ Yes, I trust this folder" : "   Yes, I trust this folder", "", " enter to confirm · esc to cancel"];
+
+  it("soru, seçenekler ve klasör okunur; işaret değişince anahtar aynı kalır", () => {
+    const c = readTermChoice(trust(0))!;
+    expect(c).toMatchObject({ question: "Trust this folder?", options: ["No, exit", "Yes, I trust this folder"], selected: 0 });
+    expect(c.context!.join("\n")).toContain("C:\\kod\\alfa");
+    expect(readTermChoice(trust(1))).toMatchObject({ selected: 1, key: c.key });
+    expect(asksOnScreen(trust(0))).toBe(true);
+  });
+
+  it("kapanmış kutu, işaretsiz liste ve çoklu seçim yanıtlanmaz", () => {
+    expect(readTermChoice([...trust(0), "", "Claude Code didn't start because this folder isn't trusted."])).toBeNull();
+    expect(readTermChoice(trust(0).map((l) => l.replace("❯", " ")))).toBeNull();
+    expect(readTermChoice(trust(0).map((l) => l.replace("Yes,", "[ ] Yes,")))).toBeNull();
+  });
+
+  it("açık pencere alt satırından tanınır; çalışan tur, boş kutu ve konuşmadaki sözler pencere değildir", () => {
+    expect(dialogOnScreen(["  Select model", "  ❯ 1. Default", "  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel"])).toBe(true);
+    expect(dialogOnScreen(["  Settings  Status", "  ↓ to navigate · ↑ to switch tabs · esc to go back"])).toBe(true);
+    expect(dialogOnScreen(["✻ Working… (12s · esc to interrupt)", "", "❯ ", "  ⏸ manual mode on"])).toBe(false);
+    expect(dialogOnScreen(["● Press esc to cancel the dialog.", "", "❯ ", "  ⏸ manual mode on"])).toBe(false);
+  });
+
+  it("sorusu okunamayan kutu da soru sayılır, sıradan ekran sayılmaz", () => {
+    expect(asksOnScreen(["WARNING: Bypass Permissions mode", "", " ❯ No, exit", "   Yes, I accept", "", " enter to confirm · esc to cancel"])).toBe(true);
+    expect(asksOnScreen(["● press enter to confirm the form", "", "❯ ", "  ? for shortcuts", "  ← for agents"])).toBe(false);
   });
 });

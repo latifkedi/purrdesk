@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ sent: [] as string[], finish: [] as (() => void)[] }));
 vi.mock("./termPool", () => ({
+  pollChoice: () => ({ choice: null, locked: false }), screenAsks: () => false, screenDialog: () => false,
   pinTermInstance: () => undefined,
   sendPromptToTerminal: (_tid: string, text: string) => new Promise((res) => { m.sent.push(text); m.finish.push(() => res("sent")); }),
   interruptTerminal: () => true,

@@ -444,7 +444,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
     // Önceki istemin Enter'ı henüz yazılıyor: bu basış unutulmaz, o bitince kutudaki yeni metin gönderilir.
     if (sending.current) { again.current = true; return; }
     // Klasöre güven, giriş yöntemi gibi açılış soruları: yazılan istem ve Enter o soruyu yanıtlardı.
-    if (fresh0 && screenAsks(terminalId)) { setNote(t("Ajan terminalde bir şey soruyor; önce onu yanıtla.", "The agent is asking something in the terminal; answer it first.")); return; }
+    if (fresh0 && screenAsks(terminalId)) { setNote(sendProblem("asking") ?? ""); return; }
     // Terminalde yarım yazı varsa istem ona yapışıp tek mesaj olarak giderdi: önce söylenir, ikinci basış onaydır.
     if (hasUnsentInput(terminalId) && !joinOk.current) { joinOk.current = true; setNote(sendProblem("draft") ?? ""); return; }
     sending.current = true;
@@ -464,6 +464,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
         flushSync(() => setDraftState((cur) => withoutSent(cur, text)));
         saveDraft(terminalId, withoutSent(readDraft(terminalId), text));
       } else if (result === "no-enter") setNote(t("Metin terminale yazıldı ama Enter gönderilemedi; terminali kontrol et. İstem kutuda duruyor.", "The text reached the terminal but Enter was not sent; check the terminal. The prompt is still in the box."));
+      else if (result === "asking") setNote(sendProblem("asking") ?? "");
       else if (result === "blocked") setNote(t("Önceki istemin metni terminalde Enter bekliyor; önce onu terminalde gönder ya da sil.", "The previous prompt is still in the terminal waiting for Enter; send or clear it there first."));
       else setNote(t("Terminal bağlı değil; istem gönderilemedi.", "The terminal is not connected; the prompt was not sent."));
     });
@@ -630,8 +631,8 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
           </button>
         </div>
       )}
-      {(state === "permission" || asking || fresh0) && !exited && (
-        <ChatPermission terminalId={terminalId} asking={asking || fresh0 !== null} call={asking || fresh0 ? undefined : pendingCall} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
+      {(state === "permission" || asking || fresh0 || state === "ready") && !exited && (
+        <ChatPermission terminalId={terminalId} asking={state !== "permission"} quiet={state === "ready" && !fresh0} call={state === "permission" ? pendingCall : undefined} full={fullInput(messages, pendingCall)} onShowTerminal={onShowTerminal} onNote={setNote} />
       )}
       {exited ? (
         <div className="chat-ended" role="status">

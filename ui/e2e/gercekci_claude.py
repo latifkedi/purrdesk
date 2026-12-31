@@ -139,7 +139,7 @@ def reader() -> None:
         if not K.ReadConsoleW(IN, buf, 8191, ctypes.byref(n), None):
             return
         text = re.sub(r"\x1b\[[IO]|\x1b\[[?>]?[0-9;]*[cnR]", "", buf[:n.value])
-        for part in re.findall(r"\x1b\[20[01]~|\x1b\[[AB]|\x1b\r|\x1b|\r|\x03|[^\x1b\r\x03]+", text):
+        for part in re.findall(r"\x1b\[20[01]~|\x1b\[[AB]|\x1b\r|\x1b|\r|\x03|\x15|[^\x1b\r\x03\x15]+", text):
             keys.put(part)
 
 
@@ -157,6 +157,8 @@ def interrupted(seconds: float) -> bool:
         if k == "\r":
             if line.strip():
                 waiting.append(line.strip())
+            line = ""
+        elif k == "\x15":  # Ctrl+U: kutudaki yazıyı siler
             line = ""
         elif k != "\x03" and not k.startswith("\x1b"):
             line += k
@@ -185,6 +187,22 @@ def choose(about: str, question: str, options: list[str]) -> int:
         if k in ("\x1b[A", "\x1b[B"):
             at = (at + (1 if k == "\x1b[B" else -1)) % len(options)
             draw("\x1b[2J\x1b[H")  # dar pencerede satırlar bölünür: kutu baştan çizilir
+
+
+def confirm_folder() -> bool:
+    yes = False
+    clear = ""
+    while True:
+        say(clear + "─" * 60 + f"\n Trust this folder?\n\n {os.getcwd()}\n\n Files here can run code without asking.\n\n"
+            f" {' ' if yes else '❯'} No, exit\n {'❯' if yes else ' '} Yes, I trust this folder\n\n enter to confirm · esc to cancel")
+        k = keys.get()
+        if k == "\r":
+            return yes
+        if k == "\x1b":
+            return False
+        if k in ("\x1b[A", "\x1b[B"):
+            yes = not yes
+        clear = "\x1b[2J\x1b[H"
 
 
 def turn(prompt: str) -> None:
@@ -310,6 +328,13 @@ line = ""
 waiting: list[str] = []
 trust = STATUS.parent / "guven.txt"
 time.sleep(0.4)
+if not trust.exists() and os.environ.get("SINAMA_HOOKSUZ"):
+    # Claude Code 2.1.358'in sorusu: numarasız, çıkış seçeneği işaretli gelir.
+    if not confirm_folder():
+        say("Claude Code didn't start because this folder isn't trusted.")
+        sys.exit(1)
+    trust.parent.mkdir(parents=True, exist_ok=True)
+    trust.write_text("evet", "utf-8")
 if not trust.exists():
     say("Do you trust the files in this folder?\n> 1. Yes, proceed\n  2. No, exit")
     while keys.get() != "\r":
@@ -340,8 +365,17 @@ try:
                 break
             if text in ("/clear", "/compact"):
                 restart(text[1:])
+            elif text == "/model":  # sohbette gösterilemeyen pencere: Esc ile kapanır
+                status("waiting", "dialog open")
+                say("─" * 60 + "\n Select model\n\n ❯ 1. Default\n   2. Opus\n\n enter to save · esc to cancel")
+                while keys.get() != "\x1b":
+                    pass
+                say("\x1b[2J\x1b[H  Kept model as Default")
+                status("idle")
             elif text:
                 turn(text)
+        elif k == "\x15":
+            line = ""
         elif not k.startswith("\x1b"):
             line += k
     hook("SessionEnd", reason="prompt_input_exit")

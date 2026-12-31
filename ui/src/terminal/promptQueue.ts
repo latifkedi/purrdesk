@@ -106,7 +106,7 @@ function arm(tid: string, ms: number): void {
     void sendPromptToTerminal(tid, head.text).then((result) => {
       if (result === "sent") { rememberPrompt(tid, head.text); return; }
       putBack(tid, q, head, result);
-      if (result !== "failed") return;
+      if (result !== "failed" && result !== "asking") return; // açık pencere kapanınca kendiliğinden gider
       cancel(tid);
       arm(tid, RETRY_MS);
       void connectTermInstance(tid); // terminal bu oturumda hiç açılmamış ya da budanmış olabilir: yeniden deneme bağlı bulsun

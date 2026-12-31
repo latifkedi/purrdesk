@@ -3385,7 +3385,7 @@ mod tests {
             assert!((zoom - 1.25).abs() < 0.001, "yakınlaştırma uygulanmadı: {zoom}");
             assert!(agent_snap.contains("SON-SOZ") && agent_snap.contains("[seçili: Bir]"), "ajan özeti eksik: {agent_snap}");
             assert!(!agent_snap.contains("gizli-deger"), "şifre değeri özete girdi: {agent_snap}");
-            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "pw:example.com:", "ok:typed", "gonder:merhaba,tik|2"]);
+            assert_eq!(agent_acts, ["ok:submitted", "ok:selected", "ok:clicked", "err:insecure_password", "ok:typed", "gonder:merhaba,tik|2"]);
             assert_eq!(agent_step7, ["ok:key", "ask:pay:Satın al", "enter", "ok:scroll_end", "ok:same:quiet"]);
             assert!(still_head.contains("/9j/"), "sayfa resmi JPEG değil ({still_ms} ms): {still_head}");
         }

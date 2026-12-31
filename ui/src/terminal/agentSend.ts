@@ -20,7 +20,7 @@ export function agentIn(w: Pick<WorktreeInfo, "id" | "is_main" | "terminals">, t
   return best;
 }
 
-export type AgentSend = "sent" | "queued" | "busy" | "failed" | "stuck" | "draft";
+export type AgentSend = "sent" | "queued" | "busy" | "failed" | "stuck" | "asking" | "draft";
 
 /** Terminalde yarım yazı olduğu söylenen terminaller: aynı düğmeye bir daha basmak onaydır (yazı silinmiş olabilir). */
 const warned = new Map<string, number>();
@@ -38,7 +38,7 @@ export async function sendToAgent(agent: Agent, prompt: string): Promise<AgentSe
   warned.delete(id);
   const result = await sendPromptAnywhere(id, prompt);
   if (result === "sent") { noteDirectSend(id); return "sent"; }
-  return result === "failed" ? "failed" : "stuck";
+  return result === "failed" || result === "asking" ? result : "stuck";
 }
 
 /** Gönderilemeyen istemin açıklaması; gönderildi ya da sıraya girdiyse null. */
@@ -46,6 +46,7 @@ export function sendProblem(result: AgentSend): string | null {
   switch (result) {
     case "busy": return t("Ajan şu an çalışıyor ya da onay bekliyor. Bitince gönder ya da kopyala.", "The agent is working or waiting for approval. Send when it is done, or copy.");
     case "failed": return t("Terminale ulaşılamadı. Terminali bir kez aç ya da kopyala.", "Could not reach the terminal. Open it once, or copy.");
+    case "asking": return t("Ajan terminalde bir şey soruyor ya da bir penceresi açık; önce onu yanıtla ya da kapat.", "The agent is asking something in the terminal or has a window open; answer or close it first.");
     case "stuck": return t("Terminalde Enter bekleyen bir metin var; terminali kontrol et.", "There is text waiting for Enter in the terminal; check it.");
     case "draft": return t("Terminalde yazıp göndermediğin metin olabilir; istem onun sonuna eklenir. Yine de göndermek için bir daha bas.", "There may be unsent text in the terminal; the prompt would be added to it. Press again to send anyway.");
     default: return null;

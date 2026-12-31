@@ -9,6 +9,8 @@ The chat view works on every computer, and agents use the browser faster.
 - You can write to Claude as soon as it is open, before its session is known. If it is asking something first (trust this folder?), the question shows in the chat view and your prompt waits.
 - With no agent in the terminal, the chat view says so and has a button that opens Claude there.
 - After you stop a turn before any answer, the next prompt no longer sticks to the stopped one.
+- Claude Code's current folder-trust question (without numbers) can be answered from the chat view; it used to stay invisible there.
+- When the agent has a window open in the terminal (`/model`, settings, a question), the chat view says so, and a prompt you write is kept instead of being typed into that window.
 - Agents type passwords without asking you each time. Purrdesk checks where the password goes instead: it is never typed on a page without https, and you are asked only when the form sends it to another site or the same password was just used on a different one. Passwords stay out of page summaries, logs, the chat view and the chat archive. Paying, permanent deletion and card details are still asked about.
 - Filling from the password safe asks once per site; until Purrdesk closes, that site is filled without a question.
 - Agents use the browser faster. Steps in a row no longer wait for the page to go still after each one, and pages that keep moving (a clock, an animation) no longer cost over a second per step. After a click, Purrdesk waits for the data the click asked for, so the agent reads the finished page the first time.

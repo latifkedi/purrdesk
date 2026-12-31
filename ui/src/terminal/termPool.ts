@@ -6,7 +6,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import type { ITheme } from "@xterm/xterm";
-import { readTermChoice } from "./termChoice";
+import { asksOnScreen, dialogOnScreen, readTermChoice } from "./termChoice";
 import type { TermChoice } from "./termChoice";
 import { openBrowserUrl } from "../app/actions";
 import { getDaemonInfo } from "../lib/daemon";
@@ -418,8 +418,8 @@ useStore.subscribe((state, prev) => {
 });
 
 /** sent: gövde ve Enter yazıldı · failed: hiçbir şey yazılmadı · no-enter: gövde yazıldı, Enter gitmedi ·
- *  blocked: önceki istemin metni girdi satırında duruyor, üstüne yazılmadı. */
-export type SendResult = "sent" | "failed" | "no-enter" | "blocked";
+ *  blocked: önceki istemin metni girdi satırında duruyor, üstüne yazılmadı · asking: ajanın bir penceresi açık, yazılan onu yanıtlardı. */
+export type SendResult = "sent" | "failed" | "no-enter" | "blocked" | "asking";
 /** Gövdeyle Enter arası. Tek okumada gelen uzun metin + Enter'ı ajan yapıştırma sayıp göndermiyor (manager.py ile aynı). */
 export const ENTER_DELAY_MS = 150;
 
@@ -475,6 +475,7 @@ export function sendPromptToTerminal(id: string, text: string): Promise<SendResu
   // eslint-disable-next-line no-control-regex
   const body = text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trim();
   if (!body) return Promise.resolve("failed");
+  if (screenDialog(id)) return Promise.resolve("asking");
   // Sekme karakteri de yapıştırma olarak gider: tek başına Tab tuşu sayılır (tamamlama, kip değiştirme).
   const connection = inst.sock.connection;
   // Önceki denemede Enter gitmediyse metin girdi satırındadır: aynı istemde yalnız Enter yazılır, başkası eklenmez.
@@ -575,7 +576,17 @@ export function screenChoice(id: string): TermChoice | null {
 
 /** Ekranda işaretli bir seçim listesi açık mı (klasöre güven, giriş yöntemi…)? Sorusu okunamasa da olur: o sırada yazılan
  *  metin ve Enter soruyu yanıtlardı. */
-export const screenAsks = (id: string): boolean => (screenLines(id) ?? []).slice(-14).some((l) => /^[\s│┃]*[❯›>]\s*\d{1,2}[.)]\s/.test(l));
+export const screenAsks = (id: string): boolean => asksOnScreen(screenLines(id) ?? []);
+export const screenDialog = (id: string): boolean => dialogOnScreen(screenLines(id) ?? []);
+
+/** Claude Code limit dolunca "ne yapmak istersin" menüsü açar. Limit sıfırlanınca oturumu sürdürecek istem menüye yazılmasın
+ *  diye yalnız bu menü Esc ile kapatılır; başka pencereye dokunulmaz. */
+export async function closeLimitMenu(id: string): Promise<void> {
+  const inst = pool.get(id);
+  if (!inst || inst.pending || !screenDialog(id) || !screenChoice(id)?.options.some((o) => /\bwait for (?:the )?limit\b/i.test(o))) return;
+  inst.sock.write("\x1b");
+  for (let i = 0; i < 20 && screenDialog(id); i++) await new Promise((r) => setTimeout(r, 50));
+}
 
 /** Claude Code, yanıt başlamadan kesilen istemi kendi kutusuna geri yazar: sonraki istem onun sonuna yapışıp tek mesaj
  *  olarak giderdi. Kesilen istem kutuda duruyorsa silinir (Ctrl+U, satır başına bir). */
@@ -621,7 +632,7 @@ export async function answerChoice(id: string, key: string, index: number, askin
   const alive = () => pool.get(id) === inst && inst.sock.connection === connection && inst.exitCode === null;
   const permission = () => {
     const s = agentForTerminal(useStore.getState().agents, id)?.state;
-    return s === "permission" || (asking && (s === undefined || s === "tool" || s === "running" || s === "ended" || s === "interrupted"));
+    return asking || s === "permission";
   };
   const held: (() => void)[] = [];
   inst.pending = held; // arada başka yazım ya da istem araya giremez

@@ -45,8 +45,59 @@ export function sameEdit(choice: TermChoice, path: string, changed: readonly str
   return need.length > 0 && need.every((r) => choice.seen.includes(r));
 }
 
+/** Claude Code'un numarasız seçim kutusunun alt satırı (klasöre güven, izinleri atlama uyarısı…). */
+const CONFIRM = /\b(?:enter|return) to (?:confirm|select|submit|continue)\b/i;
+const PLAIN = /^(\s*)([❯›>])?(\s*)(\S.*)$/;
+
+/** Açık bir pencerenin alt satırı ("esc to cancel"…). "esc to interrupt" çalışan turdur, pencere değildir. */
+const CLOSES = /\besc to (?:cancel|close|exit|go back|clear|dismiss)\b/i;
+
+/** Terminalde ajanın kendi penceresi açık mı (soru, model seçimi, ayarlar)? O sırada yazılan istem ve Enter o pencereye
+ *  giderdi. Yalnız ekranın en altındaki ipucu satırına bakılır: konuşmada geçen aynı sözler pencere sayılmaz. */
+export function dialogOnScreen(screen: readonly string[]): boolean {
+  return screen.map(bare).filter((l) => !EDGE.test(l)).slice(-2).some((l) => CONFIRM.test(l) || CLOSES.test(l));
+}
+
+/** Ekranda yanıt bekleyen bir seçim kutusu var mı? Sorusu ya da seçenekleri okunamasa da olur. */
+export function asksOnScreen(screen: readonly string[]): boolean {
+  return dialogOnScreen(screen) || screen.slice(-14).some((l) => /^[\s│┃]*[❯›>]\s*\d{1,2}[.)]\s/.test(l));
+}
+
+/** Numarasız seçenekler: "enter to confirm" satırının hemen üstünde, metni aynı sütunda başlayan ve biri işaretli satırlar. */
+function readPlain(lines: string[]): TermChoice | null {
+  let foot = lines.length - 1;
+  while (foot >= 0 && !CONFIRM.test(lines[foot])) foot--;
+  // Altında başka içerik varsa kutu kapanmış, yazısı ekranda kalmıştır.
+  if (foot < 0 || lines.slice(foot + 1).some((l) => !EDGE.test(l))) return null;
+  let end = foot - 1;
+  while (end >= 0 && EDGE.test(lines[end])) end--;
+  let start = end;
+  while (start > 0 && !EDGE.test(lines[start - 1])) start--;
+  if (end < 0) return null;
+  const rows = lines.slice(start, end + 1).map((l) => PLAIN.exec(l)!);
+  const at = rows.findIndex((m) => m[2]);
+  if (at < 0) return null;
+  const colOf = (m: RegExpExecArray) => m[1].length + (m[2]?.length ?? 0) + m[3].length;
+  const col = colOf(rows[at]);
+  const options: string[] = [];
+  let selected = -1;
+  for (const m of rows) {
+    if (/^(?:\[[ xX✓✔]?\]|[☐☑☒])/.test(m[4])) return null;
+    if (colOf(m) > col && options.length && !m[2]) { options[options.length - 1] += ` ${m[4].trim()}`; continue; }
+    if (colOf(m) !== col || (m[2] && selected >= 0)) return null;
+    if (m[2]) selected = options.length;
+    options.push(m[4].trim());
+  }
+  if (options.length < 2 || options.length > 9) return null;
+  return finish(lines, start, options, selected);
+}
+
 export function readTermChoice(screen: readonly string[]): TermChoice | null {
   const lines = screen.map(bare);
+  return readNumbered(lines) ?? readPlain(lines);
+}
+
+function readNumbered(lines: string[]): TermChoice | null {
   let last = -1;
   for (let i = lines.length - 1; i >= 0; i--) if (OPTION.test(lines[i])) { last = i; break; }
   if (last < 0) return null;
@@ -86,6 +137,11 @@ export function readTermChoice(screen: readonly string[]): TermChoice | null {
     foot++;
   }
   if (lines.slice(foot).filter((l) => !EDGE.test(l)).length > MAX_FOOT) return null;
+  return finish(lines, first, options, selected);
+}
+
+/** Seçeneklerin üstündeki soruyu ve isteğin kendisini bulur. */
+function finish(lines: string[], first: number, options: string[], selected: number): TermChoice | null {
   let ask = -1;
   for (let i = first - 1; i >= Math.max(0, first - 24); i--) {
     if (/\?\s*$/.test(lines[i])) { ask = i; break; }
