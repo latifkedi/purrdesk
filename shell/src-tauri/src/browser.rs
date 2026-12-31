@@ -1243,7 +1243,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     let ref_idx: usize = match action {
         "scroll" | "mark" | "state" | "find" => 0,
         "key" if ref_id.is_empty() => 0,
-        "click" | "type" | "key" => {
+        "click" | "type" | "key" | "hover" => {
             let num = ref_id.strip_prefix('e').ok_or("geçersiz ref numarası")?;
             let n: usize = num.parse().map_err(|_| "geçersiz ref numarası")?;
             if n == 0 || n > 1000 {
@@ -1384,11 +1384,11 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
       window.__masaMark = 1; watch(); window.__masaMut.t = now;
       return "ok:key";
     }}
-    if (act === "click") {{
-      if (!{sure}) {{ const why = riskOf(el, false); if (why) return ask(why, el); }}
+    if (act === "click" || act === "hover") {{
+      if (act === "click" && !{sure}) {{ const why = riskOf(el, false); if (why) return ask(why, el); }}
       if (home !== window) el.scrollIntoView({{ block: "nearest", inline: "nearest", behavior: "instant" }});
       else if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
-      if (typeof el.focus === "function") el.focus({{ preventScroll: true }});
+      if (act === "click" && typeof el.focus === "function") el.focus({{ preventScroll: true }});
       const at = el.getBoundingClientRect();
       // Üstünü başka bir şey (çerez kutusu, pencere) örtüyorsa kullanıcı da tıklayamazdı: ajan önce onu kapatmalı.
       let px = at.x + at.width / 2, py = at.y + at.height / 2;
@@ -1402,6 +1402,8 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         if (over && !inside(over, f)) return "err:covered";
       }}
       window.__masaMark = 1; watch(); window.__masaMut.t = now;
+      // Gerçek fare hareketini kabuk yollar: yalnız :hover ile açılan menü betik olayıyla açılmaz.
+      if (act === "hover") return "ok:hover:" + Math.round(px) + "," + Math.round(py);
       const init = {{ bubbles: true, cancelable: true, composed: true, button: 0, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
       el.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
       el.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
@@ -1460,6 +1462,13 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
   }} catch (_) {{ return "err:exception"; }}
 }})()"#
     ))
+}
+
+/// "ok:hover:x,y" yanıtından fare olayı; sayfa yakınlaştırması pencere noktasına çevrilir.
+pub(crate) fn hover_event(status: &str, zoom: f64) -> Option<String> {
+    let (x, y) = status.strip_prefix("ok:hover:")?.split_once(',')?;
+    let at = |v: &str| v.parse::<f64>().ok().filter(|v| (0.0..=20_000.0).contains(v)).map(|v| v * zoom);
+    Some(serde_json::json!({ "type": "mouseMoved", "x": at(x)?, "y": at(y)?, "button": "none", "pointerType": "mouse" }).to_string())
 }
 
 /// Ajanın basabildiği tuşlar: yalnız adı belli gezinme ve düzenleme tuşları (harf yazmak için `type` vardır).
@@ -1537,6 +1546,9 @@ pub(crate) async fn browser_agent_act(
     let status: String = serde_json::from_str(&raw).unwrap_or_default();
     if status == "ok:key" {
         com::press(&wv, keys)?;
+    } else if status.starts_with("ok:hover:") {
+        com::hover(&wv, status)?;
+        return Ok("ok:hovered".into());
     }
     match status.as_str() {
         s if s.starts_with("ok:") || s.starts_with("ask:") => Ok(status),
@@ -1708,6 +1720,26 @@ mod com {
 
     pub(super) fn press(wv: &Webview, events: Vec<String>) -> Result<(), String> {
         with_core(wv, move |core| events.iter().try_for_each(|e| send_key(&core, e)))
+    }
+
+    pub(super) fn hover(wv: &Webview, status: String) -> Result<(), String> {
+        wv.with_webview(move |pw| {
+            let move_to = || -> windows::core::Result<()> {
+                let controller = pw.controller();
+                let mut zoom = 1.0f64;
+                unsafe { controller.ZoomFactor(&mut zoom)? };
+                let Some(ev) = super::hover_event(&status, zoom) else { return Ok(()) };
+                send_mouse(&unsafe { controller.CoreWebView2()? }, &ev)
+            };
+            if let Err(e) = move_to() {
+                log(&format!("tarayıcı fare hareketi başarısız: {e}"));
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    pub(super) fn send_mouse(core: &ICoreWebView2, params: &str) -> windows::core::Result<()> {
+        core_call(core, "Input.dispatchMouseEvent", params, std::sync::mpsc::channel().0)
     }
 
     /// H2: WebView2 COM üzerinden gerçek üst çerçeve URL'sini okur; yükleniyorsa veya https değilse reddeder.
@@ -2273,6 +2305,9 @@ mod com {
     pub(super) fn suspend(_: &Webview) {}
     pub(super) fn resume(_: &Webview) {}
     pub(super) fn press(_: &Webview, _: Vec<String>) -> Result<(), String> {
+        Err("yalnız Windows".into())
+    }
+    pub(super) fn hover(_: &Webview, _: String) -> Result<(), String> {
         Err("yalnız Windows".into())
     }
     pub(super) async fn current_https_source(_: &Webview, _: &AtomicBool) -> Result<(String, String, String), String> {
@@ -3155,6 +3190,17 @@ mod tests {
             let frame_text = eval(AGENT_SNAPSHOT_JS);
             let frame_click = agent_act("click", "e1", "");
             let frame_count = eval("window.__cerceve");
+            // Yalnız üzerine gelince açılan menü: gerçek fare hareketi (sayfa %125 yakınlaştırılmışken de yerini bulur).
+            eval(r#"document.body.innerHTML = '<style>ul{display:none}li:hover ul,li:has(button:hover) ul{display:block}</style><div style="height:90px"></div><li style="margin-left:150px;width:80px"><button>Menü</button><ul><a href="https://example.com/not">Not girişi</a></ul></li>'; "tamam""#);
+            let closed_menu = eval(AGENT_SNAPSHOT_JS);
+            let hover_status = agent_act("hover", "e1", "");
+            com::send_mouse(&core, &hover_event(&hover_status, zoom).expect("fare olayı")).unwrap();
+            let start = Instant::now();
+            let mut open_menu = String::new();
+            while start.elapsed() < Duration::from_secs(3) && !open_menu.contains("Not girişi") {
+                pump();
+                open_menu = eval(AGENT_SNAPSHOT_JS);
+            }
 
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
@@ -3170,6 +3216,8 @@ mod tests {
             assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
             assert!(frame_text.contains("Not dökümü") && frame_text.contains("Notları göster"), "çerçevenin içi okunmalı: {frame_text}");
             assert_eq!((frame_click.as_str(), frame_count.as_str()), ("ok:clicked", "1"), "çerçevedeki düğmeye tıklanmalı");
+            assert!(!closed_menu.contains("Not girişi"), "kapalı menü özette olmamalı: {closed_menu}");
+            assert!(open_menu.contains("Not girişi"), "üzerine gelince menü açılmalı: {hover_status} | {open_menu}");
             assert_eq!(total_hits, 0, "yerel dinleyiciye 0 bağlantı ulaşmalıydı, gelen: {hit_paths:?} | rapor: {report_str}");
             assert!(
                 !report_str.contains("\"tauri\":\"OK:200"),
@@ -3208,5 +3256,9 @@ mod tests {
         assert!(build_agent_act_js("click", "bad", "", 0).is_err());
         assert!(build_agent_act_js("eval", "e1", "", 0).is_err());
         assert!(build_agent_act_js("scroll", "", "", 400).is_ok());
+        assert!(build_agent_act_js("hover", "", "", 0).is_err());
+        assert!(hover_event("ok:hover:100,40", 1.25).unwrap().contains(r#""x":125.0"#));
+        assert_eq!(hover_event("ok:hover:-5,40", 1.0), None);
+        assert_eq!(hover_event("ok:clicked", 1.0), None);
     }
 }

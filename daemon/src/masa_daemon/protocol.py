@@ -2021,7 +2021,7 @@ BrowserAgentRef = Annotated[str, Field(pattern=r"^e[1-9][0-9]{0,3}$")]
 
 class BrowserAgentStep(M):
     """Tek çağrıda yapılan adımlardan biri (`batch`)."""
-    action: Literal["click", "type", "key", "scroll", "wait"]
+    action: Literal["click", "type", "key", "scroll", "wait", "hover"]
     ref: BrowserAgentRef | None = None
     text: Annotated[str, Field(max_length=2000)] = ""
     delta_y: Annotated[int, Field(ge=-10000, le=10000)] = 0

@@ -13,8 +13,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
         en: "One \"Add pane\" button picks the place itself. Drag a pane by its title to any side, or swap it with another." },
       { tr: "Tarayıcıda ikinci sekme yeniden açılır; \"+\" ile \"×\" üst üste binmez.",
         en: "A second browser tab opens again, and \"+\" and \"×\" no longer overlap." },
-      { tr: "Ajanlar bu bilgisayardaki sayfalarda (localhost) da iş yapar ve yazısız, simgeli düğmeleri tanır.",
-        en: "Agents also work on pages on this computer (localhost) and recognize buttons that have only an icon." },
+      { tr: "Ajanlar bu bilgisayardaki sayfalarda (localhost) da iş yapar; simgeli düğmeleri, sayfa içindeki çerçeveleri ve üzerine gelince açılan menüleri kullanır.",
+        en: "Agents also work on pages on this computer (localhost), and use icon-only buttons, frames inside a page and menus that open under the mouse." },
     ],
   },
   {

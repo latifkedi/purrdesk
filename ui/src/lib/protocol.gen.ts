@@ -483,7 +483,7 @@ export interface BrowserAgentRequestEvent {
 }
 
 export interface BrowserAgentStep {
-  action: "click" | "type" | "key" | "scroll" | "wait";
+  action: "click" | "type" | "key" | "scroll" | "wait" | "hover";
   ref?: string | null;
   text?: string;
   delta_y?: number;

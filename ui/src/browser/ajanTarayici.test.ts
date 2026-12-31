@@ -304,6 +304,8 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     expect(doAct({ action: "click", ref: no("Bileşen düğmesi") })).toBe("ok:clicked");
     expect(clicks).toBe(11);
     expect(doAct({ action: "type", ref: no("Öğrenci no"), text: "123" })).toBe("ok:typed");
+    // Çerçevedeki öğenin yeri üst sayfaya göre verilir: çerçeve (10,10) + öğenin ortası (60,20).
+    expect(doAct({ action: "hover", ref: no("Notları göster") })).toBe("ok:hover:70,30");
     expect(inner.querySelector("input")!.value).toBe("123");
     expect(doAct({ action: "click", ref: no("Kaydı sil") })).toMatch(/^ask:delete:/);
     expect(doAct({ action: "find", text: "notlar burada" })).toBe("ok:found");

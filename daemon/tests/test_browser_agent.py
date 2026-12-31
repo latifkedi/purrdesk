@@ -426,9 +426,9 @@ def test_youtube_videosu_gecmiste_kalir_baska_sorgu_silinir():
 def test_mcp_toplu_adimlari_cevirir_ve_hataliyi_reddeder(monkeypatch):
     sent = {}
     monkeypatch.setattr(mcp, "daemon_call", lambda cmd, payload, timeout=0: sent.update(payload) or {"ok": True})
-    mcp.tool_tarayici_islem({"adimlar": [{"islem": "yaz", "ref": "e2", "metin": "a", "gonder": True}, {"islem": "tus", "tus": "Tab"}, {"islem": "kaydir"}, {"islem": "bekle", "metin": "Hazır"}]})
+    mcp.tool_tarayici_islem({"adimlar": [{"islem": "yaz", "ref": "e2", "metin": "a", "gonder": True}, {"islem": "tus", "tus": "Tab"}, {"islem": "kaydir"}, {"islem": "bekle", "metin": "Hazır"}, {"islem": "uzerine_gel", "ref": "e3"}]})
     assert sent["steps"] == [{"action": "type", "ref": "e2", "text": "a", "submit": True}, {"action": "key", "text": "Tab"},
-                             {"action": "scroll", "delta_y": 500}, {"action": "wait", "text": "Hazır"}]
+                             {"action": "scroll", "delta_y": 500}, {"action": "wait", "text": "Hazır"}, {"action": "hover", "ref": "e3"}]
     for bad in ({"islem": "eval"}, {"islem": "tikla", "ref": "#x"}, {"islem": "tus", "tus": "Ctrl+W"}, {"islem": "yaz", "ref": "e1"}):
         with pytest.raises(mcp.ToolError):
             mcp.tool_tarayici_islem({"adimlar": [bad]})

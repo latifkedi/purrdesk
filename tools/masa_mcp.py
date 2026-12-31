@@ -1089,7 +1089,7 @@ def tool_tarayici_yaz(args: dict[str, Any]) -> str:
 
 _TUSLAR = ("Enter", "Tab", "Escape", "Backspace", "Delete", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
            "PageUp", "PageDown", "Home", "End")
-_ADIMLAR = {"tikla": "click", "yaz": "type", "tus": "key", "kaydir": "scroll", "bekle": "wait"}
+_ADIMLAR = {"tikla": "click", "yaz": "type", "tus": "key", "kaydir": "scroll", "bekle": "wait", "uzerine_gel": "hover"}
 
 
 def _ozet(args: dict[str, Any]) -> dict[str, Any]:
@@ -1181,7 +1181,8 @@ TOOLS.update({
     "masa_tarayici_islem": (
         tool_tarayici_islem,
         "Birden çok adımı TEK çağrıda yapar ve sonunda sayfanın yeni özetini döner; en hızlı yol budur (form doldurma, arama, "
-        "art arda tıklama). islem: tikla (ref) | yaz (ref, metin, gonder) | tus (tus, ref) | kaydir (delta_y) | bekle (ms ya da metin). "
+        "art arda tıklama). islem: tikla (ref) | yaz (ref, metin, gonder) | tus (tus, ref) | kaydir (delta_y) | bekle (ms ya da metin) | "
+        "uzerine_gel (ref; fareyle üzerine gelince açılan menüyü açar, dönen özette açılanlar görünür). "
         "Sayfa değişirse ya da bir adım olmazsa kalan adımlar yapılmaz, nedeni 'durum' içinde yazar. Para ödeme, kalıcı silme, "
         "şifre ve kart alanlarında Purrdesk kullanıcıya sorar.",
         {"type": "object", "properties": {

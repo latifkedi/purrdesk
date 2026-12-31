@@ -41,7 +41,7 @@ export function tarayiciNeden(raw: string): TarayiciNeden | null {
 /** Ajan tarayıcı eylemi kodunu seçili dilde fiile çevirir (bilinmeyen kod olduğu gibi kalır). */
 const EYLEM_TR: Record<string, string> = {
   click: "tıklıyor", type: "yazıyor", scroll: "kaydırıyor", navigate: "geziniyor",
-  screenshot: "ekran görüntüsü alıyor", snapshot: "sayfayı okuyor", wait: "bekliyor", back: "geri dönüyor", key: "tuşa basıyor", batch: "adımları yapıyor",
+  screenshot: "ekran görüntüsü alıyor", snapshot: "sayfayı okuyor", wait: "bekliyor", back: "geri dönüyor", key: "tuşa basıyor", batch: "adımları yapıyor", hover: "üzerine geliyor",
 };
 const EYLEM_EN: Record<string, string> = {
   click: "clicking", type: "typing", scroll: "scrolling", navigate: "navigating",

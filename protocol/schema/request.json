@@ -1225,7 +1225,8 @@
             "type",
             "key",
             "scroll",
-            "wait"
+            "wait",
+            "hover"
           ],
           "title": "Action",
           "type": "string"

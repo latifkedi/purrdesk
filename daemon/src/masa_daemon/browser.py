@@ -1268,7 +1268,7 @@ class BrowserService:
                 if not params.steps:
                     raise BrowserError("bad_request", "en az bir adım gerekli")
                 for n, step in enumerate(params.steps, 1):
-                    if step.action in ("click", "type") and not step.ref:
+                    if step.action in ("click", "type", "hover") and not step.ref:
                         raise BrowserError("bad_request", f"{n}. adımda öğe ref numarası (ör. e1) gerekli")
                     if step.action == "type":
                         ensure_no_e4_or_local_path(step.text, vault_root=self.vault_root, body=True)
