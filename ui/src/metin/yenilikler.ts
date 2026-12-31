@@ -3,6 +3,15 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.11",
+    items: [
+      { tr: "Codex: aynı klasörde birden çok Codex açıkken de her sohbet kendi konuşmasını gösterir; uzun süre sessiz kalan sohbet silinmez.",
+        en: "Codex: each chat shows its own conversation even with several Codex terminals in one folder, and a quiet chat no longer disappears." },
+      { tr: "Sen başka pencerede çalışırken de ajan formları doğru doldurur; kutulara bölünmüş doğrulama kodunu da yazar.",
+        en: "Agents fill in forms correctly while you work in another window, including verification codes split into boxes." },
+    ],
+  },
+  {
     version: "0.8.10",
     items: [
       { tr: "Sohbet görünümü artık her bilgisayarda çalışır: süren konuşma görünür, oradan yazabilirsin. Ayrı bir kurulum gerekmez.",

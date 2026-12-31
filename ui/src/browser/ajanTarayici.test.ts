@@ -518,6 +518,66 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
     expect(text).toMatch(/\[ref=e2\] password "•••" \[dolu\]/);
   });
 
+  it("şifrenin gideceği yer: gönderme düğmesinin kendi adresi de sayılır; herkese açık barındırmada komşu alt alan başka sitedir", () => {
+    document.body.innerHTML = `<form action="/giris"><input type="password"><button formaction="https://baska.org/al">Giriş</button></form>
+      <form action="https://biri.github.io/x"><input type="password"></form><form action="https://a.b.example.com/x"><input type="password"></form>`;
+    snap();
+    expect(doAct({ action: "type", ref: 1, text: "x" })).toBe("pw:localhost:baska.org");
+    const site = (host: string) => (0, eval)(`(${/const siteOf = (\(h\) => .*);\n/.exec(actTemplate)![1].replaceAll("{{", "{").replaceAll("}}", "}")})`)(host) as string;
+    expect([site("biri.github.io"), site("giris.okul.edu.tr"), site("a.b.example.com"), site("github.io")]).toEqual(["biri.github.io", "okul.edu.tr", "example.com", "github.io"]);
+  });
+
+  it("telefona gelen güvenlik kodu sorulmaz, kart formundaki sorulur; geçmiş bağlantıları ödeme sayılmaz", () => {
+    document.body.innerHTML = `<form><input aria-label="Güvenlik kodu"></form><form><input aria-label="Kart numarası"><input aria-label="Güvenlik kodu"></form>
+      <a href="#a">Satın alma geçmişi</a><a href="#b">Hemen alışverişe başla</a><a href="#c">Purchase history</a><button>Satın al</button><button>Hemen al</button>`;
+    snap();
+    expect(doAct({ action: "type", ref: 1, text: "123456" })).toBe("ok:typed");
+    expect(doAct({ action: "type", ref: 3, text: "123" })).toMatch(/^ask:secret:/);
+    for (const ref of [4, 5, 6]) expect(doAct({ action: "click", ref })).toBe("ok:clicked");
+    for (const ref of [7, 8]) expect(doAct({ action: "click", ref })).toMatch(/^ask:pay:/);
+  });
+
+  it("tek harflik kutulara bölünmüş kod kutulara dağıtılır; yazarken tuş olayları da gelir", () => {
+    document.body.innerHTML = `<form>${'<input maxlength="1">'.repeat(6)}</form><input id="ara">`;
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>("form input"));
+    // Site her harften sonra kendisi de ilerler
+    boxes.forEach((b, i) => b.addEventListener("input", () => boxes[i + 1]?.focus()));
+    snap();
+    expect(doAct({ action: "type", ref: 1, text: "123 456" })).toBe("ok:typed");
+    expect(boxes.map((b) => b.value).join("")).toBe("123456");
+    expect(doAct({ action: "type", ref: 3, text: "12345" })).toBe("err:bad_value");
+    const heard: string[] = [];
+    const ara = document.querySelector<HTMLInputElement>("#ara")!;
+    for (const k of ["keydown", "input", "keyup"]) ara.addEventListener(k, (e) => heard.push(`${k}:${ara.value}:${(e as KeyboardEvent).key ?? ""}`));
+    doAct({ action: "type", ref: 7, text: "ist" });
+    expect(heard).toEqual(["keydown::t", "input:ist:", "keyup:ist:t"]);
+  });
+
+  it("pencere önde değilken odak olayları yine gelir: alandan çıkınca denetlenen form çalışır", () => {
+    document.body.innerHTML = `<input id="ad"><input id="soyad"><button>Devam et</button>`;
+    const heard: string[] = [];
+    for (const k of ["focusin", "focusout"]) document.body.addEventListener(k, (e) => heard.push(`${k}:${(e.target as HTMLElement).id || "düğme"}`));
+    // Chromium öndeki pencerede olayı kendisi yollar, arkadakinde hiç yollamaz
+    const real = HTMLElement.prototype.focus;
+    let front = false;
+    vi.spyOn(document, "hasFocus").mockImplementation(() => front);
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement) {
+      const mute = (e: Event) => { if (e.isTrusted !== false || !front) e.stopImmediatePropagation(); };
+      if (!front) for (const k of ["focus", "blur", "focusin", "focusout"]) window.addEventListener(k, mute, true);
+      real.call(this);
+      for (const k of ["focus", "blur", "focusin", "focusout"]) window.removeEventListener(k, mute, true);
+    });
+    snap();
+    doAct({ action: "type", ref: 1, text: "a" });
+    doAct({ action: "type", ref: 2, text: "b" });
+    doAct({ action: "click", ref: 3 });
+    expect(heard).toEqual(["focusin:ad", "focusout:ad", "focusin:soyad", "focusout:soyad", "focusin:düğme"]);
+    front = true;
+    heard.length = 0;
+    doAct({ action: "type", ref: 1, text: "c" });
+    expect(heard).toEqual(["focusout:düğme", "focusin:ad"]); // çift gelmez
+  });
+
   it("öğe numarası sayfa durdukça değişmez; kalkan öğenin numarası başkasına verilmez", () => {
     document.body.innerHTML = "<button>Bir</button><button>İki</button>";
     expect(names()).toHaveLength(2);

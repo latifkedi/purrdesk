@@ -1,5 +1,17 @@
 # Değişiklik günlüğü
 
+## 0.8.11 — 2026-12-31 (preview)
+
+A second round on the chat view and the agent's browser. Includes 0.8.10.
+
+- Codex: with two Codex terminals in the same folder, each chat view shows its own conversation; both used to stay empty. A Codex started by hand in a shell terminal is recognised too.
+- Codex: a conversation that has been quiet for 30 minutes stays in the chat view, and a step that takes longer than 10 minutes no longer looks finished.
+- Codex: after `/quit`, the chat view knows the session is over, so a prompt is no longer typed into the shell.
+- Agents fill forms correctly while you work in another window. Fields that open a list on focus or are checked when you leave them now notice the agent.
+- A verification code split into single-letter boxes is spread over them, and old sites that filter a list on every key press react to what the agent types.
+- The "security code" sent to your phone is no longer taken for a card code, and links such as "purchase history" are no longer taken for a purchase, so you are asked less.
+- A password's destination is checked more strictly: a submit button with its own address counts, and neighbours on shared hosting (`name.github.io`) are different sites.
+
 ## 0.8.10 — 2026-12-31 (preview)
 
 The chat view works on every computer, and agents use the browser faster.
