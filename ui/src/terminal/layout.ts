@@ -400,7 +400,8 @@ export function addPane(layout: Layout, tabId: string, terminalId: string, aspec
 export function movePane(layout: Layout, tabId: string, paneId: string, drop: Drop): Layout {
   const t = layout.tabs.find((x) => x.id === tabId);
   const from = t?.panes.indexOf(paneId) ?? -1;
-  if (!t || from < 0 || t.panes.length < 2 || drop.index === from) return layout;
+  // Sürüklerken hedef bölme kapanmış olabilir: olmayan yere bırakılmaz.
+  if (!t || from < 0 || t.panes.length < 2 || drop.index === from || drop.index >= t.panes.length) return layout;
   const put = (next: Partial<Tab>): Layout => ({ tabs: layout.tabs.map((x) => (x.id === tabId ? { ...x, ...next, focus: paneId } : x)) });
   if (drop.side === "swap") {
     const panes = [...t.panes];

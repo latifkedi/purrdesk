@@ -27,7 +27,7 @@ import { isAnyOverlayOpen, useStore } from "../../lib/store";
 import { useNow } from "../../lib/useNow";
 import { branchBadge, useWorktreeDetails } from "../../lib/worktreeBadge";
 import {
-  currentLayout, cycleFocus, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, setShape, shapeOf, tabDisplayInfo,
+  currentLayout, cycleFocus, focusPane, isPagePane, MAX_PANES, pageIdOf, paneIdForPage, setShape, shapeOf, tabDisplayInfo,
 } from "../../terminal/layout";
 import { isCloseConfirmOpen, requestTerminalClose } from "../../terminal/closeGuard";
 import { TerminalChanges } from "../../components/TerminalChanges";
@@ -287,8 +287,10 @@ export function Terminals() {
       // Kapatılmayı bekleyen (gizli) sekmeye geçilmez.
       const tabs = live.tabs.filter((t) => t.id !== pendingRef.current?.tabId);
       const at = Math.max(0, tabs.findIndex((t) => t.panes.includes(s.terminalId ?? "")));
-      const cur = tabs[at];
-      if (!cur) return;
+      const found = tabs[at];
+      if (!found) return;
+      // Geri/ileri ile gelinen bölme düzendeki odaktan farklı olabilir: kısayol ekranda seçili görünene uygulanır.
+      const cur = s.terminalId && found.panes.includes(s.terminalId) ? { ...found, focus: s.terminalId } : found;
       if (isCtrlW || hit?.id === "terminal.close") {
         const ref = keyCloseRef.current;
         if (ref && ref.liveSelectedTabs.length > 1) {
@@ -306,7 +308,7 @@ export function Terminals() {
       } else if (hit?.id === "split") {
         splitTab(cur.id).catch((err: Error) => setError(err.message || L("Terminal bölünemedi", "Could not split the terminal")));
       } else if (hit?.id === "pane.next" || hit?.id === "pane.prev") {
-        commitLayout(cycleFocus(live, cur.id, hit.id === "pane.next" ? 1 : -1));
+        commitLayout(cycleFocus(focusPane(live, cur.id, cur.focus), cur.id, hit.id === "pane.next" ? 1 : -1));
       } else if (hit?.id === "chat.toggle") {
         // Odaktaki bölmenin sohbet görünümünü açar/kapatır (yalnız Ayarlar'dan açıldıysa; tarayıcı sekmesinde değil).
         if (!chatViewEnabled(s.settings) || !s.terminals.some((x) => x.id === cur.focus)) return;
@@ -437,8 +439,9 @@ export function Terminals() {
             const resize = (path: string, ratio: number) => setRatio(shapeOf(t), path, ratio);
             return (
               <div key={t.id} className="pane-grid" hidden={!active} data-split={many}>
-                {t.panes.map((id, pi) => {
-                  const box = place(maxed === id ? { x: 0, y: 0, w: 1, h: 1 } : areas[pi]);
+                {/* Çizim sırası taşımayla değişmez (yer yalnız stildendir): öğe yeniden takılsa klavye odağı ve kaydırma yeri kaybolurdu. */}
+                {[...t.panes].sort().map((id) => {
+                  const box = place(maxed === id ? { x: 0, y: 0, w: 1, h: 1 } : areas[t.panes.indexOf(id)]);
                   const shown = maxed === null || maxed === id;
                   const pid = pageIdOf(id);
                   const dot = pid ? null : tabDot(terminals.find((x) => x.id === id));
@@ -474,7 +477,7 @@ export function Terminals() {
                   <PaneDivider key={d.path} at={d} onMove={(r) => setLiveShape({ tabId: t.id, shape: resize(d.path, r) })}
                     onDone={(r) => { setLiveShape(null); commitLayout(setShape(liveLayout(), t.id, resize(d.path, r))); }} />
                 ))}
-                {active && drop && <div className="pane-drop" data-swap={drop.side === "swap" || undefined} style={place(dropBox(shapeOf(t), drop))} aria-hidden="true" />}
+                {active && drop && drop.index < t.panes.length && <div className="pane-drop" data-swap={drop.side === "swap" || undefined} style={place(dropBox(shapeOf(t), drop))} aria-hidden="true" />}
               </div>
             );
           })

@@ -76,7 +76,8 @@ export function TerminalView({ id, visible, focused = true, panes = 1, ended = n
       term: inst.term,
       onAfterFit: () => restoreScrollAndRefresh(inst),
       onFocus: () => {
-        if (visibleRef.current && focusedRef.current) inst.term.focus();
+        // Klavyeyle bölme başlığına gelindiyse (taşı, büyüt, kapat) odak terminale kaçırılmaz.
+        if (visibleRef.current && focusedRef.current && !document.activeElement?.closest(".pane-bar, .pane-ctl")) inst.term.focus();
       },
     });
     fitRef.current = fitCtrl;

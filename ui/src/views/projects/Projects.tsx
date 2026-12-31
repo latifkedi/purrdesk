@@ -57,13 +57,14 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
   const shortDate = formatShortDate(p.updated, now);
 
   return (
-    <div className="proj-row" role="listitem" data-expanded={expanded}>
+    <div className="proj-row" role="listitem" data-expanded={expanded} data-tone={headTone}>
       <button
         type="button"
         className="proj-row-head hoverable"
         aria-expanded={expanded}
         onClick={onToggle}
       >
+        <span className="proj-mono" aria-hidden="true">{p.name.trim().charAt(0).toLocaleUpperCase("tr")}</span>
         <Dot tone={headTone} pulse={dots[0]?.pulse ?? false} shape={dots[0]?.shape} />
         <span className="proj-row-copy">
           <span className="proj-row-name">{p.name}</span>
@@ -84,7 +85,7 @@ function Row({ p, bucket, attention, dots, now, expanded, onToggle }: {
         {dots[0] && (
           <span className="state-chip" data-tone={dots[0].tone}>
             <LookIcon look={agentLook(dots[0].tone, dots[0].shape, false)} />
-            <span className="meta agent-state">{AGENT_LABEL[dots[0].state].text}</span>
+            <span className="meta agent-state">{(AGENT_LABEL[dots[0].state] ?? AGENT_LABEL.unknown).text}</span>
           </span>
         )}
         {shortDate && (

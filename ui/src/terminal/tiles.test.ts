@@ -43,6 +43,12 @@ describe("bölme dizilimi", () => {
     expect(parseShape({ d: "cols", r: 9, a: 0, b: 0 }, 2)).toMatchObject({ r: 0.85 });
   });
 
+  it("sürüklerken kapanan bölmenin yerine bırakmak düzeni bozmaz", () => {
+    const l = addPane(one(), "t", "b");
+    expect(movePane(l, "t", "a", { index: 2, side: "swap" })).toBe(l);
+    expect(movePane(l, "t", "a", { index: 3, side: "left" })).toBe(l);
+  });
+
   it("bırakma yeri: kenar, orta, dış kenar ve alan dışı; önizleme kaplayacağı yerdir", () => {
     const s: Shape = { d: "cols", r: 0.5, a: 0, b: 0 };
     expect(countLeaves(s)).toBe(2);

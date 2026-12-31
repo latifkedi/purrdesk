@@ -34,6 +34,14 @@ function numOr(value: string, fallback: number): number {
   return Number.isFinite(n) && Number.isInteger(n) ? n : fallback;
 }
 
+/** "Bugün", "Yarın" ya da kısa tarih ("4 Oca"). */
+export function nextDay(ms: number, locale: string, now = Date.now()): string {
+  const day = (v: number) => new Date(v).toDateString();
+  if (day(ms) === day(now)) return t("Bugün", "Today");
+  if (day(ms) === day(now + 86_400_000)) return t("Yarın", "Tomorrow");
+  return new Date(ms).toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
 const isPast = (ms: number | null | undefined): boolean => (ms ?? 0) <= Date.now();
 
 /** "daily" arayüzde ayrı seçenek; daemon'a cron ifadesi olarak gider. */
@@ -546,6 +554,12 @@ export function Routines() {
             return (
               <li key={r.id} className="box routine-item" data-running={r.running || undefined} data-enabled={r.enabled}>
                 <div className="routine-head">
+                  {/* Sıradaki çalışma: kalkış panosu gibi, saat büyük. */}
+                  <span className="routine-clock" data-off={!r.enabled || !r.next_run_at || undefined} title={r.enabled && r.next_run_at ? new Date(r.next_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR") : undefined}>
+                    <small>{copy.sonraki}</small>
+                    <b>{r.enabled && r.next_run_at ? new Date(r.next_run_at).toLocaleTimeString(copy.dil === "en" ? "en-GB" : "tr-TR", { hour: "2-digit", minute: "2-digit" }) : "--:--"}</b>
+                    <small>{r.enabled && r.next_run_at ? nextDay(r.next_run_at, copy.dil === "en" ? "en-GB" : "tr-TR") : copy.planliDegil}</small>
+                  </span>
                   <span className="routine-mark" data-state={r.running ? "running" : !r.enabled ? "off" : statusTone(r) === "red" ? "error" : "on"}>
                     {r.running ? <LiveBars /> : <Icon as={r.action === "agent" ? Bot : TerminalIcon} size={17} />}
                     <Dot tone={statusTone(r)} shape={r.running || r.last_status === "running" ? "circle" : undefined}
@@ -597,7 +611,6 @@ export function Routines() {
                   </div>
                 </div>
                 <div className="meta routine-meta">
-                  <span className="routine-next" data-off={!r.enabled || !r.next_run_at || undefined}><Icon as={Clock} size={13} />{copy.sonraki}: {r.enabled && r.next_run_at ? new Date(r.next_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR") : copy.planliDegil}</span>
                   <span>{copy.sonCalisma}: {r.last_run_at ? `${new Date(r.last_run_at).toLocaleString(copy.dil === "en" ? "en-GB" : "tr-TR")} (${runStatusLabel(r.last_status, copy)})` : copy.hicCalismadi}</span>
                   {(r.failure_count ?? 0) > 0 && <span className="error-text">{copy.hata}: {r.failure_count}</span>}
                 </div>

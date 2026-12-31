@@ -31,7 +31,7 @@ export function PaneControls({ tabId, paneId, name, dot, maxed, onMax, onClose, 
   useEffect(() => {
     const esc = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape" && drag.current) { e.stopPropagation(); e.preventDefault(); stopRef.current(); } };
     window.addEventListener("keydown", esc, true);
-    return () => { window.removeEventListener("keydown", esc, true); if (drag.current?.on) useStore.setState({ paneDrag: false }); };
+    return () => { window.removeEventListener("keydown", esc, true); if (drag.current) stopRef.current(); };
   }, []);
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
@@ -69,7 +69,8 @@ export function PaneControls({ tabId, paneId, name, dot, maxed, onMax, onClose, 
   const close = t("Bölmeyi kapat", "Close pane");
   const size = maxed ? t("Eski boyuta dön", "Restore size") : t("Ekranı kapla", "Maximize");
   return (
-    <div className={name === undefined ? "pane-ctl" : "pane-bar"}>
+    // Fareyle basmak odağı terminalden almaz: yoksa başlığa tıkladıktan sonra yazılan yazı boşa gider, ok tuşu bölmeyi taşırdı.
+    <div className={name === undefined ? "pane-ctl" : "pane-bar"} onMouseDown={(e) => e.preventDefault()}>
       <button type="button" className="pane-grip" aria-label={name ? `${move1}: ${name}` : move1} title={t("Sürükleyip istediğin yere bırak (ok tuşları da taşır)", "Drag to where you want it (arrow keys work too)")}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onDoubleClick={onMax} onKeyDown={key}>
         {name !== undefined && <>{dot}<span className="pane-name">{name}</span></>}<Icon as={GripHorizontal} size={14} /></button>

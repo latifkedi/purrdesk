@@ -1,5 +1,19 @@
 # Değişiklik günlüğü
 
+## 0.8.7 — 2026-12-31 (preview)
+
+The new look reaches every page, and moved panes behave.
+
+- Projects are cards with a letter mark; the corner of a card glows amber when an agent there waits for you and green while one works. Routines show the time of the next run large, like a departure board. Agents on Chiefs are equal tiles.
+- The chosen row in Chat History and the command palette, and the open tab in Settings and on a project page, are now the exact opposite of their background, like the side menu. In Chat History the agent's words stand free and tool steps are quieter.
+- Home: the number no longer touches the usage ring, names are not cut in narrow cards, and lists end at a whole row with an arrow when there is more.
+- After a restart, a tab that held a browser pane next to terminals keeps the places and sizes of its terminals. Before, one pane that did not come back reset the whole tab to equal strips.
+- Moving a pane no longer redraws it: its scroll position stays, and with the arrow keys you can keep moving the same pane.
+- Clicking a pane's title no longer takes the keyboard away from the terminal; before, what you typed next was lost and an arrow key moved the pane. With the Tab key you can now reach the title buttons of another pane.
+- If a pane closes while you are dragging, nothing breaks and no preview is left on the screen.
+- After Back or Forward, closing or switching panes with the keyboard acts on the pane you see selected.
+- A state of an agent that this version doesn't know shows as "Unknown" instead of breaking Home or notifications.
+
 ## 0.8.6 — 2026-12-31 (preview)
 
 Bugs found by hand in 0.8.5 are fixed, and Purrdesk gets a new look in strong black and white.

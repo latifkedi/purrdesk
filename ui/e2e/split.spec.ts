@@ -142,6 +142,30 @@ test.describe("sahte daemon: kayıtlı düzen", () => {
     await expect(panes(page)).toHaveCount(2);
   });
 
+  test("başlıkta ok tuşu bölmeyi taşır ve odak başlıkta kalır: art arda basılabilir", async ({ page }) => {
+    await routeControl(page, { [KEY]: SPLIT });
+    await open(page);
+    await expect(panes(page)).toHaveCount(2);
+    const [a, b] = [await box(page, "t1"), await box(page, "t2")];
+    const at = () => page.evaluate(() => { const e = document.activeElement; return e?.classList.contains("pane-grip") ? e.closest(".pane")?.getAttribute("data-pane") : null; });
+    await page.locator('.pane[data-pane="t1"] .pane-grip').focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => Math.round((await box(page, "t1")).x)).toBe(Math.round(b.x));
+    expect(await at()).toBe("t1");
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(async () => Math.round((await box(page, "t1")).x)).toBe(Math.round(a.x));
+    expect(await at()).toBe("t1");
+    // Öteki bölmenin başlığına klavyeyle geçince odak terminale kaçmaz; fareyle tıklamak ise yazmayı kesmez.
+    await page.locator('.pane[data-pane="t2"] .pane-grip').focus();
+    await expect(page.locator('.pane[data-pane="t2"]')).toHaveAttribute("data-focus", "true");
+    await page.waitForTimeout(150);
+    expect(await at()).toBe("t2");
+    await page.locator('.pane[data-pane="t1"] .pane-name').click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest(".xterm")?.closest(".pane")?.getAttribute("data-pane"))).toBe("t1");
+    await page.locator('.pane[data-pane="t1"] .pane-name').click();
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true);
+  });
+
   test("900 px: iki bölme okunaklı, alt alta düzen de çalışır", async ({ page }) => {
     await routeControl(page, { [KEY]: SPLIT });
     await page.setViewportSize({ width: 900, height: 800 });

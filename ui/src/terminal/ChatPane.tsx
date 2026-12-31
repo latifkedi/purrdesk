@@ -388,7 +388,7 @@ export function ChatPane({ terminalId, focused = true, onShowTerminal }: { termi
   const pick = Math.min(slashPick, Math.max(0, slash.length - 1));
   // Sekme/bölme bu sohbete geçince yazı kutusu odağı alır (terminal görünümündeki gibi); içeride başka öğe odaktaysa dokunulmaz.
   useEffect(() => {
-    if (focused && !paneRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+    if (focused && !paneRef.current?.contains(document.activeElement) && !document.activeElement?.closest(".pane-bar, .pane-ctl")) inputRef.current?.focus();
   }, [focused]);
   // İzin kartı ya da Durdur düğmesi kapanınca odak boşa düşer: yazmaya kaldığın yerden devam edilir.
   useEffect(() => {

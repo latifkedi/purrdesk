@@ -30,6 +30,7 @@ import { useStore } from "../../lib/store";
 import type { Store } from "../../lib/store";
 import { ComponentCrashBadge } from "../panels/ComponentCard";
 import { BudgetStrip } from "./BudgetStrip";
+import { CardBody } from "./CardBody";
 import { HomeStrips } from "./HomeStrips";
 import { HomeHero, UsageRing } from "./HomeHero";
 import { useHomeActivity } from "./TodayTimeline";
@@ -237,7 +238,7 @@ export function Home() {
             <h2>{t("Projeler", "Projects")}</h2>
             <span className="meta faint">{sorted.length} · {t("son harekete göre", "by latest activity")}</span>
           </div>
-          <div className="home-card-body">
+          <CardBody>
           {shownProjects.length === 0 ? (
             <div className="box"><span className="faint">{t("Henüz proje yok · vault'ta projeler/<Proje>/<Proje>.md kartı açınca burada görünür", "No projects yet · they show up here once you add a projeler/<Project>/<Project>.md card to the vault")}</span></div>
           ) : (
@@ -360,7 +361,7 @@ export function Home() {
               )}
             </div>
           )}
-          </div>
+          </CardBody>
         </section>
 
         <section className="home-card" style={{ "--i": 2 } as React.CSSProperties} aria-label={t("Açık görevler", "Open tasks")}>
@@ -368,7 +369,7 @@ export function Home() {
             <h2>{t("Açık görevler", "Open tasks")}</h2>
             <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} ${t("eski", "old")}` : ""}</span>
           </div>
-          <div className="home-card-body">
+          <CardBody>
             <TaskBoard tasks={open} now={now} cap={HOME_TASK_CAP} onMore={() => go("panel", { panelId: "tasks" })}
               onOpen={(t) => {
                 // Pano hücresi `[[Hedef|takma]]` olabilir; Şefler sayfasıyla aynı eşleştirme.
@@ -378,7 +379,7 @@ export function Home() {
                 else go("panel", { panelId: "tasks" });
               }}
               empty={<span className="faint">{t("Açık görev yok · Yönetim panosuna (Yönetim - devir.md) satır eklenince burada görünür", "No open tasks · they show up here when lines are added to the management board (Yönetim - devir.md)")}</span>} />
-          </div>
+          </CardBody>
         </section>
       </div>
 

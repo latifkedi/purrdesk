@@ -29,6 +29,21 @@ def _now() -> int:
     return int(time.time() * 1000)
 
 
+def _leaves(shape: Any) -> int:
+    return _leaves(shape.get("a")) + _leaves(shape.get("b")) if isinstance(shape, dict) else 1
+
+
+def _drop_leaf(shape: Any, i: int) -> Any:
+    """Bölme diziliminden i. yaprağı kaldırır, komşusu yerini doldurur (arayüzde tiles.ts removeLeaf)."""
+    if not isinstance(shape, dict):
+        return shape
+    a, b = shape.get("a"), shape.get("b")
+    n = _leaves(a)
+    if i < n:
+        return {**shape, "a": _drop_leaf(a, i)} if isinstance(a, dict) else b
+    return {**shape, "b": _drop_leaf(b, i - n)} if isinstance(b, dict) else a
+
+
 def remap_layout(layout: Any, ids: dict[str, str]) -> Any:
     """Sekme düzenindeki eski terminal kimliklerini yenileriyle değiştirir; açılamayanlar düşer, boş sekme kalkar."""
     tabs = layout.get("tabs") if isinstance(layout, dict) else None
@@ -39,6 +54,12 @@ def remap_layout(layout: Any, ids: dict[str, str]) -> Any:
         panes = [ids[x] for x in tab["panes"] if isinstance(x, str) and x in ids]
         if not panes:
             continue
+        # Açılamayan ya da geri gelmeyen (tarayıcı) bölme dizilimden de çıkar; yoksa sayı tutmaz, bütün yerleşim eşit dizilime dönerdi.
+        shape = tab.get("shape")
+        if isinstance(shape, dict) and _leaves(shape) == len(tab["panes"]):
+            for i in reversed([i for i, x in enumerate(tab["panes"]) if not (isinstance(x, str) and x in ids)]):
+                shape = _drop_leaf(shape, i)
+            tab = {**tab, "shape": shape}
         focus = ids.get(tab.get("focus")) if isinstance(tab.get("focus"), str) else None
         # old_id: arayüz bölme oranlarını eski sekme kimliğiyle saklar, yenisine taşır
         out.append({**tab, "id": f"tab-r-{panes[0]}", "old_id": tab.get("id"), "panes": panes, "focus": focus if focus in panes else panes[0]})

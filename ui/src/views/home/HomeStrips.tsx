@@ -24,6 +24,7 @@ import { activityText, lastActivityFor } from "./homeView";
 import { useStore } from "../../lib/store";
 import { ContextBadge } from "../../components/ContextBadge";
 import { useNow } from "../../lib/useNow";
+import { CardBody } from "./CardBody";
 import { chatViewEnabled, openChatPanes } from "../../terminal/chatView";
 import { t, t as L, uiLocale } from "../../lib/dil";
 
@@ -106,6 +107,8 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
   // v0.3: A düzeni (iki satır): kim + nerede | şu an ne yapıyor + kısa son çıktı (yalnız olay türü ve araç adı).
   const provider = a?.provider ?? null;
   const look = agentLook(r.row.tone, r.row.shape, r.row.ended);
+  // "Proje · Purrdesk dışında açılmış oturum": altındaki rozet aynı şeyi söylediği için kartta yalnız proje adı kalır.
+  const name = r.row.external ? r.row.name.replace(` · ${L("Purrdesk dışında açılmış oturum", "session opened outside Purrdesk")}`, "") : r.row.name;
   return (
     <div role="listitem" className="agent-row hoverable" data-ended={r.row.ended} data-external={r.row.external}
       data-provider={provider ?? undefined} data-look={look}
@@ -115,7 +118,7 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
         <span className="agent-mark mono" data-provider={provider ?? "ext"} aria-hidden="true">{provider ? PROVIDER_MARK[provider] ?? "··" : "··"}
           {look !== "idle" && look !== "working" && <span className="mark-badge"><LookIcon look={look} size={10} /></span>}</span>
         <span className="agent-id">
-          <span className="agent-name">{r.row.name}</span>
+          <span className="agent-name">{name}</span>
           <span className="agent-id-sub">
             <span className="meta faint agent-role" data-external={r.row.external}>{r.row.badge}</span>
             {r.row.startClock && <span className="meta mono faint agent-start" title={t("Başlangıç saati", "Start time")}>{r.row.startClock}</span>}
@@ -131,7 +134,7 @@ const Row = memo(function Row({ r, now, index = 0, last = null, term, accountLab
                 : <span className="meta agent-state">{r.row.stateText}</span>}
             </span>
             <ContextBadge agent={a} />
-            {a && a.subagents > 0 && <span className="meta agent-sub">+{a.subagents} {L("alt ajan", a.subagents === 1 ? "subagent" : "subagents")}</span>}
+            {a && a.subagents > 0 && <span className="meta agent-sub" title={L("Alt ajan sayısı", "Number of subagents")}>+{a.subagents}<span className="agent-sub-word"> {L("alt ajan", a.subagents === 1 ? "subagent" : "subagents")}</span></span>}
           </span>
           {a?.error_reason
             ? <span className="meta error-text agent-err agent-last" title={a.error_reason}>{a.error_reason}</span>
@@ -195,7 +198,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
           {live.length} {t("etkin", "active")}{attnCount > 0 ? ` · ${attnCount} ${t("seni bekliyor", "waiting for you")}` : ""}
         </span>
       </div>
-      <div className="home-card-body">
+      <CardBody>
       {live.length > 0 && (
         <div className="strip-slot" role="region" aria-label={t("Ajan şeridi", "Agent strip")} data-attn={attnCount > 0}>
           <div className="agent-strip-list list-motion" role="list">
@@ -230,7 +233,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
           )}
         </div>
       )}
-      </div>
+      </CardBody>
     </section>
   );
 }

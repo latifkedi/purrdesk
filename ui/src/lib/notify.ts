@@ -72,7 +72,7 @@ export interface NotificationController {
 /** "Araç · kullanıcının verdiği ad (yoksa kısa oturum kimliği) · durum". */
 function noticeBody(c: Candidate, userTitle: string | null | undefined, state: NotifyState): string {
   const name = (userTitle ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || c.session_id.slice(0, 8);
-  return [c.provider ? formatToolName(c.provider) : null, name, AGENT_LABEL[state].text].filter(Boolean).join(" · ");
+  return [c.provider ? formatToolName(c.provider) : null, name, (AGENT_LABEL[state] ?? AGENT_LABEL.unknown).text].filter(Boolean).join(" · ");
 }
 
 export function createNotificationController(deps: {

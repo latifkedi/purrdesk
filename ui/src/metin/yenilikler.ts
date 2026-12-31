@@ -3,6 +3,17 @@ export interface ReleaseNote { version: string; items: { tr: string; en: string 
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: "0.8.7",
+    items: [
+      { tr: "Yeni görünüm bütün sayfalarda: projeler ışıklı kartlar, rutinlerde sıradaki saat büyük, seçili satır ve sekmeler zeminin tersi renkte.",
+        en: "The new look is on every page: projects are cards with a glow, routines show the next time large, and chosen rows and tabs are the opposite of their background." },
+      { tr: "Uygulama yeniden açılınca bölmelerin yeri ve boyutu, sekmede tarayıcı olsa da korunur.",
+        en: "After a restart, panes keep their places and sizes, even if the tab also held a browser." },
+      { tr: "Bölmeyi taşımak kaydırma yerini bozmaz; başlığa tıklamak yazmayı kesmez.",
+        en: "Moving a pane keeps its scroll position, and clicking its title doesn't interrupt typing." },
+    ],
+  },
+  {
     version: "0.8.6",
     items: [
       { tr: "Yeni görünüm: seçili olan ve senin mesajların zeminin tam tersi renkte; ana ekranın ışığı durumu söyler (kehribar: seni bekleyen var, yeşil: çalışıyor).",

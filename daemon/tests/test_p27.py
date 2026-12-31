@@ -260,6 +260,19 @@ def test_remap_duzen():
     assert remap_layout(None, {"a": "A"}) == {"tabs": []}
 
 
+def test_remap_acilamayan_bolme_dizilimi_bozmaz():
+    """Solda büyük terminal, sağda alt alta tarayıcı + terminal: tarayıcı gelmeyince kalan iki bölme yerini ve payını korur."""
+    sag = {"d": "rows", "r": 0.4, "a": 0, "b": 0}
+    tab = {"id": "t", "name": "", "dir": "rows", "panes": ["a", "page:1", "b"], "focus": "page:1",
+           "shape": {"d": "cols", "r": 0.7, "a": 0, "b": sag}}
+    out = remap_layout({"tabs": [tab]}, {"a": "A", "b": "B"})["tabs"][0]
+    assert out["panes"] == ["A", "B"] and out["shape"] == {"d": "cols", "r": 0.7, "a": 0, "b": 0} and out["focus"] == "A"
+    out = remap_layout({"tabs": [tab]}, {"b": "B"})["tabs"][0]
+    assert out["panes"] == ["B"] and out["shape"] == 0
+    kirik = remap_layout({"tabs": [{**tab, "shape": {"d": "cols", "r": 0.5, "a": 0, "b": 0}}]}, {"a": "A", "b": "B"})["tabs"][0]
+    assert kirik["shape"] == {"d": "cols", "r": 0.5, "a": 0, "b": 0}
+
+
 def test_kismi_hata_kalanlar_acilir_ve_kayit_silinir(tmp_path: Path):
     db = _db(tmp_path)
     opened: list = []

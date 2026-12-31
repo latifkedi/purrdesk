@@ -312,19 +312,17 @@ export function projectAgentDots(
 ): { tone: Tone; pulse: boolean; shape: Shape; state: Agent["state"]; sessionId: string }[] {
   const active = sortAgents(agents.filter((a) => a.project_id === projectId && a.state !== "ended"));
   if (active.length > 0) {
-    return active.map((a) => ({
-      tone: AGENT_LABEL[a.state].tone,
-      pulse: AGENT_LABEL[a.state].pulse,
-      shape: AGENT_LABEL[a.state].shape,
-      state: a.state,
-      sessionId: a.session_id,
-    }));
+    return active.map((a) => {
+      // Daemon daha yeniyse arayüzün tanımadığı durum gelebilir: ana ekran çökmesin.
+      const { tone, pulse, shape } = AGENT_LABEL[a.state] ?? AGENT_LABEL.unknown;
+      return { tone, pulse, shape, state: a.state, sessionId: a.session_id };
+    });
   }
   const attn = sortAttention(attention.filter((x) => x.project_id === projectId));
   return attn.map((x) => ({
-    tone: AGENT_LABEL[x.state].tone,
-    pulse: AGENT_LABEL[x.state].pulse,
-    shape: AGENT_LABEL[x.state].shape,
+    tone: (AGENT_LABEL[x.state] ?? AGENT_LABEL.unknown).tone,
+    pulse: (AGENT_LABEL[x.state] ?? AGENT_LABEL.unknown).pulse,
+    shape: (AGENT_LABEL[x.state] ?? AGENT_LABEL.unknown).shape,
     state: x.state,
     sessionId: x.session_id,
   }));
