@@ -128,6 +128,7 @@ def connect_agents(agents: AgentRegistry, terminals: TerminalManager, vault: Pol
 
     terminals.on_close = on_close
     terminals.on_input = clear_for_terminal
+    terminals.on_enter = agents.note_enter
     terminals.on_focus = clear_for_terminal
 
 

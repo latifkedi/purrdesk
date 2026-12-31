@@ -499,6 +499,42 @@ def test_ayni_klasorde_iki_codex_terminali_surecin_acilisindan_ayrilir(tmp_path:
     assert {a.session_id: a.terminal_id for a in reg.list()} == {iki: "t2"}
 
 
+def test_iki_codex_terminalinden_birinde_new_yapilinca_sohbet_yeni_konusmaya_gecer(tmp_path: Path):
+    now = [100_000]
+    reg = _reg(now)
+    proj = tmp_path / "proje"
+    proj.mkdir()
+    terms = {t.id: t for t in (_Term("t1", "codex", str(proj), 90_000), _Term("t2", "codex", str(proj), 90_000))}
+    reg.terminals_list = lambda: list(terms.values())
+    reg.get_terminal = terms.get
+    reg._procs = {"t1": ("codex", 91_000), "t2": ("codex", 130_000)}
+    bir = _v7(92_000)
+    assert reg.claim_terminal("codex", bir, str(proj), 95_000) == "t1"
+    reg.apply_polled("codex", bir, "your_turn", cwd=str(proj), terminal_id="t1")
+    # t2 daha konuşmadı; t1'de /new: tek boş terminal t2 olsa da oturum t1'indir
+    now[0] = 200_000
+    reg.note_enter("t2")
+    now[0] = 201_000
+    reg.note_enter("t1")
+    yeni = _v7(201_400)
+    now[0] = 240_000
+    reg.note_enter("t1")
+    assert reg.claim_terminal("codex", yeni, str(proj), 241_000) == "t1"
+    reg.apply_polled("codex", yeni, "your_turn", cwd=str(proj), terminal_id="t1")
+    assert {a.session_id: a.state for a in reg.list() if a.terminal_id == "t1"} == {yeni: "your_turn"}
+    # ikisi de dolu ve boşta: yine Enter'a basılan
+    iki = _v7(132_000)
+    reg.apply_polled("codex", iki, "your_turn", cwd=str(proj), terminal_id="t2")
+    now[0] = 300_000
+    reg.note_enter("t2")
+    assert reg.claim_terminal("codex", _v7(300_200), str(proj), 310_000) == "t2"
+    # o sırada çalışan oturumun terminali alınmaz; iz yoksa bağlanmaz
+    now[0] = 400_000
+    reg.note_enter("t1")
+    reg.apply_polled("codex", yeni, "running")
+    assert reg.claim_terminal("codex", _v7(400_100), str(proj), 410_000) is None
+
+
 def test_codex_sessiz_kalinca_bitmez_sureci_kapaninca_biter(tmp_path: Path):
     """30 dk yazmayan Codex oturumu, terminalde açık olduğu hâlde bitti sayılıyor, konuşması sohbetten siliniyordu;
     /quit sonrası ise 30 dk "sıra sende" kalıp yazılan istem kabuğa gidiyordu."""

@@ -161,6 +161,7 @@ class TerminalManager:
         self.on_open: Callable[[Terminal], None] = lambda _t: None
         self.on_close: Callable[[Terminal], None] = lambda _t: None
         self.on_input: Callable[[str], None] = lambda _tid: None
+        self.on_enter: Callable[[str], None] = lambda _tid: None
         self.on_focus: Callable[[str], None] = lambda _tid: None
         self.home: Path | None = None  # testler için ev dizini (None = gerçek USERPROFILE)
         # P33: hesabın resmi kullanımı (hesap kimliği, şimdi ms) -> AccountUsage | None; quota.setup bağlar
@@ -219,6 +220,7 @@ class TerminalManager:
             if term.detector is not None and term.detector.muted:
                 term.detector.reset()
             self._schedule_probe(term)
+            self._notify(self.on_enter, tid, "ajan eşlemesi")
         self._notify(self.on_input, tid, "terminal dikkat temizliği")
 
     def _schedule_probe(self, term: Terminal) -> None:

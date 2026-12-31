@@ -63,6 +63,7 @@ FILE_IDLE_CONFIRM_MS = 2_500  # oturum dosyası "idle"ın son hook'tan sonra ba�
 # SessionStart, Claude istem kutusunu açarken gelir. Bu süre içinde istem ya da araç gelmediyse oturum ilk istemi
 # bekliyordur. Süreç taraması bunu yalnız varsayılan hesapta görüyordu: başka hesapta oturum "başlıyor"da kalıyordu.
 START_CONFIRM_MS = 3_000
+NEW_SESSION_MS = 5_000  # `/new` yazılınca Codex yeni oturumu en geç bu kadar sürede açar
 SESSION_OPEN_MS = 30_000  # ajan süreci başladıktan sonra oturumunu en geç bu kadar sürede açar
 MAX_ACCOUNT_PROBES = 3
 # İlk mesajla açılan oturumda SessionStart ile istem aynı anda çıkar; hook'lar ayrı süreçler olduğundan istem önce
@@ -201,6 +202,15 @@ class _Entry:
             updated_at=self.updated_at)
 
 
+def _born_ms(sid: str) -> int | None:
+    """Oturumun açıldığı an: Codex kimliği UUIDv7'dir, ilk 48 biti zamandır. Başka biçimde None."""
+    try:
+        key = uuid.UUID(sid)
+    except ValueError:
+        return None
+    return key.int >> 80 if key.version == 7 else None
+
+
 class AgentRegistry:
     def __init__(self, hub: ControlHub, *, now_fn: Callable[[], int] = _now_ms,
                  probe_fn: Callable[[], list[dict] | None] = _probe_claude_agents,
@@ -220,6 +230,7 @@ class AgentRegistry:
         self.on_process: Callable[[str, str | None], Any] | None = None
         self._trees = oturum_dosyalari.ProcessTrees()
         self._procs: dict[str, tuple[str | None, int]] = {}  # terminal → (son taramada çalışan ajan, sürecin başlangıcı ms)
+        self._enters: dict[str, deque[int]] = {}  # terminal → Enter'a basılan son anlar (ms)
         self._ran: dict[str, int] = {}  # ajanın görüldüğü terminal → sonra üst üste kaç taramada görülmedi
         self._waiting_terms: set[str] = set()  # ajanı çalışan ama hook'u gelmeyen terminaller
         self._last_cli = 0.0
@@ -572,14 +583,37 @@ class AgentRegistry:
         opened = self._open_terminals(provider, cwd, last_write, slack=0)
         owner = {x.terminal_id: x for x in self._agents.values() if x.terminal_id and x.state not in state.FINAL}
         free = [t for t in opened if t.id not in owner]
-        if free:
-            return free[0].id if len(free) == 1 else self._by_start(free, sid)
-        idle = [t for t in opened if owner[t.id].provider == provider and owner[t.id].state in ("your_turn", "error")
-                and owner[t.id].updated_at < last_write]
-        if len(opened) != 1 or not idle:
+        idle = [t for t in opened if t.id in owner and owner[t.id].provider == provider
+                and owner[t.id].state in ("your_turn", "error") and owner[t.id].updated_at < last_write]
+        tid = self._opened_in(opened, sid)
+        if tid is None:
+            if free:
+                return free[0].id if len(free) == 1 else self._by_start(free, sid)
+            tid = idle[0].id if len(opened) == 1 and idle else None
+        if tid in {t.id for t in idle}:
+            self.apply_polled(provider, owner[tid].session_id, "ended", ts=self.now_fn())  # type: ignore[arg-type]
+            return tid
+        return tid if tid in {t.id for t in free} else None
+
+    def note_enter(self, tid: str) -> None:
+        """Terminalde Enter'a basıldı: `/new` ile açılan Codex oturumu hangi terminalin, bununla anlaşılır."""
+        if tid not in self._enters:
+            alive = {t.id for t in self.terminals_list()}
+            self._enters = {k: v for k, v in self._enters.items() if k in alive}
+            self._enters[tid] = deque(maxlen=64)
+        self._enters[tid].append(self.now_fn())
+
+    def _opened_in(self, cands: "list[Any]", sid: str) -> str | None:
+        """Oturum açılmadan hemen önce (NEW_SESSION_MS) Enter'a basılan ya da ajanı başlayan terminal; birden çoksa sonuncusu."""
+        born = _born_ms(sid)
+        if born is None:
             return None
-        self.apply_polled(provider, owner[idle[0].id].session_id, "ended", ts=self.now_fn())  # type: ignore[arg-type]
-        return idle[0].id
+        last: list[tuple[int, str]] = []
+        for t in cands:
+            marks = [*self._enters.get(t.id, ()), self._procs.get(t.id, (None, 0))[1]]
+            if near := [m for m in marks if born - NEW_SESSION_MS <= m <= born + 1000]:
+                last.append((max(near), t.id))
+        return max(last)[1] if last else None
 
     def agent_alive(self, terminal_id: str | None, provider: str) -> bool:
         """Son taramada bu terminalde o ajanın süreci çalışıyor muydu?"""
@@ -594,17 +628,13 @@ class AgentRegistry:
         return getattr(t, "profile", None) in _PROFILES.get(provider, ())
 
     def _by_start(self, cands: "list[Any]", sid: str) -> str | None:
-        """Aynı klasörde birkaç boş terminal varsa: oturum, sürecinden hemen sonra açılmış olandır. Kimlik UUIDv7'dir,
-        ilk 48 biti açılış anıdır. Süreci oturumdan sonra başlayan terminal aday değildir."""
-        with contextlib.suppress(ValueError):
-            key = uuid.UUID(sid)
-            if key.version != 7:
-                return None
-            born = key.int >> 80
-            starts = sorted((self._procs[t.id][1], t.id) for t in cands if self._procs.get(t.id, (None, 0))[1])
-            before = [x for x in starts if x[0] <= born + 1000]
-            if len(starts) == len(cands) and before and (len(before) == 1 or born - before[-1][0] <= SESSION_OPEN_MS):
-                return before[-1][1]
+        """Aynı klasörde birkaç boş terminal varsa: oturum, sürecinden hemen sonra açılmış olandır. Süreci oturumdan
+        sonra başlayan terminal aday değildir."""
+        born = _born_ms(sid)
+        starts = sorted((self._procs[t.id][1], t.id) for t in cands if self._procs.get(t.id, (None, 0))[1])
+        before = [x for x in starts if born is not None and x[0] <= born + 1000]
+        if born is not None and len(starts) == len(cands) and before and (len(before) == 1 or born - before[-1][0] <= SESSION_OPEN_MS):
+            return before[-1][1]
         return None
 
     def _open_terminals(self, provider: str, cwd: str | None, ts: int, slack: int | None = None) -> "list[Any]":
