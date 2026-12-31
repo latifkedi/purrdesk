@@ -44,13 +44,11 @@ export class GercekOrtam {
       + accounts.replaceAll("{ev}", home.replaceAll("\\", "/")));
     // npm kurulumundaki gibi iki dosya: kabuk .ps1'i, daemon .cmd'yi çalıştırır.
     const script = resolve("e2e/gercekci_claude.py");
-    let run = `"${PYTHON}" "${script}"`;
-    if (this.hookless) {
-      const cli = join(bin, "node_modules", "@anthropic-ai", "claude-code", "cli.js");
-      mkdirSync(join(cli, ".."), { recursive: true });
-      writeFileSync(cli, `const r = require("node:child_process").spawnSync(${JSON.stringify(PYTHON)}, [${JSON.stringify(script)}, ...process.argv.slice(2)], { stdio: "inherit" });\nprocess.exit(r.status ?? 1);\n`);
-      run = `"${process.execPath}" "${cli}"`;
-    }
+    // Gerçeği gibi node altında: Purrdesk terminaldeki ajanı süreç ağacından tanır.
+    const cli = join(bin, "node_modules", "@anthropic-ai", "claude-code", "cli.js");
+    mkdirSync(join(cli, ".."), { recursive: true });
+    writeFileSync(cli, `const r = require("node:child_process").spawnSync(${JSON.stringify(PYTHON)}, [${JSON.stringify(script)}, ...process.argv.slice(2)], { stdio: "inherit" });\nprocess.exit(r.status ?? 1);\n`);
+    const run = `"${process.execPath}" "${cli}"`;
     writeFileSync(join(bin, "claude.cmd"), `@${run} %*\r\n`);
     writeFileSync(join(bin, "claude.ps1"), `& ${run} @args\nexit $LASTEXITCODE\n`);
     await this.start();

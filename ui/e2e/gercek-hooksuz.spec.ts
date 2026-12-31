@@ -62,9 +62,10 @@ test("izin sorusu, sıraya yazma ve durdurma hook olmadan da çalışır", async
   await card.getByRole("button", { name: /Yes$/ }).click();
   await expect(chat(page).getByText("Yanıt: izin iste")).toBeVisible({ timeout: 30_000 });
   await expect(chat(page).getByText("Yanıt: sıradaki istem")).toBeVisible({ timeout: 30_000 });
+  await expect(chat(page).getByRole("button", { name: "Durdur" })).toHaveCount(0, { timeout: 20_000 });  // yoksa sıraya girer
   await ask(page, "uzun iş");
   await chat(page).getByRole("button", { name: "Durdur" }).click({ timeout: 20_000 });
-  await expect(chat(page).getByText("Tur durduruldu")).toBeVisible({ timeout: 20_000 });
+  await expect(chat(page).getByText("Tur durduruldu", { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(chat(page).getByRole("button", { name: "Durdur" })).toHaveCount(0, { timeout: 20_000 });
 });
 
