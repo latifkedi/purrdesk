@@ -18,7 +18,7 @@ export const git = (cwd: string, ...args: string[]) =>
 export class GercekOrtam {
   root = "";
   private proc: ChildProcess | null = null;
-  private info: { port: number; token: string } = { port: 0, token: "" };
+  info: { port: number; token: string } = { port: 0, token: "" };
 
   /** `hookless`: Claude Code hook'u kurulmamış bilgisayar; `claude` npm kurulumundaki gibi node üzerinden açılır. */
   constructor(private readonly hookless = false) {}

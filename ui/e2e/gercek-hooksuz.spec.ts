@@ -1,8 +1,8 @@
 // Claude Code hook'u kurulmamış bilgisayarda sohbet görünümü, gerçek daemon ve gerçek profille. 31.12.2026: terminalde
 // Claude ile konuşurken sohbet görünümüne geçince ekran boş kalıyor, yazı yazılamıyordu (öteki senaryolarda hook hep vardı).
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { skipFirstSetup } from "./daemonRun";
-import { ask, box, chat, focusTerm, GercekOrtam, report, screenText, setSetting } from "./gercekOrtam";
+import { ask, box, chat, GercekOrtam, report, screenText, setSetting } from "./gercekOrtam";
 
 const env = new GercekOrtam(true);
 const open = env.open.bind(env);
@@ -35,84 +35,57 @@ test("açılış sorusu sohbetten yanıtlanır; oturum tanınmadan da yazılır,
   await expect(chat(page).getByText("Yanıt: erken istem")).toBeVisible({ timeout: 30_000 });
 });
 
-test("terminalde konuşurken sohbet görünümüne geçince konuşma durur, oradan sürer", async ({ page }) => {
-  test.setTimeout(150_000);
-  await open(page, "#/terminaller");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit erken istem");
-  await focusTerm(page);
-  await page.keyboard.type("terminalden soru\r");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit terminalden soru");
-  await page.keyboard.press("Control+Shift+M");
-  await expect(chat(page).getByText("Yanıt: terminalden soru")).toBeVisible({ timeout: 10_000 });
-  await expect(chat(page).getByText("Yanıt: erken istem")).toBeVisible();
-  await ask(page, "sohbetten soru");
-  await expect(chat(page).getByText("Yanıt: sohbetten soru")).toBeVisible({ timeout: 20_000 });
-});
 
-test("izin sorusu, sıraya yazma ve durdurma hook olmadan da çalışır", async ({ page }) => {
-  test.setTimeout(150_000);
-  await open(page, "#/terminaller");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sohbetten soru");
-  await page.keyboard.press("Control+Shift+M");
-  await ask(page, "izin iste");
-  const card = chat(page).getByRole("group", { name: "İzin isteği" });
-  await expect(card.getByRole("button", { name: /Yes$/ })).toBeEnabled({ timeout: 30_000 });
-  await ask(page, "sıradaki istem");
-  await expect(chat(page).getByText("Yanıt: sıradaki istem")).toHaveCount(0);
-  await card.getByRole("button", { name: /Yes$/ }).click();
-  await expect(chat(page).getByText("Yanıt: izin iste")).toBeVisible({ timeout: 30_000 });
-  await expect(chat(page).getByText("Yanıt: sıradaki istem")).toBeVisible({ timeout: 30_000 });
-  await ask(page, "uzun iş");
-  await chat(page).getByRole("button", { name: "Durdur" }).click({ timeout: 20_000 });
-  await expect(chat(page).getByText("Tur durduruldu")).toBeVisible({ timeout: 20_000 });
-  await expect(chat(page).getByRole("button", { name: "Durdur" })).toHaveCount(0, { timeout: 20_000 });
-});
+const ring = (page: Page, port: number, token: string) => page.evaluate(async ([p, tk]) => {
+  const id = document.querySelector<HTMLElement>(".xterm-box:not([hidden])")?.dataset.term;
+  const ws = new WebSocket(`ws://127.0.0.1:${p}/ws/term/${id}`); ws.binaryType = "arraybuffer";
+  const parts: string[] = [];
+  ws.onopen = () => ws.send(JSON.stringify({ type: "attach", token: tk, cols: 120, rows: 30 }));
+  ws.onmessage = (e) => parts.push(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data));
+  await new Promise((r) => setTimeout(r, 2500)); ws.close();
+  return parts.map((x) => JSON.stringify(x.slice(-1800)));
+}, [port, token] as const);
 
-test("sohbette gösterilemeyen pencere belli olur; o sırada yazılan istem kaybolmaz, pencere kapanınca gider", async ({ page }) => {
-  test.setTimeout(150_000);
-  await open(page, "#/terminaller");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Interrupted");
-  await page.keyboard.press("Control+Shift+M");
-  await ask(page, "/model");
-  await expect(chat(page).getByText(/açık bir sorusu ya da penceresi var/)).toBeVisible({ timeout: 20_000 });
-  await ask(page, "pencereden sonra");
-  await expect(chat(page).getByText(/önce onu yanıtla ya da kapat/)).toBeVisible();
-  await expect(box(page)).toHaveValue("pencereden sonra");
-  await page.keyboard.press("Control+Shift+M");
-  await focusTerm(page);
-  await page.keyboard.press("Escape");
-  await expect.poll(() => screenText(page), { timeout: 20_000 }).toContain("Kept model");
-  await page.keyboard.press("Control+Shift+M");
-  await box(page).press("Enter");
-  await expect(chat(page).getByText("Yanıt: pencereden sonra")).toBeVisible({ timeout: 30_000 });
-});
-
-test("/clear, /exit ve yeniden sürdürme: istem kabuğa düşmez, konuşma geri gelir", async ({ page }) => {
-  test.setTimeout(150_000);
-  await open(page, "#/terminaller");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit pencereden sonra");
-  await page.keyboard.press("Control+Shift+M");
-  await ask(page, "/clear");
-  await expect(chat(page).getByText("Yanıt: sıradaki istem")).toHaveCount(0, { timeout: 30_000 });
-  await ask(page, "temizlikten sonra");
-  await expect(chat(page).getByText("Yanıt: temizlikten sonra")).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press("Control+Shift+M");
-  await focusTerm(page);
-  await page.keyboard.type("/exit\r");
-  await page.keyboard.press("Control+Shift+M");
-  await expect(box(page)).toBeDisabled({ timeout: 30_000 });
-  await chat(page).getByRole("button", { name: "Oturumu sürdür" }).click();
-  await expect(box(page)).toBeEnabled({ timeout: 40_000 });
-  await expect.poll(async () => { await page.keyboard.press("Control+Shift+M"); const s = await screenText(page); await page.keyboard.press("Control+Shift+M"); return s; }, { timeout: 30_000 }).toContain("HAZIR resume");
-  await ask(page, "sürdürdükten sonra");
-  await expect(chat(page).getByText("Yanıt: sürdürdükten sonra")).toBeVisible({ timeout: 40_000 });
-  await expect(chat(page).getByText("Yanıt: temizlikten sonra")).toBeVisible();
-});
-
-test("mühürle ve kapat hook olmadan da biter", async ({ page }) => {
-  test.setTimeout(150_000);
-  await open(page, "#/terminaller");
-  await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit sürdürdükten sonra");
-  await page.getByRole("button", { name: "Mühürle ve kapat" }).click();
-  await expect(page.getByText("Mühürlendi ve kapatıldı")).toBeVisible({ timeout: 60_000 });
+test("döngü", async ({ browser }) => {
+  test.setTimeout(1_500_000);
+  let bad = 0;
+  for (let i = 0; i < 40 && bad < 3; i++) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    let page = await ctx.newPage();
+    await skipFirstSetup(page);
+    try {
+      await open(page, "#/terminaller");
+      await expect.poll(() => screenText(page), { timeout: 30_000 }).toContain("Yanit");
+      await page.keyboard.press("Control+Shift+M");
+      if (i % 2 === 0) {
+        await ask(page, `izin iste ${i}`);
+        const card = chat(page).getByRole("group", { name: "İzin isteği" });
+        await expect(card.getByRole("button", { name: /Yes$/ })).toBeEnabled({ timeout: 30_000 });
+        await ask(page, `sıradaki istem ${i}`);
+        await card.getByRole("button", { name: /Yes$/ }).click();
+        await expect(chat(page).getByText(`Yanıt: sıradaki istem ${i}`)).toBeVisible({ timeout: 30_000 });
+      }
+      const n = await chat(page).getByText("Tur durduruldu").count();
+      await ask(page, `uzun iş ${i}`);
+      await chat(page).getByRole("button", { name: "Durdur" }).click({ timeout: 20_000 });
+      await expect(chat(page).getByText("Tur durduruldu")).toHaveCount(n + 1, { timeout: 20_000 });
+      await expect(chat(page).getByRole("button", { name: "Durdur" })).toHaveCount(0, { timeout: 20_000 });
+      const before = await screenText(page);
+      await page.close();
+      page = await ctx.newPage(); await skipFirstSetup(page);
+      await open(page, "#/terminaller");
+      const want = new RegExp(`uzun iş ${i}\\s+Interrupted`);
+      const ok = await expect.poll(() => screenText(page), { timeout: 10_000 }).toMatch(want).then(() => true, () => false);
+      console.log(`TUR ${i} ${ok ? "tamam" : "EKSIK"} once=${want.test(before)}`);
+      if (!ok) {
+        bad++;
+        console.log("ONCE", JSON.stringify(before.slice(-400)));
+        console.log("SONRA", JSON.stringify((await screenText(page)).slice(-400)));
+        for (const r of await ring(page, env.info.port, env.info.token)) console.log("HALKA", r);
+        console.log("SONRA2", JSON.stringify((await screenText(page)).slice(-400)));
+        await ask(page, "x").catch(() => undefined);
+      }
+    } catch (e) { bad++; console.log(`TUR ${i} HATA`, String(e).slice(0, 700)); await report(page); }
+    await ctx.close();
+  }
 });

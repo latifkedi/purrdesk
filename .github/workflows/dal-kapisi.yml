@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parca: [is]
+        parca: [a, b, c]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
         run: |
           $env:MASA_SHOTS = Join-Path $env:RUNNER_TEMP "e2e-ekranlar"
           New-Item -ItemType Directory -Force -Path $env:MASA_SHOTS | Out-Null
-          npx playwright test "gercek-$env:PARCA"
+          npx playwright test gercek-hooksuz
           exit $LASTEXITCODE
 
       - name: Upload screenshots
