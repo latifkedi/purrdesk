@@ -47,6 +47,21 @@ describe("shortcuts", () => {
 });
 
 describe("ago", () => {
+  it.each([
+    [-1, "şimdi"],
+    [4, "şimdi"],
+    [5, "5 sn"],
+    [59, "59 sn"],
+    [60, "1 dk"],
+    [3599, "59 dk"],
+    [3600, "1 sa"],
+    [86399, "23 sa"],
+    [86400, "1 g"],
+  ] as const)("formats an age of %i seconds", (seconds, expected) => {
+    const now = 1_000_000_000;
+    expect(ago(now - seconds * 1000, now)).toBe(expected);
+  });
+
   it("kısa Türkçe süre üretir", () => {
     const now = 1_000_000_000;
     expect([2, 42, 180, 7300, 90000].map((s) => ago(now - s * 1000, now))).toEqual(["şimdi", "42 sn", "3 dk", "2 sa", "1 g"]);
