@@ -8,7 +8,7 @@ describe("imleç ışığı", () => {
   });
 
   it("yalnız kart sınıflarını hedefler", () => {
-    expect(SPOT_SELECTOR.split(",").map((s) => s.trim())).toEqual([".box", ".card", ".launch-box", ".usage-card", ".strip-slot"]);
+    expect(SPOT_SELECTOR.split(",").map((s) => s.trim())).toEqual([".home-card", ".box", ".card", ".launch-box", ".usage-card", ".strip-slot"]);
   });
 
   it("belgeye tek dinleyici ekler ve söker", () => {

@@ -52,6 +52,16 @@
 :root[data-reduce-motion="true"] .main:has(.home-hero)::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .main:has(.home-hero)::after { animation: none; } }
 
+/* Başlığı olan öteki sayfalarda aynı ışının sönüğü, hep nötr: sayfalar tek yerden aydınlanır. */
+.main:not(:has(.home-hero)):has(.page-head)::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; transform-origin: 14% 0;
+  background: repeating-conic-gradient(from 120deg at 14% -90px, transparent 0deg 6deg, color-mix(in srgb, var(--text-strong) 7%, transparent) 10deg, transparent 15deg 23deg, color-mix(in srgb, var(--text-strong) 4%, transparent) 28deg, transparent 35deg 38deg);
+  -webkit-mask-image: radial-gradient(560px 320px at 14% -20px, var(--mask-solid) 10%, transparent); mask-image: radial-gradient(560px 320px at 14% -20px, var(--mask-solid) 10%, transparent);
+  animation: isin-ac var(--isin-dur) var(--ease-glide) both;
+}
+:root[data-reduce-motion="true"] .main:has(.page-head)::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .main:has(.page-head)::after { animation: none; } }
+
 /* ---------- 3. Ana ekran: tek sayfa ---------- */
 .home-pad {
   display: grid; grid-template-rows: auto; grid-auto-rows: auto; gap: var(--sp-4); align-content: stretch;
@@ -98,6 +108,16 @@
   border: var(--hairline) solid var(--edge); background-color: var(--surface); background-image: var(--sheen); box-shadow: var(--rim), var(--lift); container: kart / inline-size;
   animation: card-in var(--dur-card) var(--ease-glide) both; animation-delay: calc(min(var(--i, 0), 6) * var(--stagger-card));
 }
+.home-card:hover { background-image: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--hover-wash), transparent 62%), var(--sheen); }
+.home-card::after {
+  content: ""; position: absolute; inset: calc(var(--hairline) * -1); padding: var(--hairline); border-radius: inherit; pointer-events: none;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), var(--accent), transparent 70%);
+  -webkit-mask: linear-gradient(var(--mask-solid) 0 0) content-box exclude, linear-gradient(var(--mask-solid) 0 0);
+  mask: linear-gradient(var(--mask-solid) 0 0) content-box exclude, linear-gradient(var(--mask-solid) 0 0);
+  opacity: 0; transition: opacity var(--dur-emphasis) var(--ease);
+}
+.home-card:hover::after { opacity: 0.55; }
+:root[data-reduce-motion="true"] .home-card:hover { background-image: var(--sheen); }
 .home-card-head { display: flex; align-items: baseline; gap: var(--sp-2); flex: none; padding: var(--sp-4) var(--sp-5) var(--sp-2); min-width: 0; }
 .home-card-head h2 { margin: 0; color: var(--text-strong); font-size: var(--fs-card); font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
 .home-card-head .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -160,7 +180,10 @@
 @media (prefers-reduced-motion: reduce) { .home-card { animation: none; } }
 
 /* ---------- Öteki ekranlar ---------- */
-.page-title:not(.page-title-home) { font-size: clamp(1.75rem, 2.4vw, 2.25rem); line-height: 1.1; letter-spacing: -0.03em; }
+.page-title:not(.page-title-home) {
+  font-size: clamp(1.75rem, 2.6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.035em; color: transparent; width: fit-content; max-width: 100%;
+  background: linear-gradient(180deg, var(--text-strong) 30%, color-mix(in srgb, var(--text-strong) 62%, transparent)); -webkit-background-clip: text; background-clip: text; padding-block: 0.14em 0.1em; margin-block: -0.1em 0;
+}
 .box, .card, .list, .launch-box, .panel, .proj-term, .note-card { border-radius: 16px; }
 .dialog { border-radius: 22px; }
 .empty-ico {

@@ -59,7 +59,7 @@ fn fit(st: &WinState, areas: &[Area], frame: (i32, i32)) -> Option<(i32, i32, u3
 
 /// `get_webview_window` kullanılmaz: pencereye ikinci webview (tarayıcı sekmesi) eklenince Tauri onu artık "webview penceresi"
 /// saymaz ve `None` döner; sekme açıkken ikinci sekme, tepsi, kısayol ve kasa "ana pencere yok" diyordu.
-pub(crate) fn main_window<R: Runtime>(app: &impl Manager<R>) -> Option<Window<R>> {
+pub fn main_window<R: Runtime>(app: &impl Manager<R>) -> Option<Window<R>> {
     app.get_window("main")
 }
 
@@ -162,19 +162,6 @@ pub(crate) fn restore_state(w: &Window) {
 
 #[cfg(test)]
 mod tests {
-    /// Tarayıcı sekmesi açıkken (pencerede iki webview) ana pencere bulunmalı.
-    #[test]
-    fn sekme_acikken_ana_pencere_bulunur() {
-        use tauri::{webview::WebviewBuilder, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder};
-        let app = tauri::test::mock_builder().build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
-        WebviewWindowBuilder::new(&app, "main", WebviewUrl::default()).build().unwrap();
-        assert!(super::main_window(app.handle()).is_some());
-        let tab = WebviewBuilder::new("sekme-1", WebviewUrl::External("about:blank".parse().unwrap()));
-        super::main_window(app.handle()).unwrap().add_child(tab, LogicalPosition::new(0.0, 0.0), LogicalSize::new(10.0, 10.0)).unwrap();
-        assert!(app.get_webview_window("main").is_none(), "eski yol burada None döner");
-        assert_eq!(super::main_window(app.handle()).unwrap().label(), "main");
-    }
-
     use super::*;
 
     const FRAME: (i32, i32) = (16, 39);

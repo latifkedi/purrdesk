@@ -14,6 +14,8 @@ mod updater;
 mod url;
 mod webview2;
 mod window_state;
+#[doc(hidden)]
+pub use window_state::main_window;
 
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,7 +31,7 @@ use crate::daemon::{ensure_daemon, env, DaemonInfo, StartError};
 use crate::debounce::Debouncer;
 use crate::tray::{cancel_pending_quit, setup_tray};
 pub use crate::url::validate_http_url;
-use crate::window_state::{main_window, restore_state, save_state, show_main};
+use crate::window_state::{restore_state, save_state, show_main};
 
 // G2: her komut ilk iş çağıran görünümün "main" olduğunu doğrular (ACL'e ek ikinci katman).
 #[tauri::command]
