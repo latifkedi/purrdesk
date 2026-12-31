@@ -12,6 +12,7 @@ The chat view works on every computer, and agents use the browser faster.
 - Claude Code's current folder-trust question (without numbers) can be answered from the chat view; it used to stay invisible there.
 - When the agent has a window open in the terminal (`/model`, settings, a question), the chat view says so, and a prompt you write is kept instead of being typed into that window.
 - What Claude Code answers by itself shows in the chat view too: `/context`, an unknown command, and `!` shell commands with their output. Long pasted text no longer shows its wrapper tags.
+- After `/rewind` (or Esc twice), the chat view no longer shows the messages you took back.
 - "Seal and close" also finishes on a computer without the hook; it used to wait until its time ran out. Terminal titles follow the conversation there too.
 - Without the hook, Purrdesk also knows now when a turn ended at a usage limit or another API error. Continuing on the next account, resuming after the limit resets and the prompt queue work there as they do with the hook.
 - An agent that crashes a few seconds after opening no longer stays "working" forever.

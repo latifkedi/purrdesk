@@ -115,12 +115,25 @@ function resultOf(json: string | null | undefined): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** `/rewind` ile geri alınan mesajları çıkarır: daemon, kaçıncı mesaja dönüldüğünü bir işaret satırıyla bildirir. */
+export function withoutRewound(messages: readonly SohbetMessage[]): readonly SohbetMessage[] {
+  if (!messages.some(isRewind)) return messages;
+  const out: SohbetMessage[] = [];
+  for (const m of messages) {
+    if (!isRewind(m)) { out.push(m); continue; }
+    const to = Number(m.text);
+    while (out.length && out[out.length - 1].idx >= to) out.pop();
+  }
+  return out;
+}
+const isRewind = (m: SohbetMessage) => m.role === "system" && m.tool_name === "rewind";
+
 /** Arşiv mesajlarını baloncuklara çevirir: art arda araç çağrıları tek bir katlanır satırda toplanır, düşünme gizli. */
 export function toChatItems(messages: readonly SohbetMessage[]): ChatItem[] {
   const out: ChatItem[] = [];
   const calls = new Map<number, ToolCall>();
   let open: ToolCall[] = []; // bu turda sonucu gelmemiş çağrılar
-  for (const m of messages) {
+  for (const m of withoutRewound(messages)) {
     if (m.kind === "thinking") continue;
     if (m.kind === "tool_call" || m.kind === "tool_result") {
       const last = out[out.length - 1];
@@ -405,7 +418,8 @@ export function forgetTerminal(terminalId: string): void {
 export interface AgentTodo { text: string; status: "pending" | "in_progress" | "completed" }
 
 /** Ajanın son yapılacaklar listesi (Claude TodoWrite, Codex update_plan); yoksa null. Yalnız dökümden okunur. */
-export function latestTodos(messages: readonly SohbetMessage[]): AgentTodo[] | null {
+export function latestTodos(all: readonly SohbetMessage[]): AgentTodo[] | null {
+  const messages = withoutRewound(all);
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.kind !== "tool_call" || !m.tool_input_json) continue;

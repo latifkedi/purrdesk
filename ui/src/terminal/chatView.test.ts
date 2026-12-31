@@ -1,7 +1,7 @@
 // Deneysel sohbet görünümü: ajan eşleme, arşiv kimliği, baloncuk dönüşümü ve gönderme durumu.
 import { describe, expect, it } from "vitest";
 import type { Agent, SohbetMessage } from "../lib/protocol.gen";
-import { trimCount, agentForTerminal, archiveIdFor, chatViewEnabled, composerState, keepItems, mergeByIdx, stillWaiting, toChatItems } from "./chatView";
+import { latestTodos, trimCount, agentForTerminal, archiveIdFor, chatViewEnabled, composerState, keepItems, mergeByIdx, stillWaiting, toChatItems } from "./chatView";
 
 const ag = (over: Partial<Agent>): Agent => ({
   session_id: "ABC-1", provider: "claude", state: "your_turn", attention: false, confidence: "certain",
@@ -85,4 +85,23 @@ it("çok uzayan oturumda eski satırlar bir istemin başından düşer", () => {
   expect(many.length - cut).toBeGreaterThanOrEqual(800);
   expect(many.length - cut).toBeLessThan(808);
   expect(trimCount(Array.from({ length: 2000 }, (_, i) => ({ idx: i, role: "assistant", kind: "text", text: "x" })) as SohbetMessage[])).toBe(1200);
+});
+
+describe("/rewind", () => {
+  const u = (idx: number, text: string) => msg({ idx, role: "user", text });
+  const back = (idx: number, to: number) => msg({ idx, role: "system", tool_name: "rewind", text: String(to) });
+
+  it("geri alınan mesajlar sohbette kalmaz; art arda geri sarmada ilk dönülen yer geçerlidir", () => {
+    const rows = [u(0, "bir"), msg({ idx: 1, text: "yanıt 1" }), u(2, "iki"), msg({ idx: 3, text: "yanıt 2" }), back(4, 2), u(5, "üç"), msg({ idx: 6, text: "yanıt 3" })];
+    const texts = (r: SohbetMessage[]) => toChatItems(r).map((x) => ("text" in x ? x.text : x.kind));
+    expect(texts(rows)).toEqual(["bir", "yanıt 1", "üç", "yanıt 3"]);
+    expect(texts([...rows, back(7, 0), u(8, "baştan")])).toEqual(["baştan"]);
+    expect(texts(rows.slice(3))).toEqual(["üç", "yanıt 3"]); // eskisi yüklenmemiş sayfa
+  });
+
+  it("geri alınan turun yapılacaklar listesi de kalkar", () => {
+    const todo = msg({ idx: 1, kind: "tool_call", tool_name: "TodoWrite", tool_input_json: JSON.stringify({ todos: [{ content: "eski iş", status: "pending" }] }) });
+    expect(latestTodos([u(0, "bir"), todo])).toHaveLength(1);
+    expect(latestTodos([u(0, "bir"), todo, back(2, 0), u(3, "iki")])).toBeNull();
+  });
 });

@@ -255,6 +255,16 @@ def _load_obj(raw: bytes, p: Parser) -> dict[str, Any] | None:
     return obj
 
 
+def _istem_mi(msg: Any) -> bool:
+    """Kullanıcının yazdığı mesaj mı (araç sonucu ya da kesinti notu değil)?"""
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if isinstance(content, list):
+        if any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
+            return False
+        content = next((c["text"] for c in content if isinstance(c, dict) and isinstance(c.get("text"), str)), "")
+    return isinstance(content, str) and bool(content.strip()) and not content.startswith("[Request interrupted")
+
+
 class ClaudeParser(Parser):
     provider = "claude"
     KNOWN = {"user", "assistant", "summary", "system", "file-history-snapshot", "attachment", "progress",
@@ -269,6 +279,24 @@ class ClaudeParser(Parser):
         # Claude Code bir API yanıtını içerik bloğu başına ayrı satıra yazar ve aynı `usage`ı her satırda yineler;
         # yanıt kimliği başına sayılmış (girdi, çıktı) tutulur, yalnız artış eklenir. Taramalar arasında imleçte saklanır.
         self._kullanim: dict[str, tuple[int, int]] = {}
+        # Yalnız `komutlar` açıkken: satır kimliği → o satırdan sonraki mesaj sayısı; istemlerin başladığı mesaj sıraları.
+        self._sonrasi: dict[str, int] = {}
+        self._istemler: list[int] = []
+
+    def _geri_sarma(self, obj: dict[str, Any], ts: int | None) -> None:
+        """`/rewind` (Esc Esc) dosyadan satır silmez: sonraki istem, geri dönülen satıra bağlanır. Arada kalan konuşma
+        terminalde yoktur; sohbet görünümü de göstermesin diye kaçıncı mesaja dönüldüğü bildirilir. Bağ yalnız terk edilen
+        parçada bir istem varsa geri sarmadır (paralel araçların sonuçları da dallanır)."""
+        ust = obj.get("parentUuid")
+        if ust is None:
+            kalan = self._istemler[0] if self._istemler else None
+        else:
+            kalan = self._sonrasi.get(ust) if isinstance(ust, str) else None
+        if kalan is not None and self._istemler and self._istemler[-1] >= kalan:
+            self.emit("system", "text", ts, tool_name="rewind", text=str(kalan))
+            while self._istemler and self._istemler[-1] >= kalan:
+                self._istemler.pop()
+        self._istemler.append(len(self.messages))
 
     def kullanim_yukle(self, val: Any) -> None:
         if isinstance(val, dict):
@@ -299,6 +327,19 @@ class ClaudeParser(Parser):
         self._ts(ts)
         if obj.get("isSidechain") is True:
             return
+        if self.komutlar:
+            if (kind == "user" and "parentUuid" in obj and not obj.get("isMeta") and not obj.get("isCompactSummary")
+                    and _istem_mi(obj.get("message"))):
+                self._geri_sarma(obj, ts)
+            try:
+                self._satir(obj, kind, ts)
+            finally:
+                if isinstance(uid := obj.get("uuid"), str):
+                    self._sonrasi[uid] = len(self.messages)
+            return
+        self._satir(obj, kind, ts)
+
+    def _satir(self, obj: dict[str, Any], kind: Any, ts: int | None) -> None:
         if kind == "custom-title":
             for key in ("customTitle", "custom_title", "title", "name"):
                 if isinstance(obj.get(key), str) and obj[key].strip():

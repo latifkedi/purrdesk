@@ -273,6 +273,26 @@ def test_kendi_yanitladigi_komutlar_canli_dokumde_var_arsivde_yok(tmp_path):
     assert arsiv.messages == []
 
 
+def test_rewind_ile_geri_alinan_mesajlar_bildirilir_paralel_araclar_sayilmaz(tmp_path):
+    """Gerçek 2.1.358 dökümü: /rewind satır silmez, sonraki istem geri dönülen satıra (ilk isteme dönülünce hiçbirine) bağlanır."""
+    f = tmp_path / f"{SID}.jsonl"
+    live = LiveTranscripts(lambda *_a: f, "Vault")
+    arac = [{"type": "tool_use", "id": "x1", "name": "Read", "input": {}}]
+    sonuc = [{"type": "tool_result", "tool_use_id": "x1", "content": "tamam"}]
+    f.write_text(_satir("user", "bir", uuid="a", parentUuid=None) + _satir("assistant", arac, uuid="b", parentUuid="a")
+                 + _satir("assistant", "yanıt 1", uuid="c", parentUuid="b") + _satir("user", sonuc, uuid="d", parentUuid="b")
+                 + _satir("user", "iki", uuid="e", parentUuid="c"), "utf-8")
+    assert "rewind" not in [m.tool_name for m in _iste(live).messages]
+    with f.open("a", encoding="utf-8") as h:
+        h.write(_satir("user", "üç", uuid="g", parentUuid="c"))
+    m = _iste(live).messages
+    geri = next(x for x in m if x.tool_name == "rewind")
+    assert (geri.role, m[-1].text) == ("system", "üç") and m[int(geri.text) - 1].text == "yanıt 1"
+    with f.open("a", encoding="utf-8") as h:
+        h.write(_satir("user", "baştan", uuid="h", parentUuid=None))
+    assert [x.text for x in _iste(live).messages if x.tool_name == "rewind"][-1] == "0"
+
+
 def test_canli_dokum_sirri_maskeler_ozel_klasoru_gostermez(tmp_path):
     f = tmp_path / f"{SID}.jsonl"
     live = LiveTranscripts(lambda *_: f, "kasa")
