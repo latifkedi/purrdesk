@@ -25,10 +25,6 @@
 .needs-you-actions { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
 .needs-you-fold { display: flex; justify-content: flex-start; }
 
-/* ---------- Blok 2 & 3 düzeni ---------- */
-.home-control-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: var(--sp-5); align-items: start; min-width: 0; }
-@media (max-width: 1100px) { .home-control-grid { grid-template-columns: minmax(0, 1fr); } }
-.home-launch-quota { display: grid; gap: var(--sp-4); min-width: 0; }
 
 /* ---------- Üst sıra: canlı cümle + Odak | halka ---------- */
 .home-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); gap: var(--grid-gap); align-items: stretch; min-width: 0; }

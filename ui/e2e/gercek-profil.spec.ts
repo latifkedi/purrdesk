@@ -20,7 +20,7 @@ test.afterEach(async ({ page }, info) => { if (info.status !== info.expectedStat
 test("güven sorusundan sonra oturum hazır olur; sohbetten istem, araç ve yanıt görünür", async ({ page }) => {
   test.setTimeout(150_000);
   await open(page, "#/ayarlar/genel");
-  await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.side[data-conn="online"]')).toBeVisible({ timeout: 30_000 });
   // Araç sürümü sorgusu (15 sn kadar) sürerken ayar kaydedilir ve proje sayfası dolar; eskiden hepsi onu bekliyordu.
   await setSetting(page, "setup_dismissed", true); // geç gelen kurulum penceresi klavye adımlarını yutmasın
   const sw = page.getByRole("switch", { name: /Sohbet görünümü/ });
@@ -176,7 +176,7 @@ test("art arda izin sorularında çift tıklama ikinci soruyu onaylamaz; dar pen
 test("şablonun çok satırlı ilk istemi olduğu gibi ulaşır; daemon yeniden başlayınca iki oturum da geri gelir", async ({ page }) => {
   test.setTimeout(240_000);
   await open(page, "#/terminaller");
-  await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.side[data-conn="online"]')).toBeVisible({ timeout: 30_000 });
   await page.evaluate(async () => {
     const path = "/src/app/connection.ts";
     const { client } = await import(/* @vite-ignore */ path);

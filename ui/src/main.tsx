@@ -13,6 +13,7 @@ import { App } from "./app/App";
 import "./design/ince.css";
 import "./design/sohbet.css";
 import "./design/derinlik.css";
+import "./design/kontrast.css";
 import { startSpotlight } from "./lib/spotlight";
 import { applyDocumentLang } from "./lib/dil";
 import { insideTauri, syncShellLang } from "./lib/daemon";

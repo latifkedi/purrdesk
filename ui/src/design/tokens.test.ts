@@ -334,3 +334,22 @@ describe("v3 imza katmanı (murekkep.css)", () => {
     expect(css).not.toMatch(/transition:[^;]*\b(top|left|width|height)\b/);
   });
 });
+
+describe("v7 kontrast katmanı (kontrast.css)", () => {
+  const css = read("kontrast.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  it("yalnız token kullanır, sonsuz animasyon ve düzen animasyonu yok", () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\brgb\(/i);
+    expect(css).not.toMatch(/\binfinite\b/);
+    expect(css).not.toMatch(/transition:[^;]*\b(top|left|width|height)\b/);
+  });
+  it("her yeni hareketin hareketi azalt karşılığı var", () => {
+    for (const sel of ["\\.main:has\\(\\.home-hero\\)::after", "\\.home-card", "\\.chat-msg\\[data-role=\"user\"\\]\\[data-new\\]"]) {
+      expect(css).toMatch(new RegExp(`:root\\[data-reduce-motion="true"\\] ${sel}`));
+      expect(css).toMatch(new RegExp(`@media \\(prefers-reduced-motion: reduce\\) \\{ ${sel}`));
+    }
+  });
+  it("kullanıcının mesajı ajanınkinden ters zeminle ayrılır; araç çıktısı kullanıcı sayılmaz", () => {
+    expect(css).toMatch(/\.chat-msg\[data-role="user"\] \.chat-bubble, \.sohbet-msg\[data-role="user"\]:not\(\[data-kind="tool_result"\][^{]*\{[^}]*background: var\(--accent\); color: var\(--on-accent\)/);
+  });
+});

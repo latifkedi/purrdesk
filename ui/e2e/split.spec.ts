@@ -10,6 +10,7 @@ import type { Page } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
 import { DAEMON_RUN, skipFirstSetup } from "./daemonRun";
 import { freePort } from "./freePort";
+import { baslatPenceresi } from "./baslatPenceresi";
 
 const SHOTS = process.env.MASA_SHOTS ?? "e2e/__screenshots__";
 const KEY = "terminal_layout";
@@ -275,7 +276,7 @@ test.describe("gerçek daemon: bölme ve düzen geri yükleme", () => {
     test.setTimeout(150_000);
     await skipFirstSetup(page);
     await open(page, info.port, info.token, "#/");
-    await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
+    await (await baslatPenceresi(page)).getByRole("button", { name: /PowerShell/ }).click();
     await expect(panes(page)).toHaveCount(1);
     await expect.poll(async () => (await liveTerms(page)).length).toBe(1);
     // yan yana böl, sonra alt alta böl (3 bölme; yerlerini Purrdesk seçer)

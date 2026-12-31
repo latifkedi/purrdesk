@@ -188,17 +188,16 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
 
   if (live.length === 0 && finished.length === 0) return null;
   return (
-    <div className="home-strips list-motion" aria-label={t("Durum şeritleri", "Status strips")}>
+    <section className="home-card" aria-label={t("Durum şeritleri", "Status strips")}>
+      <div className="home-card-head">
+        <h2>{TR.ana.ajanlar}</h2>
+        <span className="meta faint">
+          {live.length} {t("etkin", "active")}{attnCount > 0 ? ` · ${attnCount} ${t("seni bekliyor", "waiting for you")}` : ""}
+        </span>
+      </div>
+      <div className="home-card-body">
       {live.length > 0 && (
-        <div className="strip-slot strip-stack" role="region" aria-label={t("Ajan şeridi", "Agent strip")} data-attn={attnCount > 0}>
-          <div className="strip-head">
-            <span className="row">
-              <h2 className="section-label">{TR.ana.ajanlar}</h2>
-              <span className="meta">
-                {live.length} {t("etkin ajan", live.length === 1 ? "active agent" : "active agents")}{attnCount > 0 ? ` · ${attnCount} ${t("senden bir şey bekliyor", attnCount === 1 ? "needs something from you" : "need something from you")}` : ""}
-              </span>
-            </span>
-          </div>
+        <div className="strip-slot" role="region" aria-label={t("Ajan şeridi", "Agent strip")} data-attn={attnCount > 0}>
           <div className="agent-strip-list list-motion" role="list">
             {visibleLive.map((r, i) => <Row key={r.key} r={r} now={now} index={i} {...rowProps(r)} />)}
           </div>
@@ -231,6 +230,7 @@ export function HomeStrips({ activity }: { activity?: readonly ActivityItem[] } 
           )}
         </div>
       )}
-    </div>
+      </div>
+    </section>
   );
 }

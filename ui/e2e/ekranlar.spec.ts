@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
+import { baslatPenceresi } from "./baslatPenceresi";
 
 const SHOTS = process.env.MASA_SHOTS ?? "e2e/__screenshots__";
 const open = (page: Page, port = MOCK_PORT) => page.goto(`/?port=${port}&token=${MOCK_TOKEN}`);
@@ -29,10 +30,25 @@ test("1 ana sayfa özeti; Paneller sayfası yok, panel ızgarası ana ekranda de
   await open(page);
   await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
   await expect(page.getByRole("region", { name: "Özet" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Hızlı başlat ve kota" })).toContainText("Ajan başlat");
+  await expect(page.getByRole("region", { name: "Özet" }).getByRole("button", { name: "Ajan başlat" })).toBeVisible();
+  // Tek ekran: 1280x800 pencerede ana sayfa kaydırma istemez; iki kart aynı en ve boydadır.
   await expect(page.getByRole("region", { name: "Proje kartları" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Açık görevler" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Limit durumu paneli" })).toHaveCount(0);
+  for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    const olcu = await page.evaluate(() => {
+      const view = document.querySelector(".view") as HTMLElement;
+      const kartlar = [...document.querySelectorAll(".home-card")].map((k) => k.getBoundingClientRect());
+      return {
+        tasma: view.scrollHeight - view.clientHeight, alt: Math.max(...kartlar.map((k) => k.bottom)) - view.getBoundingClientRect().bottom,
+        en: kartlar.map((k) => Math.round(k.width)), boy: kartlar.map((k) => Math.round(k.height)), ust: kartlar.map((k) => Math.round(k.top)),
+      };
+    });
+    expect(olcu.tasma, `${size.width}x${size.height}: ana ekran kaydırma istiyor`).toBeLessThanOrEqual(1);
+    expect(olcu.alt, "kartlar ekranın altına taşıyor").toBeLessThanOrEqual(0);
+    for (const dizi of [olcu.en, olcu.boy, olcu.ust]) expect(Math.max(...dizi) - Math.min(...dizi), JSON.stringify(olcu)).toBeLessThanOrEqual(1);
+  }
   await expect(page.getByRole("button", { name: "Paneller", exact: true })).toHaveCount(0);
   await shot(page, "1-ana-sayfa");
   // v3: Paneller sayfası kalktı; eski adres ana ekrana düşer, panel kartı ızgarası yoktur.
@@ -48,7 +64,7 @@ test("1 ana sayfa özeti; Paneller sayfası yok, panel ızgarası ana ekranda de
 test("2 ajan başlat alanı görünür; şef varsayılan, proje seçilebilir", async ({ page }) => {
   await open(page);
   // P26 + v5: ana ekranda tek satır: hedef kutusu + düğmeler; sol çubukta tek "Yeni terminal"
-  const box = page.getByRole("region", { name: "Hızlı başlat ve kota" });
+  const box = await baslatPenceresi(page);
   const target = box.getByRole("combobox", { name: "Başlatma hedefi" });
   await expect(target).toHaveValue("");
   await expect(box.getByRole("button", { name: /Claude/ })).toBeVisible();
@@ -66,7 +82,7 @@ test("Claude düğmesi terminal.open çağırır ve terminaller sayfasına geçe
   page.on("websocket", (ws) => { if (ws.url().endsWith("/ws/control")) ws.on("framesent", (f) => sent.push(JSON.parse(String(f.payload)))); });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Ana ekran", level: 1 })).toBeVisible();
-  await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /Claude/ }).click();
+  await (await baslatPenceresi(page)).getByRole("button", { name: /Claude/ }).click();
   await expect(page.getByRole("region", { name: "Terminal alanı" })).toBeVisible();
   const call = sent.find((m) => m.cmd === "terminal.open");
   expect(call?.data).toEqual({ profile: "claude", project_id: null });

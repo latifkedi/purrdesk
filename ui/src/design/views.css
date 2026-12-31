@@ -930,10 +930,10 @@ button.wt-term:hover { color: var(--text); border-color: var(--line-strong); }
 .wizard-profile-card.is-selected { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* P48/P49: dahili tarayıcı bölmesi, araç çubuğu ve geçmiş diyaloğu (yalnız token) */
-.pane-tools .browser-open-btn { width: auto; padding: 0 var(--sp-2); gap: var(--sp-1); }
+.pane-tools :is(.browser-open-btn, .pane-add-btn) { width: auto; padding: 0 var(--sp-2); gap: var(--sp-1); }
 @media (max-width: 780px) {
-  .pane-tools .browser-open-btn { width: var(--control-h); padding: 0; }
-  .pane-tools .browser-open-btn > span { display: none; }
+  .pane-tools :is(.browser-open-btn, .pane-add-btn) { width: var(--control-h); padding: 0; }
+  .pane-tools :is(.browser-open-btn, .pane-add-btn) > span { display: none; }
 }
 @media (max-width: 640px) {
   .term-bar { height: auto; flex-wrap: wrap; row-gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); }

@@ -34,7 +34,7 @@ async function openAgent(page: Page, group: string): Promise<void> {
 test("ana klasörde ve worktree'de iki ajan: iş commit'lenir, birleştirme ana klasördeki ajanı haber verir", async ({ page }) => {
   test.setTimeout(240_000);
   await open(page, "#/ayarlar/genel");
-  await expect(page.getByText("Daemon bağlı").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.side[data-conn="online"]')).toBeVisible({ timeout: 30_000 });
   await setSetting(page, "setup_dismissed", true);
   await setSetting(page, "experimental_chat_view", true);
   await page.evaluate(() => { location.hash = "#/proje/alfa"; });

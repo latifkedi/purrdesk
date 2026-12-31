@@ -5,7 +5,6 @@
 import { ChevronDown, ChevronRight, FolderKanban, Gauge, ListChecks, SquareTerminal, Workflow } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { memo, useMemo, useState } from "react";
-import { LaunchPanel } from "../../components/Launch";
 import { Dot, WorkerText, Icon } from "../../components/ui";
 import { describeAgentRow, isFinishedAgent, projectAgentDots, readTabNames } from "../../lib/agents";
 import { AGENT_LABEL, formatPct, isClosedTaskStatus, shortTitle, taskProjectName } from "../../lib/format";
@@ -186,12 +185,14 @@ const HomeActivityLive = memo(function HomeActivityLive() {
         <HomeHero activity={activity} />
         <UsageRing />
       </div>
-      <MemoRestoreCard />
-      <MemoWhatsNew />
-      <MemoCrashBadge />
-      <HomeStrips activity={activity} />
     </>
   );
+});
+
+/** Ajanlar kartı; ajan yokken yer kaplamaz, öteki iki kart alanı eşit paylaşır. */
+const HomeAgents = memo(function HomeAgents() {
+  const activity = useHomeActivity();
+  return <HomeStrips activity={activity} />;
 });
 
 export function Home() {
@@ -224,17 +225,19 @@ export function Home() {
   const attnIds = new Set(attention.flatMap((a) => (a.project_id ? [a.project_id] : [])));
 
   return (
-    <div className="view-pad home-pad" data-testid="agent-control-center">
+    <div className="view-pad home-pad" data-testid="agent-control-center" data-sigar="">
       {/* Blok 1: canlı cümle + odak kartı (sıradaki ilk bekleyen). Diğer bekleyenler ajan listesinin başında; ayrı kutu yok (v5). */}
       <HomeActivityLive />
 
       {/* Blok 2: Etkin Ajanlar ve Projeler */}
-      <div className="home-control-grid">
-        <section className="group" aria-label={t("Proje kartları", "Project cards")} data-tour="home-projects">
-          <div className="group-head">
-            <h2 className="section-label">{t("Projeler", "Projects")}</h2>
+      <div className="home-cards">
+        <HomeAgents />
+        <section className="home-card" style={{ "--i": 1 } as React.CSSProperties} aria-label={t("Proje kartları", "Project cards")} data-tour="home-projects">
+          <div className="home-card-head">
+            <h2>{t("Projeler", "Projects")}</h2>
             <span className="meta faint">{sorted.length} · {t("son harekete göre", "by latest activity")}</span>
           </div>
+          <div className="home-card-body">
           {shownProjects.length === 0 ? (
             <div className="box"><span className="faint">{t("Henüz proje yok · vault'ta projeler/<Proje>/<Proje>.md kartı açınca burada görünür", "No projects yet · they show up here once you add a projeler/<Project>/<Project>.md card to the vault")}</span></div>
           ) : (
@@ -357,14 +360,15 @@ export function Home() {
               )}
             </div>
           )}
+          </div>
         </section>
 
-        <section className="group" aria-label={t("Açık görevler", "Open tasks")}>
-          <div className="group-head">
-            <h2 className="section-label">{t("Açık görevler", "Open tasks")}</h2>
+        <section className="home-card" style={{ "--i": 2 } as React.CSSProperties} aria-label={t("Açık görevler", "Open tasks")}>
+          <div className="home-card-head">
+            <h2>{t("Açık görevler", "Open tasks")}</h2>
             <span className="meta faint">{freshCount}{open.length > freshCount ? ` · ${open.length - freshCount} ${t("eski", "old")}` : ""}</span>
           </div>
-          <div className="box">
+          <div className="home-card-body">
             <TaskBoard tasks={open} now={now} cap={HOME_TASK_CAP} onMore={() => go("panel", { panelId: "tasks" })}
               onOpen={(t) => {
                 // Pano hücresi `[[Hedef|takma]]` olabilir; Şefler sayfasıyla aynı eşleştirme.
@@ -378,14 +382,11 @@ export function Home() {
         </section>
       </div>
 
-      {/* Blok 3: Hızlı Başlat ve Kota Şeridi */}
-      <section aria-label={t("Hızlı başlat ve kota", "Quick start and quota")} className="home-launch-quota">
-        <div className="launch-box" data-row="true">
-          <h2 className="section-label">{t("Ajan başlat", "Start agent")}</h2>
-          <LaunchPanel row />
-        </div>
-        <BudgetStrip />
-      </section>
+      {/* Yalnız gerekince görünenler: önceki oturum, yenilikler, kilitlenme, bütçe ve kota. Başlatma üstteki düğmede (şerit kaldırıldı). */}
+      <MemoRestoreCard />
+      <MemoWhatsNew />
+      <MemoCrashBadge />
+      <BudgetStrip />
     </div>
   );
 }

@@ -83,7 +83,9 @@ describe("v0.3 Ayarlar sekmeleri ve CSS taşma/hareket korumaları", () => {
 
   it("home.css ve layout.css: kontrol merkezi ızgarası, proje sütunları hizalı, reduced-motion halkayı durdurur", () => {
     const homeCss = readFileSync(new URL("./home.css", import.meta.url), "utf8");
-    expect(homeCss).toMatch(/\.home-control-grid\s*\{[^}]*grid-template-columns:/);
+    // Ajanlar, Projeler ve Açık görevler: eşit en (minmax(0, 1fr)) ve eşit boy (stretch) kartlar.
+    const kontrast = readFileSync(new URL("../../design/kontrast.css", import.meta.url), "utf8");
+    expect(kontrast).toMatch(/\.home-cards\s*\{[^}]*grid-auto-columns: minmax\(0, 1fr\);[^}]*align-items: stretch;/);
     expect(homeCss).toMatch(/\.needs-you-main\s*\{[^}]*grid-template-columns:/);
     expect(homeCss).toMatch(/\.home-pad\s+\.proj-row-chevron\s*\{\s*grid-column:\s*6;/);
     expect(homeCss).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.ring-arc\s*\{\s*animation:\s*none;/);

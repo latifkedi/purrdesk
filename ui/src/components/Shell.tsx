@@ -100,7 +100,7 @@ export function Sidebar() {
     </button>
   );
   return (
-    <nav className="side" aria-label={t("Görünümler", "Views")} data-tour="sidebar" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+    <nav className="side" data-conn={conn} aria-label={t("Görünümler", "Views")} data-tour="sidebar" aria-hidden={hidden || undefined} inert={hidden || undefined}>
       <div className="side-top" data-tauri-drag-region>
         {/* Marka düğme değil: sürükleme bölgesi kalır, "Ana ekran"/"Masa" adlı düğmelerle karışmaz (e2e adları). */}
         <div className="side-brand" data-tauri-drag-region>
@@ -119,13 +119,14 @@ export function Sidebar() {
       </div>
       <div className="side-foot">
         {item("settings", t("Ayarlar", "Settings"), Settings)}
-        <div className="side-status" role="status">
-          <Dot tone={conn === "online" ? "green" : conn === "connecting" ? "gray" : "red"} pulse={conn === "connecting"} />
+        {/* Bağlantı iyiyken yazı yok (Cebrail, 31.12.2026); koparsa ya da kurulurken burada söylenir. */}
+        {conn !== "online" && <div className="side-status" role="status">
+          <Dot tone={conn === "connecting" ? "gray" : "red"} pulse={conn === "connecting"} />
           {/* P26: kopma iletisi tek yerde (burada); üst çubuk ayrıca yazmaz */}
           <span className="side-label">
-            {conn === "online" ? t("Daemon bağlı", "Daemon connected") : everOnline ? t("Bağlantı koptu · yeniden bağlanıyor", "Connection lost · reconnecting") : conn === "connecting" ? t("Bağlanıyor", "Connecting") : t("Daemon bağlı değil", "Daemon not connected")}
+            {everOnline ? t("Bağlantı koptu · yeniden bağlanıyor", "Connection lost · reconnecting") : conn === "connecting" ? t("Bağlanıyor", "Connecting") : t("Daemon bağlı değil", "Daemon not connected")}
           </span>
-        </div>
+        </div>}
       </div>
     </nav>
   );

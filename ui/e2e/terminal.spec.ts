@@ -10,6 +10,7 @@ import type { Page, WebSocket as PwSocket } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
 import { DAEMON_RUN, skipFirstSetup } from "./daemonRun";
 import { freePort } from "./freePort";
+import { baslatPenceresi } from "./baslatPenceresi";
 
 // Ekran görüntüleri: MASA_SHOTS verilirse oraya (ör. vault .runtime), yoksa depodaki klasöre.
 const SHOTS = process.env.MASA_SHOTS ?? "e2e/__screenshots__";
@@ -321,7 +322,7 @@ test.describe("gerçek daemon", () => {
     test.setTimeout(120_000);
     await skipFirstSetup(page);
     await open(page, info.port, info.token, "#/");
-    await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /PowerShell/ }).click();
+    await (await baslatPenceresi(page)).getByRole("button", { name: /PowerShell/ }).click();
     await expect(page.locator(".xterm-box:not([hidden]) .xterm")).toBeVisible();
     await expect.poll(() => screenText(page), { timeout: 30_000 }).toMatch(/PS .*>/);
     await focusTerm(page);

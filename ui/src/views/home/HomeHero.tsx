@@ -1,9 +1,9 @@
 // v0.3 ana ekran üst katmanı: canlı cümle + Odak kartı (seni bekleyen ajan) ve halka kullanım göstergesi.
 // Veri store'dan; izin yanıtı için daemon komutu olmadığından tek eylem "Terminale git" (sahte İzin ver/Reddet yok).
-import { ArrowRight, Gauge } from "lucide-react";
+import { ArrowRight, Gauge, Plus } from "lucide-react";
 import { useMemo } from "react";
 import { openAgentTarget } from "../../app/actions";
-import { Dot, Icon, Kbd } from "../../components/ui";
+import { Dot, Icon } from "../../components/ui";
 import { RollNumber, RollText } from "../../components/RollNumber";
 import { attentionGoLabel, describeAgentRow, normalizeTsMs, readTabNames, sortAttention } from "../../lib/agents";
 import { ago, formatPct, isClosedTaskStatus } from "../../lib/format";
@@ -41,11 +41,11 @@ function FocusCard({ activity, now }: { activity: readonly ActivityItem[]; now: 
           <b>{row.name}</b>
           <span className="focus-badge">{row.badge}</span>
           <span className="focus-since mono" title={TR.ana.bekliyorSuredir}>{ago(normalizeTsMs(top.since), now)}</span>
+          {more > 0 && <span className="meta faint focus-more" title={comboOf("attention") ? `${TR.ana.digerBekleyen(more)} (${comboOf("attention")})` : undefined}>· {TR.ana.digerBekleyen(more)}</span>}
         </span>
         <span className="focus-what mono" title={row.tooltip}>{detail}</span>
       </div>
       <div className="focus-actions">
-        {more > 0 && <span className="meta faint focus-more">{TR.ana.digerBekleyen(more)}{comboOf("attention") && <> · <Kbd>{comboOf("attention")}</Kbd></>}</span>}
         {goLabel ? (
           <button type="button" className="btn" data-variant="attn" onClick={() => openAgentTarget(top)}
             aria-label={`${row.name}: ${goLabel.toLocaleLowerCase(uiLocale())}`}>
@@ -69,7 +69,12 @@ export function HomeHero({ activity }: { activity: readonly ActivityItem[] }) {
   const openTerms = terminals.filter((t) => t.status === "running").length;
   return (
     <section className="home-hero" aria-label={TR.ana.ozet} data-attn={counts.waiting > 0} data-isik={counts.waiting > 0 ? "bekliyor" : counts.working > 0 ? "calisiyor" : undefined}>
-      <p className="hero-date">{heroDate(now)}</p>
+      <div className="hero-top">
+        <p className="hero-date">{heroDate(now)}</p>
+        <button type="button" className="btn hero-launch" data-variant={counts.waiting > 0 ? "default" : "primary"} onClick={() => useStore.getState().set({ launchOpen: true })}>
+          <Icon as={Plus} size={15} />{L("Ajan başlat", "Start agent")}
+        </button>
+      </div>
       <h1 className="page-title page-title-home">
         <span className="sr-only">{L("Ana ekran: ", "Home: ")}</span>{liveSentence(counts)}
       </h1>

@@ -213,8 +213,8 @@
 /* ---------- Dar pencere (960 px) ---------- */
 :is(.term-bar, .term-status, .page-head) .btn { white-space: nowrap; }
 @media (max-width: 1200px) {
-  .term-bar .pane-tools .browser-open-btn { width: auto; padding: 0; }
-  .term-bar .pane-tools .browser-open-btn > span { display: none; }
+  .term-bar .pane-tools :is(.browser-open-btn, .pane-add-btn) { width: auto; padding: 0; }
+  .term-bar .pane-tools :is(.browser-open-btn, .pane-add-btn) > span { display: none; }
 }
 .term-status > .btn { flex: none; }
 .term-status .ctx-badge { flex: none; }

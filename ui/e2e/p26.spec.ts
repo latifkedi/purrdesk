@@ -3,6 +3,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
+import { baslatPenceresi } from "./baslatPenceresi";
 
 const SHOTS = process.env.MASA_SHOTS ?? "e2e/__screenshots__";
 const shot = async (page: Page, name: string) => {
@@ -67,7 +68,7 @@ async function mockDaemon(page: Page) {
 test("P26: terminal çubuğu tek satır, + Yeni menüsü Ctrl+Shift+T ile açılır, sekme kapatma geri alınır", async ({ page }) => {
   const calls = await mockDaemon(page);
   await page.goto(`/?port=${MOCK_PORT}&token=${MOCK_TOKEN}#/`);
-  await page.getByRole("region", { name: "Hızlı başlat ve kota" }).getByRole("button", { name: /^PowerShell/ }).click();
+  await (await baslatPenceresi(page)).getByRole("button", { name: /^PowerShell/ }).click();
   await expect(page.getByRole("tab", { name: /pwsh 1/ })).toBeVisible();
 
   const bar = page.locator(".term-bar");

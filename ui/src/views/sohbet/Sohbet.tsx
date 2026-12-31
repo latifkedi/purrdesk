@@ -87,7 +87,8 @@ export function HitRow({ hit, copy, active, onSelect }: {
 
 export const MessageCard = memo(function MessageCard({ m, copy, highlight }: { m: SohbetMessage; copy: SohbetCopy; highlight?: boolean }) {
   const inputPretty = useMemo(() => (m.kind === "tool_call" ? prettyJson(m.tool_input_json) : ""), [m.kind, m.tool_input_json]);
-  const roleLabel = m.role === "user" ? copy.rolKullanici
+  // Araç çıktısı kayıtta "user" rolüyle gelir; kullanıcının yazdığı değildir.
+  const roleLabel = m.kind === "tool_result" ? copy.rolArac : m.role === "user" ? copy.rolKullanici
     : m.role === "assistant" ? copy.rolAjan
       : m.role === "tool" ? copy.rolArac : m.role;
   const head = (
