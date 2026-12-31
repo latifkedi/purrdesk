@@ -155,7 +155,7 @@ cargo test
 - **A stuck old daemon:**
   Only one daemon runs per installation (`data/runtime/daemon.lock`). If an old `pythonw.exe` / `python.exe` (`masa_daemon`) process stops responding, end it from Task Manager or PowerShell (`Stop-Process`) and open Purrdesk again.
 - **"Daemon is not running" screen:**
-  The interface shows it when the shell could not start the daemon within 5 seconds or the connection dropped:
+  The interface shows it when the connection to the daemon drops. If the shell cannot get the daemon ready within 30 seconds, the screen is titled "Purrdesk could not start" and shows the reason. In both cases:
   - Make sure `.venv\Scripts\pythonw.exe` exists and the `masa_daemon` package is installed in `.venv`.
   - Use **Try again** to reconnect, or **Open log** to read the error log.
 - **Log folder (`data/logs`):**

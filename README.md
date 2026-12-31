@@ -190,15 +190,17 @@ More detail (in Turkish): [`docs/hook-kurulum.md`](docs/hook-kurulum.md).
 1. `daemon`: `pytest` unit and integration tests
 2. `ui`: strict `tsc` check of the generated protocol types (`protocol.gen.ts`)
 3. `ui`: `tsc --noEmit`, `eslint` and `vitest run`
-4. `shell`: `cargo clippy --release -- -D warnings` (builds `ui/dist` first if needed)
-5. `protocol`: `tools/gen_protocol.py --check` to confirm the schema and types are up to date
+4. `shell`: `cargo clippy --release -- -D warnings` and `cargo test` (builds `ui/dist` first if needed)
+5. `ui`: Playwright end-to-end tests (they use Microsoft Edge)
+6. `tools/surum.py --check` to confirm the version numbers match
+7. `protocol`: `tools/gen_protocol.py --check` to confirm the schema and types are up to date
 
 ```powershell
 cd <REPO_PATH>
 .\kontrol.cmd
 ```
 
-Shell unit tests run separately with `cargo test` in `shell\src-tauri`.
+To run only the shell unit tests, use `cargo test` in `shell\src-tauri`.
 
 The full developer guide is [DEVELOPMENT.md](DEVELOPMENT.md) (also in Turkish: [GELISTIRME.md](GELISTIRME.md)).
 
@@ -207,7 +209,7 @@ The full developer guide is [DEVELOPMENT.md](DEVELOPMENT.md) (also in Turkish: [
 - **Daemon port.** The port is not fixed: each Windows user and installation gets its own port in the 38400-39399 range, so two users on one PC never collide. The real port is in `data/runtime/daemon.json`. `[daemon] port` in `masa.local.toml` is only a preference; if it is taken, Purrdesk falls back to an automatic port.
 - **No free port found.** Every candidate port is used by other programs. Set a free port with `[daemon] port` in `masa.local.toml` and restart Purrdesk.
 - **A stuck old daemon.** Only one daemon runs per installation (`data/runtime/daemon.lock`). If an old `pythonw.exe` or `python.exe` (`masa_daemon`) process stops responding, end it from Task Manager or with `Stop-Process`, then open Purrdesk again.
-- **"Daemon is not running" screen.** Shown when the shell could not start the daemon within 5 seconds or the connection dropped. Make sure `.venv\Scripts\pythonw.exe` exists and the `masa_daemon` package is installed in `.venv`, then use the retry button or open the log from the same screen.
+- **"Daemon is not running" screen.** Shown when the connection to the daemon drops. If the shell cannot get the daemon ready within 30 seconds, the screen is titled "Purrdesk could not start" and shows the reason. Make sure `.venv\Scripts\pythonw.exe` exists and the `masa_daemon` package is installed in `.venv`, then use the retry button or open the log from the same screen.
 - **Logs.** Shell and daemon logs are in `<REPO_PATH>\data\logs\` (`shell.log` and others). Session tokens, prompt text and terminal output are never written to logs.
 
 ## FAQ

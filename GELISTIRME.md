@@ -151,7 +151,7 @@ cargo test
 - **Takılı kalmış eski daemon:**
   Aynı kurulumda tek daemon çalışır (`data/runtime/daemon.lock`). Eski bir `pythonw.exe` / `python.exe` (`masa_daemon`) süreci yanıt vermiyorsa Görev Yöneticisi'nden veya PowerShell'den (`Stop-Process`) sonlandırıp Purrdesk'i tekrar açın.
 - **"Daemon çalışmıyor" ekranı:**
-  Kabuk daemon'u 5 saniye içinde başlatamadıysa veya bağlantı koptuysa arayüzde bu ekran görünür:
+  Daemon bağlantısı koptuğunda arayüzde bu ekran görünür. Kabuk daemon'u 30 saniye içinde hazır edemezse ekranın başlığı "Purrdesk başlatılamadı" olur ve nedeni gösterilir. İki durumda da:
   - `.venv\Scripts\pythonw.exe` dosyasının var olduğundan ve `masa_daemon` paketinin `.venv` içine kurulu olduğundan emin olun.
   - Ekrandaki **Yeniden Dene** düğmesiyle bağlantıyı tazeleyin veya **Günlüğü aç** düğmesiyle hata kaydını inceleyin.
 - **Günlük klasörü (`data/logs`):**

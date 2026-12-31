@@ -167,7 +167,7 @@ Run persistent agent terminals (Claude Code, Antigravity, Codex), track your Mar
 ## Requirements
 - Windows 10 / 11 (64-bit, ConPTY + WebView2)
 - Installer includes embedded Python runtime (no global package installs).
-- For development: Python 3.14+ (`.venv`), Node.js 20+, Rust stable (MSVC).
+- For development: Python 3.14+ (`.venv`), Node.js 22.22.2+ (or 24.15.0+, 26+), Rust stable (MSVC).
 
 ## Quick Start (Development)
 ```powershell
@@ -189,13 +189,6 @@ Until open-source Authenticode signing (SignPath Foundation) is active, Windows 
 
 ---
 
-## 5. Lisans Önerisi (Yalnız Öneri — `LICENSE` Dosyası Henüz Eklenmedi)
+## 5. Lisans
 
-Public depoya geçmeden önce köke tek bir OSI onaylı `LICENSE` dosyası eklemeniz gerekir (SignPath Foundation başvurusu için de OSI lisansı şarttır). İki ana seçenek:
-
-| Lisans | Özet | Artılar | Dikkat Edilecekler |
-|---|---|---|---|
-| **MIT** *(Önerilen — en sade)* | Telif bildirimi korunduğu sürece ticari/kişisel serbest kullanım, değişiklik ve dağıtım. | Çok kısa, geliştirici dostu, Masa'nın kendi skill'lerinde hâlihazırda MIT kullanılıyor (`U5`), sıfır sürtünme. | Açık patent hibesi maddesi içermez. |
-| **Apache-2.0** *(Kurumsal/patent korumalı)* | MIT'e benzer serbest kullanım + açık patent hibesi ve değişiklik bildirimi zorunluluğu. | Katkıcı ve kullanıcılar için net patent koruması; büyük açık kaynak projelerde standart. | Lisans metni daha uzun; dağıtılan paketlerde `NOTICE` bakımını gerektirir. |
-
-**Öneri:** Masa'nın kendi paketlenmiş skill'leri zaten **MIT** ile işaretlendiği için tüm proje genelinde tutarlılık adına **MIT** ile başlamak en sade seçimdir; ileride dış katkıcı sayısı artıp patent güvencesi önem kazanırsa **Apache-2.0** tercih edilebilir. Karar verdikten sonra seçilen lisans metnini repo köküne `LICENSE` olarak ekleyin.
+Proje MIT lisanslıdır; metin depo kökündeki `LICENSE` dosyasındadır. Ad ve logo `TRADEMARKS.md` kapsamındadır.
