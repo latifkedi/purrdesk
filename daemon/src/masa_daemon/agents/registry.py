@@ -28,6 +28,7 @@ POLL_INTERVAL_S = 5.0
 FAST_POLL_S = 1.0
 # Yeni açılan terminalde ajanın süreci birkaç saniyede belirir: sohbet görünümü "ajan yok" demesin diye o süre sık bakılır.
 NEW_TERMINAL_S = 20.0
+CLI_RARE_S = 30.0
 MAX_AGENTS = 256
 MAX_SUBAGENT_IDS = 256
 FINAL_TTL_MS = 60 * 60 * 1000
@@ -714,25 +715,74 @@ class AgentRegistry:
         e.status_at = max(e.status_at, changed_at)
         if not (ended or status in ("busy", "waiting")) or (e.state == target and not missed):
             return False
+        if ended and e.state == "error" and not missed:
+            return False  # tur hatayla bitti; yeni istem gelene kadar öyle görünür
         done = ended and (missed or e.state in ("running", "tool", "permission"))
         if done:
             e.turns_done += 1
         old = e.state
-        e.state, e.updated_at, e.idle_since = target, now, None
+        e.state, e.updated_at, e.idle_since, e.error_reason = target, now, None, None
         e.attention = target in state.ATTENTION and not e.silent and (status in _PROC_ATTENTION or old != "starting")
         e.attention_since = now if e.attention else None
         self.hub.publish("agent.updated", e.model())
         # Hook'suz oturumda istemin ve tur sonunun haberi yalnız buradan gelir: başlık tazelenir, "Mühürle ve kapat" bitebilir.
         kind = "turn.end" if done else "prompt" if status == "busy" and old != "permission" else "ask" if status == "waiting" else "poll"
+        later = done and e.terminal_id is not None and self.session_file is not None and self._spawn_check(e)
         if self.on_state is not None and e.terminal_id:
             with contextlib.suppress(Exception):
-                self.on_state(e.terminal_id, e.state, kind)
+                if missed:  # başı da sonu da iki yoklama arasında kalan tur
+                    self.on_state(e.terminal_id, "running", "prompt")
+                if not later:
+                    self.on_state(e.terminal_id, e.state, kind)
         self._schedule_context(e.session_id)
         return True
 
+    def _spawn_check(self, e: _Entry) -> bool:
+        try:
+            task = asyncio.get_running_loop().create_task(self._check_failed(e.session_id, e.turns_done))
+        except RuntimeError:
+            return False  # olay döngüsü yok (eşzamanlı test)
+        self._ctx_tasks.add(task)
+        task.add_done_callback(self._ctx_tasks.discard)
+        return True
+
+    async def _check_failed(self, sid: str, turn: int) -> None:
+        """Hook'suz oturumda biten tur limit ya da API hatasıyla mı bitti (hook'ta StopFailure bildirir)? Hesap geçişi,
+        limit sonrası sürdürme, istem kuyruğu ve mühürleme bu duruma bakar; tur sonu haberi bu yüzden bakıldıktan sonra gider."""
+        for wait in (0.0, 1.0):  # döküm satırı durumdan az sonra yazılabilir
+            await asyncio.sleep(wait)
+            e = self._agents.get(sid)
+            if e is None or self.session_file is None or e.terminal_id is None or e.last_hook_at \
+                    or e.state != "your_turn" or e.turns_done != turn:
+                return
+            tid, finder = e.terminal_id, self.session_file
+
+            def _read(tid: str = tid, finder: Callable[[str, str], Path | None] = finder) -> str | None:
+                path = finder(tid, sid)
+                return oturum_dosyalari.failed_turn(path) if path is not None else None
+
+            try:
+                reason = await asyncio.to_thread(_read)
+            except OSError:
+                reason = None
+            if self._agents.get(sid) is not e or e.state != "your_turn" or e.turns_done != turn:
+                return
+            if reason is not None:
+                prev = self.attention()
+                now = self.now_fn()
+                e.state, e.updated_at, e.error_reason = "error", now, reason
+                e.attention, e.attention_since = not e.silent, now
+                self.hub.publish("agent.updated", e.model())
+                self._publish_attention_if_changed(prev)
+            if self.on_state is not None and (reason is not None or wait == 0.0):
+                with contextlib.suppress(Exception):
+                    self.on_state(tid, e.state, "turn.error" if reason is not None else "turn.end")
+            if reason is not None:
+                return
+
     def _reopened(self, e: _Entry | None, sid: str, item: dict) -> bool:
         """Kapanmış sayılan oturum yeni bir süreçte yeniden açıldı mı (`claude --resume`, hook'suz: açılış olayı gelmez)."""
-        if not item.get("file"):
+        if not (item.get("file") or item.get("resumed")):
             return False
         closed = e.closed_at or e.updated_at if e is not None and e.state in state.FINAL else self._closed_at.get(sid)
         if closed is None or (e is None and sid not in self._closed):
@@ -751,13 +801,30 @@ class AgentRegistry:
         seen: set[str] = set()
         moved = {x["pid"] for x in items if x.get("file")}
         t_pids = self.terminal_pids()
+        # Aynı oturum iki süreçte açık (limit dolunca öteki hesaba geçti, eskisi kapanmadı): son açılan sürdürür.
+        latest: dict[str, dict] = {}
+        doubled: set[str] = set()
+        for item in items:
+            sid = item.get("sessionId") or item.get("session_id")
+            if not isinstance(sid, str) or not isinstance(item.get("startedAt"), (int, float)):
+                continue
+            if (other := latest.get(sid)) is not None:
+                doubled.add(sid)
+            if other is None or item["startedAt"] > other["startedAt"]:
+                latest[sid] = item
         for item in items:
             sid = item.get("sessionId") or item.get("session_id")
             if not isinstance(sid, str) or not sid:
                 continue
             seen.add(sid)
+            if sid in doubled and latest[sid] is not item:
+                continue
             e = self._agents.get(sid)
             created = False
+            if (sid in doubled and e is not None and e.pid is not None and e.pid != item.get("pid")
+                    and (tid := (pid_terminals or {}).get(item.get("pid"))) is not None and tid != e.terminal_id):
+                self._bind_context(e, tid, None, None, None)
+                e.state, e.attention, e.attention_since, e.error_reason, e.last_hook_at = "unknown", False, None, None, 0
             if item.get("other") and e is None and item.get("pid") not in (pid_terminals or {}):
                 continue  # başka hesabın Purrdesk dışındaki oturumu
             if self._reopened(e, sid, item):
@@ -833,16 +900,22 @@ class AgentRegistry:
         known = set(self._agents)
         dirs = self.session_dirs()
         hooked = {e.terminal_id for e in self._agents.values() if e.last_hook_at and e.state not in state.FINAL}
-        cli_due = not dirs or time.monotonic() - self._last_cli >= self.poll_interval - 0.5
+        since_cli = time.monotonic() - self._last_cli
 
         def _scan() -> tuple[list[dict] | None, dict[int, str], dict[str, str | None]]:
             pids, running = self._trees.scan(t_pids)
             items = oturum_dosyalari.read_sessions(dirs) if dirs else None
+            # Sürdürülen ama henüz tuşa basılmamış oturum: dosyası yok, kimliği komut satırında. İstem bekliyordur.
+            have_pids = {x["pid"] for x in items or []}
+            for pid, sid, born in self._trees.resumed:
+                if pid not in have_pids and pids.get(pid) not in hooked and self.now_fn() - born >= START_CONFIRM_MS:
+                    items = [*(items or []), {"pid": pid, "sessionId": sid, "status": "idle", "startedAt": born, "resumed": True}]
             if items is not None:
                 found = {pids.get(x["pid"]) for x in items}
                 if all(tid in found or tid in hooked for tid, a in running.items() if a == "claude"):
                     return items, pids, running
-            if not cli_due:
+            # Bu sürüm dosya yazıyorsa bulunamayan ajan büyük olasılıkla henüz yazılmamış yeni oturumdur: komut seyrek sorulur.
+            if dirs and since_cli < (self.poll_interval - 0.5 if items is None else CLI_RARE_S):
                 return items, pids, running
             # Oturum dosyası yazmayan (eski) sürüm: aynı bilgi komutla sorulur
             self._last_cli = time.monotonic()

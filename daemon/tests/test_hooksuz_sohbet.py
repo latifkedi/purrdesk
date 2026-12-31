@@ -293,6 +293,66 @@ def test_hooksuz_istem_ve_tur_sonu_terminale_bildirilir(tmp_path, surec):
                           ("idle", 50, {}), ("idle", 60, {}), ("waiting", 70, {"waitingFor": "dialog open"})):
         _yaz(tmp_path, pid, status=durum, at=at, **ek)
         _tur(reg)
+    assert olay[-2:] == [("running", "prompt"), ("your_turn", "turn.end")]  # yoklama arasına sığan tur
     assert ("running", "prompt") in olay and [t for _, t in olay].count("turn.end") == 2
     assert [t for d, t in olay if d == "permission"] == ["ask"]
 
+
+def _bekle(reg):
+    async def is_():
+        await reg.poll_once()
+        await asyncio.gather(*reg._ctx_tasks)
+    asyncio.run(is_())
+    return {a.session_id: a for a in reg.list()}
+
+
+def test_hooksuz_tur_limitle_biterse_hata_olur_istem_gelince_kalkar(tmp_path, surec):
+    """Otomatik hesap geçişi ve limit sonrası sürdürme "tur hatayla bitti" bilgisine bakar; hook'suz bilgisayarda hiç gelmiyordu."""
+    pid = surec()
+    reg, _ = _kayit([tmp_path], {"t1": pid})
+    dokum = tmp_path / "d.jsonl"
+    reg.session_file = lambda tid, sid: dokum
+    olay = []
+    reg.on_state = lambda tid, durum, tur: olay.append(tur)
+    hata = _satir("assistant", [{"type": "text", "text": "You've hit your limit"}], isApiErrorMessage=True, error="rate_limit")
+    dokum.write_text(_satir("user", "iş") + hata, "utf-8")
+    for durum, at in (("idle", 10), ("busy", 20), ("idle", 30)):
+        _yaz(tmp_path, pid, status=durum, at=at)
+        a = _bekle(reg)[SID]
+    assert (a.state, a.error_reason, a.attention) == ("error", "rate_limit", True)
+    assert "turn.error" in olay and "turn.end" not in olay
+    assert _bekle(reg)[SID].state == "error"  # yoklama hatayı silmez
+    dokum.write_text(dokum.read_text("utf-8") + _satir("user", "sonra") + _satir("assistant", [{"type": "text", "text": "You've hit your limit yazısı dosyada geçiyor"}]), "utf-8")
+    for durum, at in (("busy", 40), ("idle", 50)):
+        _yaz(tmp_path, pid, status=durum, at=at)
+        a = _bekle(reg)[SID]
+    assert (a.state, a.error_reason) == ("your_turn", None) and olay.count("turn.end") == 1
+
+
+def test_surdurulen_oturum_ilk_tustan_once_bilinir_ve_yeni_terminale_gecer(tmp_path, surec):
+    """Limit dolunca öteki hesapta sürdürülen oturum: eski terminaldeki Claude hâlâ açık, yenisi dosyasını henüz yazmadı."""
+    eski, yeni = surec(), surec()
+    reg, saat = _kayit([tmp_path], {"t1": eski, "t2": yeni}, cli=lambda: None)
+    _yaz(tmp_path, eski, at=10, startedAt=saat.ms)
+    assert _tur(reg)[SID].terminal_id == "t1"
+    asil, dogum = reg._trees.scan, saat.ms + 1000
+
+    def scan(roots):
+        got = asil(roots)
+        reg._trees.resumed = [(yeni, SID, dogum)]
+        return got
+
+    reg._trees.scan = scan
+    saat.ms += 2000
+    assert _tur(reg)[SID].terminal_id == "t1"  # henüz açılıyor
+    saat.ms += 5000
+    a = _tur(reg)[SID]
+    assert (a.terminal_id, a.state, a.attention) == ("t2", "your_turn", False)
+    assert _tur(reg)[SID].terminal_id == "t2"  # eskisi geri almaz
+
+
+@pytest.mark.parametrize(("komut", "beklenen"), [
+    (["claude", "--resume", SID], SID), (["node", "cli.js", "-r", SID.upper()], SID), (["claude", f"--resume={SID}"], SID),
+    (["claude", "--resume", SID, "--fork-session"], None), (["claude", "--resume"], None), (["claude", SID], None)])
+def test_surdurulen_oturum_kimligi_komut_satirindan(komut, beklenen):
+    assert oturum_dosyalari.resumed_session(komut) == beklenen

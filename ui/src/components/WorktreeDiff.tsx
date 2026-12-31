@@ -129,9 +129,11 @@ function AskAgent({ w, terminalId, prompt, label }: { w: WorktreeInfo; terminalI
 
 /** Verilen terminallerden kaçında ajan açık? */
 function openAgents(terminals: readonly string[]): number {
-  const { agents } = useStore.getState();
+  const { agents, terminals: all } = useStore.getState();
   return terminals.filter((id) => {
     const state = agentForTerminal(agents, id)?.state;
+    // Yeni açılmış, henüz yazılmamış ajanın oturumu bilinmez; süreci bilinir.
+    if (state === undefined) return Boolean(all.find((x) => x.id === id)?.agent);
     return state !== undefined && state !== "ended" && state !== "interrupted";
   }).length;
 }
