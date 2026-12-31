@@ -298,14 +298,6 @@ def test_hooksuz_istem_ve_tur_sonu_terminale_bildirilir(tmp_path, surec):
     assert [t for d, t in olay if d == "permission"] == ["ask"]
 
 
-def _bekle(reg):
-    async def is_():
-        await reg.poll_once()
-        await asyncio.gather(*reg._ctx_tasks)
-    asyncio.run(is_())
-    return {a.session_id: a for a in reg.list()}
-
-
 def test_hooksuz_tur_limitle_biterse_hata_olur_istem_gelince_kalkar(tmp_path, surec):
     """Otomatik hesap geçişi ve limit sonrası sürdürme "tur hatayla bitti" bilgisine bakar; hook'suz bilgisayarda hiç gelmiyordu."""
     pid = surec()
@@ -318,14 +310,16 @@ def test_hooksuz_tur_limitle_biterse_hata_olur_istem_gelince_kalkar(tmp_path, su
     dokum.write_text(_satir("user", "iş") + hata, "utf-8")
     for durum, at in (("idle", 10), ("busy", 20), ("idle", 30)):
         _yaz(tmp_path, pid, status=durum, at=at)
-        a = _bekle(reg)[SID]
-    assert (a.state, a.error_reason, a.attention) == ("error", "rate_limit", True)
+        a = _tur(reg)[SID]
+    assert (a.state, a.error_reason, a.attention, a.turns_done) == ("error", "rate_limit", True, 0)
     assert "turn.error" in olay and "turn.end" not in olay
-    assert _bekle(reg)[SID].state == "error"  # yoklama hatayı silmez
+    assert _tur(reg)[SID].state == "error"  # yoklama hatayı silmez
+    _yaz(tmp_path, pid, status="idle", at=35)  # iki yoklama arasında yine hatayla biten tur
+    assert (_tur(reg)[SID].state, olay.count("turn.error")) == ("error", 2)
     dokum.write_text(dokum.read_text("utf-8") + _satir("user", "sonra") + _satir("assistant", [{"type": "text", "text": "You've hit your limit yazısı dosyada geçiyor"}]), "utf-8")
     for durum, at in (("busy", 40), ("idle", 50)):
         _yaz(tmp_path, pid, status=durum, at=at)
-        a = _bekle(reg)[SID]
+        a = _tur(reg)[SID]
     assert (a.state, a.error_reason) == ("your_turn", None) and olay.count("turn.end") == 1
 
 
