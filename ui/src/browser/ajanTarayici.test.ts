@@ -45,6 +45,16 @@ describe("ajan istekleri", () => {
     expect(replies().every((r) => r.ok)).toBe(true);
   });
 
+  it("sırada 20 sn bekleyen çok adımlı istek yine yapılır", async () => {
+    const id = open("https://a.example.com/");
+    answer.browser_agent_act = "ok:typed";
+    const both = [run({ action: "batch", page_id: id, steps: [{ action: "type", ref: "e1", text: "x" }] })];
+    const later = Date.now() + 20_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => later);
+    try { await both[0]; } finally { clock.mockRestore(); }
+    expect(String(replies()[0].message)).toContain("1 adımın hepsi yapıldı");
+  });
+
   it("Durdur kalıcıdır: süren adım kesilir, sıradakiler ve yenileri Devam et'e kadar reddedilir", async () => {
     const id = open("https://a.example.com/");
     const both = [run({ action: "wait", page_id: id, wait_ms: 5000 }), run({ action: "click", page_id: id, ref: "e1" })];

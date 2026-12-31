@@ -1352,9 +1352,11 @@ async function runAgentBrowserRequest(req: BrowserAgentPrompt, gen: number, at: 
     return;
   }
   // Sırada beklerken daemon zaman aşımına uğradıysa ajan hata aldı: geç kalan tıklama yapılmaz.
-  if (Date.now() - at > 14_000) return;
+  // Çok adımlı istek daha uzun beklenir: sırada 14 sn geçti diye yanıtsız bırakılırsa ajan boşuna süre dolana dek beklerdi.
+  const budget = req.action === "batch" ? 38_000 : 13_500;
+  if (Date.now() - at > budget) return;
   const run: AgentRun = {
-    aborted, deadline: at + (req.action === "batch" ? 38_000 : 13_500), asking: () => reply({ ok: true, page_id: req.page_id, pending: true }),
+    aborted, deadline: at + budget, asking: () => reply({ ok: true, page_id: req.page_id, pending: true }),
   };
   useStore.setState({
     browserAgentActivity: { requestId: req.request_id, pageId: req.page_id ?? null, action: req.action },
