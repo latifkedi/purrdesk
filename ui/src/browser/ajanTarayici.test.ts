@@ -523,7 +523,7 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
       <form action="https://biri.github.io/x"><input type="password"></form><form action="https://a.b.example.com/x"><input type="password"></form>`;
     snap();
     expect(doAct({ action: "type", ref: 1, text: "x" })).toBe("pw:localhost:baska.org");
-    const site = (host: string) => (0, eval)(`(${/const siteOf = (\(h\) => .*);\n/.exec(actTemplate)![1].replaceAll("{{", "{").replaceAll("}}", "}")})`)(host) as string;
+    const site = (host: string) => (0, eval)(`(${/const siteOf = (\(h\) => .*);\r?\n/.exec(actTemplate)![1].replaceAll("{{", "{").replaceAll("}}", "}")})`)(host) as string;
     expect([site("biri.github.io"), site("giris.okul.edu.tr"), site("a.b.example.com"), site("github.io")]).toEqual(["biri.github.io", "okul.edu.tr", "example.com", "github.io"]);
   });
 
