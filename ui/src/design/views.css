@@ -157,8 +157,10 @@
 /* Yer ve boyut satır içidir (terminal/tiles.ts); bölme taşınırken öğe yerinde kalır, terminal ve web sayfası yeniden kurulmaz. */
 .pane-grid { position: relative; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--terminal-bg); }
 .pane-grid[hidden] { display: none; }
-.pane { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--terminal-bg); padding: var(--hairline) 0 0 var(--sp-1); }
-.pane-browser { padding-left: var(--hairline); }
+.pane { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--terminal-bg); }
+.pane:has(> .pane-bar) { grid-template-rows: auto minmax(0, 1fr); }
+.pane-body { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; padding: var(--hairline) 0 0 var(--sp-1); }
+.pane-browser { padding: var(--hairline) 0 0 var(--hairline); }
 .pane { transition: box-shadow var(--dur-hover) var(--ease-std); }
 /* v3: etkin bölme çerçeve almaz; üst kenarında mürekkep çizgi soldan açılır (murekkep.css), pasif bölmenin içeriği
    hafifçe söner. Böylece bölme sınırları sabit kalır, odak değişimi zıplamaz. */
@@ -167,6 +169,16 @@
 /* Tarayıcıda düğmelerin yeri sekme şeridinde ayrılmıştır: "+" düğmesinin üstüne binmez, hep görünür. */
 .pane-browser .pane-ctl { top: 9px; right: var(--sp-2); opacity: 1; }
 .pane-grid[data-split="true"] .browser-tabs { padding-right: calc(var(--sp-5) * 2 + var(--sp-4)); }
+/* Pencere başlığı: tamamı sürükleme tutamağıdır; ad ortada kısalır, kapatma sağda durur. */
+.pane-bar { position: relative; z-index: 6; display: flex; align-items: center; gap: 2px; height: 30px; padding-right: var(--sp-1); min-width: 0; border-bottom: var(--hairline) solid var(--edge); background: var(--sheet); }
+.pane-bar .pane-grip { flex: 1; display: flex; align-items: center; gap: var(--sp-2); width: auto; min-width: 0; height: 100%; padding: 0 var(--sp-2) 0 var(--sp-3); border: 0; border-radius: 0; background: transparent; font-size: var(--fs-meta); text-align: left; }
+.pane-bar .pane-grip > svg { margin-left: auto; flex: none; opacity: 0; transition: opacity var(--dur-hover) var(--ease); }
+.pane-bar .pane-grip:is(:hover, :focus-visible) > svg { opacity: 1; }
+.pane-bar .pane-grip:hover { background: var(--hover-wash); }
+.pane-bar .pane-close { flex: none; border-color: transparent; background: transparent; }
+.pane-bar .pane-close:hover { background: var(--hover); }
+.pane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: var(--fw-medium); }
+.pane[data-focus="true"] .pane-name { color: var(--text-strong); }
 .pane-grip { touch-action: none; cursor: grab; }
 .pane-grip:active { cursor: grabbing; }
 .pane-drop {

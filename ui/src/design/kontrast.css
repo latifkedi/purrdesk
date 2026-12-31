@@ -179,6 +179,22 @@
 :root[data-reduce-motion="true"] .home-card { animation: none; }
 @media (prefers-reduced-motion: reduce) { .home-card { animation: none; } }
 
+/* ---------- Bölmeler: aralıklı, yuvarlak pencereler; etkin olanın çerçevesi yanar ---------- */
+.pane-grid[data-split="true"] { --bosluk: 4px; background: transparent; margin: -4px; height: calc(100% + 8px); }
+.pane-grid[data-split="true"] .pane { border-radius: 12px; overflow: clip; box-shadow: 0 0 0 1px var(--edge-strong); }
+.pane-grid[data-split="true"] .pane[data-focus="true"] { outline: 1.5px solid var(--accent); outline-offset: 0; }
+.pane-grid[data-split="true"] .pane::after { display: none; }
+.pane-grid[data-split="true"] .pane-browser { padding: 2px; background: var(--sheet); }
+.pane-grid[data-split="true"] .pane-divider { background: transparent; }
+/* ::before tutma alanıdır (±7 px, layout.css); görünen tutamak ::after'dadır. */
+.pane-grid[data-split="true"] .pane-divider::after {
+  content: ""; position: absolute; inset: auto; left: 50%; top: 50%; width: 4px; height: 44px; translate: -50% -50%; border-radius: var(--radius-pill); background: var(--accent); box-shadow: none;
+  opacity: 0; scale: 1 0.4; transition: opacity var(--dur-hover) var(--ease), scale var(--dur-view) var(--ease-glide);
+}
+.pane-grid[data-split="true"] .pane-divider[data-dir="rows"]::after { width: 44px; height: 4px; scale: 0.4 1; }
+.pane-grid[data-split="true"] .pane-divider:is(:hover, :focus-visible, [data-dragging="true"])::after { opacity: 1; scale: 1; }
+.pane-drop { border-radius: 12px; }
+
 /* ---------- Öteki ekranlar ---------- */
 .page-title:not(.page-title-home) {
   font-size: clamp(1.75rem, 2.6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.035em; color: transparent; width: fit-content; max-width: 100%;

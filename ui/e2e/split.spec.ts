@@ -112,30 +112,25 @@ test.describe("sahte daemon: kayıtlı düzen", () => {
     expect(ctl.closed).toEqual(["t2", "t1"]);
   });
 
-  test("bölmenin × düğmesi yalnız fare bölmedeyken ya da klavye odağıyla görünür, zemini yarı saydam", async ({ page }) => {
+  test("her bölmenin pencere başlığı var: ad ve × hep görünür, başlık sürüklenince bölmeler yer değiştirir", async ({ page }) => {
     await routeControl(page, { [KEY]: SPLIT });
     await open(page);
     await expect(panes(page)).toHaveCount(2);
-    const focused = page.locator('.pane[data-focus="true"]');
-    const close = focused.locator(".pane-close");
-    const opacity = () => focused.locator(".pane-ctl").evaluate((el) => Number(getComputedStyle(el).opacity));
-    await page.locator(".side-scroll").hover();
-    await expect.poll(opacity).toBe(0);
-    await focused.hover();
-    await expect.poll(opacity).toBe(1);
-    const alpha = await close.evaluate((el) => {
-      const c = new OffscreenCanvas(1, 1).getContext("2d")!;
-      c.fillStyle = getComputedStyle(el).backgroundColor;
-      c.fillRect(0, 0, 1, 1);
-      return c.getImageData(0, 0, 1, 1).data[3];
-    });
-    expect(alpha).toBeGreaterThan(80);
-    expect(alpha).toBeLessThan(220);
-    await page.locator(".side-scroll").hover();
-    await expect.poll(opacity).toBe(0);
-    await page.keyboard.press("Tab"); // :focus-visible klavye kipinde
-    await close.focus();
-    await expect.poll(opacity).toBe(1);
+    for (const id of ["t1", "t2"]) {
+      const pane = page.locator(`.pane[data-pane="${id}"]`);
+      await expect(pane.locator(".pane-name")).not.toBeEmpty();
+      await expect(pane.locator(".pane-close")).toBeVisible();
+    }
+    const [a, b] = [await box(page, "t1"), await box(page, "t2")];
+    const bar = (await page.locator('.pane[data-pane="t1"] .pane-name').boundingBox())!;
+    await page.mouse.move(bar.x + 5, bar.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+    await expect(page.locator(".pane-drop")).toBeVisible();
+    await page.mouse.up();
+    await expect(page.locator(".pane-drop")).toHaveCount(0);
+    await expect.poll(async () => Math.round((await box(page, "t1")).x)).toBe(Math.round(b.x));
+    expect(Math.round((await box(page, "t2")).x)).toBe(Math.round(a.x));
   });
 
   test("900 px: iki bölme okunaklı, alt alta düzen de çalışır", async ({ page }) => {

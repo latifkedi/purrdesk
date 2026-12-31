@@ -50,7 +50,10 @@ export const KEEP_ALIVE = 3;
 export const CLOSE_UNDO_MS = 5000;
 
 const pct = (v: number) => `${Math.round(v * 100000) / 1000}%`;
-const place = (b: Box) => ({ left: pct(b.x), top: pct(b.y), width: pct(b.w), height: pct(b.h) });
+/** Bölünmüş sekmede bölmelerin çevresinde pencere aralığı kalır (--bosluk, kontrast.css). */
+const inset = (v: number) => `calc(${pct(v)} + var(--bosluk, 0px))`;
+const span = (v: number) => `calc(${pct(v)} - 2 * var(--bosluk, 0px))`;
+const place = (b: Box) => ({ left: inset(b.x), top: inset(b.y), width: span(b.w), height: span(b.h) });
 
 export function Terminals() {
   const terminals = useStore((s) => s.terminals);
@@ -135,6 +138,10 @@ export function Terminals() {
     }
     return map;
   }, [layout.tabs, tabInfo, terminals]);
+  // Bölmenin pencere başlığı: her bölme kendi adıyla (aynı adlılar klasör ya da sıra numarasıyla ayrışır).
+  const paneNames = useMemo(() => tabDisplayInfo(
+    layout.tabs.flatMap((t) => t.panes.map((id) => ({ id, name: "", dir: "cols" as const, panes: [id], focus: id }))), terminals, browserPages, projects,
+  ), [layout.tabs, terminals, browserPages, projects]);
   const agent = current ? boundAgent(agents, current.id) : undefined;
   const tabDot = (t: (typeof terminals)[number] | undefined) => terminalAgentDot(t, agents);
   const closeOneDirect = (id: string) => {
@@ -427,8 +434,10 @@ export function Terminals() {
               <div key={t.id} className="pane-grid" hidden={!active} data-split={many}>
                 {t.panes.map((id, pi) => {
                   const box = place(areas[pi]);
-                  const controls = many && <PaneControls tabId={t.id} paneId={id} onClose={() => closeOne(id)} onPreview={setDrop} />;
                   const pid = pageIdOf(id);
+                  const dot = pid ? null : tabDot(terminals.find((x) => x.id === id));
+                  const controls = many && <PaneControls tabId={t.id} paneId={id} onClose={() => closeOne(id)} onPreview={setDrop}
+                    {...(dot ? { name: paneNames.get(id)?.label ?? "Terminal", dot: <Dot tone={dot.tone} shape={dot.shape} pulse={dot.pulse} /> } : {})} />;
                   if (pid) {
                     return (
                       <div key={id} style={box} className="pane pane-browser" data-focus={activePane === id} data-pane={id}
@@ -443,12 +452,14 @@ export function Terminals() {
                   return (
                     <div key={id} style={box} className="pane" data-focus={activePane === id} data-pane={id}
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
+                      {controls}
+                      <div className="pane-body">
                       <TerminalView id={id} visible={active} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
                       {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} focused={active && activePane === id} onShowTerminal={() => toggleChat(id, false)} />}
                       {chatOn && !chatPanes.has(id) && (
                         <ChatToggle terminalId={id} onOpen={() => toggleChat(id, true)} />
                       )}
-                        {controls}
+                      </div>
                     </div>
                   );
                 })}
