@@ -14,6 +14,7 @@ The chat view works on every computer, and agents use the browser faster.
 - What Claude Code answers by itself shows in the chat view too: `/context`, an unknown command, and `!` shell commands with their output. Long pasted text no longer shows its wrapper tags.
 - "Seal and close" also finishes on a computer without the hook; it used to wait until its time ran out. Terminal titles follow the conversation there too.
 - Without the hook, Purrdesk also knows now when a turn ended at a usage limit or another API error. Continuing on the next account, resuming after the limit resets and the prompt queue work there as they do with the hook.
+- An agent that crashes a few seconds after opening no longer stays "working" forever.
 - A Claude terminal that has just opened says the agent is starting; it no longer claims there is no agent for a few seconds.
 - Agents type passwords without asking you each time. Purrdesk checks where the password goes instead: it is never typed on a page without https, and you are asked only when the form sends it to another site or the same password was just used on a different one. Passwords stay out of page summaries, logs, the chat view and the chat archive. Paying, permanent deletion and card details are still asked about.
 - Filling from the password safe asks once per site; until Purrdesk closes, that site is filled without a question.

@@ -154,6 +154,23 @@ def test_dosya_yazmayan_eski_surumde_komutla_sorulur(tmp_path, surec):
     assert _tur(reg)[SID].terminal_id == "t1" and sorulan == [1]
 
 
+def test_sureci_ogrenilmeden_coken_hooklu_ajan_calisiyor_kalmaz(tmp_path, surec):
+    """Açılıp birkaç saniyede habersiz çöken ajanın süreç numarası bilinmezdi: sonsuza dek "çalışıyor" görünürdü."""
+    pid = surec()
+    reg, saat = _kayit([tmp_path], {"t1": pid}, cli=list)
+    agac = reg._trees.scan
+    for ad in ("SessionStart", "UserPromptSubmit"):
+        reg.apply(claude.to_event({"session_id": SID, "hook_event_name": ad}, saat.ms), terminal_id="t1", launch_id="l-t1")
+    assert _tur(reg)[SID].state == "running"
+    reg._trees.scan = lambda roots: ({}, dict.fromkeys(roots))
+    assert _tur(reg)[SID].state == "running"  # süreç bir taramada okunamamış olabilir
+    reg._trees.scan = agac
+    assert _tur(reg)[SID].state == "running"
+    reg._trees.scan = lambda roots: ({}, dict.fromkeys(roots))
+    _tur(reg)
+    assert _tur(reg)[SID].state == "interrupted" and not reg.attention()
+
+
 def test_oturum_dosyasi_bozuk_olu_ve_anahtar_dosyalari_atlanir(tmp_path, surec):
     assert oturum_dosyalari.read_sessions([tmp_path]) is None
     pid = surec()
