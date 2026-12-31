@@ -328,6 +328,23 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
       'button "Dil seçimi"', 'checkbox "Beni hatırla" [işaretsiz]']);
   });
 
+  it("süslü onay kutusu (gizli kutu, görünen etiket) listelenir ve tıklanır; tarih ve sayı kutusunun biçimine çevrilir", () => {
+    document.body.innerHTML = `<input type="checkbox" id="k" style="opacity:0"><label for="k">Kuralları okudum</label><input type="checkbox" style="opacity:0">
+      <input type="date" aria-label="Tarih"><input type="number" aria-label="Not"><input type="time" aria-label="Saat">`;
+    expect(names()[0]).toBe('checkbox "Kuralları okudum" [işaretsiz]');
+    expect(names()).toHaveLength(4);
+    expect(doAct({ action: "click", ref: 1 })).toBe("ok:clicked");
+    expect(names()[0]).toBe('checkbox "Kuralları okudum" [işaretli]');
+    const value = (label: string) => document.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!.value;
+    expect(doAct({ action: "type", ref: 2, text: "5.1.2027" })).toBe("ok:typed");
+    expect(value("Tarih")).toBe("2027-01-05");
+    expect(doAct({ action: "type", ref: 3, text: "12,5" })).toBe("ok:typed");
+    expect(value("Not")).toBe("12.5");
+    expect(doAct({ action: "type", ref: 4, text: "9.30" })).toBe("ok:typed");
+    expect(value("Saat")).toBe("09:30");
+    expect(doAct({ action: "type", ref: 2, text: "yarın" })).toBe("err:bad_value");
+  });
+
   it("tıklamayla çıkan onay kutusu sayfayı dondurmaz: silme sorulur, sıradan soru onaylanır, metni özete yazılır", () => {
     document.body.innerHTML = `<button>Kaldır</button><button>Kaydet</button><button>Bilgi</button>`;
     const [remove, save, info] = document.querySelectorAll("button");

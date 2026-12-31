@@ -588,22 +588,11 @@ pub(crate) struct Browser {
     closing: AtomicBool,
     /// saha(e): en az bir sekme kancaları başarıyla kurdu (profil hazır).
     warm: AtomicBool,
-    /// Ajanın son işlem yaptığı sekme ve anı: onun tıklamasının açtığı pencere de kullanıcınınki gibi sekme olur.
-    agent_acted: Mutex<Option<(String, Instant)>>,
 }
 
 impl Browser {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Tab>> {
         self.tabs.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn note_agent_act(&self, page_id: &str) {
-        *self.agent_acted.lock().unwrap_or_else(|e| e.into_inner()) = Some((page_id.to_string(), Instant::now()));
-    }
-
-    fn agent_just_acted(&self, page_id: &str) -> bool {
-        let last = self.agent_acted.lock().unwrap_or_else(|e| e.into_inner());
-        last.as_ref().is_some_and(|(p, at)| p == page_id && at.elapsed() < Duration::from_secs(3))
     }
 
     fn webview(&self, page_id: &str) -> Result<Webview, String> {
@@ -1178,7 +1167,9 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       if (deep < 5) for (const h of Array.from(r.querySelectorAll("*")).slice(0, 20000)) if (h.shadowRoot) out.push(...pick(h.shadowRoot, deep + 1));
       return out;
     };
-    const shown = docs.flatMap((d) => pick(d, 0)).slice(0, 5000).filter(vis);
+    // Süslü onay kutusu: asıl kutu saydam ya da gizlidir, görünen etiketidir.
+    const faced = (el) => vis(el) || (/^(checkbox|radio)$/i.test(el.type || "") && Array.from(el.labels || []).some(vis));
+    const shown = docs.flatMap((d) => pick(d, 0)).slice(0, 5000).filter(faced);
     // Önce ekranda duranlar: uzun sayfada kaydırıp yeniden özetleyince sıradaki öğeler de numara alır.
     const onScreen = (el) => { const r = placeOf(el); return r.bottom > 0 && r.top < innerHeight; };
     const near = shown.filter(onScreen);
@@ -1409,10 +1400,14 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     if (!Array.isArray(refs)) return "err:no_snapshot";
     const el = refs[{ref_idx} - 1];
     if (!el || !el.isConnected || !docs.includes(el.ownerDocument)) return "err:ref_not_found";
-    const st = getComputedStyle(el);
-    if (!st || st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return "err:hidden";
-    const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return "err:hidden";
+    const drawn = (x) => {{
+      const st = getComputedStyle(x), b = x.getBoundingClientRect();
+      return !!st && st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity) !== 0 && b.width >= 2 && b.height >= 2;
+    }};
+    // Kutusu gizli, etiketi görünen seçim (özette de böyle listelenir): tıklama etikete yapılır.
+    const face = drawn(el) ? el : /^(checkbox|radio)$/i.test(el.type || "") ? Array.from(el.labels || []).find(drawn) : null;
+    if (!face) return "err:hidden";
+    const r = face.getBoundingClientRect();
     const cur = focused();
     const home = el.ownerDocument.defaultView;
     if (el.disabled || (el.getAttribute && el.getAttribute("aria-disabled") === "true")) return "err:disabled";
@@ -1426,14 +1421,14 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     }}
     if (act === "click" || act === "hover") {{
       if (act === "click" && !{sure}) {{ const why = riskOf(el, false); if (why) return ask(why, el); }}
-      if (home !== window) el.scrollIntoView({{ block: "nearest", inline: "nearest", behavior: "instant" }});
-      else if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
+      if (home !== window) face.scrollIntoView({{ block: "nearest", inline: "nearest", behavior: "instant" }});
+      else if (r.top < 0 || r.bottom > innerHeight) face.scrollIntoView({{ block: "center", inline: "nearest", behavior: "instant" }});
       if (act === "click" && typeof el.focus === "function") el.focus({{ preventScroll: true }});
-      const at = el.getBoundingClientRect();
+      const at = face.getBoundingClientRect();
       // Üstünü başka bir şey (çerez kutusu, pencere) örtüyorsa kullanıcı da tıklayamazdı: ajan önce onu kapatmalı.
       let px = at.x + at.width / 2, py = at.y + at.height / 2;
       const top = home.document.elementFromPoint && home.document.elementFromPoint(px, py);
-      if (top && !inside(el, top) && !inside(top, el) && !(el.labels && Array.from(el.labels).some((l) => l.contains(top)))) return "err:covered";
+      if (top && !inside(face, top) && !inside(top, face) && !(el.labels && Array.from(el.labels).some((l) => l.contains(top)))) return "err:covered";
       for (let w = home; w !== window && w.frameElement; w = w.parent) {{
         const f = w.frameElement, fr = f.getBoundingClientRect();
         px += fr.x + f.clientLeft;
@@ -1453,19 +1448,27 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         return "ok:hover:" + Math.round(px) + "," + Math.round(py);
       }}
       const init = {{ bubbles: true, cancelable: true, composed: true, button: 0, clientX: at.x + at.width / 2, clientY: at.y + at.height / 2 }};
-      el.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
-      el.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
-      el.dispatchEvent(new PointerEvent("pointerup", {{ ...init, pointerType: "mouse", isPrimary: true }}));
-      el.dispatchEvent(new MouseEvent("mouseup", init));
-      const heard = talk(() => el.click());
+      face.dispatchEvent(new PointerEvent("pointerdown", {{ ...init, pointerType: "mouse", isPrimary: true, buttons: 1 }}));
+      face.dispatchEvent(new MouseEvent("mousedown", {{ ...init, buttons: 1 }}));
+      face.dispatchEvent(new PointerEvent("pointerup", {{ ...init, pointerType: "mouse", isPrimary: true }}));
+      face.dispatchEvent(new MouseEvent("mouseup", init));
+      const heard = talk(() => face.click());
       return heard.startsWith("ask:") ? heard : "ok:clicked" + heard;
     }}
     if (act === "type") {{
       const t = (el.type || "").toLowerCase();
       if (!{sure} && secretField(el)) return ask("secret", el);
       if (!{sure} && {submit}) {{ const why = riskOf(el, true); if (why) return ask(why, el); }}
-      const val = {text_j};
       const tag = (el.tagName || "").toLowerCase();
+      // Tarih, saat ve sayı kutusu yalnız kendi biçimini alır; başka yazım sessizce boş kalırdı.
+      const val = (() => {{
+        const v = {text_j}, d = /^\s*(\d{{1,2}})[./-](\d{{1,2}})[./-](\d{{4}})(?:[ T]+(\d{{1,2}})[:.](\d{{2}}))?\s*$/.exec(v), two = (x) => x.padStart(2, "0");
+        if (tag !== "input") return v;
+        if (d && t === "date") return d[3] + "-" + two(d[2]) + "-" + two(d[1]);
+        if (d && t === "datetime-local") return d[3] + "-" + two(d[2]) + "-" + two(d[1]) + "T" + two(d[4] || "0") + ":" + (d[5] || "00");
+        if (t === "time") return v.trim().replace(/^(\d{{1,2}})[:.](\d{{2}})$/, (_, h, m) => two(h) + ":" + m);
+        return t === "number" && /^\s*-?\d+,\d+\s*$/.test(v) ? v.trim().replace(",", ".") : v;
+      }})();
       if (el.readOnly) return "err:disabled";
       if (tag === "input" && ["checkbox", "radio", "button", "submit", "reset", "image", "file", "hidden"].includes(t)) return "err:not_editable";
       el.scrollIntoView({{ block: "center", inline: "nearest" }});
@@ -1489,6 +1492,7 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
         const desc = Object.getOwnPropertyDescriptor(proto, "value");
         if (desc && desc.set) desc.set.call(el, val);
         else el.value = val;
+        if (val && !el.value) return "err:bad_value";
         fire("input");
         fire("change");
       }} else if (el.isContentEditable) {{
@@ -1584,9 +1588,6 @@ pub(crate) async fn browser_agent_act(
     let wv = state.non_incognito_webview(&page_id)?;
     let js = build_agent_act_js(&action, &ref_id, &text, delta_y)?;
     let keys = if action.starts_with("key") { key_events(&text)? } else { Vec::new() };
-    if matches!(action.trim_end_matches('!'), "click" | "submit" | "key") {
-        state.note_agent_act(&page_id);
-    }
     let (tx, rx) = std::sync::mpsc::channel();
     wv.eval_with_callback(&js, move |json| {
         let _ = tx.send(json);
@@ -1611,6 +1612,7 @@ pub(crate) async fn browser_agent_act(
         "err:hidden" => Err("hedef öğe görünür değil".into()),
         "err:disabled" => Err("hedef öğe şu an kullanılamıyor (devre dışı ya da salt okunur)".into()),
         "err:no_option" => Err("listede böyle bir seçenek yok; özetteki seçeneklerden birini yazın".into()),
+        "err:bad_value" => Err("kutu bu yazımı almadı: tarih 2026-12-31, saat 09:30, sayı 12.5 biçiminde yazın".into()),
         "err:user_busy" => Err("kullanıcı şu an bu sayfada yazıyor; birkaç saniye bekleyip yeniden deneyin".into()),
         "err:not_editable" => Err("hedef öğe metin giriş alanı değil".into()),
         _ => Err("tarayıcı eylemi uygulanamadı".into()),
@@ -2211,8 +2213,7 @@ mod com {
                 let now = Instant::now();
                 recent.retain(|t| now.duration_since(*t) < Duration::from_secs(2));
                 let open = a.try_state::<Browser>().map_or(super::MAX_TABS, |st| st.lock().len());
-                let asked = user.as_bool() || a.try_state::<Browser>().is_some_and(|st| st.agent_just_acted(&p));
-                match new_window_decision(asked, &uri, recent.len(), open, local) {
+                match new_window_decision(user.as_bool(), &uri, recent.len(), open, local) {
                     Ok(target) => {
                         recent.push_back(now);
                         // Ctrl ile tıklanan bağlantı arkada açılır (Ctrl+Shift öne getirir); düğme bırakılırken Ctrl hâlâ basılıdır.
@@ -3249,6 +3250,11 @@ mod tests {
             eval(AGENT_SNAPSHOT_JS);
             let confirm_steps = [agent_act("click", "e1", ""), eval("String(window.__sil)"), agent_act("click!", "e1", ""), eval("String(window.__sil)")];
 
+            // Süslü onay kutusu (saydam kutu, görünen etiket) ve tarih kutusu.
+            eval(r#"document.body.innerHTML = '<input type="checkbox" id="z" style="position:absolute;opacity:0"><label for="z">Kuralları okudum</label><input type="date" id="t">'; "tamam""#);
+            eval(AGENT_SNAPSHOT_JS);
+            let styled_steps = [agent_act("click", "e1", ""), agent_act("type", "e2", "5.1.2027"), eval(r#"document.getElementById("z").checked + " " + document.getElementById("t").value"#)];
+
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
             let _ = std::fs::remove_dir_all(&profile_dir);
@@ -3263,6 +3269,7 @@ mod tests {
             assert!(!report_str.is_empty(), "saldırı raporu alınamadı");
             assert!(frame_text.contains("Not dökümü") && frame_text.contains("Notları göster"), "çerçevenin içi okunmalı: {frame_text}");
             assert_eq!((frame_click.as_str(), frame_count.as_str()), ("ok:clicked", "1"), "çerçevedeki düğmeye tıklanmalı");
+            assert_eq!(styled_steps, ["ok:clicked", "ok:typed", "true 2027-01-05"]);
             assert_eq!(confirm_steps, ["ask:delete:Kaydı silmek istediğinize emin misiniz?", "false", "ok:clicked:said", "true"]);
             assert!(!closed_menu.contains("Not girişi"), "kapalı menü özette olmamalı: {closed_menu}");
             assert!(open_menu.contains("Not girişi"), "üzerine gelince menü açılmalı: {hover_status} | {open_menu}");
