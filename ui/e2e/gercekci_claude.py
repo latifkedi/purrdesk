@@ -341,6 +341,7 @@ if not trust.exists():
         pass
     trust.parent.mkdir(parents=True, exist_ok=True)
     trust.write_text("evet", "utf-8")
+    say("\x1b[2J\x1b[H")
 say("Welcome to Claude Code")
 begin("resume" if "--resume" in args else "startup")
 try:
