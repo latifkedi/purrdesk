@@ -1125,9 +1125,17 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
         const t = clean(by.split(/\s+/).map((id) => ((document.getElementById && document.getElementById(id)) || {}).textContent || "").join(" "));
         if (t) return t;
       }
-      const wrap = el.closest && /^(input|select|textarea)$/i.test(el.tagName) ? el.closest("label") : null;
+      const field = /^(input|select|textarea)$/i.test(el.tagName);
+      const wrap = el.closest && field ? el.closest("label") : null;
+      // Eski tip form: etiket yoktur, adı soldaki tablo hücresinde ya da hemen önündeki yazıdadır.
+      const beside = () => {
+        if (!field || /^(submit|button|reset|image)$/i.test(el.type || "")) return "";
+        const cell = el.closest("td,th,dd"), left = cell && cell.previousElementSibling, before = el.previousSibling;
+        const near = before && before.nodeType === 3 ? clean(before.textContent) : before && /^(span|b|strong|font|label|p)$/i.test(before.nodeName) ? clean(before.textContent) : "";
+        return near || (left && !left.querySelector("input,select,textarea") ? clean(left.textContent) : "");
+      };
       const button = /^(submit|button|reset|image)$/i.test(el.type || "") && el.getAttribute("value");
-      return clean(el.innerText) || clean(button || (wrap && wrap.innerText) || el.placeholder || el.alt || el.title) || pictured(el) || clean(el.name);
+      return (/^select$/i.test(el.tagName) ? "" : clean(el.innerText)) || clean(button || (wrap && wrap.innerText) || el.placeholder || el.alt || el.title) || pictured(el) || beside() || clean(el.name);
     };
     // Kullanıcının bu sayfada son tuş vuruşu: ajan onun yazdığı sırada odağı başka alana almaz (build_agent_act_js).
     if (!window.__masaUser) {
@@ -1162,9 +1170,22 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     if (closed) lines.push("Not: sayfada başka siteden " + closed + " çerçeve var, içleri okunamaz");
     const sel = 'h1,h2,h3,a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="checkbox"],[role="switch"],[role="radio"],[role="tab"],[role="option"],[role="menuitem"],[contenteditable="true"]';
     // Açık gölge ağacı (web bileşeni) da taranır; bileşenin öğeleri bulunduğu belgenin sonuna eklenir.
+    // Düğme gibi duran ama öyle yazılmamış öğe (onclick'li hücre, imleci el olan kutu): en dıştaki alınır, içinde gerçek düğme varsa atlanır.
+    const roots = [];
     const pick = (r, deep) => {
       const out = Array.from(r.querySelectorAll(sel)).slice(0, 4000);
-      if (deep < 5) for (const h of Array.from(r.querySelectorAll("*")).slice(0, 20000)) if (h.shadowRoot) out.push(...pick(h.shadowRoot, deep + 1));
+      const all = Array.from(r.querySelectorAll("*")).slice(0, 20000);
+      let looked = 0;
+      for (const h of all) {
+        if (h.shadowRoot && deep < 5) { roots.push(h.shadowRoot); out.push(...pick(h.shadowRoot, deep + 1)); }
+        if (looked > 6000 || !/^(a|div|span|li|td|tr|img|i|svg|p|b)$/i.test(h.tagName)) continue;
+        const click = h.hasAttribute("onclick");
+        if (!click) {
+          looked++;
+          if (getComputedStyle(h).cursor !== "pointer" || (h.parentElement && getComputedStyle(h.parentElement).cursor === "pointer")) continue;
+        }
+        if (!h.closest(sel + ",label") && !h.querySelector(sel)) out.push(h);
+      }
       return out;
     };
     // Süslü onay kutusu: asıl kutu saydam ya da gizlidir, görünen etiketidir.
@@ -1191,14 +1212,15 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
       const idx = refs.push(el);
       const ref = "e" + idx;
       const attr = (n) => (el.getAttribute && el.getAttribute(n)) || "";
-      const role = attr("role") || (tag === "a" ? "link" : tag === "input" ? (type || "text") : tag);
+      const role = attr("role") || (tag === "a" ? "link" : tag === "input" ? (type || "text") : /^(div|span|li|td|tr|img|i|svg|p|b)$/.test(tag) ? "button" : tag);
       if (isPw(el)) {
         line = "[ref=" + ref + "] password \"•••\" (kullanıcıya sorulur)";
       } else {
         let lbl = labelOf(el);
         let extra = el.disabled || attr("aria-disabled") === "true" ? " [disabled]" : "";
         if (tag === "select") {
-          lbl = clean(attr("aria-label") || el.name || "");
+          // Sarmalayan etiketin yazısına seçenekler de girer: ad kendi başına ayıklanır.
+          if (el.closest("label") && !attr("aria-label")) lbl = clean(Array.from(el.closest("label").childNodes).filter((n) => !(n.contains && n.contains(el))).map((n) => n.textContent).join(" ")) || clean(el.name);
           const opts = Array.from(el.options || []);
           extra += " [seçili: " + clean((opts[el.selectedIndex] || {}).text) + "] [seçenekler: "
             + opts.slice(0, 15).map((o) => clean(o.text).slice(0, 40)).join(" | ") + (opts.length > 15 ? " | …" : "") + "]";
@@ -1222,7 +1244,7 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     window.__masaRefs = refs;
     const mainEl = document.querySelector("main,[role='main']");
     const area = mainEl && (mainEl.innerText || "").trim().length > 200 ? mainEl : document.body;
-    const body = [area, ...docs.slice(1).map((d) => d.body)].map((x) => String((x && x.innerText) || "")).filter((x) => x.trim()).join("\n\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const body = [area, ...docs.slice(1).map((d) => d.body), ...roots.slice(0, 200).flatMap((r) => Array.from(r.children).filter((x) => !/^(style|script|link|template)$/i.test(x.tagName)))].map((x) => String((x && x.innerText) || "")).filter((x) => x.trim()).join("\n\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     if (body) {
       const room = Math.max(2000, 12000 - lines.join("\n").length);
       let from = 0;
@@ -1292,7 +1314,8 @@ pub(crate) fn build_agent_act_js(action: &str, ref_id: &str, text: &str, delta_y
     const secretField = (x) => {{
       const ac = low(attrOf(x, "autocomplete"));
       if (low(x.type) === "password" || ac.includes("password") || /\bcc-/.test(ac)) return true;
-      const lb = x.labels && x.labels[0] ? x.labels[0].innerText : "";
+      const cell = x.closest && x.closest("td,th,dd"), left = cell && cell.previousElementSibling;
+      const lb = x.labels && x.labels[0] ? x.labels[0].innerText : left ? String(left.textContent || "").slice(0, 80) : "";
       return /kartennummer|num[ée]ro de (la )?carte|n[úu]mero (de|da|do) (la )?(tarjeta|cart[ãa]o)|numero (della )?carta|номер карты|カード番号|卡号|رقم البطاقة|카드 ?번호|kart (no|numaras)|kredi kart|güvenlik kodu|card ?(number|no\b)|credit ?card|\bcvv|\bcvc|cardnumber|\biban\b/.test(low([x.name, x.id, x.placeholder, attrOf(x, "aria-label"), lb].join(" ")));
     }};
     const riskWord = (w) => /satin al|sipariş(i|ini)? (ver|onayl|tamaml)|ödemeyi|öde(me)? yap|^öde\b|şimdi öde|hemen al|abone(liği)? (ol|başlat)|bağiş yap|\bbuy\b|place (your )?order|\bpay\b|purchase|complete order|confirm order|subscribe (now|for)|start (membership|subscription)|donate|checkout now|kaufen|bezahlen|kostenpflichtig|acheter|\bpayer\b|passer (la )?commande|\bcomprar\b|\bpagar\b|realizar pedido|finalizar compra|acquista|\bpaga\b|betalen|\bkopen\b|купить|оплатить|оформить заказ|شراء|ادفع|الدفع|購入|注文を確定|支払|购买|付款|支付|提交订单|구매|결제/.test(w) ? "pay"
@@ -3255,6 +3278,12 @@ mod tests {
             eval(AGENT_SNAPSHOT_JS);
             let styled_steps = [agent_act("click", "e1", ""), agent_act("type", "e2", "5.1.2027"), eval(r#"document.getElementById("z").checked + " " + document.getElementById("t").value"#)];
 
+            // Çok öğeli sayfada özetin süresi: "düğme gibi duran" öğe araması üst sınırlıdır.
+            eval(r#"document.body.innerHTML = '<div><div><span>satır</span></div></div>'.repeat(5000) + '<table><tr><td>Kart numarası</td><td><input name="t1"></td></tr></table><div style="cursor:pointer">Kart aç</div>'; "tamam""#);
+            let big_us = timed(AGENT_SNAPSHOT_JS);
+            let old_form = [agent_act("type", "e1", "x"), agent_act("click", "e2", "")];
+            eprintln!("  15 bin öğeli sayfanın özeti={big_us} us");
+
             let _ = controller.Close();
             DestroyWindow(raw_hwnd);
             let _ = std::fs::remove_dir_all(&profile_dir);
@@ -3270,6 +3299,8 @@ mod tests {
             assert!(frame_text.contains("Not dökümü") && frame_text.contains("Notları göster"), "çerçevenin içi okunmalı: {frame_text}");
             assert_eq!((frame_click.as_str(), frame_count.as_str()), ("ok:clicked", "1"), "çerçevedeki düğmeye tıklanmalı");
             assert_eq!(styled_steps, ["ok:clicked", "ok:typed", "true 2027-01-05"]);
+            assert!(big_us < 1_500_000, "büyük sayfanın özeti çok yavaş: {big_us} us");
+            assert_eq!(old_form, ["ask:secret:t1", "ok:clicked"]);
             assert_eq!(confirm_steps, ["ask:delete:Kaydı silmek istediğinize emin misiniz?", "false", "ok:clicked:said", "true"]);
             assert!(!closed_menu.contains("Not girişi"), "kapalı menü özette olmamalı: {closed_menu}");
             assert!(open_menu.contains("Not girişi"), "üzerine gelince menü açılmalı: {hover_status} | {open_menu}");
