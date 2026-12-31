@@ -200,7 +200,7 @@ cd <REPO_PATH>
 
 Shell unit tests run separately with `cargo test` in `shell\src-tauri`.
 
-The full developer guide is in Turkish: [GELISTIRME.md](GELISTIRME.md).
+The full developer guide is [DEVELOPMENT.md](DEVELOPMENT.md) (also in Turkish: [GELISTIRME.md](GELISTIRME.md)).
 
 ## Troubleshooting
 

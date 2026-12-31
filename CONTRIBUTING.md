@@ -21,7 +21,7 @@ cd ui; npm ci; cd ..
 .\kontrol.cmd
 ```
 
-`kontrol.cmd` runs the whole check: daemon tests (pytest), then the UI checks (tsc, eslint, vitest). It should be green before you open a pull request. The developer guide is [GELISTIRME.md](GELISTIRME.md) (Turkish); architecture decision records are in [`docs/adr/`](docs/adr/).
+`kontrol.cmd` runs the whole check: daemon tests (pytest), then the UI checks (tsc, eslint, vitest). It should be green before you open a pull request. The developer guide is [DEVELOPMENT.md](DEVELOPMENT.md) (Turkish: [GELISTIRME.md](GELISTIRME.md)); architecture decision records are in [`docs/adr/`](docs/adr/).
 
 Repository layout in short: `shell/` (Tauri 2 shell, no business logic), `daemon/` (Python, FastAPI, runs on `127.0.0.1`), `ui/` (React 19 + TypeScript + Vite), `protocol/` (JSON Schema generated from the daemon models), `docs/` (website).
 
