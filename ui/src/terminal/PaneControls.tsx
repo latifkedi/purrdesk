@@ -1,7 +1,7 @@
 // Bölmenin pencere başlığı: işaret, ad ve kapatma. Terminalde başlığın her yeri tutamaktır; tarayıcıda sekme şeridi durduğu için
 // yalnız küçük tutamak ve kapatma çizilir. Sürüklenince bırakılacak yer önizlenir (kenara yasla ya da
 // yer değiştir); klavyede ok tuşları komşu bölmeyle yer değiştirir. HTML sürükle-bırak kabukta kapalı, işaretçi olayları kullanılır.
-import { GripHorizontal, X } from "lucide-react";
+import { GripHorizontal, Maximize2, Minimize2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { commitLayout, liveLayout } from "../app/actions";
@@ -14,8 +14,9 @@ import type { Drop } from "./tiles";
 
 const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "top", ArrowDown: "bottom" } as const;
 
-export function PaneControls({ tabId, paneId, name, dot, onClose, onPreview }: {
+export function PaneControls({ tabId, paneId, name, dot, maxed, onMax, onClose, onPreview }: {
   tabId: string; paneId: string; /** Terminal bölmesinin adı; verilince pencere başlığı çizilir. */ name?: string; dot?: ReactNode;
+  /** Bölme geçici olarak bütün alanı kaplıyor (öteki bölmeler arkada açık kalır). */ maxed: boolean; onMax(): void;
   onClose(): void; onPreview(drop: Drop | null): void;
 }) {
   const drag = useRef<{ x: number; y: number; on: boolean; drop: Drop | null } | null>(null);
@@ -34,7 +35,7 @@ export function PaneControls({ tabId, paneId, name, dot, onClose, onPreview }: {
   }, []);
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || maxed) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, on: false, drop: null };
   };
@@ -60,17 +61,19 @@ export function PaneControls({ tabId, paneId, name, dot, onClose, onPreview }: {
   };
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
     const side = KEYS[e.key as keyof typeof KEYS];
-    if (!side) return;
+    if (!side || maxed) return;
     e.preventDefault();
     commitLayout(nudgePane(liveLayout(), tabId, paneId, side));
   };
   const move1 = t("Bölmeyi taşı", "Move pane");
   const close = t("Bölmeyi kapat", "Close pane");
+  const size = maxed ? t("Eski boyuta dön", "Restore size") : t("Ekranı kapla", "Maximize");
   return (
     <div className={name === undefined ? "pane-ctl" : "pane-bar"}>
       <button type="button" className="pane-grip" aria-label={name ? `${move1}: ${name}` : move1} title={t("Sürükleyip istediğin yere bırak (ok tuşları da taşır)", "Drag to where you want it (arrow keys work too)")}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onKeyDown={key}>
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={stop} onDoubleClick={onMax} onKeyDown={key}>
         {name !== undefined && <>{dot}<span className="pane-name">{name}</span></>}<Icon as={GripHorizontal} size={14} /></button>
+      <button type="button" className="pane-max" aria-label={size} title={size} aria-pressed={maxed} onClick={onMax}><Icon as={maxed ? Minimize2 : Maximize2} size={11} /></button>
       <button type="button" className="pane-close" aria-label={close} title={close} onClick={onClose}><Icon as={X} size={12} /></button>
     </div>
   );

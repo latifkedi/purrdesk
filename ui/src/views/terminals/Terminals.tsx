@@ -93,6 +93,7 @@ export function Terminals() {
   // Ayraç sürüklenirken dizilim yalnız burada değişir, bırakınca kaydedilir.
   const [liveShape, setLiveShape] = useState<{ tabId: string; shape: Shape } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
+  const [maxPane, setMaxPane] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const aliveIds = useMemo(
     () => [...terminals.map((t) => t.id), ...browserPages.map((p) => paneIdForPage(p.id))],
@@ -233,6 +234,8 @@ export function Terminals() {
     }
   };
   const focusOn = focusPaneAction;
+  // Aynı sekmede başka bölmeye geçildi (kısayol, yeni bölme): ekranı kaplama biter.
+  if (maxPane !== null && activePane && activePane !== maxPane && tab?.panes.includes(maxPane)) setMaxPane(null);
   const currentId = current?.id ?? null;
 
   // Sayfadan çıkılırsa bekleyen kapatma hemen uygulanır (geri alma penceresi sayfaya bağlı).
@@ -429,20 +432,24 @@ export function Terminals() {
             const shape = liveShape?.tabId === t.id ? liveShape.shape : shapeOf(t);
             const areas = boxes(shape);
             const many = t.panes.length > 1;
+            // Ekranı kaplayan bölme: ötekiler kapanmaz, yalnız gizlenir; odak başka bölmeye geçince eski düzene dönülür.
+            const maxed = many && maxPane !== null && t.panes.includes(maxPane) ? maxPane : null;
             const resize = (path: string, ratio: number) => setRatio(shapeOf(t), path, ratio);
             return (
               <div key={t.id} className="pane-grid" hidden={!active} data-split={many}>
                 {t.panes.map((id, pi) => {
-                  const box = place(areas[pi]);
+                  const box = place(maxed === id ? { x: 0, y: 0, w: 1, h: 1 } : areas[pi]);
+                  const shown = maxed === null || maxed === id;
                   const pid = pageIdOf(id);
                   const dot = pid ? null : tabDot(terminals.find((x) => x.id === id));
                   const controls = many && <PaneControls tabId={t.id} paneId={id} onClose={() => closeOne(id)} onPreview={setDrop}
+                    maxed={maxed === id} onMax={() => setMaxPane(maxed === id ? null : id)}
                     {...(dot ? { name: paneNames.get(id)?.label ?? "Terminal", dot: <Dot tone={dot.tone} shape={dot.shape} pulse={dot.pulse} /> } : {})} />;
                   if (pid) {
                     return (
-                      <div key={id} style={box} className="pane pane-browser" data-focus={activePane === id} data-pane={id}
+                      <div key={id} style={box} hidden={!shown} className="pane pane-browser" data-focus={activePane === id} data-pane={id}
                         onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
-                        <BrowserPane pageId={pid} visible={active} focused={activePane === id} />
+                        <BrowserPane pageId={pid} visible={active && shown} focused={activePane === id} />
                         {controls}
                       </div>
                     );
@@ -450,11 +457,11 @@ export function Terminals() {
                   const term = terminals.find((x) => x.id === id);
                   const ended = term?.status === "exited" ? { code: term.exit_code ?? null } : null;
                   return (
-                    <div key={id} style={box} className="pane" data-focus={activePane === id} data-pane={id}
+                    <div key={id} style={box} hidden={!shown} className="pane" data-focus={activePane === id} data-pane={id}
                       onFocusCapture={() => focusOn(t.id, id)} onMouseDownCapture={() => focusOn(t.id, id)}>
                       {controls}
                       <div className="pane-body">
-                      <TerminalView id={id} visible={active} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
+                      <TerminalView id={id} visible={active && shown} focused={activePane === id && !(chatOn && chatPanes.has(id))} panes={t.panes.length} ended={ended} />
                       {chatOn && chatPanes.has(id) && <ChatPane terminalId={id} focused={active && activePane === id} onShowTerminal={() => toggleChat(id, false)} />}
                       {chatOn && !chatPanes.has(id) && (
                         <ChatToggle terminalId={id} onOpen={() => toggleChat(id, true)} />
@@ -463,7 +470,7 @@ export function Terminals() {
                     </div>
                   );
                 })}
-                {active && many && dividers(shape).map((d) => (
+                {active && many && maxed === null && dividers(shape).map((d) => (
                   <PaneDivider key={d.path} at={d} onMove={(r) => setLiveShape({ tabId: t.id, shape: resize(d.path, r) })}
                     onDone={(r) => { setLiveShape(null); commitLayout(setShape(liveLayout(), t.id, resize(d.path, r))); }} />
                 ))}

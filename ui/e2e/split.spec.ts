@@ -131,6 +131,15 @@ test.describe("sahte daemon: kayıtlı düzen", () => {
     await expect(page.locator(".pane-drop")).toHaveCount(0);
     await expect.poll(async () => Math.round((await box(page, "t1")).x)).toBe(Math.round(b.x));
     expect(Math.round((await box(page, "t2")).x)).toBe(Math.round(a.x));
+
+    // Ekranı kapla: öteki bölme gizlenir ama kapanmaz; aynı düğme eski düzene döner.
+    const t2 = page.locator('.pane[data-pane="t2"]');
+    await t2.getByRole("button", { name: "Ekranı kapla" }).click();
+    await expect(page.locator('.pane[data-pane="t1"]')).toBeHidden();
+    expect((await box(page, "t2")).width).toBeGreaterThan(a.width * 1.8);
+    await t2.getByRole("button", { name: "Eski boyuta dön" }).click();
+    await expect(page.locator('.pane[data-pane="t1"]')).toBeVisible();
+    await expect(panes(page)).toHaveCount(2);
   });
 
   test("900 px: iki bölme okunaklı, alt alta düzen de çalışır", async ({ page }) => {

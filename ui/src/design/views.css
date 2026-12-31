@@ -158,6 +158,7 @@
 .pane-grid { position: relative; min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--terminal-bg); }
 .pane-grid[hidden] { display: none; }
 .pane { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; background: var(--terminal-bg); }
+.pane[hidden] { display: none; }
 .pane:has(> .pane-bar) { grid-template-rows: auto minmax(0, 1fr); }
 .pane-body { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; padding: var(--hairline) 0 0 var(--sp-1); }
 .pane-browser { padding: var(--hairline) 0 0 var(--hairline); }
@@ -168,15 +169,15 @@
 .pane:hover .pane-ctl, .pane-ctl:focus-within { opacity: 1; }
 /* Tarayıcıda düğmelerin yeri sekme şeridinde ayrılmıştır: "+" düğmesinin üstüne binmez, hep görünür. */
 .pane-browser .pane-ctl { top: 9px; right: var(--sp-2); opacity: 1; }
-.pane-grid[data-split="true"] .browser-tabs { padding-right: calc(var(--sp-5) * 2 + var(--sp-4)); }
+.pane-grid[data-split="true"] .browser-tabs { padding-right: calc(var(--sp-5) * 3 + var(--sp-4)); }
 /* Pencere başlığı: tamamı sürükleme tutamağıdır; ad ortada kısalır, kapatma sağda durur. */
 .pane-bar { position: relative; z-index: 6; display: flex; align-items: center; gap: 2px; height: 30px; padding-right: var(--sp-1); min-width: 0; border-bottom: var(--hairline) solid var(--edge); background: var(--sheet); }
 .pane-bar .pane-grip { flex: 1; display: flex; align-items: center; gap: var(--sp-2); width: auto; min-width: 0; height: 100%; padding: 0 var(--sp-2) 0 var(--sp-3); border: 0; border-radius: 0; background: transparent; font-size: var(--fs-meta); text-align: left; }
 .pane-bar .pane-grip > svg { margin-left: auto; flex: none; opacity: 0; transition: opacity var(--dur-hover) var(--ease); }
 .pane-bar .pane-grip:is(:hover, :focus-visible) > svg { opacity: 1; }
 .pane-bar .pane-grip:hover { background: var(--hover-wash); }
-.pane-bar .pane-close { flex: none; border-color: transparent; background: transparent; }
-.pane-bar .pane-close:hover { background: var(--hover); }
+.pane-bar :is(.pane-close, .pane-max) { flex: none; border-color: transparent; background: transparent; }
+.pane-bar :is(.pane-close, .pane-max):hover { background: var(--hover); }
 .pane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: var(--fw-medium); }
 .pane[data-focus="true"] .pane-name { color: var(--text-strong); }
 .pane-grip { touch-action: none; cursor: grab; }
@@ -187,13 +188,13 @@
   animation: fade-in var(--dur-hover) var(--ease-out) both;
 }
 .pane-drop[data-swap] { border-style: dashed; }
-.pane-close, .pane-grip {
+.pane-close, .pane-grip, .pane-max {
   display: grid; place-items: center; padding: 0;
   width: var(--sp-5); height: var(--sp-5); background: color-mix(in srgb, var(--raised) 60%, transparent); border: var(--hairline) solid var(--edge-strong);
   border-radius: var(--radius-control); color: var(--text-2);
   transition: background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease);
 }
-.pane-close:hover, .pane-grip:hover { background: var(--overlay); color: var(--text-strong); }
+.pane-close:hover, .pane-grip:hover, .pane-max:hover { background: var(--overlay); color: var(--text-strong); }
 .pane-tools { display: flex; gap: var(--sp-1); }
 .tab-label { overflow: hidden; text-overflow: ellipsis; max-width: var(--tab-label-max); }
 .tab-edit { width: var(--tab-edit-w); background: var(--raised); color: var(--text-strong); border: var(--hairline) solid var(--accent-text); border-radius: var(--radius-control); height: calc(var(--row-h) - var(--sp-2)); align-self: center; padding: 0 var(--sp-2); }

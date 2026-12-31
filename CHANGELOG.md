@@ -8,7 +8,7 @@ Bugs found by hand in 0.8.5 are fixed, and Purrdesk gets a new look in strong bl
 - The page summary agents read names every button: text in the button's value, the picture or icon inside it, or a label elsewhere on the page. Before, such buttons came out empty on some sign-in pages.
 - In a split tab, the browser's "+" and the pane's "×" no longer sit on top of each other.
 - Home fits on one screen, also at 1280 x 720. Agents, Projects and Open tasks are cards of the same size, side by side; long lists scroll inside their card. The launch strip at the bottom is gone, "Start agent" is a button at the top.
-- One "Add pane" button replaces the two split buttons and finds the best place itself. Panes are small windows with a name and a close button: drag the title to dock a pane at any side or swap two panes, or move it with the arrow keys. Sizes are kept per tab.
+- One "Add pane" button replaces the two split buttons and finds the best place itself. Panes are small windows with a name, maximize and close buttons: drag the title to dock a pane at any side or swap two panes, or move it with the arrow keys. Sizes are kept per tab.
 - What is selected is now the exact opposite of its background: white on black, black on white in the light theme. Your own messages in the chat view and in Chat History stand out the same way, on the right; tool output is no longer labelled as yours.
 - A beam of light opens at the top of Home in the color of what is going on: amber when an agent waits for you, green while agents work, white when it is quiet. Other pages have a fainter one.
 - "Daemon connected" is no longer shown; a lost connection still is.
