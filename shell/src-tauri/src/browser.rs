@@ -1175,13 +1175,11 @@ pub(crate) const AGENT_SNAPSHOT_JS: &str = r##"(() => {
     const pick = (r, deep) => {
       const out = Array.from(r.querySelectorAll(sel)).slice(0, 4000);
       const all = Array.from(r.querySelectorAll("*")).slice(0, 20000);
-      let looked = 0;
       for (const h of all) {
         if (h.shadowRoot && deep < 5) { roots.push(h.shadowRoot); out.push(...pick(h.shadowRoot, deep + 1)); }
-        if (looked > 6000 || !/^(a|div|span|li|td|tr|img|i|svg|p|b)$/i.test(h.tagName)) continue;
+        if (!/^(a|div|span|li|td|tr|img|i|svg|p|b)$/i.test(h.tagName)) continue;
         const click = h.hasAttribute("onclick");
         if (!click) {
-          looked++;
           if (getComputedStyle(h).cursor !== "pointer" || (h.parentElement && getComputedStyle(h.parentElement).cursor === "pointer")) continue;
         }
         if (!h.closest(sel + ",label") && !h.querySelector(sel)) out.push(h);
