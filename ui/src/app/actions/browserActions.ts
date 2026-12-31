@@ -1258,6 +1258,7 @@ async function runAgentStep(tab: BrowserPageState, step: AgentStep, run: AgentRu
         res = again;
       } else res = await act("!");
     }
+    res = res?.replace(/:said$/, "; sayfa bir kutu gösterdi, metni özetin başında") ?? res;
     if (action === "type") return { note: res || "tamam", changed: false };
     if (action === "scroll") return { note: res === "ok:scroll_end" ? "sayfanın sonu, daha kaymıyor" : res || "tamam", changed: false };
   }

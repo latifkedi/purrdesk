@@ -328,6 +328,25 @@ describe("sayfa betikleri (kabuktaki gerçek betik)", () => {
       'button "Dil seçimi"', 'checkbox "Beni hatırla" [işaretsiz]']);
   });
 
+  it("tıklamayla çıkan onay kutusu sayfayı dondurmaz: silme sorulur, sıradan soru onaylanır, metni özete yazılır", () => {
+    document.body.innerHTML = `<button>Kaldır</button><button>Kaydet</button><button>Bilgi</button>`;
+    const [remove, save, info] = document.querySelectorAll("button");
+    const got: string[] = [];
+    const real = window.confirm;
+    remove.addEventListener("click", () => { got.push(`kaldir:${window.confirm("Bu kaydı silmek istediğinize emin misiniz?")}`); });
+    save.addEventListener("click", () => { got.push(`kaydet:${window.confirm("Değişiklikler kaydedilsin mi?")}`); });
+    info.addEventListener("click", () => { window.alert("Kayıt  bulunamadı"); });
+    snap();
+    expect(doAct({ action: "click", ref: 1 })).toBe("ask:delete:Bu kaydı silmek istediğinize emin misiniz?");
+    expect(doAct({ action: "click", ref: 1, sure: true })).toBe("ok:clicked:said");
+    expect(doAct({ action: "click", ref: 2 })).toBe("ok:clicked:said");
+    expect(got).toEqual(["kaldir:false", "kaldir:true", "kaydet:true"]);
+    expect(doAct({ action: "click", ref: 3 })).toBe("ok:clicked:said");
+    expect(window.confirm).toBe(real);
+    expect(snap()).toContain("Sayfa bir kutuda şunu dedi: Kayıt bulunamadı");
+    expect(snap()).not.toContain("Sayfa bir kutuda");
+  });
+
   it("ödeme ve silme simgeli düğmede, başka dilde ve onay penceresinde de sorulur; sıradan düğmede sorulmaz", () => {
     const first = (html: string) => { document.body.innerHTML = html; snap(); return doAct({ action: "click", ref: 1 }).split(":").slice(0, 2).join(":"); };
     for (const html of [`<button><i class="fa fa-trash"></i></button>`, `<button><svg><use href="#icon-delete"></use></svg></button>`, `<button>Löschen</button>`,

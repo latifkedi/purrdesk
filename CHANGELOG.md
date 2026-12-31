@@ -17,6 +17,8 @@ Bugs found by hand in 0.8.5 are fixed, and Purrdesk gets a new look in strong bl
 - An agent's question goes away when its tab is closed or moves to another site; before, the agent's next steps waited up to a minute for it.
 - Agents read and use the parts of a page that sit in a frame of the same site or in a web component, common on school and office sites. Frames from another site still can't be read, and the agent is told so.
 - Agents can point at a control to open menus that only appear under the mouse.
+- A message or question box (alert, confirm) that appears when an agent clicks no longer freezes the page and the agent: ordinary questions are accepted, ones about paying or deleting are asked to you first, and the agent reads what the box said.
+- A link an agent clicks opens in a new tab when the page asks for one, as it does when you click.
 - A web page follows its pane when two panes of the same size change places.
 
 ## 0.8.5 — 2026-12-30 (preview)
